@@ -52,7 +52,8 @@ val hasReleaseSigning =
 // artifact without one fails here; it never falls back to the debug key.
 gradle.taskGraph.whenReady {
     val releaseBuild = allTasks.any {
-        it.project == project && it.name in setOf("assembleRelease", "bundleRelease", "packageRelease")
+        it.project == project &&
+            Regex("^(assemble|bundle|package)(Dev|Prod)?Release$").matches(it.name)
     }
     if (releaseBuild && !hasReleaseSigning) {
         throw GradleException(
@@ -85,6 +86,24 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // dev and prod apps (audit Q14). prod keeps the permanent store id; dev
+    // installs beside it. Each flavor reads its own Firebase config from
+    // src/<flavor>/google-services.json (git-ignored; the owner places them,
+    // see docs/specifications/android-release-runbook.md). Both flavors'
+    // release builds use the same upload key.
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            manifestPlaceholders["appLabel"] = "Stall 10 Dev"
+        }
+        create("prod") {
+            dimension = "env"
+            manifestPlaceholders["appLabel"] = "Stall 10"
+        }
     }
 
     signingConfigs {
