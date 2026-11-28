@@ -2,7 +2,6 @@
 // finger (BackGestureFollower), can be cancelled, and is skipped under
 // reduced motion. The system gesture is simulated on the
 // `flutter/backgesture` channel, as the Android embedding sends it.
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
