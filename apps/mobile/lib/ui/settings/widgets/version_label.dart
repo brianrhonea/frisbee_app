@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../config/app_flavor.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/moderation/moderation_repository.dart';
 import '../../../data/services/crash_reporting.dart';
@@ -13,10 +14,17 @@ import '../../core/ui/confirm_dialog.dart';
 /// debug builds, a long press offers "Send test crash", to prove crash
 /// reports arrive (Crashlytics). Nobody else sees any difference.
 class VersionLabel extends StatelessWidget {
-  const VersionLabel({super.key, this.debug = kDebugMode});
+  const VersionLabel({super.key, this.debug = kDebugMode, bool? devBuild})
+    : _devBuild = devBuild;
 
   /// A debug build (a parameter so tests can check a release one).
   final bool debug;
+
+  final bool? _devBuild;
+
+  /// A dev build (dev flavor or dev Firebase project) shows "DEV" after the
+  /// version, so testers can tell the two installed apps apart.
+  bool get devBuild => _devBuild ?? AppFlavorGuard.isDev;
 
   Future<void> _offerTestCrash(BuildContext context) async {
     if (await confirmDialog(
@@ -33,7 +41,7 @@ class VersionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = Text(
-      '$appName v$appVersion',
+      devBuild ? '$appName v$appVersion · DEV' : '$appName v$appVersion',
       textAlign: TextAlign.center,
       style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
     );
