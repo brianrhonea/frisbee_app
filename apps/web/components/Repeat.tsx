@@ -48,8 +48,8 @@ export function RepeatField({
       biweekly: `Every 2 weeks on ${weekday}`,
       monthly: `Monthly on day ${day?.day ?? ""}`,
     })[f];
-  const problem = value && day ? repeatProblem(day, value) : null;
-  const count = value && day ? repeatDates(day, value).length : 0;
+  const problem = value && day ? (value.until ? repeatProblem(day, value) : "Pick the date the repeat ends on.") : null;
+  const count = value && day && !problem ? repeatDates(day, value).length : 0;
   return (
     <div className="repeat-field">
       <div className="form-row">
@@ -80,10 +80,9 @@ export function RepeatField({
             Ends on
             <input
               type="date"
-              required
               value={value.until}
-              min={startsAt.slice(0, 10)}
-              max={addDays(startsAt, 366)}
+              // No min/max: iPhone Safari's Reset puts today in, and a value out
+              // of range silently blocks the form. repeatProblem says what's wrong.
               onChange={(e) => onChange({ ...value, until: e.target.value })}
             />
           </label>
@@ -101,6 +100,7 @@ export function RepeatField({
 /** Why [repeat] from the form's start can't be saved, or null. */
 export function repeatFormProblem(startsAt: string, repeat: Repeat | null): string | null {
   if (!repeat || !startsAt) return null;
+  if (!repeat.until) return "Pick the date the repeat ends on.";
   return repeatProblem(parseDateOnly(startsAt.slice(0, 10)), repeat);
 }
 

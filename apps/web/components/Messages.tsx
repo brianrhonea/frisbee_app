@@ -182,7 +182,8 @@ export function Messages() {
   if (convs.error) return <ErrorNote>{convs.error}</ErrorNote>;
 
   return (
-    <div className="hub-split chat-split messages">
+    // Phones show the list or the open conversation, not both (app.css).
+    <div className={`hub-split chat-split messages${composing || openId || toUid ? " has-open" : ""}`}>
       <nav className="hub-list" aria-label="Conversations">
         <div className="messages-tools">
           <Button variant="primary" size="small" onClick={() => setComposing("direct")}>
@@ -283,6 +284,16 @@ export function Messages() {
         {convs.data && !directFolded && <LoadMore paged={{ ...convs, loadMore }} label="More conversations" />}
       </nav>
       <section className="hub-detail chat-thread">
+        <button
+          type="button"
+          className="text-btn chat-back"
+          onClick={() => {
+            setComposing(null);
+            go({ c: null, to: null });
+          }}
+        >
+          ‹ Chats
+        </button>
         {composing ? (
           <NewConversation
             group={composing === "group"}

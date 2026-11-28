@@ -255,6 +255,9 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 }
 .dash { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--space-xl); align-items: start; }
 .dash-side, .dash-main { display: grid; gap: var(--space-lg); min-width: 0; }
+/* Cards may shrink to the column: a wide stats table scrolls in its .table-scroll instead of
+   widening the page (on iPhone Safari that zoomed the whole profile out to a narrow column). */
+.dash-side > *, .dash-main > * { min-width: 0; }
 .dash-main > .section-title { margin: var(--space-sm) 0 -4px; }
 .dash-loading { color: var(--muted); }
 .profile-card { text-align: center; }
@@ -1108,10 +1111,16 @@ a.play-card:hover { border-color: var(--accent); }
   .hub-feed { grid-template-columns: 1fr; }
   .hub-feed > aside { position: static; }
 }
+.chat-back { display: none; }
 @media (max-width: 860px) {
   .hub-split { grid-template-columns: 1fr; }
   .hub-detail, .chat-rooms { position: static; }
   .thread { height: 70vh; }
+  /* Chats on phones: the list, or the open chat with a way back; never both
+     stacked, which left the open chat below the list. */
+  .chat-split:not(.has-open) > .hub-detail { display: none; }
+  .chat-split.has-open > .hub-list { display: none; }
+  .chat-split.has-open .chat-back { display: inline-block; justify-self: start; margin-bottom: var(--space-sm); }
 }
 @media (max-width: 560px) {
   .team-banner { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-lg); }
@@ -1196,9 +1205,12 @@ a.play-card:hover { border-color: var(--accent); }
 .event-editor { margin-bottom: var(--space-lg); padding-bottom: var(--space-lg); border-bottom: 1px solid var(--line); }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-md); align-items: end; }
 /* A label's text and its "(optional)" share one line, so the fields in a row line up. */
-.form-row > label { grid-template-columns: auto 1fr; column-gap: 0.35em; align-items: baseline; }
-.form-row > label > :not(small) { grid-column: 1 / -1; }
-.form-row > label > input, .form-row > label > select { min-width: 0; }
+.form-row > label, .form-row > .ends-at-field > label { grid-template-columns: auto 1fr; column-gap: 0.35em; align-items: baseline; }
+.form-row > label > :not(small), .form-row > .ends-at-field > label > :not(small) { grid-column: 1 / -1; }
+.form-row > label > input, .form-row > label > select, .ends-at-field input { min-width: 0; }
+/* EndsAtField: Clear on the label's line, at its end. */
+.ends-at-field { position: relative; display: grid; min-width: 0; }
+.ends-at-field > .ends-clear { position: absolute; top: 0; right: 0; line-height: 1.4; }
 /* Calendars (Schedule, Settings → Calendars). */
 .cal-dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-pill); flex: none; margin-right: var(--space-sm); vertical-align: 0.05em; }
 .cal-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
@@ -1519,6 +1531,10 @@ button.poll-option.on { border-color: var(--accent); }
 .avatar-stack .avatar + .avatar, .avatar-stack .avatar-stack-more { margin-left: -8px; }
 .invite-btn { position: relative; }
 .invite-btn .count-badge { top: -7px; right: -7px; }
+/* The bell's button is 48 px in a 56-64 px bar: the default -6px put the
+   badge past the bar's top edge, cut off (owner, iPhone Safari). Sit it on
+   the bell's top-right corner, inside the bar. */
+.top-bar .icon-wrap > .count-badge { top: 4px; right: 2px; }
 .invite-only { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; color: var(--ink-soft); font-size: 0.9rem; }
 dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
 .invite-dialog { display: grid; gap: 14px; }

@@ -411,3 +411,35 @@ test("S4 Profile: your own roster spots, with Unlink after a confirmation; not o
   await expect(ben.getByRole("region", { name: "Roster spots" })).toHaveCount(0);
   await ctx.close();
 });
+
+// Owner feedback 2026-11-28 (parity with the app's "Add to"): Schedule › Add event offers the team
+// schedules the member may add events to, and only those.
+test("Schedule Add event: an admin's teams are under Calendar and the event goes on the team; a player's team is not", async ({ page, browser, baseURL }) => {
+  const w = world();
+  await openMember(page, "/schedule");
+  await page.getByRole("button", { name: "Add event" }).click();
+  const calendar = page.getByRole("combobox", { name: "Calendar" });
+  await expect(calendar.locator("optgroup[label='Team schedules'] option", { hasText: "Seattle Sidewinders" })).toHaveCount(1);
+  await calendar.selectOption({ label: "Seattle Sidewinders" });
+  const form = page.locator("form.event-editor");
+  await expect(form.getByRole("heading", { name: "New event" })).toBeVisible();
+  const t = new Date();
+  t.setDate(t.getDate() + 9);
+  const day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  await form.getByLabel("Title").fill(`Film from Schedule ${page.viewportSize()!.width}`);
+  await form.getByLabel(/^Starts/).fill(`${day}T06:00`);
+  const post = page.waitForRequest((r) => r.method() === "POST" && r.url().includes(`/v1/teams/${w.teamId}/events`));
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Overlapping event" });
+  if (await confirm.isVisible().catch(() => false)) await confirm.getByRole("button", { name: "Save anyway" }).click();
+  await post;
+  await expect(form).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText(`Film from Schedule ${page.viewportSize()!.width}`).first()).toBeVisible({ timeout: 15_000 });
+
+  // Ben plays on the Sidewinders (no event rights): his picker has no Sidewinders.
+  const { ctx, page: ben } = await asUser(browser, baseURL!, "ben", { width: 1440, height: 900 });
+  await openMember(ben, "/schedule");
+  await ben.getByRole("button", { name: "Add event" }).click();
+  await expect(ben.getByRole("combobox", { name: "Calendar" }).locator("option", { hasText: "Seattle Sidewinders" })).toHaveCount(0);
+  await ctx.close();
+});

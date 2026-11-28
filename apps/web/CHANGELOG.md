@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.78.0 — 2026-11-28
+
+Owner feedback from iPhone Safari.
+
+- Chats and team chat on phones: the list, or the open chat with "‹ Chats" / "‹ Rooms" back (no more scrolling down past the list). Tablet and desktop keep both side by side.
+- Team events on iPhone: Add no longer does nothing when the picker's Reset puts an end before the start; the form says "It can't end before it starts." Ends has a Clear button (event, personal and meeting forms), as in the app. The repeat's "Ends on" explains problems in words instead of silently blocking.
+- Schedule › Add event: teams you can add events to are listed under Calendar ("Team schedules"), as the app's "Add to" offers; players don't see them.
+- Profile: a wide season-stats table scrolls in its card instead of widening the page (Safari zoomed the whole profile out to a narrow column).
+- The notification badge sits on the bell inside the header instead of being cut off above it.
+
 ## 0.77.0 — 2026-11-28
 
 Sprint 5 (parity with app 0.0.87).

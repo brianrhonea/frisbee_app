@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openMember, shootMember } from "./helpers";
+import { world } from "./worldApi";
 
 // H2 Schedule (signed in, synthetic world): List, Week and Month, each showing event cards, and
 // the picked day's events under the week strip and the month grid.
@@ -51,3 +52,32 @@ for (const view of ["week", "month"]) {
     await shootMember(page, "H2-schedule", "/schedule", `_${view}`);
   });
 }
+
+// Owner feedback 2026-11-28 (iPhone Safari): the picker's Reset puts "now" in the optional Ends, before
+// the start, and the browser's min silently blocked Add on a team schedule. Now the form says why, and
+// Clear empties the end time.
+test("Team event: an end before the start is explained, and Clear removes the end time", async ({ page }) => {
+  const t = new Date();
+  t.setDate(t.getDate() + 3);
+  const day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  await openMember(page, `/teams/${world().teamId}/schedule?new=event`);
+  const form = page.locator("form.event-editor");
+  await form.getByLabel("Title").fill("Late film");
+  await form.getByLabel(/^Starts/).fill(`${day}T21:00`);
+  const ends = form.getByLabel(/^Ends/);
+  await ends.fill(`${day}T08:00`);
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(form.getByRole("alert")).toHaveText("It can't end before it starts.");
+  await form.getByRole("button", { name: "Clear end time" }).click();
+  await expect(ends).toHaveValue("");
+  await expect(form.getByRole("button", { name: "Clear end time" })).toHaveCount(0);
+  await form.getByLabel("Repeat").selectOption("weekly");
+  const post = page.waitForRequest((r) => r.method() === "POST" && /\/v1\/teams\/[^/]+\/events$/.test(r.url()));
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "Overlapping event" });
+  if (await confirm.isVisible().catch(() => false)) await confirm.getByRole("button", { name: "Save anyway" }).click();
+  const body = (await post).postDataJSON() as { endsAt?: string | null; repeat?: { freq: string } };
+  expect(body.endsAt ?? null).toBeNull();
+  expect(body.repeat?.freq).toBe("weekly");
+  await expect(form).toBeHidden({ timeout: 15_000 });
+});

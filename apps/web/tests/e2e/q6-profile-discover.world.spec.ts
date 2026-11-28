@@ -178,3 +178,20 @@ test("pictures: Q6 profile menu, Media tab and Discover chips", async ({ page })
   await page.waitForTimeout(2000);
   await shot("discover");
 });
+
+// Owner feedback 2026-11-28 (iPhone Safari): a profile with season stats was wider than the phone, so
+// Safari zoomed the whole page out to a narrow column. A wide stats table scrolls in its card instead.
+// The synthetic world has no stats, so the test puts a stats-sized table in the profile's main column.
+test("Profile: a wide stats table never makes the page wider than the screen", async ({ page }) => {
+  await openMember(page, `/players/${world().users.ada.uid}`);
+  await expect(page.locator(".dash-main")).toBeVisible({ timeout: 30_000 });
+  const widths = await page.evaluate(() => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const cols = ["Season", "Games", "Goals", "Assists", "Blocks", "Turnovers", "Callahans", "Points played", "Plus/minus"];
+    card.innerHTML = `<div class="table-scroll"><table class="stats-table"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody><tr>${cols.map(() => "<td>2026</td>").join("")}</tr></tbody></table></div>`;
+    document.querySelector(".dash-main")!.prepend(card);
+    return { page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth };
+  });
+  expect(widths.page).toBeLessThanOrEqual(widths.screen);
+});

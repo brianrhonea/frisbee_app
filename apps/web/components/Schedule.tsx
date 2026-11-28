@@ -1,4 +1,5 @@
 "use client";
+import { EndsAtField, endBeforeStart } from "@/components/EndsAtField";
 import {
   type CalendarEvent,
   type CalendarEventResult,
@@ -33,7 +34,8 @@ import { AddToCalendar } from "./AddToCalendar";
 import { callApi, problem } from "@/lib/client";
 import { type Doc, useLiveQueries } from "@/lib/live";
 import { type Meeting, type MeetingData, meetingHref, teamBase, teamMeetingQueries } from "./team/meetings/model";
-import { memberViewer, type TeamDoc } from "./team/TeamContext";
+import { memberViewer, TeamDocProvider, type TeamDoc } from "./team/TeamContext";
+import { TeamEventEditor } from "./team/TeamEventEditor";
 import { scheduleMeetings, type TeamEventDoc, teamEventQueries } from "./team/TeamSchedule";
 import { useAuth } from "./AuthProvider";
 import { ScheduleMonthList } from "./ScheduleMonthList";
@@ -394,6 +396,8 @@ export function Schedule() {
             key={editing.id ?? "new"}
             event={editing}
             calendars={writable}
+            // Teams the member may add events to (the app's editableTeams).
+            teams={editing.id ? [] : teams.filter((t) => memberViewer(t, me.uid).can("manageEvents"))}
             others={rows.map(spanOf)}
             onDone={(saved) => {
               setEditing(null);
@@ -696,14 +700,20 @@ export function Invites({ invites, onAnswered }: { invites: CalendarInvite[]; on
  * types are the app's for a personal schedule (no pickup, which groups run).
  * An existing event stays on its calendar.
  */
+/** A team's schedule in the Calendar picker: "team:<id>", apart from calendar ids. */
+const TEAM_PREFIX = "team:";
+
 function EventEditor({
   event,
   calendars,
+  teams = [],
   others = [],
   onDone,
 }: {
   event: Partial<CalendarEvent> & { calendarId?: string };
   calendars: CalendarInfo[];
+  /** Teams whose schedule a new event may go on (manageEvents), as in the app's "Add to". */
+  teams?: Doc<TeamDoc>[];
   /** The entries already loaded in the schedule, for the overlap warning (nothing more is read). */
   others?: Span[];
   onDone: (saved: boolean) => void;
@@ -714,6 +724,8 @@ function EventEditor({
   const [made, setMade] = useState<CalendarInfo[]>([]);
   const [newCal, setNewCal] = useState(false);
   const [calendarId, setCalendarId] = useState(event.calendarId ?? calendars[0]?.id ?? "");
+  // A team picked under Calendar: its own event form takes over.
+  const [teamId, setTeamId] = useState<string | null>(null);
   const [title, setTitle] = useState(event.title ?? "");
   const [type, setType] = useState<EventType>(event.type ?? "workout");
   const [startsAt, setStartsAt] = useState(toLocalInput(event.startsAt));
@@ -742,7 +754,8 @@ function EventEditor({
     const start = fromLocalInput(startsAt);
     if (!start) return setError("Pick when it starts.");
     const end = fromLocalInput(endsAt);
-    if (end && Date.parse(end) < Date.parse(start)) return setError("It can't end before it starts.");
+    const endProblem = endBeforeStart(startsAt, endsAt);
+    if (endProblem) return setError(endProblem);
     if (!calendarId) return setError("Pick a calendar.");
     const rule = event.id ? null : repeat;
     const bad = repeatFormProblem(startsAt, rule);
@@ -783,24 +796,53 @@ function EventEditor({
   }
 
   const shared = calendar ? calendar.role !== "owner" || (calendar.members?.length ?? 1) > 1 : false;
+  const pickedTeam = teamId ? teams.find((t) => t.id === teamId) : undefined;
+  const calendarPicker = (
+    <label>
+      Calendar
+      <select
+        value={pickedTeam ? TEAM_PREFIX + pickedTeam.id : calendarId}
+        disabled={Boolean(event.id)}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === NEW_CALENDAR) return setNewCal(true);
+          if (v.startsWith(TEAM_PREFIX)) return setTeamId(v.slice(TEAM_PREFIX.length));
+          setTeamId(null);
+          setCalendarId(v);
+        }}
+      >
+        {all.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.role === "owner" ? c.name : `${c.name} (${c.owner.name})`}
+          </option>
+        ))}
+        {teams.length > 0 && (
+          <optgroup label="Team schedules">
+            {teams.map((t) => (
+              <option key={t.id} value={TEAM_PREFIX + t.id}>
+                {t.name ?? "Team"}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {!event.id && <option value={NEW_CALENDAR}>New shared calendar…</option>}
+      </select>
+    </label>
+  );
+  if (pickedTeam && me) {
+    return (
+      <div className="settings-form team-pick">
+        {calendarPicker}
+        <TeamDocProvider team={pickedTeam} uid={me.uid}>
+          <TeamEventEditor key={pickedTeam.id} others={others} onDone={(id) => onDone(id !== null)} />
+        </TeamDocProvider>
+      </div>
+    );
+  }
   return (
     <form className="settings-form event-editor" onSubmit={(e) => void save(e)}>
       {scope.dialog}
-      <label>
-        Calendar
-        <select
-          value={calendarId}
-          disabled={Boolean(event.id)}
-          onChange={(e) => (e.target.value === NEW_CALENDAR ? setNewCal(true) : setCalendarId(e.target.value))}
-        >
-          {all.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.role === "owner" ? c.name : `${c.name} (${c.owner.name})`}
-            </option>
-          ))}
-          {!event.id && <option value={NEW_CALENDAR}>New shared calendar…</option>}
-        </select>
-      </label>
+      {calendarPicker}
       {newCal && (
         <NewSharedCalendar
           me={me}
@@ -831,10 +873,7 @@ function EventEditor({
           Starts
           <input type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
         </label>
-        <label>
-          Ends <small className="muted">(optional)</small>
-          <input type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} />
-        </label>
+        <EndsAtField value={endsAt} onChange={setEndsAt} />
       </div>
       {event.id ? event.series && <RepeatNote series={event.series} /> : <RepeatField startsAt={startsAt} value={repeat} onChange={setRepeat} />}
       <label>

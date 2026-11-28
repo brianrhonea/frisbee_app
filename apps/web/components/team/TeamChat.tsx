@@ -131,7 +131,9 @@ export function TeamChat() {
   ].filter((g) => g.rooms.length > 0);
 
   return (
-    <div className="hub-split chat-split">
+    // Phones show the rooms or the open room, not both (app.css): a room
+    // opens from ?room= (or Manage); with neither, the phone shows the list.
+    <div className={`hub-split chat-split${params.get("room") || managing ? " has-open" : ""}`}>
       <nav className="hub-list chat-rooms card" aria-label="Rooms">
         <div className="chat-rooms-head">
           <h2 className="card-title">Rooms</h2>
@@ -209,6 +211,9 @@ export function TeamChat() {
         ))}
       </nav>
       <section className="hub-detail chat-thread">
+        <button type="button" className="text-btn chat-back" onClick={() => router.replace(pathname, { scroll: false })}>
+          ‹ Rooms
+        </button>
         {managing ? (
           <ChatManager rooms={sorted} folders={folders.data ?? []} onDone={() => router.replace(pathname, { scroll: false })} />
         ) : open ? (

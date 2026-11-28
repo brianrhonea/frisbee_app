@@ -151,6 +151,32 @@ export function TeamProvider({
   );
 }
 
+/**
+ * The hub context for one team the member is on, from its live doc, for a
+ * team form shown outside the team's pages (Schedule › Add event › a team).
+ * Only what those forms read is meaningful; roster visibility is left off.
+ */
+export function TeamDocProvider({ team, uid, children }: { team: Doc<TeamDoc>; uid: string; children: ReactNode }) {
+  const kind = team.kind ?? "team";
+  const group = kind !== "team";
+  return (
+    <TeamContext.Provider
+      value={{
+        teamId: team.id,
+        name: team.name ?? "Team",
+        kind,
+        privateGroup: group && team.requiresApproval === true,
+        privatePage: !group && team.publicPage === false,
+        youth: false,
+        publicRoster: false,
+        viewer: memberViewer(team, uid),
+      }}
+    >
+      {children}
+    </TeamContext.Provider>
+  );
+}
+
 export function useTeamHub(): TeamHubInfo {
   const info = useContext(TeamContext);
   if (!info) throw new Error("useTeamHub outside TeamProvider");

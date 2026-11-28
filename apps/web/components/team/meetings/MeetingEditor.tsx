@@ -1,4 +1,5 @@
 "use client";
+import { EndsAtField, endBeforeStart } from "@/components/EndsAtField";
 import { meetingLimits, type SaveMeetingRequest, type SaveMeetingResult } from "@stall10/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,8 @@ function MeetingForm({ meetingId, initial }: { meetingId: string | null; initial
     if (!user) return;
     const start = fromLocalInput(startsAt);
     if (!start) return setError("Give a date and time.");
+    const endProblem = endBeforeStart(startsAt, endsAt);
+    if (endProblem) return setError(endProblem);
     const inviteRoles = players ? (["player"] as const) : [];
     // Per-person invites only for people not invited by role (the app's editor).
     const inviteUsers = people.filter((u) => invitable.some((m) => m.uid === u && !(players && m.role === "player")));
@@ -111,10 +114,7 @@ function MeetingForm({ meetingId, initial }: { meetingId: string | null; initial
           Starts
           <input type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
         </label>
-        <label>
-          Ends <small className="muted">(optional)</small>
-          <input type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} />
-        </label>
+        <EndsAtField value={endsAt} onChange={setEndsAt} />
       </div>
       <label>
         Notes <small className="muted">(invitees see these)</small>

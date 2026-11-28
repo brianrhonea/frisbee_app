@@ -1,4 +1,5 @@
 "use client";
+import { EndsAtField, endBeforeStart } from "@/components/EndsAtField";
 import { type SaveTeamEventRequest, type TeamEventType, teamEventTypeLabels, teamEventTypes } from "@stall10/shared";
 import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
@@ -68,6 +69,8 @@ export function TeamEventEditor({
     if (!user) return;
     const start = fromLocalInput(startsAt);
     if (!start) return setError("Give a date and time.");
+    const endProblem = endBeforeStart(startsAt, endsAt);
+    if (endProblem) return setError(endProblem);
     const rule = event ? null : repeat;
     const bad = repeatFormProblem(startsAt, rule);
     if (bad) return setError(bad);
@@ -139,10 +142,7 @@ export function TeamEventEditor({
           Starts
           <input type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
         </label>
-        <label>
-          Ends <small className="muted">(optional)</small>
-          <input type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} />
-        </label>
+        <EndsAtField value={endsAt} onChange={setEndsAt} />
       </div>
       {event ? event.series && <RepeatNote series={event.series} /> : <RepeatField startsAt={startsAt} value={repeat} onChange={setRepeat} />}
       <label>
