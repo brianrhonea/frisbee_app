@@ -123,22 +123,30 @@ class MeetingRepositoryFirebase implements MeetingRepository {
   Future<Result<String>> saveMeeting(
     String teamId,
     TeamMeeting meeting,
-    String uid,
-  ) => guard(() async {
+    String uid, {
+    String? id,
+  }) => guard(() async {
     meeting = meeting.copyWith(
       title: cleanText(meeting.title),
       notes: cleanText(meeting.notes),
     );
     if (meeting.isNew) {
-      final ref = _meetings(teamId).doc();
-      await ref.set({
-        ...meeting.toEditableMap(),
-        'status': MeetingStatus.scheduled.name,
-        'rsvps': <String, Object>{},
-        'createdBy': uid,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      final ref = id == null
+          ? _meetings(teamId).doc()
+          : _meetings(teamId).doc(id);
+      await createOnce(
+        ref,
+        {
+          ...meeting.toEditableMap(),
+          'status': MeetingStatus.scheduled.name,
+          'rsvps': <String, Object>{},
+          'createdBy': uid,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        ownerField: 'createdBy',
+        uid: uid,
+      );
       return ref.id;
     }
     await _meetings(teamId).doc(meeting.id).update({
@@ -347,16 +355,24 @@ class MeetingRepositoryFirebase implements MeetingRepository {
     String meetingId, {
     required AppUser author,
     required String text,
+    String? id,
   }) => guard(
     () => muteAware(
       _db,
       author.uid,
-      () => _messages(teamId, meetingId).add({
-        'authorId': author.uid,
-        'authorName': author.label,
-        'text': cleanText(text).trim(),
-        'createdAt': FieldValue.serverTimestamp(),
-      }),
+      () => createOnce(
+        id == null
+            ? _messages(teamId, meetingId).doc()
+            : _messages(teamId, meetingId).doc(id),
+        {
+          'authorId': author.uid,
+          'authorName': author.label,
+          'text': cleanText(text).trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        ownerField: 'authorId',
+        uid: author.uid,
+      ),
     ),
   );
 

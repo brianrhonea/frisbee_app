@@ -307,13 +307,19 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
               ..sort((a, b) => a.order.compareTo(b.order)),
       );
 
+  /// The client ids the saves carried.
+  final createIds = <String>[];
+
   @override
   Future<Result<String>> saveTournament(
     HostedTournament tournament,
-    AppUser by,
-  ) async {
+    AppUser by, {
+    String? id,
+  }) async {
     log.add('save');
-    final id = tournament.isNew ? 'h${++_next}' : tournament.id;
+    if (id != null) createIds.add(id);
+    final newId = id;
+    id = tournament.isNew ? (newId ?? 'h${++_next}') : tournament.id;
     final old = tournaments[id];
     tournaments[id] = HostedTournament.fromMap(id, {
       ...tournament.toMap(),

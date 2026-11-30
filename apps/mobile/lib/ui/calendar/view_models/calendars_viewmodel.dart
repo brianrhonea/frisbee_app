@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/calendar/calendar_repository.dart';
 import '../../../data/repositories/profile/profile_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/calendar.dart';
 import '../../../domain/models/player_profile.dart';
 import '../../../utils/command.dart';
@@ -82,10 +83,15 @@ class CalendarsViewModel extends ChangeNotifier {
     return r;
   }
 
+  /// One id per calendar made: a retry or a second tap is the same create.
+  final _createId = ActionId();
+
   Future<void> create(String name, CalendarColor color) => change.execute(
-    () async => switch (await _repo.create(name.trim(), color)) {
-      Ok() => const Result.ok(null),
-      Error(:final error) => Result.error(error),
+    () async {
+      final made = await _repo.create(name.trim(), color, id: _createId.value);
+      if (made is Error<CalendarInfo>) return Result<void>.error(made.error);
+      _createId.reset();
+      return const Result<void>.ok(null);
     },
   );
 

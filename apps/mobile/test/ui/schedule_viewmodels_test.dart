@@ -263,16 +263,19 @@ void main() {
       expect(posts.posts, isEmpty);
       expect(vm.shared, isFalse);
 
-      vm.shareWith('  Come watch!  ');
-      await vm.save.execute(
-        vm.initial.copyWith(
+      // Each form makes one event, so each save below is its own form.
+      final second = editor(null, teamId: 't2', posts: posts);
+      await pumpEventQueue();
+      second.shareWith('  Come watch!  ');
+      await second.save.execute(
+        second.initial.copyWith(
           title: 'Showcase',
           type: EventType.game,
           location: 'City Park',
         ),
       );
-      expect(vm.shared, isTrue);
-      expect(vm.shareFailed, isFalse);
+      expect(second.shared, isTrue);
+      expect(second.shareFailed, isFalse);
       final post = posts.posts.single;
       final saved = events.events.values.firstWhere(
         (e) => e.title == 'Showcase',
@@ -288,9 +291,11 @@ void main() {
       expect(post.event!.teamName, 'Team');
 
       // A personal one, with no message.
-      vm.setSchedule(null);
-      vm.shareWith('');
-      await vm.save.execute(vm.initial.copyWith(title: 'Pickup'));
+      final third = editor(null, teamId: 't2', posts: posts);
+      await pumpEventQueue();
+      third.setSchedule(null);
+      third.shareWith('');
+      await third.save.execute(vm.initial.copyWith(title: 'Pickup'));
       final mine = posts.posts.firstWhere((p) => p.event!.title == 'Pickup');
       expect(mine.body, isEmpty);
       expect(mine.event!.teamId, isNull);

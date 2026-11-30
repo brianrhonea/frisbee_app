@@ -13,6 +13,8 @@ import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/utils/result.dart';
 
 class FakeMeetingRepository implements MeetingRepository {
+  final _byClientId = <String, String>{};
+
   final meetings = <String, TeamMeeting>{};
 
   /// meetingId → uid → request.
@@ -91,9 +93,14 @@ class FakeMeetingRepository implements MeetingRepository {
   Future<Result<String>> saveMeeting(
     String teamId,
     TeamMeeting meeting,
-    String uid,
-  ) async {
-    final id = meeting.isNew ? 'm${meetings.length + 1}' : meeting.id;
+    String uid, {
+    String? id,
+  }) async {
+    // The same client id is the same meeting (a replay changes nothing).
+    final known = id == null ? null : _byClientId[id];
+    final made = known ?? 'm${meetings.length + 1}';
+    if (id != null) _byClientId[id] = made;
+    id = meeting.isNew ? made : meeting.id;
     final old = meetings[id];
     meetings[id] = TeamMeeting(
       id: id,
@@ -282,11 +289,16 @@ class FakeMeetingRepository implements MeetingRepository {
     String meetingId, {
     required AppUser author,
     required String text,
+    String? id,
   }) async {
     final list = messages[meetingId] ??= [];
+    // The same id is the same message, as in the real repository.
+    if (id != null && list.any((m) => m.id == id)) {
+      return const Result.ok(null);
+    }
     list.add(
       ChatMessage(
-        id: 'msg${list.length + 1}',
+        id: id ?? 'msg${list.length + 1}',
         authorId: author.uid,
         authorName: author.label,
         text: text,

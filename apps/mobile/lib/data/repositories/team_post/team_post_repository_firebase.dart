@@ -342,12 +342,22 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
       );
 
   @override
-  Future<Result<void>> addComment(String teamId, String postId, String body) =>
-      guard(
-        () => _client.post('${_postPath(teamId, postId)}/comments', {
-          'body': body,
-        }),
-      );
+  Future<Result<void>> addComment(
+    String teamId,
+    String postId,
+    String body, {
+    String? id,
+  }) => guard(() async {
+    try {
+      await _client.post('${_postPath(teamId, postId)}/comments', {
+        'body': body,
+        'id': ?id,
+      });
+    } on ApiException catch (e) {
+      // A 409 means this same comment already landed.
+      if (e.code != 'already_exists' || id == null) rethrow;
+    }
+  });
 
   @override
   Future<Result<void>> deleteComment(

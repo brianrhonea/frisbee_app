@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/chat/chat_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/team.dart';
@@ -179,8 +180,23 @@ class ChatRoomSettingsViewModel extends ChangeNotifier {
     if (room.name.trim().isEmpty) {
       return Result.error(Exception('Give the room a name.'));
     }
-    return _chats.saveRoom(teamId, room.forMembersOf(team), uid);
+    // Once created, a later Save (a second tap, or after an error) updates
+    // that room instead of making another.
+    final made = _createdId;
+    final placed = room.forMembersOf(team);
+    final result = await _chats.saveRoom(
+      teamId,
+      made != null && placed.isNew ? placed.withId(made) : placed,
+      uid,
+      id: _createId.value,
+    );
+    if (room.isNew && result is Ok<String>) _createdId = result.value;
+    return result;
   }
+
+  /// This form's one id for the room it creates, and the room once made.
+  final _createId = ActionId();
+  String? _createdId;
 
   void _onError(Object e) {
     _error = e;

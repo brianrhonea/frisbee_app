@@ -177,27 +177,47 @@ class TeamRepositoryFirebase implements TeamRepository {
       _db.collection('users').doc(uid).collection('teamInvites');
 
   @override
-  Future<Result<String>> createTeam(NewTeam team, AppUser owner) =>
-      guard(() async {
-        for (final t in [team.name, team.city, team.description]) {
-          cleanText(t);
-        }
-        // The API checks the name and writes the same documents
-        // (newTeamDocs), as the signed-in user, whoever [owner] says.
-        if (_teamsApi case final api? when team.orgId == null) {
-          final res = await api.post('/v1/teams', team.toRequest());
-          return res['id']! as String;
-        }
-        // firestore.rules leaves club teams to the API, which checks the
-        // owner's age; say so rather than "no permission".
-        if (team.kind == TeamKind.team && team.level == CompetitionLevel.club) {
-          throw Exception(clubTeamNeedsServerMessage);
-        }
-        await _ensureNameFree(team.name, team.kind, team.division);
-        final ref = _teams.doc();
-        await _newTeamBatch(ref, team, owner).commit();
-        return ref.id;
-      });
+  Future<Result<String>> createTeam(
+    NewTeam team,
+    AppUser owner, {
+    String? id,
+  }) => guard(() async {
+    for (final t in [team.name, team.city, team.description]) {
+      cleanText(t);
+    }
+    // The API checks the name and writes the same documents
+    // (newTeamDocs), as the signed-in user, whoever [owner] says.
+    if (_teamsApi case final api? when team.orgId == null) {
+      // A replay by the same person answers 201 with the same id; a
+      // 409 is a name clash and stays an error.
+      final res = await api.post('/v1/teams', {...team.toRequest(), 'id': ?id});
+      return res['id']! as String;
+    }
+    // firestore.rules leaves club teams to the API, which checks the
+    // owner's age; say so rather than "no permission".
+    if (team.kind == TeamKind.team && team.level == CompetitionLevel.club) {
+      throw Exception(clubTeamNeedsServerMessage);
+    }
+    final ref = id == null ? _teams.doc() : _teams.doc(id);
+    if (await _isOwnTeam(ref, owner.uid)) return ref.id;
+    await _ensureNameFree(team.name, team.kind, team.division);
+    await _newTeamBatch(ref, team, owner).commit();
+    return ref.id;
+  });
+
+  /// Whether [ref] is already a team [uid] owns: this same create landed
+  /// before (its own listing would otherwise read as a name clash).
+  Future<bool> _isOwnTeam(
+    DocumentReference<Map<String, dynamic>> ref,
+    String uid,
+  ) async {
+    try {
+      final snap = await ref.get();
+      return snap.exists && snap.data()?['ownerId'] == uid;
+    } on Exception {
+      return false;
+    }
+  }
 
   /// Throws [TeamNameTakenException] if another of [kind] (in [division],
   /// for teams) already has [name] or one that reads the same (see
@@ -234,8 +254,9 @@ class TeamRepositoryFirebase implements TeamRepository {
     NewTeam team,
     AppUser owner,
     Team org,
-    Set<String> roles,
-  ) => guard(() async {
+    Set<String> roles, {
+    String? id,
+  }) => guard(() async {
     for (final t in [team.name, team.city, team.description]) {
       cleanText(t);
     }
@@ -246,14 +267,16 @@ class TeamRepositoryFirebase implements TeamRepository {
         'level': team.level.name,
         'city': team.city,
         'roles': roles.toList()..sort(),
+        'id': ?id,
       });
       return res['id']! as String;
     }
     if (team.level == CompetitionLevel.club) {
       throw Exception(clubTeamNeedsServerMessage);
     }
+    final ref = id == null ? _teams.doc() : _teams.doc(id);
+    if (await _isOwnTeam(ref, owner.uid)) return ref.id;
     await _ensureNameFree(team.name, team.kind, team.division);
-    final ref = _teams.doc();
     final linked = LinkedTeam(
       id: ref.id,
       name: team.name,

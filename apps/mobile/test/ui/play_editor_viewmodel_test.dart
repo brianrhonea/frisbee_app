@@ -103,9 +103,10 @@ void main() {
     vm.placeAt(const FieldPoint(0.5, 0.5));
     await vm.save.execute();
     expect(vm.save.completed, isTrue);
-    expect(vm.play.id, 'p1');
+    final id = vm.play.id;
+    expect(id, matches(RegExp(r'^[A-Za-z0-9]{20}$')));
     expect(vm.dirty, isFalse);
-    expect(plays.plays['p1']!.elements, hasLength(1));
+    expect(plays.plays[id]!.elements, hasLength(1));
   });
 
   test('loads an existing play', () async {

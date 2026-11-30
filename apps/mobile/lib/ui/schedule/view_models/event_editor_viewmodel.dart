@@ -5,6 +5,7 @@ import '../../../data/repositories/calendar/calendar_repository.dart';
 import '../../../data/repositories/event/event_repository.dart';
 import '../../../data/repositories/profile/profile_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/repositories/user_post/user_post_repository.dart';
 import '../../../domain/models/calendar.dart';
 import '../../../domain/models/chat.dart';
@@ -93,7 +94,7 @@ class EventEditorViewModel extends ChangeNotifier {
     if (repo == null || !isNew) {
       return Result.error(Exception('Calendars need a connection.'));
     }
-    final made = await repo.create(n.name, n.color);
+    final made = await repo.create(n.name, n.color, id: _calendarAction.value);
     final CalendarInfo cal;
     switch (made) {
       case Ok(:final value):
@@ -113,6 +114,8 @@ class EventEditorViewModel extends ChangeNotifier {
     _calendarId = cal.id;
     _teamId = null;
     notifyListeners();
+    // Kept when an invite missed, so trying again is the same calendar.
+    if (missed == 0) _calendarAction.reset();
     return missed == 0
         ? const Result.ok(null)
         : Result.error(
@@ -359,14 +362,23 @@ class EventEditorViewModel extends ChangeNotifier {
     return const Result.ok(null);
   }
 
+  /// One id per calendar made here, and per event made here: a retry, a
+  /// double tap or a lost response is the same create, never a second one.
+  final _calendarAction = ActionId();
+  final _eventAction = ActionId();
+
+  /// The event as first saved; a later Save updates it.
+  String? _createdId;
+  bool _postedShare = false;
+
   Future<Result<String>> _save(TeamEvent draft) async {
-    _shared = false;
+    _shared = _postedShare;
     _shareFailed = false;
-    final event = draft.copyWith(id: eventId ?? '');
+    final event = draft.copyWith(id: eventId ?? _createdId ?? '');
     final teamId = _teamId;
     final calendarId = _calendarId;
     final calendars = _calendarRepo;
-    final repeat = isNew ? _repeat : null;
+    final repeat = isNew && _createdId == null ? _repeat : null;
     if (repeat != null) {
       if (repeatProblem(event.startsAt, repeat) case final problem?) {
         return Result.error(Exception(problem));
@@ -379,6 +391,7 @@ class EventEditorViewModel extends ChangeNotifier {
             event.copyWith(poll: () => null),
             repeat: repeat,
             scope: scope,
+            id: _eventAction.value,
           )
         : teamId == null
         ? await _events.saveMyEvent(
@@ -386,6 +399,7 @@ class EventEditorViewModel extends ChangeNotifier {
             event.copyWith(poll: () => null),
             repeat: repeat,
             scope: scope,
+            id: _eventAction.value,
           )
         : await _events.saveEvent(
             teamId,
@@ -394,8 +408,12 @@ class EventEditorViewModel extends ChangeNotifier {
             clearVotes: _pollChanged(_original?.poll, event.poll),
             repeat: repeat,
             scope: scope,
+            id: _eventAction.value,
           );
-    if (saved case Ok(:final value) when canShare && _shareMessage != null) {
+    if (saved case Ok(:final value) when eventId == null) _createdId = value;
+    if (saved case Ok(
+      :final value,
+    ) when canShare && _shareMessage != null && !_postedShare) {
       await _share(event.copyWith(id: value), _shareMessage!);
     }
     return saved;
@@ -422,6 +440,7 @@ class EventEditorViewModel extends ChangeNotifier {
     );
     final result = await posts.savePost(UserPostDraft(post: post), me);
     _shared = result is Ok;
+    _postedShare = _shared;
     _shareFailed = !_shared;
   }
 

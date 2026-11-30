@@ -74,7 +74,10 @@ class DiscordImportRepositoryFirebase implements DiscordImportRepository {
       }
       final rooms = chatRooms(_db, team.id);
       for (final r in import.rooms) {
-        batch.set(rooms.doc(), newRoomData(r, uid));
+        batch.set(
+          r.id.isEmpty ? rooms.doc() : rooms.doc(r.id),
+          newRoomData(r, uid),
+        );
       }
       return batch;
     }

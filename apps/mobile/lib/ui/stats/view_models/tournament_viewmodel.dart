@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/stats/stats_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/roster_player.dart';
 import '../../../domain/models/stats.dart';
 import '../../../domain/models/team.dart';
@@ -117,18 +118,25 @@ class TournamentViewModel extends ChangeNotifier {
   /// Deletes the tournament and all its games.
   late final Command0<void> deleteTournament;
 
-  Future<Result<String>> _addGame(NewTournamentGame g) => _stats.saveGame(
-    teamId,
-    StatsGame(
-      id: '',
-      opponent: g.opponent,
-      date: DateTime.now(),
-      gameTo: g.gameTo,
-      timeoutsPerHalf: g.timeoutsPerHalf,
-      tournamentId: tournamentId,
-      eventId: tournament?.eventId,
-    ),
-  );
+  /// One id per create (the write is by id): a retry writes the same game.
+  final _gameAction = ActionId();
+
+  Future<Result<String>> _addGame(NewTournamentGame g) async {
+    final result = await _stats.saveGame(
+      teamId,
+      StatsGame(
+        id: _gameAction.value,
+        opponent: g.opponent,
+        date: DateTime.now(),
+        gameTo: g.gameTo,
+        timeoutsPerHalf: g.timeoutsPerHalf,
+        tournamentId: tournamentId,
+        eventId: tournament?.eventId,
+      ),
+    );
+    if (result is Ok) _gameAction.reset();
+    return result;
+  }
 
   void setRoster(List<String> ids) => _update(
     (t) => t.copyWith(

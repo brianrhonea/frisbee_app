@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.89
+
+- **No duplicates:** a double tap, a slow or lost connection or a second tap just after saving no longer makes a second tournament, meeting, message, video, comment, chat room, team or calendar. Saving again after an error updates what was already made.
+
 ## 0.0.88
 
 - **Hylite:** the app has a new name, logo and icon. A short intro plays when the app starts (tap to skip). Sign in and Sign up have a new look; the forms work as before.

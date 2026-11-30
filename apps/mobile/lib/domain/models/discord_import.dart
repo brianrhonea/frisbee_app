@@ -351,7 +351,8 @@ class DiscordImport {
       next[folderId] = position + 1;
       newRooms.add(
         ChatRoom(
-          id: '',
+          // Chosen now, so applying the import again writes the same rooms.
+          id: newId(),
           name: r.name,
           folderId: folderId,
           position: position,

@@ -50,15 +50,29 @@ class CalendarRepositoryApi implements CalendarRepository {
   });
 
   @override
-  Future<Result<CalendarInfo>> create(String name, CalendarColor color) =>
-      guard(
-        () async => CalendarInfo.fromMap(
-          await _client.post('/v1/me/calendars', {
-            'name': name,
-            'color': color.name,
-          }),
-        ),
+  Future<Result<CalendarInfo>> create(
+    String name,
+    CalendarColor color, {
+    String? id,
+  }) => guard(() async {
+    try {
+      return CalendarInfo.fromMap(
+        await _client.post('/v1/me/calendars', {
+          'name': name,
+          'color': color.name,
+          'id': ?id,
+        }),
       );
+    } on ApiException catch (e) {
+      // A 409 means this same create already landed: hand back that calendar.
+      if (e.code != 'already_exists' || id == null) rethrow;
+      final json = await _client.send('GET', '/v1/me/calendars');
+      for (final c in _list(json, 'calendars')) {
+        if (c['id'] == id) return CalendarInfo.fromMap(c);
+      }
+      rethrow;
+    }
+  });
 
   @override
   Future<Result<void>> update(
@@ -175,6 +189,7 @@ class CalendarRepositoryApi implements CalendarRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) => guard(() async {
     final base = '${_cal(calendarId)}/events';
     final zoned = repeat != null || scope == SeriesScope.following;
@@ -184,16 +199,18 @@ class CalendarRepositoryApi implements CalendarRepository {
       if (zoned) 'timeZone': await _timeZone(),
     };
     if (event.id.isEmpty) {
-      // The same request retried keeps its id; a 409 means it landed.
-      final id = _ids.idFor('event/$calendarId', body, PendingIds.mintId);
+      // The caller's id for this create (kept across retries); without one,
+      // the same request retried keeps its id. A 409 means it landed.
+      final newId =
+          id ?? _ids.idFor('event/$calendarId', body, PendingIds.mintId);
       try {
-        final json = await _client.post(base, {...body, 'id': id});
-        _ids.done(id);
-        return json['id'] as String? ?? id;
+        final json = await _client.post(base, {...body, 'id': newId});
+        _ids.done(newId);
+        return json['id'] as String? ?? newId;
       } on ApiException catch (e) {
         if (e.code != 'already_exists') rethrow;
-        _ids.done(id);
-        return id;
+        _ids.done(newId);
+        return newId;
       }
     }
     await _client.patch('$base/${_id(event.id)}${_scope(scope)}', body);

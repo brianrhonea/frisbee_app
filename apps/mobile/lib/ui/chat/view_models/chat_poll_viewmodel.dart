@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/chat/chat_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/chat.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -254,6 +255,11 @@ class ChatPollFormViewModel extends ChangeNotifier {
   /// Posts the poll.
   late final Command0<void> submit;
 
+  /// This poll's one id: a retry, a double tap or a lost response is the
+  /// same poll. Kept after it posts too, so a second tap before the sheet
+  /// closes can't post another.
+  final _pollId = ActionId();
+
   Future<Result<void>> _submit() {
     if (problem case final p?) return Future.value(Result.error(Exception(p)));
     return _chats.createPoll(teamId, roomId, (
@@ -261,7 +267,7 @@ class ChatPollFormViewModel extends ChangeNotifier {
       options: [for (final o in _options) o.text.trim()],
       multiple: _multiple,
       closesAt: _closesAt,
-    ));
+    ), id: _pollId.value);
   }
 
   @override

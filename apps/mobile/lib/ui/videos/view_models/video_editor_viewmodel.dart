@@ -4,6 +4,7 @@ import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/video/video_repository.dart';
 import '../../../data/services/file_picker_service.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/services/youtube_info_service.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_video.dart';
@@ -226,12 +227,17 @@ class VideoEditorViewModel extends ChangeNotifier {
     if (!canEdit) {
       return Result.error(Exception('Only admins can post videos.'));
     }
-    final uploading = isNew && _source == VideoSource.upload;
+    // Once created (a later step failed, or a second tap), a Save updates
+    // that video; it never uploads or creates another.
+    final created = _createdId;
+    final uploading = isNew && created == null && _source == VideoSource.upload;
     // Closed video upload (meta/flags, #13): the server refuses it too.
     if (uploading && !_picker.videoUploads) {
       return const Result.error(videoUploadsClosed);
     }
-    final keepsFile = _original?.isYouTube == false;
+    final keepsFile =
+        _original?.isYouTube == false ||
+        (created != null && _source == VideoSource.upload);
     if (!uploading &&
         !keepsFile &&
         TeamVideo.youtubeIdFrom(draft.youtubeId) != draft.youtubeId) {
@@ -252,12 +258,21 @@ class VideoEditorViewModel extends ChangeNotifier {
     final user = _auth.currentUser;
     if (user == null) return Result.error(Exception('Sign in to post.'));
     final video = draft.copyWith(
-      id: videoId ?? '',
+      id: videoId ?? created ?? '',
       title: title.length > TeamVideo.maxTitle
           ? title.substring(0, TeamVideo.maxTitle)
           : title,
     );
-    if (!uploading) return _videos.saveVideo(teamId, video, user);
+    if (!uploading) {
+      final saved = await _videos.saveVideo(
+        teamId,
+        video,
+        user,
+        id: _createId.value,
+      );
+      if (isNew && saved is Ok<String>) _createdId = saved.value;
+      return saved;
+    }
     _progress = 0;
     notifyListeners();
     final result = await _videos.uploadVideo(
@@ -265,18 +280,25 @@ class VideoEditorViewModel extends ChangeNotifier {
       video,
       (path: picked!.path!, name: picked.name, size: picked.size!),
       user,
+      id: _createId.value,
       onProgress: (p) {
         if (_disposed) return;
         _progress = p;
         notifyListeners();
       },
     );
+    if (result is Ok<String>) _createdId = result.value;
     if (!_disposed) {
       _progress = null;
       notifyListeners();
     }
     return result;
   }
+
+  /// This form's one id for the video it creates (also its upload's path),
+  /// and the video once created.
+  final _createId = ActionId();
+  String? _createdId;
 
   bool _disposed = false;
 

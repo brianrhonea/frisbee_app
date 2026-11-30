@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/chat/chat_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/repositories/notification/notification_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/voice/voice_repository.dart';
@@ -301,9 +302,12 @@ class ChatListViewModel extends ChangeNotifier {
     );
   }
 
-  Future<Result<String>> _saveFolder(ChatFolder folder) {
+  /// One id per folder made: a retry after an error is the same folder.
+  final _folderId = ActionId();
+
+  Future<Result<String>> _saveFolder(ChatFolder folder) async {
     if (folder.name.trim().isEmpty) {
-      return Future.value(Result.error(Exception('Give the folder a name.')));
+      return Result.error(Exception('Give the folder a name.'));
     }
     final placed = folder.isNew
         ? folder.copyWith(
@@ -312,7 +316,14 @@ class ChatListViewModel extends ChangeNotifier {
                 : _folders.map((f) => f.position).reduce(_max) + 1,
           )
         : folder;
-    return _chats.saveFolder(teamId, placed, uid);
+    final result = await _chats.saveFolder(
+      teamId,
+      placed,
+      uid,
+      id: folder.isNew ? _folderId.value : null,
+    );
+    if (folder.isNew && result is Ok) _folderId.reset();
+    return result;
   }
 
   static int _max(int a, int b) => a > b ? a : b;

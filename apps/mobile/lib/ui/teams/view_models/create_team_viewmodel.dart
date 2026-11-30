@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -24,6 +25,10 @@ class CreateTeamViewModel extends ChangeNotifier {
   Future<Result<String>> _create(NewTeam team) async {
     final user = _auth.currentUser;
     if (user == null) return Result.error(Exception('Not signed in'));
-    return _teams.createTeam(team, user);
+    // One id for this create, kept even after it lands: a second tap before
+    // the screen closes, or a retry after a lost response, is the same team.
+    return _teams.createTeam(team, user, id: _createId.value);
   }
+
+  final _createId = ActionId();
 }

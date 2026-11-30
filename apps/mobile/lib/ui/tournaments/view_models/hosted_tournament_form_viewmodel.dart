@@ -7,6 +7,7 @@ import '../../../domain/models/player_profile.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/team.dart';
@@ -193,6 +194,17 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
 
   Team? _host;
   HostedTournament? _existing;
+
+  /// The one id of the tournament this form creates, minted on the first
+  /// Save and kept, so a retry, a double tap or a lost response never makes
+  /// a second tournament.
+  final _createId = ActionId();
+
+  /// The new event as the first Save wrote it. Every later Save updates it.
+  HostedTournament? _created;
+
+  /// The host team is in its own event (entered once, when it's made).
+  bool _hostEntered = false;
   bool _loaded = false;
   Object? _error;
 
@@ -607,8 +619,26 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
             payerCoversFees: _payerCoversFees,
           )
         : null;
+    final created = _created;
+    if (_existing == null && created != null) {
+      // Saved before (a later step failed, or this is a second tap): its
+      // divisions are whatever the first Save made, so none is made twice.
+      try {
+        _divisions = await _repo
+            .watchDivisions(created.id)
+            .first
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {
+        return Result.error(
+          Exception("Couldn't check the divisions. Try again."),
+        );
+      }
+    }
     final base =
         _existing ??
+        created?.copyWith(
+          divisions: [for (final d in _divisions ?? const []) d.summary],
+        ) ??
         HostedTournament(
           id: '',
           hostId: host.id,
@@ -648,10 +678,11 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     );
     final format = _format.on(t);
     t = t.copyWith(format: format);
-    final saved = await _repo.saveTournament(t, user);
+    final saved = await _repo.saveTournament(t, user, id: _createId.value);
     if (saved case Error(:final error)) return Result.error(error);
     final id = (saved as Ok<String>).value;
     t = (_existing ?? t).copyWith(id: id, format: format);
+    if (_existing == null) _created = t;
     final existing = _divisions ?? const <TournamentDivision>[];
     // Close the unticked ones that have nothing in them yet.
     for (final d in existing) {
@@ -681,7 +712,7 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
       if (r case Error(:final error)) return Result.error(error);
     }
     // The host team in its own event, once, when it's made.
-    if (_existing == null && canEnterHost && enterHost) {
+    if (_existing == null && !_hostEntered && canEnterHost && enterHost) {
       if (hostDivision case final d?) {
         final r = await _repo.enterHostTeam(
           id,
@@ -691,6 +722,7 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
           captainId: user.uid,
         );
         if (r case Error(:final error)) return Result.error(error);
+        _hostEntered = true;
       }
     }
     return Result.ok(id);

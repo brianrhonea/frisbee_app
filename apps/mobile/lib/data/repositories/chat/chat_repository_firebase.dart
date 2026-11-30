@@ -212,12 +212,20 @@ class ChatRepositoryFirebase implements ChatRepository {
   Future<Result<String>> saveFolder(
     String teamId,
     ChatFolder folder,
-    String uid,
-  ) => guard(() async {
+    String uid, {
+    String? id,
+  }) => guard(() async {
     folder = folder.copyWith(name: cleanText(folder.name));
     if (folder.isNew) {
-      final ref = _folders(teamId).doc();
-      await ref.set(newFolderData(folder, uid));
+      final ref = id == null
+          ? _folders(teamId).doc()
+          : _folders(teamId).doc(id);
+      await createOnce(
+        ref,
+        newFolderData(folder, uid),
+        ownerField: 'createdBy',
+        uid: uid,
+      );
       return ref.id;
     }
     await _folders(teamId).doc(folder.id).update(folder.toMap());
@@ -268,17 +276,26 @@ class ChatRepositoryFirebase implements ChatRepository {
       );
 
   @override
-  Future<Result<String>> saveRoom(String teamId, ChatRoom room, String uid) =>
-      guard(() async {
-        room = room.withName(cleanText(room.name));
-        if (room.isNew) {
-          final ref = _rooms(teamId).doc();
-          await ref.set(newRoomData(room, uid));
-          return ref.id;
-        }
-        await _rooms(teamId).doc(room.id).update(room.toMap());
-        return room.id;
-      });
+  Future<Result<String>> saveRoom(
+    String teamId,
+    ChatRoom room,
+    String uid, {
+    String? id,
+  }) => guard(() async {
+    room = room.withName(cleanText(room.name));
+    if (room.isNew) {
+      final ref = id == null ? _rooms(teamId).doc() : _rooms(teamId).doc(id);
+      await createOnce(
+        ref,
+        newRoomData(room, uid),
+        ownerField: 'createdBy',
+        uid: uid,
+      );
+      return ref.id;
+    }
+    await _rooms(teamId).doc(room.id).update(room.toMap());
+    return room.id;
+  });
 
   @override
   Future<Result<void>> deleteRoom(String teamId, String roomId) =>
@@ -521,12 +538,28 @@ class ChatRepositoryFirebase implements ChatRepository {
   Future<Result<void>> shareEvent(
     String teamId,
     String roomId,
-    String eventId,
-  ) => guard(
-    () => _client.post('${_roomPath(teamId, roomId)}/event-shares', {
+    String eventId, {
+    String? id,
+  }) => guard(
+    () => _postOnce('${_roomPath(teamId, roomId)}/event-shares', {
       'eventId': eventId,
-    }),
+      'id': ?id,
+    }, replayable: id != null),
   );
+
+  /// Posts [body]; a 409 means this same create already landed, which is
+  /// a success when [replayable] (the body carried the client's id).
+  Future<void> _postOnce(
+    String path,
+    Map<String, Object?> body, {
+    required bool replayable,
+  }) async {
+    try {
+      await _client.post(path, body);
+    } on ApiException catch (e) {
+      if (e.code != 'already_exists' || !replayable) rethrow;
+    }
+  }
 
   static String _messagePath(String teamId, String roomId, String id) =>
       '${_roomPath(teamId, roomId)}/messages/${Uri.encodeComponent(id)}';
@@ -535,15 +568,17 @@ class ChatRepositoryFirebase implements ChatRepository {
   Future<Result<void>> createPoll(
     String teamId,
     String roomId,
-    NewChatPoll poll,
-  ) => guard(
-    () => _client.post('${_roomPath(teamId, roomId)}/polls', {
+    NewChatPoll poll, {
+    String? id,
+  }) => guard(
+    () => _postOnce('${_roomPath(teamId, roomId)}/polls', {
       'question': poll.question,
       'options': poll.options,
       'multiple': poll.multiple,
       if (poll.closesAt case final at?)
         'closesAt': at.toUtc().toIso8601String(),
-    }),
+      'id': ?id,
+    }, replayable: id != null),
   );
 
   @override

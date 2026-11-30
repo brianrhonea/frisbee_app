@@ -202,3 +202,29 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> pageAfter(
 Future<bool> existsOnServer(
   DocumentReference<Map<String, dynamic>> ref,
 ) async => (await ref.get(const GetOptions(source: Source.server))).exists;
+
+/// Creates [ref] with [data], where [ref]'s id was chosen by the client for
+/// this one user action. If the same create already landed (the response was
+/// lost, or the user tapped twice), the rules refuse the second write as an
+/// update; when the stored document is the caller's own ([ownerField] is
+/// [uid]) that is a replay and counts as done, changing nothing.
+Future<void> createOnce(
+  DocumentReference<Map<String, dynamic>> ref,
+  Map<String, dynamic> data, {
+  required String ownerField,
+  required String uid,
+}) async {
+  try {
+    await ref.set(data);
+  } on FirebaseException catch (e) {
+    if (e.code != 'permission-denied') rethrow;
+    final DocumentSnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await ref.get();
+    } catch (_) {
+      // ignore: use_rethrow_when_possible
+      throw e;
+    }
+    if (!snap.exists || snap.data()?[ownerField] != uid) rethrow;
+  }
+}

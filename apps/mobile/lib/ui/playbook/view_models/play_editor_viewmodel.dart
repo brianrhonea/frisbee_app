@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/playbook/play_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/play.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
@@ -100,8 +101,12 @@ class PlayEditorViewModel extends ChangeNotifier {
     return result;
   }
 
+  final _createId = ActionId();
+
   Future<Result<String>> _save() async {
-    final result = await _plays.savePlay(teamId, _play, _uid);
+    // A new play is written under one id, so a retry is the same play.
+    final play = _play.isNew ? _play.copyWith(id: _createId.value) : _play;
+    final result = await _plays.savePlay(teamId, play, _uid);
     if (result case Ok(:final value)) {
       _play = _play.copyWith(id: value);
       _dirty = false;

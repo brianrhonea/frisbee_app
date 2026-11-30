@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/playbook/play_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/play.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
@@ -148,14 +149,24 @@ class WhiteboardViewModel extends ChangeNotifier {
     drawings: _strokes,
   );
 
+  /// One id per create: a retry or a second tap writes the same document.
+  final _playAction = ActionId();
+  final _boardAction = ActionId();
+  String? _madePlayId;
+
   Future<Result<String>> _saveAsPlay(PlayDetails d) async {
+    // Nothing changed since it was saved as a play: that is the same play.
+    final made = _madePlayId;
+    if (made != null && !_dirty) return Result.ok(made);
     final play = toPlay(
       kind: PlayKind.play,
       name: d.name.trim(),
       category: d.category,
-    );
+    ).copyWith(id: _playAction.value);
     final result = await _plays.savePlay(teamId, play, _uid);
     if (result is Ok<String>) {
+      _madePlayId = result.value;
+      _playAction.reset();
       _dirty = false;
       notifyListeners();
     }
@@ -166,7 +177,10 @@ class WhiteboardViewModel extends ChangeNotifier {
     final trimmed = name.trim();
     final result = await _plays.savePlay(
       teamId,
-      toPlay(kind: PlayKind.whiteboard, name: trimmed),
+      toPlay(
+        kind: PlayKind.whiteboard,
+        name: trimmed,
+      ).copyWith(id: _savedId ?? _boardAction.value),
       _uid,
     );
     if (result case Ok(:final value)) {

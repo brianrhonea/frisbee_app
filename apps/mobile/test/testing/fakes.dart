@@ -306,6 +306,9 @@ class FakeAuthRepository extends AuthRepository {
 }
 
 class FakeTeamRepository implements TeamRepository {
+  /// The client id the last createTeam carried.
+  String? lastCreateId;
+
   final teams = <String, Team>{};
   final roster = <String, List<RosterPlayer>>{};
   final _teamsController = StreamController<void>.broadcast();
@@ -449,17 +452,18 @@ class FakeTeamRepository implements TeamRepository {
     NewTeam team,
     AppUser owner,
     Team org,
-    Set<String> roles,
-  ) async {
-    final made = await createTeam(team.inCommunity(org), owner);
+    Set<String> roles, {
+    String? id,
+  }) async {
+    final made = await createTeam(team.inCommunity(org), owner, id: id);
     if (made is! Ok<String>) return made;
-    final id = made.value;
+    final madeId = made.value;
     final o = teams[org.id]!;
     teams[org.id] = o.copyWith(
       linkedTeams: {
         ...o.linkedTeams,
-        id: LinkedTeam(
-          id: id,
+        madeId: LinkedTeam(
+          id: madeId,
           name: team.name,
           division: team.division,
           roles: roles,
@@ -583,11 +587,18 @@ class FakeTeamRepository implements TeamRepository {
   }
 
   @override
-  Future<Result<String>> createTeam(NewTeam team, AppUser owner) async {
+  Future<Result<String>> createTeam(
+    NewTeam team,
+    AppUser owner, {
+    String? id,
+  }) async {
+    lastCreateId = id;
+    // A replay by the same person answers the same id and changes nothing.
+    if (id != null && teams[id]?.ownerId == owner.uid) return Result.ok(id);
     if (_nameTaken(team.name, team.kind, team.division) case final e?) {
       return Result.error(e);
     }
-    final id = 't${teams.length + 1}';
+    id ??= 't${teams.length + 1}';
     teams[id] = Team(
       id: id,
       name: team.name,
@@ -1251,6 +1262,9 @@ class FakeEventRepository implements EventRepository {
   final _changes = StreamController<void>.broadcast();
   bool? lastClearVotes;
 
+  /// The client id the last save carried.
+  String? lastId;
+
   /// The repeat and scope of the last save or delete.
   Repeat? lastRepeat;
   SeriesScope? lastScope;
@@ -1364,11 +1378,13 @@ class FakeEventRepository implements EventRepository {
     bool clearVotes = false,
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) async {
     lastClearVotes = clearVotes;
     lastRepeat = repeat;
     lastScope = scope;
-    final id = event.isNew ? 'e${events.length + 1}' : event.id;
+    lastId = id;
+    id = event.isNew ? (id ?? 'e${events.length + 1}') : event.id;
     final saved = event.isNew
         ? _series(id, event, repeat)
         : [
@@ -1521,11 +1537,13 @@ class FakeEventRepository implements EventRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) async {
     lastRepeat = repeat;
     lastScope = scope;
+    lastId = id;
     final events = mine[uid] ??= {};
-    final id = event.isNew ? 'm${events.length + 1}' : event.id;
+    id = event.isNew ? (id ?? 'm${events.length + 1}') : event.id;
     final saved = event.isNew
         ? _series(id, event, repeat)
         : [
@@ -1631,9 +1649,10 @@ class FakeChatRepository implements ChatRepository {
   Future<Result<String>> saveFolder(
     String teamId,
     ChatFolder folder,
-    String uid,
-  ) async {
-    final id = folder.isNew ? 'folder${folders.length + 1}' : folder.id;
+    String uid, {
+    String? id,
+  }) async {
+    id = folder.isNew ? (id ?? 'folder${folders.length + 1}') : folder.id;
     folders[id] = ChatFolder.fromMap(id, folder.toMap());
     teamOf['f:$id'] = teamId;
     emit();
@@ -1738,9 +1757,10 @@ class FakeChatRepository implements ChatRepository {
   Future<Result<String>> saveRoom(
     String teamId,
     ChatRoom room,
-    String uid,
-  ) async {
-    final id = room.isNew ? 'room${rooms.length + 1}_${_made++}' : room.id;
+    String uid, {
+    String? id,
+  }) async {
+    id = room.isNew ? (id ?? 'room${rooms.length + 1}_${_made++}') : room.id;
     rooms[id] = ChatRoom.fromMap(id, {...room.toMap(), 'createdBy': uid});
     teamOf['r:$id'] = teamId;
     emit();
@@ -1935,12 +1955,16 @@ class FakeChatRepository implements ChatRepository {
   Future<Result<void>> shareEvent(
     String teamId,
     String roomId,
-    String eventId,
-  ) async {
+    String eventId, {
+    String? id,
+  }) async {
+    if (id != null && (messages[roomId] ?? const []).any((m) => m.id == id)) {
+      return const Result.ok(null);
+    }
     shared.add((roomId, eventId));
     (messages[roomId] ??= []).add(
       ChatMessage(
-        id: 'share${shared.length}',
+        id: id ?? 'share${shared.length}',
         authorId: 'u1',
         authorName: 'Test User',
         createdAt: DateTime(2026, 11, 1),
@@ -1983,12 +2007,16 @@ class FakeChatRepository implements ChatRepository {
   Future<Result<void>> createPoll(
     String teamId,
     String roomId,
-    NewChatPoll poll,
-  ) async {
+    NewChatPoll poll, {
+    String? id,
+  }) async {
+    if (id != null && (messages[roomId] ?? const []).any((m) => m.id == id)) {
+      return const Result.ok(null);
+    }
     polls.add((roomId, poll));
     (messages[roomId] ??= []).add(
       ChatMessage(
-        id: 'poll${polls.length}',
+        id: id ?? 'poll${polls.length}',
         authorId: pollUid,
         authorName: 'Test User',
         createdAt: DateTime(2026, 11, 1),
@@ -2908,12 +2936,16 @@ class FakeTeamPostRepository implements TeamPostRepository {
   Future<Result<void>> addComment(
     String teamId,
     String postId,
-    String body,
-  ) async {
+    String body, {
+    String? id,
+  }) async {
     final list = comments.putIfAbsent('$teamId/$postId', () => []);
+    if (id != null && list.any((c) => c.id == id)) {
+      return const Result.ok(null);
+    }
     list.add(
       TeamPostComment(
-        id: 'c${list.length + 1}',
+        id: id ?? 'c${list.length + 1}',
         authorId: commenter,
         authorName: 'Me',
         body: body.trim(),
@@ -3399,6 +3431,11 @@ class FakePersonalDetailsRepository extends PersonalDetailsRepository {
 /// role on each), [eventsBy] calendar id, [inviteList] waiting for them.
 /// Records [saved] and [deleted] events and every [calls] made.
 class FakeCalendarRepository implements CalendarRepository {
+  final _madeByClientId = <String, CalendarInfo>{};
+
+  /// The client id the last create carried.
+  String? lastCreateId;
+
   FakeCalendarRepository({this.enabled = true});
 
   @override
@@ -3425,7 +3462,15 @@ class FakeCalendarRepository implements CalendarRepository {
       _ok('calendars', List.of(calendarList));
 
   @override
-  Future<Result<CalendarInfo>> create(String name, CalendarColor color) async {
+  Future<Result<CalendarInfo>> create(
+    String name,
+    CalendarColor color, {
+    String? id,
+  }) async {
+    // The same client id is the same calendar (the API's 409 replay).
+    lastCreateId = id;
+    final made = id == null ? null : _madeByClientId[id];
+    if (made != null) return _ok('create $name', made);
     final c = CalendarInfo(
       id: 'cal${++_ids}',
       name: name,
@@ -3433,7 +3478,10 @@ class FakeCalendarRepository implements CalendarRepository {
       owner: const CalendarPerson(uid: 'u1', name: 'Me'),
       role: CalendarRole.owner,
     );
-    if (!fail) calendarList = [...calendarList, c];
+    if (!fail) {
+      calendarList = [...calendarList, c];
+      if (id != null) _madeByClientId[id] = c;
+    }
     return _ok('create $name', c);
   }
 
@@ -3530,13 +3578,18 @@ class FakeCalendarRepository implements CalendarRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) async {
     lastRepeat = repeat;
     lastScope = scope;
-    final id = event.id.isEmpty ? 'ev${++_ids}' : event.id;
+    lastId = id;
+    id = event.id.isEmpty ? (id ?? 'ev${++_ids}') : event.id;
     if (!fail) saved.add((calendarId, event.copyWith(id: id)));
     return _ok('save $calendarId', id);
   }
+
+  /// The client id the last save carried.
+  String? lastId;
 
   /// The repeat and scope of the last save or delete.
   Repeat? lastRepeat;

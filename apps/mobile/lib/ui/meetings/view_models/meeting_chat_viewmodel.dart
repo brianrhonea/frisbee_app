@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../../data/repositories/meeting/meeting_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
 import '../../../utils/result.dart';
@@ -88,7 +89,20 @@ class MeetingChatViewModel extends MessageThreadViewModel {
     String text,
     List<NewAttachment> attachments, {
     MessageReply? replyTo,
-  }) => _meetings.sendMessage(teamId, meetingId, author: author, text: text);
+  }) async {
+    // One id for this send: a retry or a double tap is the same message.
+    final result = await _meetings.sendMessage(
+      teamId,
+      meetingId,
+      author: author,
+      text: text,
+      id: _sendId.value,
+    );
+    if (result is Ok) _sendId.reset();
+    return result;
+  }
+
+  final _sendId = ActionId();
 
   /// A call's chat is quick text: no replies or reactions.
   @override

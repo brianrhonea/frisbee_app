@@ -63,7 +63,14 @@ abstract class TeamPostRepository {
   /// A post's comments, oldest first (the newest [TeamPostComment.shown]).
   Stream<List<TeamPostComment>> watchComments(String teamId, String postId);
 
-  Future<Result<void>> addComment(String teamId, String postId, String body);
+  /// Posts a comment. [id] is this comment's one id: the same id again (a
+  /// retry or a double tap) is the same comment.
+  Future<Result<void>> addComment(
+    String teamId,
+    String postId,
+    String body, {
+    String? id,
+  });
 
   Future<Result<void>> deleteComment(
     String teamId,

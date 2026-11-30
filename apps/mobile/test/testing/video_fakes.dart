@@ -11,6 +11,8 @@ import 'package:frisbee_app/domain/models/video_folder.dart';
 import 'package:frisbee_app/utils/result.dart';
 
 class FakeVideoRepository implements VideoRepository {
+  final _byClientId = <String, String>{};
+
   /// teamId → videos.
   final videos = <String, List<TeamVideo>>{};
   final _changes = StreamController<void>.broadcast();
@@ -39,10 +41,16 @@ class FakeVideoRepository implements VideoRepository {
   Future<Result<String>> saveVideo(
     String teamId,
     TeamVideo video,
-    AppUser author,
-  ) async {
+    AppUser author, {
+    String? id,
+  }) async {
+    lastId = id;
     final list = videos.putIfAbsent(teamId, () => []);
-    final id = video.isNew ? 'v${++_next}' : video.id;
+    // The same client id is the same video (a replay changes nothing).
+    final known = id == null ? null : _byClientId[id];
+    final made = known ?? 'v${++_next}';
+    if (id != null) _byClientId[id] = made;
+    id = video.isNew ? made : video.id;
     final i = list.indexWhere((v) => v.id == id);
     final saved = TeamVideo(
       id: id,
@@ -65,6 +73,10 @@ class FakeVideoRepository implements VideoRepository {
     return Result.ok(id);
   }
 
+  /// The client id the last video save carried, and the last comment.
+  String? lastId;
+  String? lastCommentId;
+
   /// Files uploaded by [uploadVideo], by name.
   final uploaded = <String>[];
 
@@ -75,6 +87,7 @@ class FakeVideoRepository implements VideoRepository {
     VideoUpload upload,
     AppUser author, {
     void Function(double progress)? onProgress,
+    String? id,
   }) async {
     onProgress?.call(0.5);
     uploaded.add(upload.name);
@@ -91,6 +104,7 @@ class FakeVideoRepository implements VideoRepository {
         ),
       ),
       author,
+      id: id,
     );
   }
 
@@ -135,9 +149,13 @@ class FakeVideoRepository implements VideoRepository {
   }
 
   @override
-  Future<Result<String>> saveFolder(String teamId, VideoFolder folder) async {
+  Future<Result<String>> saveFolder(
+    String teamId,
+    VideoFolder folder, {
+    String? id,
+  }) async {
     final list = folders.putIfAbsent(teamId, () => []);
-    final id = folder.isNew ? 'f${++_next}' : folder.id;
+    id = folder.isNew ? (id ?? 'f${++_next}') : folder.id;
     final saved = VideoFolder(id: id, name: folder.name.trim());
     final i = list.indexWhere((f) => f.id == id);
     if (i < 0) {
@@ -207,13 +225,21 @@ class FakeVideoRepository implements VideoRepository {
     required String body,
     int? atMs,
     int? endMs,
+    String? id,
   }) async {
     if (_failure() case final f?) return f;
+    lastCommentId = id;
+    // The same id is the same comment (the API answers 409; the app counts
+    // that as sent).
+    if (id != null &&
+        (comments['$teamId/$videoId'] ?? const []).any((c) => c.id == id)) {
+      return const Result.ok(null);
+    }
     comments
         .putIfAbsent('$teamId/$videoId', () => [])
         .add(
           VideoComment(
-            id: 'c${++_next}',
+            id: id ?? 'c${++_next}',
             authorId: uid,
             authorName: name,
             body: body,
