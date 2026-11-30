@@ -51,7 +51,6 @@ describe("every create schema takes an optional id, and refuses a bad one", () =
     ["savePlay", savePlayRequestSchema, { name: "N", category: "offense", elements: [] }],
     ["saveStatsGame", saveStatsGameSchema, { opponent: "O", date: "2026-11-14T18:00:00.000Z", gameTo: 15 }],
     ["saveStatsTournament", saveStatsTournamentSchema, { name: "N", startDate: "2026-10-01T00:00:00.000Z" }],
-    ["calendar", calendarRequestSchema, { name: "N" }],
     ["createTeam", createTeamRequestSchema, { name: "N", division: "open", level: "club" }],
     ["createCommunityTeam", createCommunityTeamRequestSchema, { name: "N", division: "open", level: "club" }],
   ];
@@ -64,6 +63,15 @@ describe("every create schema takes an optional id, and refuses a bad one", () =
     expect(schema.safeParse({ ...body, id: "abc123" }).success, `${name} with an id`).toBe(without);
     expect(schema.safeParse({ ...body, id: "not valid" }).success, `${name} with a bad id`).toBe(false);
     expect(schema.safeParse({ ...body, id: "x".repeat(41) }).success, `${name} with a long id`).toBe(false);
+  });
+
+  // A calendar id is exactly 20 characters (calendarClientIdSchema): none is shaped like an Auth uid.
+  it("calendar", () => {
+    expect(calendarRequestSchema.safeParse({ name: "N" }).success).toBe(true);
+    expect(calendarRequestSchema.safeParse({ name: "N", id: "abcdefghij0123456789" }).success).toBe(true);
+    for (const id of ["abc123", "a".repeat(19), "a".repeat(21), "a".repeat(28), "has spaceabcdefghijk"]) {
+      expect(calendarRequestSchema.safeParse({ name: "N", id }).success, id).toBe(false);
+    }
   });
 
   // These two take long bodies (the route tests send full ones): check the field itself.

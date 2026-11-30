@@ -38,8 +38,9 @@ const app = buildApp({
   },
   users: {
     async lookup(uid) {
-      const u = await auth.getUser(uid);
-      return { name: u.displayName, email: u.email };
+      // As server.ts: no such account is null.
+      const u = await auth.getUser(uid).catch(() => null);
+      return u ? { name: u.displayName, email: u.email } : null;
     },
   },
   teams: new FirestoreTeamRepository(db),
@@ -224,13 +225,35 @@ describe("the transaction-create routes with a client id", () => {
 
   it("calendar: a replay is 409 and a race leaves one; a person's uid is never free", async () => {
     const url = "/v1/me/calendars";
-    expect((await call("POST", url, { name: "Training", id: "emucal1" }, u1)).statusCode).toBe(201);
-    expect((await call("POST", url, { name: "Changed", id: "emucal1" }, u1)).statusCode).toBe(409);
-    expect((await call("POST", url, { name: "Changed", id: "emucal1" }, u2)).statusCode).toBe(409);
-    expect((await data("calendars/emucal1"))).toMatchObject({ name: "Training", ownerId: "u1" });
-    const both = await Promise.all([call("POST", url, { name: "Race", id: "emucal2" }, u1), call("POST", url, { name: "Race", id: "emucal2" }, u1)]);
+    expect((await call("POST", url, { name: "Training", id: "emucal1abcdefghijklm" }, u1)).statusCode).toBe(201);
+    expect((await call("POST", url, { name: "Changed", id: "emucal1abcdefghijklm" }, u1)).statusCode).toBe(409);
+    expect((await call("POST", url, { name: "Changed", id: "emucal1abcdefghijklm" }, u2)).statusCode).toBe(409);
+    expect((await data("calendars/emucal1abcdefghijklm"))).toMatchObject({ name: "Training", ownerId: "u1" });
+    const both = await Promise.all([call("POST", url, { name: "Race", id: "emucal2abcdefghijklm" }, u1), call("POST", url, { name: "Race", id: "emucal2abcdefghijklm" }, u1)]);
     expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-    expect((await call("POST", url, { name: "Squat", id: "u2" }, u1)).statusCode).toBe(409);
+    // Auth uids are 28 characters: a client id is 20, and never an Auth account's.
+    expect((await call("POST", url, { name: "Squat", id: "u2" }, u1)).statusCode).toBe(400);
     expect((await data("calendars/u2"))!.ownerId).toBe("u2");
+    await auth.createUser({ uid: "authuser123456789012", email: "a20@x.test" });
+    expect((await call("POST", url, { name: "Squat", id: "authuser123456789012" }, u1)).statusCode).toBe(409);
+    expect(await data("calendars/authuser123456789012")).toBeUndefined();
+  });
+
+  it("a squatted calendars/{uid} never becomes someone's My calendar; their events stay in users/{uid}/events", async () => {
+    const u3 = await idTokenFor("u3", "Tia Moss");
+    // No profile, and a document at calendars/u3 owned by u1, as a pre-guard squat would leave.
+    await db.doc("calendars/u3").set({ ownerId: "u1", name: "Squatted", color: "red", members: { u1: "owner" }, memberIds: ["u1"], pending: {} });
+    const list = await app.inject({ method: "GET", url: "/v1/me/calendars", headers: { authorization: `Bearer ${u3}` } });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().calendars).toHaveLength(1);
+    expect(list.json().calendars[0]).toMatchObject({ id: "u3", name: "My calendar", isDefault: true });
+    const add = await call("POST", "/v1/calendars/u3/events", { title: "Run", type: "workout", startsAt: "2026-11-15T17:00:00.000Z" }, u3);
+    expect(add.statusCode).toBe(201);
+    expect(await data(`users/u3/events/${add.json().id}`)).toMatchObject({ title: "Run" });
+    expect((await db.collection("calendars/u3/events").get()).size).toBe(0);
+    expect(await data("calendars/u3")).toMatchObject({ ownerId: "u1", name: "Squatted", memberIds: ["u1"] });
+    // The chain: inviting the victim into it is refused.
+    const invite = await app.inject({ method: "POST", url: "/v1/calendars/u3/invites", payload: { uid: "u3", role: "edit" }, headers: { authorization: `Bearer ${u1}` } });
+    expect(invite.statusCode).toBe(400);
   });
 });

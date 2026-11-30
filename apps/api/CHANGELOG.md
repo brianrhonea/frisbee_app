@@ -7,6 +7,14 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.56.1 - 2026-11-29
+
+Security review F1: a client calendar id could squat another person's "My calendar" (`calendars/{uid}`).
+
+- `POST /v1/me/calendars` takes a client `id` only when it is exactly 20 letters and digits (`calendarClientIdSchema` in the shared package; Firestore auto-id shaped, Auth uids are 28), else 400. An id that is an Auth account, or already a calendar, is 409 `already_exists`; the exists check is also made inside the transaction. A real replay is still 409, and a replay at the cap is still 409.
+- A document at `calendars/{uid}` owned by someone else is never that person's My calendar: listing, `ensureDefault`, events and every event route use their own `users/{uid}/events` and a stand-in My calendar, and never read or change the other document. Renaming, deleting or sharing it is 404.
+- Inviting someone to a calendar whose id is their uid is 400, and accepting such an invite is refused.
+
 ## 0.56.0 - 2026-11-29
 
 Duplicate prevention (owner rule: no duplicates from a double tap, a retry after a lost response or an outbox replay). Ids only; nothing is ever deduped by content, so overlapping events and same-titled records the user saves stay allowed.

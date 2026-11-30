@@ -280,7 +280,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
       revalidate,
     );
     if (deps.calendar) {
-      calendarRoutes(app, new CalendarService(deps.store, deps.calendar, deps.now), {
+      calendarRoutes(app, new CalendarService(deps.store, deps.calendar, deps.now, deps.users), {
         limiter: deps.browse?.limiter,
         publicUrl: deps.publicUrl,
         reads,

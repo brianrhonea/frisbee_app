@@ -9,7 +9,7 @@
 // Outlook, Apple and Google Calendar in step.
 import { repeatSchema, type Series } from "./recurrence.js";
 import { z } from "zod";
-import { clientIdSchema } from "./ids.js";
+import { calendarClientIdSchema } from "./ids.js";
 
 /** Event types a calendar event may have (validEventDetails; not meetings). */
 export const eventTypes = ["practice", "game", "tournament", "scrimmage", "workout", "social", "other", "pickup"] as const;
@@ -96,7 +96,7 @@ export interface CalendarsResponse {
 /** `POST /v1/me/calendars` and `PATCH /v1/calendars/:id`. */
 export const calendarRequestSchema = z.strictObject({
   /** POST only: a client-chosen id (a replay is 409). PATCH accepts only its own id. */
-  id: clientIdSchema.optional(),
+  id: calendarClientIdSchema.optional(),
   name: z.string().trim().min(1, "Give the calendar a name.").max(calendarNameMax, `Keep names under ${calendarNameMax} characters.`),
   color: z.enum(calendarColors).default("green"),
 });

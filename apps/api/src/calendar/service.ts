@@ -28,7 +28,7 @@ import {
   type ShareRole,
   shareRoles,
 } from "@stall10/shared";
-import type { Caller } from "../auth.js";
+import type { Caller, UserLookup } from "../auth.js";
 import { ApiError, fromZod } from "../errors.js";
 import { docIdParam, sameIdOnly } from "../ids.js";
 import { checkNotMuted, nameMax, text } from "../posts/author.js";
@@ -93,6 +93,8 @@ function parse(id: string, d: Data): Cal | null {
 
 /** "My calendar" has its owner's uid for id; its events are where the app has always kept them. */
 const isDefault = (c: Cal) => c.id === c.ownerId;
+/** "My calendar" when calendars/{uid} holds someone else's document: nothing stored, events in users/{uid}/events. */
+const virtualDefault = (uid: string): Cal => ({ id: uid, ownerId: uid, name: defaultCalendarName, color: "green", members: { [uid]: "owner" }, pending: {} });
 const eventsOf = (c: Cal) => (isDefault(c) ? `users/${c.ownerId}/events` : `calendars/${c.id}/events`);
 const canEdit = (role: CalendarRole | undefined) => role === "owner" || role === "edit";
 
@@ -131,6 +133,8 @@ export class CalendarService {
     private readonly store: DocStore,
     private readonly repo: CalendarRepository,
     private readonly now: () => number = Date.now,
+    /** Auth accounts: a client calendar id is never one (see create). */
+    private readonly users?: UserLookup,
   ) {}
 
   private async person(uid: string): Promise<CalendarPerson | null> {
@@ -159,7 +163,17 @@ export class CalendarService {
   }
 
   /** The caller's calendar, or not_found if they aren't on it (so nobody learns it exists). */
-  private async mine(caller: Caller, rawId: unknown): Promise<{ cal: Cal; role: CalendarRole }> {
+  private async mine(caller: Caller, rawId: unknown, allowSquatted = false): Promise<{ cal: Cal; role: CalendarRole }> {
+    const id = docIdParam(rawId);
+    if (id === caller.uid) {
+      // "My calendar" is calendars/{uid}. A document there owned by someone else is not it
+      // (squatted): never read or changed, and the person's events stay in users/{uid}/events.
+      const d = await this.store.get(p.calendar(id));
+      if (d && parse(id, d)?.ownerId !== caller.uid) {
+        if (!allowSquatted) throw noCalendar();
+        return { cal: virtualDefault(caller.uid), role: "owner" };
+      }
+    }
     const cal = await this.load(rawId);
     const role = cal.members[caller.uid];
     if (!role) throw noCalendar();
@@ -174,6 +188,7 @@ export class CalendarService {
 
   /** "My calendar", made the first time it's needed. */
   private async ensureDefault(uid: string): Promise<void> {
+    // A document already there is theirs, or squatted by someone else (virtualDefault stands in).
     if (await this.store.get(p.calendar(uid))) return;
     await this.store.transact(async (tx) => {
       if (await tx.get(p.calendar(uid))) return;
@@ -222,8 +237,13 @@ export class CalendarService {
 
   private async calendarsOf(uid: string): Promise<Cal[]> {
     const docs = await this.repo.calendarsOf(uid, listedMax);
-    // The query found them; each calendar's own members map decides.
-    return docs.map((d) => parse(d.id, d.data)).filter((c): c is Cal => c !== null && c.members[uid] !== undefined);
+    // The query found them; each calendar's own members map decides. One at calendars/{uid} owned
+    // by someone else is a squat, never shown: their own My calendar stands in.
+    const cals = docs
+      .map((d) => parse(d.id, d.data))
+      .filter((c): c is Cal => c !== null && c.members[uid] !== undefined && (c.id !== uid || c.ownerId === uid));
+    if (!cals.some((c) => c.id === uid) && (await this.store.get(p.calendar(uid)))) cals.push(virtualDefault(uid));
+    return cals;
   }
 
   /** `GET /v1/me/calendars`: "My calendar" first, then the caller's others, then ones shared with them. */
@@ -242,17 +262,20 @@ export class CalendarService {
     if (!r.success) throw fromZod(r.error);
     await checkNotMuted(this.store, caller.uid, this.now());
     await this.ensureDefault(caller.uid);
-    // A client-chosen id makes a replay a 409 (tx.create below), checked before the cap so a replay never counts against it.
-    // "My calendar" is calendars/{uid}, made on demand, so an id that is a person's uid is never
-    // free: otherwise someone could create it first and take that person's calendar.
+    // A client-chosen id makes a replay a 409 (tx.create, and a read in the transaction), checked first
+    // as well so a replay never counts against the cap. "My calendar" is calendars/{uid}, made on
+    // demand, so a client id is 20 characters (calendarClientIdSchema; uids are 28) and never an
+    // Auth account's: otherwise someone could create it first and take that person's calendar.
     const id = r.data.id ?? this.store.newId("calendars");
-    if (r.data.id && ((await this.store.get(p.calendar(id))) || (await this.store.get(`profiles/${id}`)))) {
-      throw new ApiError("already_exists", "That id is already taken.");
+    if (r.data.id) {
+      if (!/^[A-Za-z0-9]{20}$/.test(id)) throw new ApiError("invalid_argument", "Invalid id.");
+      if ((await this.store.get(p.calendar(id))) || (await this.users?.lookup(id))) throw new ApiError("already_exists", "That id is already taken.");
     }
     if ((await this.repo.ownedBy(caller.uid, ownedCalendarsMax + 1)).length >= ownedCalendarsMax) {
       throw new ApiError("failed_precondition", `You can have up to ${ownedCalendarsMax} calendars.`);
     }
     await this.store.transact(async (tx) => {
+      if (r.data.id && (await tx.get(p.calendar(id)))) throw new ApiError("already_exists", "That id is already taken.");
       tx.create(p.calendar(id), {
         ownerId: caller.uid,
         name: r.data.name,
@@ -311,6 +334,8 @@ export class CalendarService {
     const { uid, role } = r.data;
     const cal = await this.owned(caller, rawId);
     if (uid === caller.uid) throw new ApiError("invalid_argument", "This calendar is already yours.");
+    // A calendar whose id is the invitee's uid would stand in for their My calendar.
+    if (uid === cal.id) throw new ApiError("invalid_argument", "That calendar can't be shared with them.");
     await checkNotMuted(this.store, caller.uid, this.now());
     if (!(await this.person(uid))) throw new ApiError("not_found", "That player doesn't have a Stall 10 profile.");
     await this.store.transact(async (tx) => {
@@ -415,7 +440,7 @@ export class CalendarService {
     const joined = await this.store.transact(async (tx) => {
       const d = await tx.get(p.calendar(id));
       const cal = d && parse(id, d);
-      const role = cal?.pending[caller.uid];
+      const role = id === caller.uid ? undefined : cal?.pending[caller.uid];
       if (!cal || !role) {
         tx.delete(p.invite(caller.uid, id));
         return false;
@@ -491,7 +516,7 @@ export class CalendarService {
   /** `GET /v1/calendars/:id/events/:eventId`: one event, for editing (no notes for viewers). */
   async event(caller: Caller, rawId: unknown, rawEventId: unknown): Promise<CalendarEvent> {
     const eventId = docIdParam(rawEventId);
-    const { cal, role } = await this.mine(caller, rawId);
+    const { cal, role } = await this.mine(caller, rawId, true);
     const d = await this.store.get(`${eventsOf(cal)}/${eventId}`);
     const e = d && this.eventOf(cal, role, { id: eventId, data: d });
     if (!e) throw noEvent();
@@ -516,7 +541,7 @@ export class CalendarService {
   }
 
   private async editable(caller: Caller, rawId: unknown): Promise<Cal> {
-    const { cal, role } = await this.mine(caller, rawId);
+    const { cal, role } = await this.mine(caller, rawId, true);
     if (!canEdit(role)) throw new ApiError("permission_denied", "You can view this calendar but not change it.");
     return cal;
   }
