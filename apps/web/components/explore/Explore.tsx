@@ -287,7 +287,7 @@ function SearchCard({
           search(text);
         }}
       >
-        <SearchField id="q" name="q" label="Search Stall 10" value={text} onChange={onType} placeholder="Search Stall 10" />
+        <SearchField id="q" name="q" label="Search Hylite" value={text} onChange={onType} placeholder="Search Hylite" />
         <Button variant="primary" type="submit">
           Search
         </Button>
@@ -593,7 +593,7 @@ function RankingsLink() {
           See rankings
         </Link>
       </div>
-      <p className="muted small">Club, college, league and pickup teams ranked by their games in tournaments hosted on Stall 10.</p>
+      <p className="muted small">Club, college, league and pickup teams ranked by their games in tournaments hosted on Hylite.</p>
     </section>
   );
 }
@@ -689,7 +689,7 @@ function RankingsPreview({ mine }: { mine: MyTeam[] }) {
         ) : !rankings.data ? (
           <LoadingState />
         ) : !ranking ? (
-          <EmptyState quiet>Teams get ranked once they play 5 games in public tournaments hosted on Stall 10.</EmptyState>
+          <EmptyState quiet>Teams get ranked once they play 5 games in public tournaments hosted on Hylite.</EmptyState>
         ) : (
           <>
             {ranked.length > 1 ? (

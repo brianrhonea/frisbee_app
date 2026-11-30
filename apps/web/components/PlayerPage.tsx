@@ -207,7 +207,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   }, {});
   const { user } = useAuth();
   const blocks = useBlocks(user);
-  // The "Stall 10 staff" badge (written only by firebase/scripts/set-staff.mjs).
+  // The "Hylite staff" badge (written only by firebase/scripts/set-staff.mjs).
   const staff = useLiveDoc(user ? `staff/${uid}` : null).data != null;
   const postCount = usePostCount(uid, user?.uid === uid || profile.private === true, !!user && !locked && !blocks.hides(uid), posts.map((p) => p.id).join(","));
   const follow = <FollowButton targetId={uid} isPrivate={profile.private === true} signUpNext={`/players/${uid}`} />;
@@ -225,7 +225,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
       id: "share",
       label: "Share",
       onSelect: () =>
-        void shareLink(playerUrl(uid), `${name} on Stall 10`).then((r) => {
+        void shareLink(playerUrl(uid), `${name} on Hylite`).then((r) => {
           if (r !== "copied") return;
           setShareNote("Link copied");
           setTimeout(() => setShareNote(undefined), 2500);

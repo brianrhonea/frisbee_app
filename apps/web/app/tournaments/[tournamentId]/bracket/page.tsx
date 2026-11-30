@@ -17,7 +17,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const d = page.divisions.find((x) => x.id === page.divisionId);
   return {
     title: `Bracket · ${page.tournament.name || "Tournament"}`,
-    description: `${d ? `${divisionLabel(d)} bracket` : "The bracket"} for ${page.tournament.name}, hosted by ${page.tournament.hostName}, on Stall 10.`.slice(0, 200),
+    description: `${d ? `${divisionLabel(d)} bracket` : "The bracket"} for ${page.tournament.name}, hosted by ${page.tournament.hostName}, on Hylite.`.slice(0, 200),
   };
 }
 

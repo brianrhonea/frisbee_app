@@ -6,10 +6,10 @@ import { StoreBadges } from "./StoreBadges";
 export function GetTheApp({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <section className="center-card">
-      <img className="center-logo" src="/logo.png" alt="Stall 10" width={96} height={96} />
+      <img className="center-logo" src="/logo.png" alt="Hylite" width={96} height={96} />
       <h1>{title}</h1>
       {children ?? (
-        <p className="lead">Teams, practices, playbooks and live stats are in the Stall 10 app.</p>
+        <p className="lead">Teams, practices, playbooks and live stats are in the Hylite app.</p>
       )}
       <StoreBadges center />
       <p className="web-cta">

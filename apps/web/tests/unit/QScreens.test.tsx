@@ -91,9 +91,9 @@ describe("Q1 athlete profile", () => {
     expect(document.querySelector(".ui-cover-actions")).not.toContainElement(screen.getByRole("button", { name: "More options" }));
   });
 
-  it("says Stall 10 staff and Private profile in words (pills), never colour alone", () => {
+  it("says Hylite staff and Private profile in words (pills), never colour alone", () => {
     render(<ProfileCard profile={{ ...profile, private: true }} staff />);
-    expect(screen.getByText("Stall 10 staff")).toBeInTheDocument();
+    expect(screen.getByText("Hylite staff")).toBeInTheDocument();
     expect(screen.getByText("Private profile")).toBeInTheDocument();
   });
 

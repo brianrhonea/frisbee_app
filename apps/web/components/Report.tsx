@@ -78,7 +78,7 @@ export function ReportDialog({
       <Dialog label="Report sent" onClose={() => { onDone?.(sent.blocked); onClose(); }} className="card report-dialog" dismissOnBackdrop>
         <h2>Thanks for telling us</h2>
         <p>
-          Stall 10&apos;s team will review it{team ? ", and so will the team's admins" : ""}. We don&apos;t tell {authorName} who
+          Hylite&apos;s team will review it{team ? ", and so will the team's admins" : ""}. We don&apos;t tell {authorName} who
           reported them.
         </p>
         {sent.blocked && <p>You blocked {authorName}. You won&apos;t see each other&apos;s posts or messages.</p>}

@@ -27,7 +27,7 @@ export function problem(e: unknown, fallback = "Something went wrong. Try again.
   return e instanceof ApiError ? e.message : fallback;
 }
 
-const offline = () => new ApiError("Couldn't reach Stall 10. Check your connection and try again.", 0);
+const offline = () => new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
 
 const statusPath = "/v1/me/personal/status";
 
@@ -101,7 +101,7 @@ async function callOnce<T>(user: User, path: string, init: { method?: string; bo
       cache: "no-store",
     });
   } catch {
-    throw new ApiError("Couldn't reach Stall 10. Check your connection and try again.", 0);
+    throw new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiErrorBody | null;
@@ -125,7 +125,7 @@ export async function getPublicApi<T>(user: User | null, path: string): Promise<
   try {
     res = await fetch(new URL(path, base), { cache: "no-store" });
   } catch {
-    throw new ApiError("Couldn't reach Stall 10. Check your connection and try again.", 0);
+    throw new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiErrorBody | null;

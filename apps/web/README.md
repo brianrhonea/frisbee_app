@@ -1,4 +1,4 @@
-# apps/web — Stall 10 website (phase 3)
+# apps/web — Hylite website (phase 3)
 
 Next.js 16 (App Router) on Vercel. It replaced the Flutter web build that
 Firebase Hosting used to serve (Hosting now has only the static pages in

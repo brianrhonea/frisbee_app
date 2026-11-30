@@ -1,7 +1,7 @@
 "use client";
 // Splitting a team fee (TeamShareCard in the app): someone who paid for the
 // whole team (a league's team fee, say) sets each member's share and how to
-// pay them, and marks who has paid. No money passes through Stall 10.
+// pay them, and marks who has paid. No money passes through Hylite.
 // Members see their own share; nothing shows until there's one, except a
 // way to start one for admins.
 import {

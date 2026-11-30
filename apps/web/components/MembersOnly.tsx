@@ -26,7 +26,7 @@ function JoinPrompt({ next, what }: { next: string; what?: string }) {
   const q = `?next=${encodeURIComponent(next)}`;
   return (
     <div className="card join-prompt">
-      <b>Join Stall 10 to see this</b>
+      <b>Join Hylite to see this</b>
       <p className="muted">
         {what ?? "Sign up free or log in to see this page."} Without an account you can find teams and see their
         pages, browse events, tournaments, team rankings and the community, and learn to play.

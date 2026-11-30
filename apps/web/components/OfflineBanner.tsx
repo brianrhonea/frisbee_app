@@ -4,7 +4,7 @@ import { discardOutbox, outboxStateText, retryOutbox, useOutbox } from "@/lib/ou
 import { useOnline } from "@/lib/online";
 
 /**
- * A strip at the top while Stall 10 can't be reached, or while anything
+ * A strip at the top while Hylite can't be reached, or while anything
  * waits to send or was turned down; it opens the "Waiting to send" list
  * (Try again, Discard). As the app's OfflineBanner.
  */

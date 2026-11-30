@@ -84,7 +84,7 @@ describe("Q6 the cover menu", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "More options" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Share" }));
-    expect(shareLink).toHaveBeenCalledWith("https://site.test/players/u1", "Jamie Carter on Stall 10");
+    expect(shareLink).toHaveBeenCalledWith("https://site.test/players/u1", "Jamie Carter on Hylite");
     expect(await screen.findByRole("status")).toHaveTextContent("Link copied");
   });
 

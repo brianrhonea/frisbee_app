@@ -164,7 +164,7 @@ export function VideoEditor({
       {!video && (
         <p className="muted small">
           To upload a video file (up to {formatVideoBytes(videoLimits.fileBytes)}; the team has used {formatVideoBytes(usedBytes)} of{" "}
-          {formatVideoBytes(videoLimits.teamQuotaBytes)}), use the Stall 10 app.
+          {formatVideoBytes(videoLimits.teamQuotaBytes)}), use the Hylite app.
         </p>
       )}
       <label>

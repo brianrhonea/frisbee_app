@@ -5,7 +5,7 @@ import { StaffPayments } from "@/components/payments/StaffPayments";
 
 export const metadata: Metadata = { title: "Staff", robots: { index: false } };
 
-/** Stall 10 staff's review queue and payments (the `staff` claim; firebase/scripts/set-staff.mjs). */
+/** Hylite staff's review queue and payments (the `staff` claim; firebase/scripts/set-staff.mjs). */
 export default function StaffPage() {
   return (
     <div className="page">

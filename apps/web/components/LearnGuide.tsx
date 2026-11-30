@@ -82,7 +82,7 @@ export function LearnGuide() {
           <h2>The stall count</h2>
           <p>
             The defender guarding the thrower counts out loud: &ldquo;stalling one, two, three…&rdquo; up to ten. If
-            the disc hasn&apos;t left the thrower&apos;s hand by ten, it&apos;s a turnover. That&apos;s where Stall 10
+            the disc hasn&apos;t left the thrower&apos;s hand by ten, it&apos;s a turnover. That&apos;s where Hylite
             gets its name.
           </p>
           <p>The count keeps play moving: nobody can hold the disc and wait for the perfect throw.</p>

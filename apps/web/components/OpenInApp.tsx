@@ -15,7 +15,7 @@ export function OpenInApp({ kind, id }: { kind: LinkKind; id: string }) {
   if (!valid.test(id)) {
     return (
       <section className="center-card">
-        <img className="center-logo" src="/logo.png" alt="Stall 10" width={96} height={96} />
+        <img className="center-logo" src="/logo.png" alt="Hylite" width={96} height={96} />
         <h1>This link doesn&apos;t look right</h1>
         <p className="lead">Ask whoever sent it for a new one.</p>
       </section>
@@ -23,17 +23,17 @@ export function OpenInApp({ kind, id }: { kind: LinkKind; id: string }) {
   }
   const title =
     kind === "p"
-      ? "See this post on Stall 10"
+      ? "See this post on Hylite"
       : kind === "g"
-        ? "You're invited to a community on Stall 10"
-        : "You're invited to join a team on Stall 10";
+        ? "You're invited to a community on Hylite"
+        : "You're invited to join a team on Hylite";
   return (
     <section className="center-card">
-      <img className="center-logo" src="/logo.png" alt="Stall 10" width={96} height={96} />
+      <img className="center-logo" src="/logo.png" alt="Hylite" width={96} height={96} />
       <h1>{title}</h1>
-      <p className="lead">Open the {kind === "p" ? "post" : "invite"} in the Stall 10 app.</p>
+      <p className="lead">Open the {kind === "p" ? "post" : "invite"} in the Hylite app.</p>
       <a className="btn btn-primary" href={`${appScheme}://open/${kind}/${encodeURIComponent(id)}`}>
-        Open in Stall 10
+        Open in Hylite
       </a>
       {kind === "join" && (
         <p className="muted">Invite links expire. If this one has, ask whoever sent it for a new one.</p>

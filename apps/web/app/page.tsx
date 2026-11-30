@@ -8,7 +8,7 @@ import { PostCard } from "@/components/PostCard";
 import { getPublic, tags } from "@/lib/api";
 
 export const metadata: Metadata = {
-  title: { absolute: "Stall 10 — your ultimate team, in one place" },
+  title: { absolute: "Hylite — your ultimate team, in one place" },
   description:
     "Teams, schedules, stats and pickup for ultimate frisbee. Find players, teams and communities near you, and learn to play.",
 };

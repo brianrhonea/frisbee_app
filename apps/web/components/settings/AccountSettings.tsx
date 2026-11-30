@@ -96,7 +96,7 @@ export function AccountSettings() {
       <div className="card danger-zone">
         <h2 className="card-title">Delete account</h2>
         <p className="muted small">
-          This deletes your account and what you&apos;ve put in Stall 10: your profile, personal details, posts,
+          This deletes your account and what you&apos;ve put in Hylite: your profile, personal details, posts,
           comments, messages, event responses and join requests. You leave every team; a team you own passes to its next
           admin. Messages other people sent you stay, under &quot;Deleted user&quot;. It can&apos;t be undone.
         </p>

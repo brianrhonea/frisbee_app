@@ -6,7 +6,7 @@ import { TeamInvites } from "@/components/TeamInvites";
 
 export const metadata: Metadata = {
   title: "Teams",
-  description: "Your ultimate teams, pickup communities and schools or clubs on Stall 10, and any team's public page.",
+  description: "Your ultimate teams, pickup communities and schools or clubs on Hylite, and any team's public page.",
 };
 
 /**

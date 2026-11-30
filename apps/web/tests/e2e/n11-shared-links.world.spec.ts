@@ -62,10 +62,10 @@ const websiteUrl: Record<string, (id: Record<string, string>) => string> = {
 const shows: Record<string, (p: Page, id: Record<string, string>) => Promise<void>> = {
   team: (p) => expect(p.getByRole("heading", { level: 1, name: "Seattle Sidewinders" })).toBeVisible(),
   "team section": (p) => expect(p.getByRole("tablist", { name: "Roster sections" })).toBeVisible(),
-  group: (p) => expect(p.locator("main")).toContainText(/community|Stall 10/i),
+  group: (p) => expect(p.locator("main")).toContainText(/community|Hylite/i),
   invite: (p) => expect(p.locator("main")).toContainText(/invite|join|code/i),
   post: (p) => expect(p.getByText("A post to share, for the link test.").first()).toBeVisible(),
-  "post short link": (p) => expect(p.locator("main")).toContainText(/post|Stall 10/i),
+  "post short link": (p) => expect(p.locator("main")).toContainText(/post|Hylite/i),
   player: (p) => expect(p.getByRole("heading", { name: /Ada Rivers/ }).first()).toBeVisible(),
   "discover filter": (p) => expect(p.getByRole("radiogroup", { name: "Show" })).toBeVisible(),
   rankings: (p) => expect(p.getByRole("heading", { level: 1, name: /Rankings/i })).toBeVisible(),

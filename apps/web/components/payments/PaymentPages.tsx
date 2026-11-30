@@ -48,7 +48,7 @@ export function PaymentDone() {
   return (
     <section className="card stack">
       <p>Thanks! Stripe will email you a receipt. The fee shows as paid on the event once Stripe confirms it, usually within a minute.</p>
-      <p className="muted">Paying in the Stall 10 app? You can go back to it now.</p>
+      <p className="muted">Paying in the Hylite app? You can go back to it now.</p>
       {validId(tournamentId) && (
         <p>
           <Link className="btn btn-primary btn-small" href={`/tournaments/${encodeURIComponent(tournamentId)}`}>

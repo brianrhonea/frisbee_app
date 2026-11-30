@@ -10,7 +10,7 @@ import { ErrorNote } from "@/components/StatusViews";
 
 /**
  * Settings › Reports, for the team's admins and moderators: reports on its
- * chat, posts and their comments (Stall 10's staff see them too). Remove
+ * chat, posts and their comments (Hylite's staff see them too). Remove
  * takes the content down and closes every report on it; Dismiss closes
  * this one. Reporters stay anonymous here.
  */
@@ -53,7 +53,7 @@ export function TeamReports() {
   return (
     <section className="card" id="reports">
       <h2 className="card-title">Reports</h2>
-      <p className="muted small">What members reported in this team&apos;s chat and posts. Stall 10&apos;s staff see these reports too.</p>
+      <p className="muted small">What members reported in this team&apos;s chat and posts. Hylite&apos;s staff see these reports too.</p>
       {error && <ErrorNote>{error}</ErrorNote>}
       {reports === null ? (
         !error && <p className="muted">Loading…</p>

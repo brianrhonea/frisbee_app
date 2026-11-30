@@ -125,7 +125,7 @@ function FilePlayer({ file, title, onReady }: { file: VideoFileDoc; title: strin
       controls
       preload="metadata"
       aria-label={title}
-      onError={() => setProblem("This browser can't play this file. Watch it in the Stall 10 app.")}
+      onError={() => setProblem("This browser can't play this file. Watch it in the Hylite app.")}
     />
   );
 }

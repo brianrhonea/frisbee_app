@@ -11,7 +11,7 @@ export const storeLinks = {
 /** The app's own URL scheme (InviteLinks.scheme in the app). */
 export const appScheme = "stall10";
 
-export const siteName = "Stall 10";
+export const siteName = "Hylite";
 
 export const divisionLabels: Record<string, string> = {
   mixed: "Mixed",

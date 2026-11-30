@@ -11,7 +11,7 @@ import { getPublic, tags } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Community",
-  description: "What ultimate players are posting on Stall 10.",
+  description: "What ultimate players are posting on Hylite.",
 };
 
 export default async function Community() {
@@ -25,7 +25,7 @@ export default async function Community() {
     <div className="page">
       <div className="page-head">
         <h1>Community</h1>
-        <p>What players are posting on Stall 10.</p>
+        <p>What players are posting on Hylite.</p>
       </div>
       {page.posts.length === 0 ? (
         <EmptyState>No posts yet.</EmptyState>

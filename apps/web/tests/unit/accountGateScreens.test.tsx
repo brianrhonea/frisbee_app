@@ -132,7 +132,7 @@ describe("PersonalGate routes an unresolved account_incomplete", () => {
     renderGate();
     await screen.findByText("APP-CONTENT");
     act(() => announceIncomplete(["age"]));
-    expect(await screen.findByRole("heading", { name: "Stall 10 is for players 18 and older" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hylite is for players 18 and older" })).toBeInTheDocument();
     expect(screen.getByText(adultOnlyMessage)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
@@ -153,7 +153,7 @@ describe("adult-only dead end", () => {
     renderGate();
     await screen.findByText("APP-CONTENT");
     act(() => announceIncomplete(["age"]));
-    await screen.findByRole("heading", { name: "Stall 10 is for players 18 and older" });
+    await screen.findByRole("heading", { name: "Hylite is for players 18 and older" });
   }
 
   it("offers sign out and delete account only", async () => {

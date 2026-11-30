@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Rankings",
   description:
-    "Club, college, league and pickup team rankings from public tournaments on Stall 10, by division, and player ratings from logged stats.",
+    "Club, college, league and pickup team rankings from public tournaments on Hylite, by division, and player ratings from logged stats.",
 };
 
 type Search = { kind?: string | string[]; level?: string | string[]; division?: string | string[] };

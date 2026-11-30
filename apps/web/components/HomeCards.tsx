@@ -35,7 +35,7 @@ export function BrandCard() {
       <b>Good people. Great ultimate.</b>
       <small>A community built on spirit, on and off the field.</small>
       <span>
-        About Stall 10 <NavIcon name="external" size={13} />
+        About Hylite <NavIcon name="external" size={13} />
       </span>
     </Link>
   );

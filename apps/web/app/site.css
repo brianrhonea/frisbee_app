@@ -544,6 +544,20 @@ h1, h2, h3 { line-height: 1.1; letter-spacing: -0.03em; margin: 0; }
 .site-footer a { color: var(--ink-soft); text-decoration: none; }
 .site-footer a:hover { color: var(--accent); text-decoration: underline; }
 
+/* The Hylite wordmark images: ink on light themes, white on dark (the saved
+   choice, else the system). .wordmark-pinned (dark panels) always shows. */
+.wordmark-img, .brand img.wordmark-img { display: block; border-radius: 0; max-width: none; }
+.wordmark-white { display: none !important; }
+:root[data-theme="dark"] .wordmark-ink { display: none !important; }
+:root[data-theme="dark"] .wordmark-white { display: block !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wordmark-ink { display: none !important; }
+  :root:not([data-theme="light"]) .wordmark-white { display: block !important; }
+}
+.wordmark-img.wordmark-pinned { display: block !important; }
+.brand-logo { flex: none; }
+.brand img.brand-logo { border-radius: 8px; }
+
 /* Text pages (privacy, terms, cookies, help) ---------------------------- */
 
 .doc { max-width: 720px; padding: 28px 0 64px; }

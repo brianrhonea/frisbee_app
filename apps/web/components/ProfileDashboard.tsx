@@ -38,7 +38,7 @@ export function ProfileCard({
   menu?: ReactNode;
   /** A row of SummaryTiles (Posts) under the details. */
   counts?: ReactNode;
-  /** Stall 10 staff (`staff/{uid}`): the badge under the name, as in the app. */
+  /** Hylite staff (`staff/{uid}`): the badge under the name, as in the app. */
   staff?: boolean;
 }) {
   const name = profile.name || "Player";
@@ -59,7 +59,7 @@ export function ProfileCard({
         <div className="profile-badges">
           {staff && (
             <StatusPill tone="accent" icon="check">
-              Stall 10 staff
+              Hylite staff
             </StatusPill>
           )}
           {profile.private && <StatusPill tone="accent">Private profile</StatusPill>}

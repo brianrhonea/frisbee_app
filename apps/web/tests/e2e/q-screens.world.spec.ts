@@ -66,21 +66,21 @@ test("Q1 athlete profile: your own page keeps Edit profile and the Roster spots 
 test("Q2 Discover: search results are list rows, empty and hint states are the shared ones", async ({ page }) => {
   await openMember(page, "/explore");
   await expect(page.getByRole("search")).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search Stall 10" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search Hylite" })).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Show" }).or(page.getByRole("group", { name: "Show" })).first()).toBeVisible();
   await noSideScroll(page);
   await axeBothThemes(page, "Q2 discover");
-  await page.getByRole("searchbox", { name: "Search Stall 10" }).fill("cascade");
+  await page.getByRole("searchbox", { name: "Search Hylite" }).fill("cascade");
   await expect(page.locator(".explore-rows .ui-row").first()).toBeVisible({ timeout: 30_000 });
   // The title comes back with the page after the address changes (search rewrites ?q=).
   await expect(page).toHaveTitle(/Discover/);
   await noSideScroll(page);
   await axeBothThemes(page, "Q2 discover results");
   // Teams and communities Ada belongs to say Joined (a success pill with words, not colour alone).
-  await page.getByRole("searchbox", { name: "Search Stall 10" }).fill("seattle");
+  await page.getByRole("searchbox", { name: "Search Hylite" }).fill("seattle");
   await expect(page.locator(".explore-rows .ui-row", { hasText: "Seattle Ultimate Community" }).getByText("Joined")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Your group")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search Stall 10" }).fill("zzzzqq");
+  await page.getByRole("searchbox", { name: "Search Hylite" }).fill("zzzzqq");
   await expect(page.getByText("Nothing found")).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveTitle(/Discover/);
   await axeBothThemes(page, "Q2 discover nothing found");
@@ -90,7 +90,7 @@ test("Q2 Discover as a visitor: public lists and search, no Athletes chip", asyn
   const ctx = await browser.newContext({ baseURL: baseURL!, viewport: page.viewportSize()!, storageState: { cookies: [], origins: [] } });
   const visitor = await ctx.newPage();
   await visitor.goto("/explore", { waitUntil: "domcontentloaded" });
-  await expect(visitor.getByRole("searchbox", { name: "Search Stall 10" })).toBeVisible({ timeout: 30_000 });
+  await expect(visitor.getByRole("searchbox", { name: "Search Hylite" })).toBeVisible({ timeout: 30_000 });
   await expect(visitor.getByText("Log in to search people")).toBeVisible();
   await expect(visitor.getByRole("radio", { name: "Athletes" })).toHaveCount(0);
   await noSideScroll(visitor);

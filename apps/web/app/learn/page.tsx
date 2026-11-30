@@ -62,7 +62,7 @@ export default function Learn() {
           ))}
         </div>
         <p className="muted small">
-          This guide is Stall 10&apos;s summary, not an official rule book. Events can change things like game length
+          This guide is Hylite&apos;s summary, not an official rule book. Events can change things like game length
           and timeouts.
         </p>
       </section>

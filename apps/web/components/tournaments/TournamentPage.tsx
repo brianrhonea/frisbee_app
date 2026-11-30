@@ -135,7 +135,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
         <div className="home-actions hosted-head-actions">
           {t.status !== "draft" && !s.visitor && <FollowButton type="tournament" targetId={tournamentId} groupId={t.hostId} />}
           {/* A draft has no public page to link to yet. */}
-          {t.status !== "draft" && <ShareButton url={tournamentUrl(tournamentId)} title={`${t.name} on Stall 10`} className="btn btn-small btn-quiet" />}
+          {t.status !== "draft" && <ShareButton url={tournamentUrl(tournamentId)} title={`${t.name} on Hylite`} className="btn btn-small btn-quiet" />}
           {s.manager && <ManagerMenu s={s} />}
         </div>
       </header>
