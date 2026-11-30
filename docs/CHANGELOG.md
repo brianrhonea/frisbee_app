@@ -13,6 +13,8 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.91  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
+| 0.0.90  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.89  | 2026-11-29 | `fix/idempotent-creates-app`              |                     |
 | 0.0.88  | 2026-11-29 | `feature/hylite-brand-app`                  |                     |
 | 0.0.87  | 2026-11-28 | `sprint5` (feature/jan-4-release)           |                     |
@@ -102,6 +104,20 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.91 — Sign in showcase (app)
+
+- Sign in step 1 shows four big rotating lines about what you can do in Hylite (community, team, events, pickup) between the lockup and the form, with four story bars under them. Each line stays 3.2 s and loops; tap a bar to jump to that line, tap the text for the next. It pauses while the field has focus, the keyboard is open or the app is in the background; with reduce-motion there is no rotation or animation. Screen readers hear one label with all four lines. Not on step 2, Sign up or the other auth screens.
+- With the keyboard open on a phone the showcase is hidden to leave room for the form.
+- The sign-in form stays anchored low on phones. No logic, route, API or rules change. The strings are in `auth_showcase.dart`; tests switch the rotation off in `test/flutter_test_config.dart`.
+
+## 0.0.90 — Minimal Sign in and Sign up (app)
+
+- Sign in and Sign up (and the other auth screens: verify email, choose a username, agree to the terms, account check, adults only) drop the big dark panel for a small centred lockup: the solid H, the HYLITE wordmark and one line, "Your ultimate teams, schedule and community in one place.", on the normal light or dark theme. The Slash intro and `HyliteLockup` are unchanged; `HyliteHero` is removed.
+- Sign in is two steps: "Sign in" asks for the email or username ("Continue"), then "Welcome back" asks for the password. No account check happens between the steps; errors show only after "Sign in", with the same wording. "Change" and the system Back go back to step 1 with the identifier kept. Google and Apple are two small round icon buttons under "or continue with" on step 1 (same platform rules as before). "New to Hylite? Create an account", Terms and Privacy Policy links at the foot.
+- Password managers: one autofill group holds both fields on both steps (the one not shown stays offstage with its value), and a successful sign-in calls `TextInput.finishAutofillContext()`. A password the platform fills in on step 1 lets Continue sign straight in.
+- Sign up: same fields, order, validation, 18+ rule and flow; First and Last name now stack, which fixes the overflow at 320 px wide with 200% text.
+- No logic, route, API or rules change. New: `auth_header.dart`, `legal_links_row.dart` (`openLegalUrl` is shared with the terms screen).
 
 ## 0.0.89 — No duplicate creates (app)
 

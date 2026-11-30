@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/legal_links.dart';
 import '../../../domain/models/agreement.dart';
 import '../../core/ui/error_message.dart';
 import '../view_models/agree_terms_viewmodel.dart';
 import 'auth_layout.dart';
+import 'legal_links_row.dart';
 
 /// Read and agree to the Community Guidelines and Terms of Service, before
 /// anything else (AgreeTerms on the website).
@@ -37,15 +37,6 @@ class _AgreeTermsScreenState extends State<AgreeTermsScreen> {
     if (vm.agree.error) {
       showErrorSnackBar(context, vm.agree.result);
       vm.agree.clearResult();
-    }
-  }
-
-  Future<void> _open(Uri url) async {
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
-        mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Couldn't open $url")));
     }
   }
 
@@ -89,7 +80,7 @@ class _AgreeTermsScreenState extends State<AgreeTermsScreen> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
-                  onPressed: () => _open(url),
+                  onPressed: () => openLegalUrl(context, url),
                   icon: const Icon(Icons.open_in_new, size: 16),
                   label: Text(label),
                 ),

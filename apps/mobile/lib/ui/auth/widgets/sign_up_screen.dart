@@ -89,41 +89,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _first,
-                          decoration: const InputDecoration(
-                            labelText: 'First name',
-                          ),
-                          autofillHints: const [AutofillHints.givenName],
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          maxLength: PersonName.maxFirst,
-                          buildCounter: _noCounter,
-                          validator: (v) =>
-                              _required(v, 'Enter your first name'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _last,
-                          decoration: const InputDecoration(
-                            labelText: 'Last name',
-                          ),
-                          autofillHints: const [AutofillHints.familyName],
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          maxLength: PersonName.maxLast,
-                          buildCounter: _noCounter,
-                          validator: (v) =>
-                              _required(v, 'Enter your last name'),
-                        ),
-                      ),
-                    ],
+                  TextFormField(
+                    controller: _first,
+                    decoration: const InputDecoration(labelText: 'First name'),
+                    autofillHints: const [AutofillHints.givenName],
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    maxLength: PersonName.maxFirst,
+                    buildCounter: _noCounter,
+                    validator: (v) => _required(v, 'Enter your first name'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _last,
+                    decoration: const InputDecoration(labelText: 'Last name'),
+                    autofillHints: const [AutofillHints.familyName],
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    maxLength: PersonName.maxLast,
+                    buildCounter: _noCounter,
+                    validator: (v) => _required(v, 'Enter your last name'),
                   ),
                   const SizedBox(height: 12),
                   UsernameField(

@@ -65,7 +65,7 @@ class PasswordStrengthMeter extends StatelessWidget {
                         color: r.met ? c.positive : c.muted,
                       ),
                       const SizedBox(width: 4),
-                      Text(r.label, style: small),
+                      Flexible(child: Text(r.label, style: small)),
                     ],
                   ),
               ],

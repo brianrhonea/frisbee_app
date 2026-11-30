@@ -1,49 +1,102 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/themes/theme.dart';
 import '../../core/ui/balanced_text.dart';
-import '../../core/ui/hylite_lockup.dart';
-import 'hylite_hero.dart';
+import 'auth_header.dart';
 
-/// Sign-in and sign-up: the Hylite hero on top and the form below it. On
-/// phones the hero is on top and the form in a sheet below; on wide screens
-/// they sit side by side.
+/// The frame of every auth screen (sign in, sign up, verify email, choose a
+/// username, agree to the terms, account check, adults only): the small
+/// Hylite lockup on top, then the [title], the optional [subtitle], the
+/// [child], and an optional [footer] that sits at the bottom of the screen
+/// (or just below the form when the screen is short). The background is the
+/// theme's, light or dark. The page scrolls, so a small phone, a landscape
+/// screen, the keyboard or large text never overflows.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
     required this.title,
     this.subtitle,
     required this.child,
+    this.footer,
+    this.compactHeader = false,
+    this.anchorBottom = false,
+    this.showcase,
   });
 
   final String title;
   final String? subtitle;
   final Widget child;
 
+  /// Pinned to the bottom of the screen: links such as "Create an account".
+  final Widget? footer;
+
+  /// Leave the one-line description out of the lockup.
+  final bool compactHeader;
+
+  /// On phones (under 600 wide) with a [footer]: the lockup sits in the upper
+  /// part and everything else is anchored above the footer, so thumbs reach
+  /// it. The space between flexes and collapses on short screens or with the
+  /// keyboard open (the page scrolls instead). Wider screens ignore this.
+  final bool anchorBottom;
+
+  /// Optional rotating lines between the lockup and the title.
+  final Widget? showcase;
+
+  static const _padding = EdgeInsets.fromLTRB(24, 16, 24, 16);
+
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Light status bar icons over the dark hero.
-      value: SystemUiOverlayStyle.light,
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: hyliteBackground,
-        body: LayoutBuilder(
-          builder: (context, box) =>
-              box.maxWidth >= 840 ? _wide(context, box) : _narrow(context, box),
+        backgroundColor: c.background,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: _padding,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 440,
+                    minHeight: (box.maxHeight - _padding.vertical).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
+                  ),
+                  // A footer needs the height settled so it can sit at the
+                  // bottom; without one the page just sizes to its content
+                  // (IntrinsicHeight misjudges list tiles).
+                  child: footer == null
+                      ? _body(context, c)
+                      : IntrinsicHeight(child: _body(context, c)),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _formBody(BuildContext context) {
-    final c = AppColors.of(context);
+  Widget _body(BuildContext context, AppColors c) {
+    final anchored =
+        anchorBottom &&
+        footer != null &&
+        MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (anchored) const Spacer(),
+        AuthHeader(compact: compactHeader),
+        if (anchored) const Spacer(flex: 2),
+        if (showcase case final sc?) ...[
+          SizedBox(height: anchored ? 8 : 20),
+          sc,
+        ],
+        const SizedBox(height: 20),
         BalancedText(title, style: AppText.heading3.copyWith(color: c.ink)),
         if (subtitle case final s?) ...[
           const SizedBox(height: 4),
@@ -51,123 +104,12 @@ class AuthLayout extends StatelessWidget {
         ],
         const SizedBox(height: 20),
         child,
+        if (footer case final f?) ...[
+          if (!anchored) const Spacer(),
+          const SizedBox(height: 16),
+          f,
+        ],
       ],
     );
   }
-
-  /// Phones: the hero takes whatever height the form leaves, down to
-  /// [_minHeroHeight], so the whole form fits without scrolling. Only a
-  /// very short screen (or the keyboard) makes it scroll.
-  Widget _narrow(BuildContext context, BoxConstraints box) {
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: box.maxHeight),
-        child: IntrinsicHeight(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _MinIntrinsicHeight(
-                  height: _minHeroHeight,
-                  child: const HyliteHero(),
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(28),
-                  ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: _formBody(context),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static const _minHeroHeight = 200.0;
-
-  Widget _wide(BuildContext context, BoxConstraints box) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: const HyliteHero()),
-        SizedBox(
-          width: math.min(520, box.maxWidth * 0.45),
-          child: ColoredBox(
-            color: theme.scaffoldBackgroundColor,
-            child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(40),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: _formBody(context),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Reports [height] as its intrinsic height without asking [child], which
-/// lays itself out from its size (a LayoutBuilder can't answer intrinsic
-/// queries). Lets [IntrinsicHeight] give the hero at least [height].
-class _MinIntrinsicHeight extends SingleChildRenderObjectWidget {
-  const _MinIntrinsicHeight({required this.height, super.child});
-
-  final double height;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderMinIntrinsicHeight(height);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderMinIntrinsicHeight renderObject,
-  ) => renderObject.height = height;
-}
-
-class _RenderMinIntrinsicHeight extends RenderProxyBox {
-  _RenderMinIntrinsicHeight(this._height);
-
-  double _height;
-  set height(double value) {
-    if (value == _height) return;
-    _height = value;
-    markNeedsLayout();
-  }
-
-  @override
-  double computeMinIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMaxIntrinsicWidth(double height) => 0;
-
-  @override
-  double computeMinIntrinsicHeight(double width) => _height;
-
-  @override
-  double computeMaxIntrinsicHeight(double width) => _height;
 }
