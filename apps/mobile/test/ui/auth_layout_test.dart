@@ -62,7 +62,7 @@ void main() {
     tester,
   ) async {
     view(tester, const Size(400, 860));
-    await pump(tester, signIn());
+    await pump(tester, signUp());
     expect(find.byType(AuthHeader), findsOneWidget);
     expect(find.byType(HyliteMark), findsOneWidget);
     expect(wordmark(wordmarkInkAsset), findsOneWidget);
@@ -95,10 +95,34 @@ void main() {
   testWidgets('the lockup says Hylite to a screen reader', (tester) async {
     view(tester, const Size(400, 860));
     final handle = tester.ensureSemantics();
-    await pump(tester, signIn());
+    await pump(tester, signUp());
     expect(find.bySemanticsLabel('Hylite. $authDescription'), findsOneWidget);
     handle.dispose();
   });
+
+  for (final (label, size) in [
+    ('a phone', const Size(390, 844)),
+    ('a tablet', const Size(768, 1024)),
+    ('a wide screen', const Size(1280, 800)),
+  ]) {
+    testWidgets('sign in step 1 has no tagline under the lockup on $label; '
+        'step 2 and sign up keep it', (tester) async {
+      view(tester, size);
+      await pump(tester, signIn());
+      expect(find.byType(AuthHeader), findsOneWidget);
+      expect(find.text(authDescription), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email or username'),
+        'pat@x.org',
+      );
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text(authDescription), findsOneWidget);
+      await pump(tester, signUp());
+      expect(find.text(authDescription), findsOneWidget);
+    });
+  }
 
   testWidgets('the other auth screens take the same lockup', (tester) async {
     view(tester, const Size(400, 860));

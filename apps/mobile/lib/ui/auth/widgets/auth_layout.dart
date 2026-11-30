@@ -21,6 +21,7 @@ class AuthLayout extends StatelessWidget {
     this.footer,
     this.compactHeader = false,
     this.anchorBottom = false,
+    this.showcase,
   });
 
   final String title;
@@ -38,6 +39,9 @@ class AuthLayout extends StatelessWidget {
   /// it. The space between flexes and collapses on short screens or with the
   /// keyboard open (the page scrolls instead). Wider screens ignore this.
   final bool anchorBottom;
+
+  /// Optional rotating lines between the lockup and the title.
+  final Widget? showcase;
 
   static const _padding = EdgeInsets.fromLTRB(24, 16, 24, 16);
 
@@ -87,7 +91,11 @@ class AuthLayout extends StatelessWidget {
       children: [
         if (anchored) const Spacer(),
         AuthHeader(compact: compactHeader),
-        if (anchored) const Spacer(flex: 3),
+        if (anchored) const Spacer(flex: 2),
+        if (showcase case final sc?) ...[
+          SizedBox(height: anchored ? 8 : 20),
+          sc,
+        ],
         const SizedBox(height: 20),
         BalancedText(title, style: AppText.heading3.copyWith(color: c.ink)),
         if (subtitle case final s?) ...[

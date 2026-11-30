@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.91
+
+- **Sign in:** big rotating lines show what you can do in Hylite (your community, team, events and pickup games). Tap the bars to jump between them.
+
 ## 0.0.90
 
 - **Sign in and Sign up:** a calmer, simpler look. A small Hylite logo replaces the big dark panel. Sign in asks for your email or username first, then your password; Google and Apple are small round buttons. First and Last name are stacked on Sign up. Everything works as before.

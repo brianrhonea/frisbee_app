@@ -9,6 +9,7 @@ import '../../core/ui/app_button.dart';
 import '../../core/ui/error_message.dart';
 import '../view_models/sign_in_viewmodel.dart';
 import 'auth_layout.dart';
+import 'auth_showcase.dart';
 import 'legal_links_row.dart';
 import 'password_field.dart';
 
@@ -50,6 +51,7 @@ class _SignInScreenState extends State<SignInScreen> {
     vm.signInWithGoogle.addListener(_onResult);
     vm.signInWithApple.addListener(_onResult);
     vm.sendPasswordReset.addListener(_onReset);
+    _emailFocus.addListener(_onFocus);
     // E.g. "Account deleted successfully", once the page is up.
     if (vm.takeNotice() case final notice?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -64,12 +66,16 @@ class _SignInScreenState extends State<SignInScreen> {
     vm.signInWithGoogle.removeListener(_onResult);
     vm.signInWithApple.removeListener(_onResult);
     vm.sendPasswordReset.removeListener(_onReset);
+    _emailFocus.removeListener(_onFocus);
     _email.dispose();
     _password.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
     super.dispose();
   }
+
+  /// The showcase pauses while the field has focus.
+  void _onFocus() => setState(() {});
 
   // Success navigates via the router's auth redirect; only errors need UI.
   void _onResult() {
@@ -150,8 +156,9 @@ class _SignInScreenState extends State<SignInScreen> {
       },
       child: AuthLayout(
         title: second ? 'Welcome back' : 'Sign in',
-        compactHeader: second,
+        compactHeader: !second,
         anchorBottom: true,
+        showcase: second ? null : AuthShowcase(paused: _emailFocus.hasFocus),
         footer: ListenableBuilder(
           listenable: listenable,
           builder: (context, _) => _footer(context, second),

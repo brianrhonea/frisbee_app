@@ -26,6 +26,7 @@ void main() {
   /// Step 1: the identifier and Continue.
   Future<void> next(WidgetTester tester, String id) async {
     await tester.enterText(field('Email or username'), id);
+    await tester.ensureVisible(button('Continue'));
     await tester.tap(button('Continue'));
     await tester.pumpAndSettle();
   }
@@ -387,7 +388,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size: const Size(1280, 800));
-      expect(tester.getRect(button('Continue')).top, lessThan(400));
+      expect(tester.getRect(button('Continue')).top, lessThan(520));
     });
 
     for (final size in [const Size(390, 844), const Size(440, 956)]) {
@@ -430,6 +431,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await pump(tester, size: const Size(320, 568));
+      await tester.ensureVisible(field('Email or username'));
       await tester.tap(field('Email or username'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(field('Email or username'));

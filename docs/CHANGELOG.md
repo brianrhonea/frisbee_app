@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.91  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.90  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.89  | 2026-11-29 | `fix/idempotent-creates-app`              |                     |
 | 0.0.88  | 2026-11-29 | `feature/hylite-brand-app`                  |                     |
@@ -103,6 +104,12 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.91 — Sign in showcase (app)
+
+- Sign in step 1 shows four big rotating lines about what you can do in Hylite (community, team, events, pickup) between the lockup and the form, with four story bars under them. Each line stays 3.2 s and loops; tap a bar to jump to that line, tap the text for the next. It pauses while the field has focus, the keyboard is open or the app is in the background; with reduce-motion there is no rotation or animation. Screen readers hear one label with all four lines. Not on step 2, Sign up or the other auth screens.
+- With the keyboard open on a phone the showcase is hidden to leave room for the form.
+- The sign-in form stays anchored low on phones. No logic, route, API or rules change. The strings are in `auth_showcase.dart`; tests switch the rotation off in `test/flutter_test_config.dart`.
 
 ## 0.0.90 — Minimal Sign in and Sign up (app)
 
