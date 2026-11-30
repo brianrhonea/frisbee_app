@@ -33,3 +33,20 @@ class PendingIds {
   /// Forget [id] once the request succeeded (or was a 409).
   void done(String id) => _ids.removeWhere((_, v) => v == id);
 }
+
+/// The client id of one create the user is making (a form session or one
+/// message being sent), minted on first use and kept until [reset], so
+/// every retry, double tap and replay of that action carries the same id
+/// and the server (or the repository) recognises it as the same create.
+/// Content is never compared: editing a field after a lost response keeps
+/// the id.
+class ActionId {
+  String? _id;
+
+  /// The id of this action: minted once, then the same.
+  String get value => _id ??= PendingIds.mintId();
+
+  /// Starts a new action (the last one is confirmed and finished, as when a
+  /// message was sent and the next is typed).
+  void reset() => _id = null;
+}

@@ -6,6 +6,7 @@ import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/event/event_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/video/video_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/services/synced_video.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_event.dart';
@@ -223,6 +224,8 @@ class VideoViewModel extends ChangeNotifier {
     await _player?.play();
   }
 
+  final _commentId = ActionId();
+
   Future<Result<void>> _addComment(CommentDraft draft) async {
     final body = draft.body.trim();
     if (body.isEmpty) return Result.error(Exception('Write something first.'));
@@ -232,7 +235,10 @@ class VideoViewModel extends ChangeNotifier {
       body: body,
       atMs: draft.atMs,
       endMs: draft.atMs == null ? null : draft.endMs,
+      id: _commentId.value,
     );
+    // Kept until it lands: a retry after a lost response is the same comment.
+    if (result is Ok) _commentId.reset();
     if (result is Ok && draft.atMs != null) {
       _noteStart = null;
       _noteEnd = null;

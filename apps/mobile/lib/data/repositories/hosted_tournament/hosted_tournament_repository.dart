@@ -104,11 +104,14 @@ abstract class HostedTournamentRepository {
   );
 
   /// Creates the tournament when [HostedTournament.isNew], otherwise saves
-  /// it. Returns its id.
+  /// it. Returns its id. A new one gets [id] when it's given (the form's one
+  /// id for this create), so a retry or a second tap can't make a second
+  /// tournament: a replay of its own create is a success.
   Future<Result<String>> saveTournament(
     HostedTournament tournament,
-    AppUser by,
-  );
+    AppUser by, {
+    String? id,
+  });
 
   /// Creates or saves a division and keeps the tournament's division list
   /// in step. Returns its id.

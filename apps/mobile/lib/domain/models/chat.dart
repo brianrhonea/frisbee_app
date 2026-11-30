@@ -348,7 +348,11 @@ class ChatRoom with ChatAccessLists {
     );
   }
 
+  /// This room once it exists, under [id].
+  ChatRoom withId(String id) => _copy(id: id);
+
   ChatRoom _copy({
+    String? id,
     String? name,
     Set<String>? readRoles,
     Set<String>? writeRoles,
@@ -357,7 +361,7 @@ class ChatRoom with ChatAccessLists {
     String? Function()? folderId,
     int? position,
   }) => ChatRoom(
-    id: id,
+    id: id ?? this.id,
     name: name ?? this.name,
     kind: kind,
     readRoles: readRoles ?? this.readRoles,

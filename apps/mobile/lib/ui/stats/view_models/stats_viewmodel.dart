@@ -6,6 +6,7 @@ import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/event/event_repository.dart';
 import '../../../data/repositories/stats/stats_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/roster_player.dart';
 import '../../../domain/models/stats.dart';
 import '../../../domain/models/team.dart';
@@ -160,7 +161,9 @@ class StatsViewModel extends ChangeNotifier {
       teamId,
       event,
       _auth.currentUser?.uid ?? '',
+      id: _eventAction.value,
     );
+    if (r is Ok) _eventAction.reset();
     return switch (r) {
       Ok(:final value) => Result.ok(
         TeamEvent(
@@ -175,32 +178,45 @@ class StatsViewModel extends ChangeNotifier {
     };
   }
 
-  Future<Result<String>> _createTournament(NewTournament t) =>
-      _stats.saveTournament(
-        teamId,
-        StatsTournament(
-          id: '',
-          name: t.name,
-          startDate: t.startDate,
-          location: t.event?.location ?? '',
-          eventId: t.event?.id,
-          roster: _players.keys.toList(),
-          lines: linesForEvent(t.event),
-        ),
-      );
+  /// One id per create (the write is by id): a retry after an error writes
+  /// the same document, never a second one.
+  final _tournamentAction = ActionId();
+  final _eventAction = ActionId();
+  final _gameAction = ActionId();
 
-  Future<Result<String>> _createGame(NewGame g) => _stats.saveGame(
-    teamId,
-    StatsGame(
-      id: '',
-      opponent: g.opponent,
-      date: g.date,
-      gameTo: g.gameTo,
-      timeoutsPerHalf: g.timeoutsPerHalf,
-      eventId: g.event?.id,
-      lines: linesForEvent(g.event),
-    ),
-  );
+  Future<Result<String>> _createTournament(NewTournament t) async {
+    final result = await _stats.saveTournament(
+      teamId,
+      StatsTournament(
+        id: _tournamentAction.value,
+        name: t.name,
+        startDate: t.startDate,
+        location: t.event?.location ?? '',
+        eventId: t.event?.id,
+        roster: _players.keys.toList(),
+        lines: linesForEvent(t.event),
+      ),
+    );
+    if (result is Ok) _tournamentAction.reset();
+    return result;
+  }
+
+  Future<Result<String>> _createGame(NewGame g) async {
+    final result = await _stats.saveGame(
+      teamId,
+      StatsGame(
+        id: _gameAction.value,
+        opponent: g.opponent,
+        date: g.date,
+        gameTo: g.gameTo,
+        timeoutsPerHalf: g.timeoutsPerHalf,
+        eventId: g.event?.id,
+        lines: linesForEvent(g.event),
+      ),
+    );
+    if (result is Ok) _gameAction.reset();
+    return result;
+  }
 
   void _onError(Object e) {
     _error = e;

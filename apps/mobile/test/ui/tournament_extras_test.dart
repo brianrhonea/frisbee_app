@@ -434,6 +434,91 @@ void main() {
       expect(refusing.tournaments[id]!.status, HostedStatus.draft);
     });
 
+    test(
+      'a second Save after a success updates, never creates again',
+      () async {
+        final f = form();
+        await pumpEventQueue();
+        f.name = 'Turkey Bowl';
+        await f.save.execute();
+        final id = (f.save.result as Ok<String>).value;
+        f.name = 'Turkey Bowl 2';
+        await f.save.execute();
+        expect((f.save.result as Ok<String>).value, id);
+        final made = repo.tournaments.keys.where((k) => k != 'x9').toList();
+        expect(made, [id]);
+        expect(repo.tournaments[id]!.name, 'Turkey Bowl 2');
+        expect(repo.divisions[id], hasLength(1));
+        // Every write carried the form's one id.
+        expect(repo.createIds.toSet(), hasLength(1));
+      },
+    );
+
+    test('a failure after the tournament was written, then Save again, '
+        'gives one tournament that is updated', () async {
+      final flaky = _FailDivisionsOnce()..liveClock = () => now;
+      seedLiveTournament(flaky, now: now, captains: ['cap']);
+      final f = HostedTournamentFormViewModel(
+        hostId: 'host',
+        tournamentRepository: flaky,
+        teamRepository: teams,
+        authRepository: as('director'),
+        now: () => now,
+      );
+      addTearDown(f.dispose);
+      await pumpEventQueue();
+      f.name = 'Turkey Bowl';
+      await f.save.execute();
+      expect(f.save.error, isTrue);
+      expect(flaky.tournaments.keys.where((k) => k != 'x9'), hasLength(1));
+      // Fix what failed, edit a field and save again.
+      f.name = 'Turkey Bowl!';
+      await f.save.execute();
+      expect(f.save.completed, isTrue, reason: '${f.save.result}');
+      final made = flaky.tournaments.keys.where((k) => k != 'x9').toList();
+      expect(made, hasLength(1));
+      expect(flaky.tournaments[made.single]!.name, 'Turkey Bowl!');
+      // One division, made once.
+      expect(flaky.divisions[made.single], hasLength(1));
+      expect(flaky.createIds.toSet(), hasLength(1));
+    });
+
+    testWidgets('a double tap on Save draft makes one tournament', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final f = form();
+      final router = GoRouter(
+        initialLocation: '/tournaments/new',
+        routes: [
+          GoRoute(
+            path: '/tournaments/new',
+            builder: (_, _) => HostedTournamentFormScreen(viewModel: f),
+          ),
+          GoRoute(
+            path: '/tournaments/:id',
+            builder: (_, state) => Text('page ${state.pathParameters['id']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Name'),
+        'Turkey Bowl',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('form-save')));
+      await tester.tap(find.byKey(const Key('form-save')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(repo.tournaments.keys.where((k) => k != 'x9'), hasLength(1));
+    });
+
     testWidgets('Next through the steps, Review, then Publish', (tester) async {
       tester.view.physicalSize = const Size(390, 1600);
       tester.view.devicePixelRatio = 1;
@@ -521,6 +606,24 @@ void main() {
 }
 
 /// Refuses score reports and status changes, like the server can.
+/// Refuses the first division write, as a dropped connection would, after the
+/// tournament itself was written.
+class _FailDivisionsOnce extends FakeHostedTournamentRepository {
+  bool _failed = false;
+
+  @override
+  Future<Result<void>> saveDivisions(
+    HostedTournament tournament,
+    List<TournamentDivision> list,
+  ) async {
+    if (!_failed) {
+      _failed = true;
+      return Result.error(Exception('Connection lost.'));
+    }
+    return super.saveDivisions(tournament, list);
+  }
+}
+
 class _RefusingRepo extends FakeHostedTournamentRepository {
   @override
   Future<Result<void>> reportScore(

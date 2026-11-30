@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/team_post/team_post_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/team_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -66,19 +67,27 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
   late final Command1<void, String> add;
   late final Command1<void, String> delete;
 
-  Future<Result<void>> _add(String body) {
+  final _commentId = ActionId();
+
+  Future<Result<void>> _add(String body) async {
     final text = body.trim();
     if (text.isEmpty) {
-      return Future.value(Result.error(Exception('Write a comment first.')));
+      return Result.error(Exception('Write a comment first.'));
     }
     if (text.length > TeamPostComment.maxLength) {
-      return Future.value(
-        Result.error(
-          Exception('Keep it under ${TeamPostComment.maxLength} characters.'),
-        ),
+      return Result.error(
+        Exception('Keep it under ${TeamPostComment.maxLength} characters.'),
       );
     }
-    return _repo.addComment(teamId, postId, text);
+    final r = await _repo.addComment(
+      teamId,
+      postId,
+      text,
+      id: _commentId.value,
+    );
+    // Kept until it lands: a retry is the same comment.
+    if (r is Ok) _commentId.reset();
+    return r;
   }
 
   @override

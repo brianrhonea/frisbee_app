@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/models/outbox.dart';
 import '../../../data/repositories/chat/chat_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/services/api_client.dart';
 import '../../../data/repositories/notification/notification_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
@@ -43,9 +44,17 @@ class ChatRoomViewModel extends MessageThreadViewModel {
     replacePin = Command1<void, (ChatMessage, String)>(
       (a) => _chats.pinMessage(teamId, roomId, a.$1.id, unpin: a.$2),
     );
-    shareEvent = Command1<void, String>(
-      (eventId) => _chats.shareEvent(teamId, roomId, eventId),
-    );
+    shareEvent = Command1<void, String>((eventId) async {
+      // One id per share, kept until it lands: a retry is the same card.
+      final r = await _chats.shareEvent(
+        teamId,
+        roomId,
+        eventId,
+        id: (_shareIds[eventId] ??= ActionId()).value,
+      );
+      if (r is Ok) _shareIds.remove(eventId);
+      return r;
+    });
     _subs = [
       notificationRepository.watchPreferences(uid).listen((p) {
         _prefs = p;
@@ -206,8 +215,8 @@ class ChatRoomViewModel extends MessageThreadViewModel {
       access.canWrite &&
       (_team?.has(uid, TeamPermission.manageEvents) ?? false);
 
-  /// Posts the team event with this id into the room as a card.
   late final Command1<void, String> shareEvent;
+  final _shareIds = <String, ActionId>{};
 
   // Polls (redesign F33) ------------------------------------------------------
 

@@ -156,6 +156,7 @@ class EventRepositoryFirebase implements EventRepository {
     bool clearVotes = false,
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) => guard(() async {
     final api = _api.required;
     final base = '/v1/teams/${_enc(teamId)}/events';
@@ -170,20 +171,19 @@ class EventRepositoryFirebase implements EventRepository {
         'repeat': ?repeat?.toJson(),
         if (zoned) 'timeZone': await _timeZone(),
       };
-      // The same request retried keeps its id; a 409 means it landed.
-      final id = _ids.idFor(
-        'event/$teamId',
-        body,
-        () => _events(teamId).doc().id,
-      );
+      // The caller's id for this create (kept across retries); without one,
+      // the same request retried keeps its id. A 409 means it landed.
+      final newId =
+          id ??
+          _ids.idFor('event/$teamId', body, () => _events(teamId).doc().id);
       try {
-        final r = await api.post(base, {...body, 'id': id});
-        _ids.done(id);
-        return r['id'] as String? ?? id;
+        final r = await api.post(base, {...body, 'id': newId});
+        _ids.done(newId);
+        return r['id'] as String? ?? newId;
       } on ApiException catch (e) {
         if (e.code != 'already_exists') rethrow;
-        _ids.done(id);
-        return id;
+        _ids.done(newId);
+        return newId;
       }
     }
     await api.patch('$base/${_enc(event.id)}${_scope(scope)}', {
@@ -301,6 +301,7 @@ class EventRepositoryFirebase implements EventRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   }) => guard(() async {
     final api = _api.required;
     final base = '/v1/calendars/${_enc(uid)}/events';
@@ -311,16 +312,17 @@ class EventRepositoryFirebase implements EventRepository {
       if (zoned) 'timeZone': await _timeZone(),
     };
     if (event.isNew) {
-      // The same request retried keeps its id; a 409 means it landed.
-      final id = _ids.idFor('myevent/$uid', body, PendingIds.mintId);
+      // The caller's id for this create (kept across retries); without one,
+      // the same request retried keeps its id. A 409 means it landed.
+      final newId = id ?? _ids.idFor('myevent/$uid', body, PendingIds.mintId);
       try {
-        final r = await api.post(base, {...body, 'id': id});
-        _ids.done(id);
-        return r['id'] as String? ?? id;
+        final r = await api.post(base, {...body, 'id': newId});
+        _ids.done(newId);
+        return r['id'] as String? ?? newId;
       } on ApiException catch (e) {
         if (e.code != 'already_exists') rethrow;
-        _ids.done(id);
-        return id;
+        _ids.done(newId);
+        return newId;
       }
     }
     await api.patch('$base/${_enc(event.id)}${_scope(scope)}', body);

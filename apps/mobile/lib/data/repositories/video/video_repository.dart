@@ -16,12 +16,14 @@ abstract class VideoRepository {
 
   /// Creates the video when [TeamVideo.isNew], otherwise updates its link,
   /// title and description. Owners, coaches and captains only. The result
-  /// is the video's id.
+  /// is the video's id. A new video gets [id] when it's given (one id per
+  /// create), so a replay of its own create changes nothing.
   Future<Result<String>> saveVideo(
     String teamId,
     TeamVideo video,
-    AppUser author,
-  );
+    AppUser author, {
+    String? id,
+  });
 
   /// Uploads [upload] to Cloud Storage, then creates a video for it with
   /// [video]'s title and description. [onProgress] gets 0–1 as it goes.
@@ -32,6 +34,7 @@ abstract class VideoRepository {
     VideoUpload upload,
     AppUser author, {
     void Function(double progress)? onProgress,
+    String? id,
   });
 
   /// A URL to stream an uploaded video from. Fetched when it's played and
@@ -54,7 +57,12 @@ abstract class VideoRepository {
 
   /// Creates the folder when [VideoFolder.isNew], otherwise renames it.
   /// Owners, coaches and captains only. The result is the folder's id.
-  Future<Result<String>> saveFolder(String teamId, VideoFolder folder);
+  /// A new folder gets [id] when it's given, as for [saveVideo].
+  Future<Result<String>> saveFolder(
+    String teamId,
+    VideoFolder folder, {
+    String? id,
+  });
 
   /// Deletes the folder; its videos become unsorted, not deleted.
   Future<Result<void>> deleteFolder(String teamId, String folderId);
@@ -76,6 +84,7 @@ abstract class VideoRepository {
     required String body,
     int? atMs,
     int? endMs,
+    String? id,
   });
 
   /// Its author, or someone who manages the team, deletes it.

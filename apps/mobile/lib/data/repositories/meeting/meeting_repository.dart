@@ -15,12 +15,15 @@ abstract class MeetingRepository {
   Stream<TeamMeeting?> watchMeeting(String teamId, String meetingId);
 
   /// Creates the meeting when [TeamMeeting.isNew], otherwise updates its
-  /// details, leaving RSVPs and status intact. Returns the meeting id.
+  /// details, leaving RSVPs and status intact. Returns the meeting id. A new
+  /// meeting gets [id] when it's given (one id per create), so a replay of
+  /// its own create changes nothing.
   Future<Result<String>> saveMeeting(
     String teamId,
     TeamMeeting meeting,
-    String uid,
-  );
+    String uid, {
+    String? id,
+  });
 
   /// Deletes the meeting, its chat and its join requests.
   Future<Result<void>> deleteMeeting(String teamId, String meetingId);
@@ -102,12 +105,14 @@ abstract class MeetingRepository {
     required int limit,
   });
 
-  /// Posts a text message to the meeting chat.
+  /// Posts a text message to the meeting chat. [id] is this send's one id:
+  /// the same id again (a retry, a double tap) is the same message.
   Future<Result<void>> sendMessage(
     String teamId,
     String meetingId, {
     required AppUser author,
     required String text,
+    String? id,
   });
 
   Future<Result<void>> deleteMessage(

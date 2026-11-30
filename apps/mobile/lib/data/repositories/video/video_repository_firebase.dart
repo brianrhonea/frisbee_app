@@ -68,11 +68,17 @@ class VideoRepositoryFirebase implements VideoRepository {
   Future<Result<String>> saveVideo(
     String teamId,
     TeamVideo video,
-    AppUser author,
-  ) => guard(() async {
+    AppUser author, {
+    String? id,
+  }) => guard(() async {
     if (video.isNew) {
-      final ref = _videos(teamId).doc();
-      await ref.set(_created(video, author));
+      final ref = id == null ? _videos(teamId).doc() : _videos(teamId).doc(id);
+      await createOnce(
+        ref,
+        _created(video, author),
+        ownerField: 'authorId',
+        uid: author.uid,
+      );
       return ref.id;
     }
     await _videos(teamId).doc(video.id).update({
@@ -94,8 +100,11 @@ class VideoRepositoryFirebase implements VideoRepository {
     VideoUpload upload,
     AppUser author, {
     void Function(double progress)? onProgress,
+    String? id,
   }) => guard(() async {
-    final doc = _videos(teamId).doc();
+    // The same id on a retry: the file goes to the same path and the video
+    // is the same document.
+    final doc = id == null ? _videos(teamId).doc() : _videos(teamId).doc(id);
     final file = VideoFile(
       path: 'teams/$teamId/videos/${doc.id}/${_safeName(upload.name)}',
       name: upload.name,
@@ -117,8 +126,11 @@ class VideoRepositoryFirebase implements VideoRepository {
       await progress.cancel();
     }
     try {
-      await doc.set(
+      await createOnce(
+        doc,
         _created(video.copyWith(youtubeId: '', file: file), author),
+        ownerField: 'authorId',
+        uid: author.uid,
       );
     } catch (_) {
       await _storage.ref(file.path).delete().catchError((_) {});
@@ -173,20 +185,33 @@ class VideoRepositoryFirebase implements VideoRepository {
       );
 
   @override
-  Future<Result<String>> saveFolder(String teamId, VideoFolder folder) =>
-      guard(() async {
-        final name = folder.name.trim();
-        if (folder.isNew) {
-          final ref = _folders(teamId).doc();
-          await ref.set({
-            'name': name,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-          return ref.id;
-        }
-        await _folders(teamId).doc(folder.id).update({'name': name});
-        return folder.id;
-      });
+  Future<Result<String>> saveFolder(
+    String teamId,
+    VideoFolder folder, {
+    String? id,
+  }) => guard(() async {
+    final name = folder.name.trim();
+    if (folder.isNew) {
+      final ref = id == null
+          ? _folders(teamId).doc()
+          : _folders(teamId).doc(id);
+      // A folder has no owner field to tell a replay by; the same id
+      // and the same name is the same folder.
+      try {
+        await ref.set({
+          'name': name,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+        final snap = await ref.get();
+        if (!snap.exists || snap.data()?['name'] != name) rethrow;
+      }
+      return ref.id;
+    }
+    await _folders(teamId).doc(folder.id).update({'name': name});
+    return folder.id;
+  });
 
   @override
   Future<Result<void>> deleteFolder(String teamId, String folderId) =>
@@ -265,13 +290,20 @@ class VideoRepositoryFirebase implements VideoRepository {
     required String body,
     int? atMs,
     int? endMs,
-  }) => guard(
-    () => _client.post('${_videoPath(teamId, videoId)}/comments', {
-      'body': body,
-      'atMs': ?atMs,
-      'endMs': ?endMs,
-    }),
-  );
+    String? id,
+  }) => guard(() async {
+    try {
+      await _client.post('${_videoPath(teamId, videoId)}/comments', {
+        'body': body,
+        'atMs': ?atMs,
+        'endMs': ?endMs,
+        'id': ?id,
+      });
+    } on ApiException catch (e) {
+      // A 409 means this same comment already landed.
+      if (e.code != 'already_exists' || id == null) rethrow;
+    }
+  });
 
   @override
   Future<Result<void>> deleteComment(

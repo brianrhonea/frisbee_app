@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/meeting/meeting_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/meeting.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
@@ -119,10 +120,19 @@ class MeetingEditorViewModel extends ChangeNotifier {
         if (team.roleOf(uid) case final role?)
           if (!role.canEdit && !draft.inviteRoles.contains(role)) uid,
     };
-    return _meetings.saveMeeting(
+    final result = await _meetings.saveMeeting(
       teamId,
-      draft.copyWith(id: meetingId ?? '', inviteUsers: users),
+      draft.copyWith(id: meetingId ?? _createdId ?? '', inviteUsers: users),
       _uid,
+      id: _createId.value,
     );
+    // Once created, a later Save (a second tap, or after an error further
+    // on) updates that meeting instead of making another.
+    if (meetingId == null && result is Ok<String>) _createdId = result.value;
+    return result;
   }
+
+  /// This form's one id for the meeting it creates.
+  final _createId = ActionId();
+  String? _createdId;
 }

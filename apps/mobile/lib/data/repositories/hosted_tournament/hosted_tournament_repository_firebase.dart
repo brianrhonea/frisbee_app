@@ -539,15 +539,21 @@ class HostedTournamentRepositoryFirebase implements HostedTournamentRepository {
   @override
   Future<Result<String>> saveTournament(
     HostedTournament tournament,
-    AppUser by,
-  ) => guard(() async {
+    AppUser by, {
+    String? id,
+  }) => guard(() async {
     if (tournament.isNew) {
-      final ref = _tournaments.doc();
-      await ref.set({
-        ...tournament.toMap(),
-        'createdBy': by.uid,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      final ref = id == null ? _tournaments.doc() : _tournaments.doc(id);
+      await createOnce(
+        ref,
+        {
+          ...tournament.toMap(),
+          'createdBy': by.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        },
+        ownerField: 'createdBy',
+        uid: by.uid,
+      );
       return ref.id;
     }
     await _doc(tournament.id).update(tournament.toMap());

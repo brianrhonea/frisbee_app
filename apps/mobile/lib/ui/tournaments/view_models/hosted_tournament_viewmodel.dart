@@ -7,6 +7,7 @@ import '../../../data/repositories/follow/follow_repository.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import '../../../data/repositories/notification/notification_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../data/repositories/team_post/team_post_repository.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/follow.dart';
@@ -756,6 +757,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
     );
   }
 
+  /// One id per reserved team: a retry after the entry failed is the same team.
+  final _reserveId = ActionId();
+
   Future<Result<String>> _reserveSpot(
     ({String name, String divisionId}) r,
   ) async {
@@ -779,6 +783,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
         leagueId: tournamentId,
       ),
       me,
+      id: _reserveId.value,
     );
     final String teamId;
     switch (made) {
@@ -796,6 +801,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
         captainIds: [me.uid],
       ),
     );
+    if (saved is Ok) _reserveId.reset();
     return switch (saved) {
       Ok() => Result.ok(teamId),
       Error(:final error) => Result.error(error),

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -184,16 +185,20 @@ class CommunityTeamsViewModel extends ChangeNotifier {
       );
     }
     final ids = await _roleIds(t.access);
-    return switch (ids) {
-      Ok(:final value) => _teams.createTeamInCommunity(
-        t.team,
-        user,
-        _org ?? org,
-        value,
-      ),
-      Error(:final error) => Result.error(error),
-    };
+    if (ids is Error<Set<String>>) return Result.error(ids.error);
+    final made = await _teams.createTeamInCommunity(
+      t.team,
+      user,
+      _org ?? org,
+      (ids as Ok<Set<String>>).value,
+      id: _teamId.value,
+    );
+    // Kept until it lands: a retry is the same team.
+    if (made is Ok) _teamId.reset();
+    return made;
   }
+
+  final _teamId = ActionId();
 
   Future<Result<void>> _accept(LinkAnswer a) async {
     final org = _org;

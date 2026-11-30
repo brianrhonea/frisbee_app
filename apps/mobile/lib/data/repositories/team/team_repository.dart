@@ -25,8 +25,10 @@ abstract class TeamRepository {
   /// Emits null if the team is deleted or the user loses access.
   Stream<Team?> watchTeam(String teamId);
 
-  /// Returns the new team id.
-  Future<Result<String>> createTeam(NewTeam team, AppUser owner);
+  /// Returns the new team id. [id] is this create's one id (kept across
+  /// retries): the server answers a replay by the same person with the same
+  /// id and changes nothing, while a name clash stays an error.
+  Future<Result<String>> createTeam(NewTeam team, AppUser owner, {String? id});
 
   /// Joins the team with [inviteCode] as a player. Returns the team id.
   Future<Result<String>> joinTeam(String inviteCode, AppUser user);
@@ -177,8 +179,9 @@ abstract class TeamRepository {
     NewTeam team,
     AppUser owner,
     Team org,
-    Set<String> roles,
-  );
+    Set<String> roles, {
+    String? id,
+  });
 
   /// Asks to put [team] in community [org]; its admins answer.
   Future<Result<void>> requestCommunityLink(

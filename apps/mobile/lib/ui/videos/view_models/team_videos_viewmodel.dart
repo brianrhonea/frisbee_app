@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/video/video_repository.dart';
+import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_video.dart';
 import '../../../domain/models/video_folder.dart';
 import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 /// Which videos the Videos section shows.
 sealed class VideoFilter {
@@ -52,9 +54,16 @@ class TeamVideosViewModel extends ChangeNotifier {
     moveVideo = Command1<void, ({String videoId, String folderId})>(
       (m) => videoRepository.moveVideo(teamId, m.videoId, m.folderId),
     );
-    saveFolder = Command1<String, VideoFolder>(
-      (f) => videoRepository.saveFolder(teamId, f),
-    );
+    saveFolder = Command1<String, VideoFolder>((f) async {
+      // One id per folder made: a retry is the same folder.
+      final r = await videoRepository.saveFolder(
+        teamId,
+        f,
+        id: f.isNew ? _folderId.value : null,
+      );
+      if (r is Ok) _folderId.reset();
+      return r;
+    });
     deleteFolder = Command1<void, String>(
       (id) => videoRepository.deleteFolder(teamId, id),
     );
@@ -82,6 +91,7 @@ class TeamVideosViewModel extends ChangeNotifier {
   }
 
   final String teamId;
+  final _folderId = ActionId();
   final AuthRepository _auth;
   late final List<StreamSubscription<Object?>> _subs;
 

@@ -14,7 +14,13 @@ abstract class CalendarRepository {
   /// Every calendar the user is on: My calendar first.
   Future<Result<List<CalendarInfo>>> calendars();
 
-  Future<Result<CalendarInfo>> create(String name, CalendarColor color);
+  /// Makes a calendar. [id] is this create's one id: the same id again (a
+  /// retry or a second tap) returns the calendar already made.
+  Future<Result<CalendarInfo>> create(
+    String name,
+    CalendarColor color, {
+    String? id,
+  });
 
   /// Renames or recolors one of the user's calendars.
   Future<Result<void>> update(
@@ -62,6 +68,7 @@ abstract class CalendarRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   });
 
   /// Deletes the event; [SeriesScope.following] also the series' later ones.

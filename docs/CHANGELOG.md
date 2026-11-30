@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.89  | 2026-11-29 | `fix/idempotent-creates-app`              |                     |
 | 0.0.88  | 2026-11-29 | `feature/hylite-brand-app`                  |                     |
 | 0.0.87  | 2026-11-28 | `sprint5` (feature/jan-4-release)           |                     |
 | 0.0.86  | 2026-11-27 | `sprint4/fix-b`                             |                     |
@@ -101,6 +102,14 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.89 — No duplicate creates (app)
+
+- Id-based duplicate prevention for everything a user creates. Each create now carries one client id for the whole user action (kept across retries, double taps, a lost response and a second tap after success), held in the view model: hosted tournaments (and their divisions and host-team entry), meetings and meeting messages, plays and whiteboards, stats games and tournaments, videos (uploads reuse the id and path), video folders and comments, chat rooms, folders, polls and event shares, team-post comments, calendars, events, teams and community-linked teams, Discord import rooms.
+- API creates send the optional `id` (API 0.56.0); a 409 `already_exists` on a replay counts as sent, except team create and linked-team create, where a 409 stays an error.
+- Direct Firestore creates write `doc(id)` through `createOnce`: if the rules refuse the replay as an update and the stored document is the caller's own, it counts as done.
+- After a create succeeds, a later Save in the same form updates it instead of creating again.
+- No rules, schema or API change.
 
 ## 0.0.88 — Hylite rebrand (app)
 

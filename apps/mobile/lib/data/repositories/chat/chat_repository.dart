@@ -19,8 +19,9 @@ abstract class ChatRepository {
   Future<Result<String>> saveFolder(
     String teamId,
     ChatFolder folder,
-    String uid,
-  );
+    String uid, {
+    String? id,
+  });
 
   /// Deletes the folder, moving its rooms (from [rooms]) out of it.
   Future<Result<void>> deleteFolder(
@@ -53,7 +54,12 @@ abstract class ChatRepository {
 
   /// Creates the room when [ChatRoom.isNew], otherwise updates its name and
   /// access. Returns the room id.
-  Future<Result<String>> saveRoom(String teamId, ChatRoom room, String uid);
+  Future<Result<String>> saveRoom(
+    String teamId,
+    ChatRoom room,
+    String uid, {
+    String? id,
+  });
 
   /// Deletes the room, its messages and their attachments.
   Future<Result<void>> deleteRoom(String teamId, String roomId);
@@ -138,7 +144,12 @@ abstract class ChatRepository {
   );
 
   /// Posts team event [eventId] into the room as a card.
-  Future<Result<void>> shareEvent(String teamId, String roomId, String eventId);
+  Future<Result<void>> shareEvent(
+    String teamId,
+    String roomId,
+    String eventId, {
+    String? id,
+  });
 
   // Polls (redesign F33), through the API too.
 
@@ -146,8 +157,9 @@ abstract class ChatRepository {
   Future<Result<void>> createPoll(
     String teamId,
     String roomId,
-    NewChatPoll poll,
-  );
+    NewChatPoll poll, {
+    String? id,
+  });
 
   /// Sets the user's whole choice on a poll (option indexes); empty takes
   /// their vote back.

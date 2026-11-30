@@ -168,16 +168,17 @@ void main() {
   test('save whiteboard creates one, then updates the same one', () async {
     final vm = create()..addStroke([a, b]);
     await vm.saveWhiteboard.execute('Chalk talk');
-    expect(vm.savedId, 'p1');
+    final id = vm.savedId!;
+    expect(id, matches(RegExp(r'^[A-Za-z0-9]{20}$')));
     expect(vm.name, 'Chalk talk');
-    expect(plays.plays['p1']!.kind, PlayKind.whiteboard);
-    expect(plays.plays['p1']!.steps, isEmpty);
+    expect(plays.plays[id]!.kind, PlayKind.whiteboard);
+    expect(plays.plays[id]!.steps, isEmpty);
 
     vm.addStroke([b, a]);
     expect(vm.hasUnsaved, isTrue);
     await vm.saveWhiteboard.execute('Chalk talk');
-    expect(plays.plays.keys, ['p1']);
-    expect(plays.plays['p1']!.drawings, hasLength(2));
+    expect(plays.plays.keys, [id]);
+    expect(plays.plays[id]!.drawings, hasLength(2));
     expect(vm.hasUnsaved, isFalse);
   });
 

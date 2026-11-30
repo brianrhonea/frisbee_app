@@ -39,6 +39,7 @@ abstract class EventRepository {
     bool clearVotes = false,
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   });
 
   /// Deletes the event; [SeriesScope.following] also its series' later ones.
@@ -100,6 +101,7 @@ abstract class EventRepository {
     TeamEvent event, {
     Repeat? repeat,
     SeriesScope scope = SeriesScope.one,
+    String? id,
   });
 
   Future<Result<void>> deleteMyEvent(
