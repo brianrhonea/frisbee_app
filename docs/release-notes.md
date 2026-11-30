@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.90
+
+- **Sign in and Sign up:** a calmer, simpler look. A small Hylite logo replaces the big dark panel. Sign in asks for your email or username first, then your password; Google and Apple are small round buttons. First and Last name are stacked on Sign up. Everything works as before.
+
 ## 0.0.89
 
 - **No duplicates:** a double tap, a slow or lost connection or a second tap just after saving no longer makes a second tournament, meeting, message, video, comment, chat room, team or calendar. Saving again after an error updates what was already made.

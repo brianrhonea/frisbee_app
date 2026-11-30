@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/agreement.dart';
+import 'package:frisbee_app/ui/auth/view_models/agree_terms_viewmodel.dart';
 import 'package:frisbee_app/ui/auth/view_models/sign_in_viewmodel.dart';
 import 'package:frisbee_app/ui/auth/view_models/sign_up_viewmodel.dart';
-import 'package:frisbee_app/ui/auth/widgets/hylite_hero.dart';
+import 'package:frisbee_app/ui/auth/widgets/agree_terms_screen.dart';
+import 'package:frisbee_app/ui/auth/widgets/auth_header.dart';
 import 'package:frisbee_app/ui/auth/widgets/sign_in_screen.dart';
 import 'package:frisbee_app/ui/auth/widgets/sign_up_screen.dart';
+import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/brand.dart';
 import 'package:frisbee_app/ui/core/ui/hylite_lockup.dart';
 
@@ -28,61 +32,95 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Finder wordmark() => find.byWidgetPredicate(
+  Finder wordmark(String asset) => find.byWidgetPredicate(
     (w) =>
         w is Image &&
         w.image is AssetImage &&
-        (w.image as AssetImage).assetName == wordmarkWhiteAsset,
+        (w.image as AssetImage).assetName == asset,
   );
 
-  testWidgets('the hero is the intro\'s finished frame: H, wordmark, tagline', (
+  Future<void> pump(
+    WidgetTester tester,
+    Widget home, {
+    ThemeData? theme,
+    double scale = 1,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme ?? AppTheme.light,
+        home: MediaQuery.withClampedTextScaling(
+          minScaleFactor: scale,
+          maxScaleFactor: scale,
+          child: home,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('light: the small lockup, ink wordmark, no dark panel', (
     tester,
   ) async {
     view(tester, const Size(400, 860));
-    await tester.pumpWidget(MaterialApp(home: signIn()));
-    // Static: nothing to wait for, nothing running.
-    expect(find.byType(HyliteHero), findsOneWidget);
+    await pump(tester, signIn());
+    expect(find.byType(AuthHeader), findsOneWidget);
     expect(find.byType(HyliteMark), findsOneWidget);
-    expect(wordmark(), findsOneWidget);
-    expect(find.text(hyliteTagline), findsOneWidget);
-    expect(tester.hasRunningAnimations, isFalse);
-    // The form below is the same as before.
+    expect(wordmark(wordmarkInkAsset), findsOneWidget);
+    expect(wordmark(wordmarkWhiteAsset), findsNothing);
+    expect(find.text(authDescription), findsOneWidget);
+    expect(find.text(hyliteTagline), findsNothing);
+    // The H is about 44 wide and the wordmark about 24 high.
+    expect(tester.getSize(find.byType(HyliteMark)).width, 44);
+    expect(tester.getSize(wordmark(wordmarkInkAsset)).height, 24);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(
-      find.text('Your team, from the pull to the final point.'),
-      findsNothing,
-      reason: 'the old disc-throw tagline is gone',
+      scaffold.backgroundColor,
+      AppColors.of(tester.element(find.byType(Scaffold))).background,
     );
-    expect(find.text('Good to see you again.'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('the hero says Hylite to a screen reader', (tester) async {
+  testWidgets('dark: white wordmark and the periwinkle H', (tester) async {
+    view(tester, const Size(400, 860));
+    await pump(tester, signIn(), theme: AppTheme.dark);
+    expect(wordmark(wordmarkWhiteAsset), findsOneWidget);
+    expect(wordmark(wordmarkInkAsset), findsNothing);
+    final c = AppColors.of(tester.element(find.byType(Scaffold)));
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      c.background,
+    );
+  });
+
+  testWidgets('the lockup says Hylite to a screen reader', (tester) async {
     view(tester, const Size(400, 860));
     final handle = tester.ensureSemantics();
-    await tester.pumpWidget(MaterialApp(home: signIn()));
-    expect(find.bySemanticsLabel('Hylite. made to stand out'), findsOneWidget);
+    await pump(tester, signIn());
+    expect(find.bySemanticsLabel('Hylite. $authDescription'), findsOneWidget);
     handle.dispose();
   });
 
-  testWidgets('the tagline is readable on the dark hero: 4.5:1', (
-    tester,
-  ) async {
+  testWidgets('the other auth screens take the same lockup', (tester) async {
     view(tester, const Size(400, 860));
-    await tester.pumpWidget(MaterialApp(home: signIn()));
-    final colour = tester.widget<Text>(find.text(hyliteTagline)).style!.color!;
-    expect(colour.a, 1, reason: 'no alpha: it is composited over the dark');
-    final hi = colour.computeLuminance();
-    final lo = hyliteBackground.computeLuminance();
-    expect((hi + 0.05) / (lo + 0.05), greaterThanOrEqualTo(4.5));
+    final vm = AgreeTermsViewModel(
+      agreementRepository: FakeAgreementRepository(agreed: false),
+      authRepository: FakeAuthRepository(user: testUser),
+    );
+    await pump(tester, AgreeTermsScreen(viewModel: vm));
+    expect(find.byType(AuthHeader), findsOneWidget);
+    expect(find.text(agreementPoints.first), findsOneWidget);
+    expect(wordmark(wordmarkInkAsset), findsOneWidget);
   });
 
-  testWidgets('wide screens put the hero beside the form', (tester) async {
+  testWidgets('wide screens centre one column', (tester) async {
     view(tester, const Size(1280, 800));
-    await tester.pumpWidget(MaterialApp(home: signIn()));
-    await tester.pumpAndSettle();
-    final hero = tester.getRect(find.byType(HyliteHero));
-    final button = tester.getRect(find.widgetWithText(FilledButton, 'Sign in'));
-    expect(hero.right, lessThanOrEqualTo(button.left));
+    await pump(tester, signIn());
+    final header = tester.getRect(find.byType(AuthHeader));
+    final button = tester.getRect(
+      find.widgetWithText(FilledButton, 'Continue'),
+    );
+    expect(header.center.dx, closeTo(640, 1));
+    expect(button.width, lessThanOrEqualTo(440));
     expect(tester.takeException(), isNull);
   });
 
@@ -92,62 +130,30 @@ void main() {
     ) async {
       // iPhone 17 Pro Max, in logical pixels.
       view(tester, const Size(440, 956));
-      await tester.pumpWidget(MaterialApp(home: screen()));
-      await tester.pumpAndSettle();
-
+      await pump(tester, screen());
       final scroll = tester.state<ScrollableState>(
         find.byType(Scrollable).first,
       );
       expect(scroll.position.maxScrollExtent, 0);
-      expect(
-        tester.getSize(find.byType(HyliteHero)).height,
-        greaterThanOrEqualTo(200),
-      );
     });
 
-    // The hero shrinks to what the form leaves; it never overflows.
-    for (final (label, size, scale) in [
-      ('a 320 x 568 phone', const Size(320, 568), 1.0),
-      ('text at 200%', const Size(400, 860), 2.0),
-      ('a 320 x 568 phone with text at 200%', const Size(320, 568), 2.0),
-      ('a phone on its side', const Size(667, 375), 1.0),
-      ('a phone on its side with text at 200%', const Size(667, 375), 2.0),
-    ]) {
-      testWidgets('$name: the hero fits on $label', (tester) async {
-        view(tester, size);
-        // Collect layout errors: the sign-up form's name row is too tight at
-        // 320 px wide with text at 200% (as before this change; the form is
-        // unchanged), so tell the hero's own apart.
-        final errors = <FlutterErrorDetails>[];
-        final previous = FlutterError.onError;
-        FlutterError.onError = errors.add;
-        try {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: MediaQuery.withClampedTextScaling(
-                minScaleFactor: scale,
-                maxScaleFactor: scale,
-                child: screen(),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-        } finally {
-          FlutterError.onError = previous;
-        }
-        expect(
-          errors.where((e) => e.toString().contains('hylite_')),
-          isEmpty,
-          reason: 'the hero overflowed',
-        );
-        expect(find.byType(HyliteMark), findsOneWidget);
-        expect(wordmark(), findsOneWidget);
-        final hero = tester.getRect(find.byType(HyliteHero));
-        final mark = tester.getRect(find.byType(HyliteMark));
-        expect(mark.width, greaterThan(0));
-        expect(hero.contains(mark.topLeft), isTrue);
-        expect(hero.contains(mark.bottomRight - const Offset(0.5, 0.5)), true);
-      });
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      for (final (label, size, scale) in [
+        ('a 320 x 568 phone', const Size(320, 568), 1.0),
+        ('text at 200%', const Size(400, 860), 2.0),
+        ('a 320 x 568 phone with text at 200%', const Size(320, 568), 2.0),
+        ('a phone on its side', const Size(667, 375), 1.0),
+        ('a phone on its side with text at 200%', const Size(667, 375), 2.0),
+      ]) {
+        testWidgets('$name: no overflow on $label, ${theme.brightness.name}', (
+          tester,
+        ) async {
+          view(tester, size);
+          await pump(tester, screen(), theme: theme, scale: scale);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(HyliteMark), findsOneWidget);
+        });
+      }
     }
   }
 }
