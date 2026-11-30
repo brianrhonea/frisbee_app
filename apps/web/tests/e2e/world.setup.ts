@@ -14,6 +14,7 @@ setup("seed the world and sign Ada in", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(2500); // the dev server hydrates late
   await page.getByLabel("Email or username").fill(w.users.ada.email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(w.password);
   await page.getByRole("button", { name: /^Log in$|^Sign in$/ }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 60_000 });

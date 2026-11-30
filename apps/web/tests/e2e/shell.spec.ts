@@ -257,3 +257,177 @@ test.describe("breakpoint edges", () => {
     expect((await shell(page)).overflow).toBeLessThanOrEqual(0);
   });
 });
+
+// Log in and Sign up cards (minimal restyle): the small lockup, two-step Log in, quiet icon buttons.
+test.describe("Log in and Sign up pages", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  for (const path of ["/sign-in", "/sign-up"]) {
+    test(`${path}: no horizontal overflow and axe clean at 320, 390 and 1440, light and dark`, async ({ page }) => {
+      for (const width of [320, 390, 1440]) {
+        for (const theme of ["light", "dark"] as const) {
+          await page.setViewportSize({ width, height: width === 1440 ? 900 : 800 });
+          await open(page, path, theme);
+          await expect(page.locator(".auth-card .auth-brand")).toBeVisible();
+          await expect(page.locator(".auth-hero")).toHaveCount(0);
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(over, `${path} ${width} ${theme} overflows by ${over}px`).toBeLessThanOrEqual(0);
+          const result = await new AxeBuilder({ page })
+            .include(".auth-card")
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          expect(result.violations.map((v) => `${width} ${theme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+        }
+      }
+    });
+  }
+
+  test("/sign-in: two steps in the browser, nothing looked up, Change keeps the value, a failed login says so", async ({ page }) => {
+    await open(page, "/sign-in");
+    await page.waitForTimeout(2500); // the dev server hydrates late
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    // An empty identifier does not move on.
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      if (!r.url().startsWith("data:") && !new URL(r.url()).pathname.startsWith("/_next")) requests.push(r.url());
+    });
+    await page.getByLabel("Email or username").fill("ada@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeFocused();
+    expect(requests.filter((u) => /identitytoolkit|googleapis|cloudfunctions|:8787|:8788|:9099/.test(u))).toEqual([]);
+    await expect(page).toHaveURL(/\/sign-in$/);
+    // The same form keeps a username field for password managers (off screen, not display:none).
+    const username = page.locator('form input[autocomplete="username"]');
+    await expect(username).toHaveValue("ada@example.test");
+    expect(await username.evaluate((el) => getComputedStyle(el.closest(".auth-offscreen") ?? el).display)).not.toBe("none");
+    await expect(page.locator('form input[autocomplete="current-password"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Change" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await expect(page.getByLabel("Email or username")).toHaveValue("ada@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+  });
+
+  test("/sign-up: stacked names, Google and Apple icons and one primary button", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "/sign-up");
+    const first = await page.getByLabel("First name").boundingBox();
+    const last = await page.getByLabel("Last name").boundingBox();
+    expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
+    await expect(page.locator(".auth-card .btn-primary")).toHaveCount(1);
+  });
+});
+
+// Log in on phones sits low: the lockup high, everything to use anchored above the card footer.
+test.describe("Log in on phones", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [430, 932],
+  ]) {
+    test(`/sign-in at ${width}x${height}: Continue and Log in sit in the lower half, the lockup in the top 40%, no overflow, axe clean`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "/sign-in");
+      await page.waitForTimeout(2500); // the dev server hydrates late
+      for (const step of [1, 2]) {
+        if (step === 2) {
+          await page.getByLabel("Email or username").fill("alex@example.com");
+          await page.getByRole("button", { name: "Continue", exact: true }).click();
+          await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+        }
+        const primary = await page.locator(".auth-card form > .btn-primary").boundingBox();
+        const lockup = await page.locator(".auth-card .auth-brand").boundingBox();
+        expect(primary!.y, `step ${step} button top`).toBeGreaterThan(height * 0.5);
+        expect(lockup!.y + lockup!.height, `step ${step} lockup bottom`).toBeLessThan(height * 0.4);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(over).toBeLessThanOrEqual(0);
+        const result = await new AxeBuilder({ page }).include(".auth-card").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      }
+    });
+  }
+
+  test("/sign-in on a short landscape phone (568x320): nothing overflows sideways and the page scrolls to the button", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await open(page, "/sign-in");
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Continue", exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeInViewport();
+  });
+});
+
+// Log in's "what you can do" lines: they rotate, the form never moves, nothing overflows at 320 px or 200% zoom.
+test.describe("Log in showcase", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  test("the lines rotate with motion, a bar jumps, the form stays put, and the step 2 page has none", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/sign-in");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1500); // the dev server hydrates late
+    const active = page.locator(".auth-showcase-line.is-active");
+    const button = page.getByRole("button", { name: "Continue", exact: true });
+    const first = await active.textContent();
+    const y = (await button.boundingBox())!.y;
+    await expect.poll(async () => active.textContent(), { timeout: 8000 }).not.toBe(first);
+    expect((await button.boundingBox())!.y).toBe(y);
+    await page.getByRole("button", { name: "Show line 4 of 4" }).click();
+    await expect(active).toHaveText("Find pickup and other teams near you.");
+    expect((await button.boundingBox())!.y).toBe(y);
+    // Each bar is a 44 px target.
+    expect((await page.getByRole("button", { name: "Show line 1 of 4" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Focus in the field holds the lines still.
+    await page.getByLabel("Email or username").focus();
+    const held = await active.textContent();
+    await page.waitForTimeout(4000);
+    expect(await active.textContent()).toBe(held);
+    await page.getByLabel("Email or username").fill("alex@example.com");
+    await button.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+    await expect(page.locator(".auth-showcase")).toHaveCount(0);
+  });
+
+  test("axe clean while animating, and nothing overflows at 320 px or 200% text, light and dark", async ({ page }) => {
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
+      for (const width of [320, 160]) {
+        // 160 css px is a 320 px phone at 200% zoom.
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/sign-in");
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(1500);
+        // The showcase itself (not the site header, which is not part of this change) stays inside the screen.
+        const out = await page.evaluate(() => {
+          const w = document.documentElement.clientWidth;
+          return Array.from(document.querySelectorAll(".auth-showcase, .auth-showcase *"))
+            .filter((el) => !el.closest(".sr-only") && el.getBoundingClientRect().right > w + 0.5)
+            .map((el) => el.className);
+        });
+        expect(out, `${theme} ${width}px`).toEqual([]);
+        if (width === 320) {
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(over, `${theme} ${width}px`).toBeLessThanOrEqual(0);
+          const result = await new AxeBuilder({ page }).include(".auth-card").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+          expect(result.violations.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+        }
+      }
+    }
+  });
+});

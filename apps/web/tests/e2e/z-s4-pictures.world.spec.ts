@@ -80,6 +80,7 @@ test("pictures: profile and the roster spots (no claiming)", async ({ page, brow
   await ben.goto("/sign-in", { waitUntil: "domcontentloaded" });
   await ben.waitForTimeout(5000); // the dev server hydrates late
   await ben.getByLabel("Email or username").fill(w.users.ben.email);
+  await ben.getByRole("button", { name: "Continue", exact: true }).click();
   await ben.getByLabel("Password", { exact: true }).fill(w.password);
   await ben.getByRole("button", { name: /^Log in$|^Sign in$/ }).click();
   await expect(ben).not.toHaveURL(/sign-in/, { timeout: 60_000 });

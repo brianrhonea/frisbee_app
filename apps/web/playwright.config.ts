@@ -117,5 +117,14 @@ export default defineConfig({
         url: `http://localhost:${port}/learn`,
         reuseExistingServer: true,
         timeout: 180_000,
+        // Demo values (never a real project) so Log in and Sign up render their forms; nothing here
+        // contacts a Firebase project, and a sign-in attempt just fails against the unused emulator port.
+        env: {
+          NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key",
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-stall10",
+          NEXT_PUBLIC_FIREBASE_APP_ID: "1:1:web:demo",
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "localhost",
+          NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
+        },
       },
 });

@@ -22,11 +22,12 @@ vi.mock("firebase/auth", () => ({
 }));
 
 import { HyliteMark, HyliteWordmark, hyliteMarkColor } from "@/components/brand/HyliteMark";
-import { AuthHero } from "@/components/brand/AuthHero";
+import { AuthBrand } from "@/components/brand/AuthBrand";
 import { AuthForm } from "@/components/AuthForm";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const css = readFileSync(join(__dirname, "../../app/site.css"), "utf8");
+const appCss = readFileSync(join(__dirname, "../../app/app.css"), "utf8");
 
 describe("HyliteMark", () => {
   it("draws the H in the colour it is given, light by default", () => {
@@ -71,25 +72,30 @@ describe("HyliteWordmark", () => {
   });
 });
 
-describe("Log in and Sign up hero", () => {
-  it("shows the periwinkle H, the white wordmark and the tagline", () => {
-    const { container } = render(<AuthHero />);
-    expect(container.querySelector("path")?.getAttribute("fill")).toMatch(/^url\(#/);
-    expect(container.querySelector("stop")).toHaveAttribute("stop-color", "#A9A3FF");
-    expect(screen.getByAltText("Hylite")).toHaveAttribute("src", "/hylite-wordmark-white.png");
-    expect(screen.getByText("MADE TO STAND OUT")).toBeInTheDocument();
+describe("Log in and Sign up lockup", () => {
+  it("is the small H, the wordmark and one muted line, on the card's own surface", () => {
+    const { container } = render(<AuthBrand />);
+    expect(container.querySelectorAll("svg")).toHaveLength(2); // light and dark H; CSS shows one
+    expect(container.querySelector(".auth-brand-mark-light svg, svg.auth-brand-mark-light")).toHaveAttribute("width", "44");
+    expect(screen.getAllByAltText("Hylite").map((i) => i.getAttribute("src"))).toEqual(["/hylite-wordmark-ink.png", "/hylite-wordmark-white.png"]);
+    expect(screen.getAllByAltText("Hylite")[0]).toHaveAttribute("height", "24");
+    expect(screen.getByText("Your ultimate teams, schedule and community in one place.")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("MADE TO STAND OUT");
+    expect(appCss).not.toMatch(/\.auth-hero|\.auth-tagline/);
   });
 
-  it("tops the Log in card, with the form's copy unchanged", () => {
+  it("tops the Log in card in place of the dark panel", () => {
     const { container } = render(<AuthForm mode="sign-in" />);
-    expect(container.querySelector(".auth-card > .auth-hero")).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    expect(container.querySelector(".auth-card > .auth-brand")).not.toBeNull();
+    expect(container.querySelector(".auth-hero")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
     expect(screen.getByText(/New to Hylite\?/)).toBeInTheDocument();
   });
 
   it("tops the Sign up card too", () => {
     const { container } = render(<AuthForm mode="sign-up" />);
-    expect(container.querySelector(".auth-card > .auth-hero")).not.toBeNull();
+    expect(container.querySelector(".auth-card > .auth-brand")).not.toBeNull();
+    expect(container.querySelector(".auth-hero")).toBeNull();
     expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
   });
 });

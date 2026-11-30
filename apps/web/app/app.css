@@ -136,27 +136,18 @@
 .center-card .btn { margin: var(--space-sm) 0 var(--space-lg); }
 .center-logo { border-radius: 22px; }
 
-/* Log in / Sign up brand panel (as the app's sign-in): dark, soft lift, periwinkle H. */
-.auth-hero {
-  display: flex; flex-direction: column; align-items: center; gap: var(--space-md);
-  margin: calc(-1 * var(--auth-pt, var(--space-xxl))) calc(-1 * var(--auth-px, var(--space-xxl))) var(--space-xl);
-  padding: 36px var(--space-lg) 30px;
-  background: radial-gradient(ellipse at 50% 0%, #1C1E29 0%, #0E0F14 70%);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  text-align: center;
+/* Log in / Sign up lockup: small, centred, on the card's own surface. */
+.auth-brand { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-xl); text-align: center; }
+.auth-brand-mark { display: block; }
+.auth-brand-mark-dark { display: none; }
+:root[data-theme="dark"] .auth-brand-mark-light { display: none; }
+:root[data-theme="dark"] .auth-brand-mark-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-brand-mark-light { display: none; }
+  :root:not([data-theme="light"]) .auth-brand-mark-dark { display: block; }
 }
-.auth-hero-mark { display: block; }
-.auth-hero .wordmark-img { max-width: 100%; height: auto; }
-.auth-tagline {
-  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; max-width: 100%;
-  color: #A9A3FF; font-size: 11px; font-weight: 800; font-style: italic; letter-spacing: 0.32em; white-space: nowrap;
-}
-.auth-tagline span { flex: none; width: 22px; height: 1px; background: #A9A3FF; opacity: 0.7; }
-@media (max-width: 420px) {
-  .auth-hero { margin-bottom: var(--space-lg); }
-  .auth-tagline { font-size: 10px; letter-spacing: 0.24em; }
-  .auth-tagline span { width: 14px; }
-}
+.auth-brand .wordmark-img { max-width: 100%; height: auto; }
+.auth-brand-line { margin: 0; max-width: 30ch; color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
 
 /* Sign in and sign up (AuthForm, PersonalGate's steps) */
 .auth-card {
@@ -179,9 +170,26 @@
 .auth-card .btn { width: 100%; justify-content: center; }
 .auth-card form > .btn-primary { margin-top: var(--space-xs); height: 48px; font-size: var(--text-body-size); }
 .auth-card .form-grid { gap: var(--space-md); }
-.auth-oauth { display: grid; gap: 10px; }
-.auth-google { border: 1px solid var(--line-2); background: var(--card); color: var(--ink); height: 46px; }
-.auth-google:hover:not(:disabled) { background: var(--field); }
+.auth-oauth { display: flex; justify-content: center; gap: var(--space-md); }
+.auth-card .btn.auth-icon-btn {
+  width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--ink);
+}
+.auth-icon-btn:hover:not(:disabled) { background: var(--field); }
+.auth-icon-btn svg { display: block; width: 22px; height: 22px; }
+.auth-or-small { margin: var(--space-xl) 0 var(--space-md); text-align: center; color: var(--muted); font-size: 0.82rem; }
+.auth-who {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--field); font-size: 0.92rem;
+}
+.auth-who span { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+.auth-who .link-button { flex: none; }
+/* Off screen but not display:none, so password managers still see the field. */
+.auth-offscreen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; pointer-events: none; }
+.auth-legal { margin: var(--space-md) 0 0; text-align: center; font-size: 0.78rem; color: var(--muted); }
+.auth-legal a { color: var(--muted); text-decoration: underline; }
+.auth-card .form-grid.auth-stack { grid-template-columns: 1fr; }
 .auth-or {
   display: flex; align-items: center; gap: var(--space-md); margin: 20px 0; color: var(--muted); font-size: 0.82rem;
 }
@@ -241,6 +249,58 @@
   .auth-card { --auth-pt: var(--space-xl); --auth-px: 18px; margin: var(--space-lg) auto 40px; padding: var(--space-xl) 18px 20px; }
   .auth-head h1 { font-size: var(--text-heading3-size); }
 }
+/* Log in's "what you can do" lines (AuthShowcase): rotating text, then four thin story bars. */
+.auth-showcase { display: grid; gap: var(--space-sm); margin: 0 0 var(--space-lg); }
+.auth-showcase-stage { display: grid; cursor: pointer; }
+.auth-showcase-line {
+  grid-area: 1 / 1; align-self: end; margin: 0; visibility: hidden; overflow-wrap: anywhere; text-wrap: balance;
+  font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; color: var(--ink);
+}
+.auth-showcase-line.long { font-size: 1.35rem; }
+.auth-showcase-line em { font-style: normal; color: var(--accent); }
+.auth-showcase-line.is-active { visibility: visible; animation: auth-rise 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes auth-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.auth-showcase-bars { display: flex; gap: 6px; }
+.auth-showcase-bars button {
+  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center;
+}
+.auth-showcase-bars button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.auth-showcase-track { position: relative; display: block; width: 100%; height: 4px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.auth-showcase-track i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.auth-showcase-track i.done { transform: scaleX(1); }
+.auth-showcase-track i.on { animation: auth-fill 3.2s linear forwards; }
+@keyframes auth-fill { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-showcase-line.is-active, .auth-showcase-track i.on { animation: none; }
+  .auth-showcase-track i.on { transform: scaleX(1); }
+}
+/* Phones: the big size, low in the panel with the form. */
+@media (max-width: 599px) {
+  .auth-showcase-line { font-size: 1.875rem; }
+  .auth-showcase-line.long { font-size: 1.625rem; }
+}
+
+/* Log in on phones: the panel fills the space between the top bar and the tab bar; the lockup stays
+   high and everything to use sits low, above the card footer. min-height only, so a short screen or
+   the keyboard just scrolls (never clipped). 76px is the phone top bar (56) and the page padding above the card (20), --tabbar-h the tab bar. */
+@media (max-width: 599px) {
+  .auth-card.auth-card-phone {
+    --auth-fill: calc(100vh - 76px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    min-height: var(--auth-fill);
+    display: flex; flex-direction: column;
+    margin: 0 auto; max-width: none; width: 100%;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  .auth-card.auth-card-phone .auth-brand { margin-bottom: auto; padding-bottom: var(--space-xl); }
+  .auth-card.auth-card-phone .auth-alt { margin-top: var(--space-xl); }
+}
+@supports (min-height: 100dvh) {
+  @media (max-width: 599px) {
+    .auth-card.auth-card-phone { --auth-fill: calc(100dvh - 76px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px)); }
+  }
+}
+
 .form-error { color: var(--danger); margin: 0; font-size: 0.9rem; }
 .form-notice { color: var(--ink-soft); margin: 0; font-size: 0.9rem; }
 .link-button {

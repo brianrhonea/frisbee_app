@@ -25,7 +25,8 @@ import { saveSignUpDetails } from "@/lib/signupAccount";
 import { signupDraft } from "@/lib/signupDraft";
 import { useAuth } from "./AuthProvider";
 import { isSignInCancelled, popupBlockedMessage } from "@/lib/auth_errors";
-import { AuthHero } from "@/components/brand/AuthHero";
+import { AuthBrand } from "@/components/brand/AuthBrand";
+import { AuthShowcase } from "./AuthShowcase";
 import { PasswordHints } from "./PasswordHints";
 import { localToday, signUpBirthDateProblem } from "./PersonalDetailsForm";
 import { SignUpSteps } from "./SignUpSteps";
@@ -68,6 +69,26 @@ function message(e: unknown): string {
   }
 }
 
+/** The Google "G" in its brand colours, and the Apple logo in the text colour. */
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M22.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h5.9a5.05 5.05 0 0 1-2.19 3.3v2.74h3.54c2.07-1.9 3.25-4.7 3.25-8.07z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.54-2.74c-.98.66-2.24 1.05-3.74 1.05-2.87 0-5.3-1.94-6.17-4.55H2.17v2.84A11 11 0 0 0 12 23z" />
+      <path fill="#FBBC05" d="M5.83 13.9a6.6 6.6 0 0 1 0-4.2V6.86H2.17a11 11 0 0 0 0 9.88l3.66-2.84z" />
+      <path fill="#EA4335" d="M12 5.4c1.62 0 3.07.56 4.21 1.65l3.15-3.15C17.45 2.1 14.97 1 12 1A11 11 0 0 0 2.17 6.86L5.83 9.7C6.7 7.1 9.13 5.4 12 5.4z" />
+    </svg>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M16.37 12.6c-.03-2.7 2.2-4 2.3-4.06-1.25-1.83-3.2-2.08-3.9-2.11-1.66-.17-3.24.98-4.08.98-.85 0-2.14-.96-3.52-.93-1.81.03-3.48 1.05-4.41 2.67-1.88 3.26-.48 8.1 1.35 10.75.9 1.3 1.97 2.76 3.37 2.7 1.35-.05 1.86-.87 3.5-.87 1.63 0 2.09.87 3.52.84 1.45-.03 2.37-1.32 3.26-2.62 1.03-1.5 1.45-2.96 1.48-3.03-.03-.01-2.84-1.09-2.87-4.32zM13.7 4.64c.74-.9 1.24-2.15 1.1-3.4-1.07.04-2.37.71-3.14 1.61-.69.8-1.29 2.08-1.13 3.3 1.19.09 2.4-.6 3.17-1.51z" />
+    </svg>
+  );
+}
+
 /** Only same-site paths, so a link can't send people elsewhere after signing in. */
 function safeNext(next: string | null): string {
   // Not "//host", "/\host" or "/<tab>/host" (browsers drop tabs and new
@@ -105,6 +126,10 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // Log in is two steps: who (1), then the password (2).
+  const [step, setStep] = useState<1 | 2>(1);
+  // The showcase on step 1 holds still while the identifier field has focus.
+  const [idFocused, setIdFocused] = useState(false);
   const signUp = mode === "sign-up";
   const shownUsername = usernameEdited ? username : suggestUsername(joinPersonName(first, last));
   const check = useUsernameCheck(signUp ? shownUsername : "", null);
@@ -137,17 +162,37 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     if (field) document.getElementById(field)?.focus();
   }
 
+  function logIn() {
+    void run(async () => {
+      // A username (no @) is swapped for its email by account-signInEmail,
+      // which checks the password first, as in the app.
+      const id = email.trim();
+      const address = id.includes("@") ? id : await emailForUsername(id, password);
+      await signInWithEmailAndPassword(auth, address, password);
+    });
+  }
+
+  function toStep(to: 1 | 2) {
+    setStep(to);
+    // Changing who is logging in never carries the old password along.
+    if (to === 1) setPassword("");
+    setError("");
+    setNotice("");
+    // Focus follows once the field is on screen.
+    setTimeout(() => document.getElementById(to === 2 ? "si-password" : "si-id")?.focus(), 0);
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!signUp) {
-      void run(async () => {
-        // A username (no @) is swapped for its email by account-signInEmail,
-        // which checks the password first, as in the app.
-        const id = email.trim();
-        const address = id.includes("@") ? id : await emailForUsername(id, password);
-        await signInWithEmailAndPassword(auth, address, password);
-      });
-      return;
+      if (step === 1) {
+        if (!email.trim()) return fail("Enter your email or username.", "si-id");
+        // A browser (or password manager) that already filled the password: no second step.
+        if (password) return logIn();
+        // Nothing is looked up here, so the second step says nothing about whether the account exists.
+        return toStep(2);
+      }
+      return logIn();
     }
     if (!first.trim()) return fail("Enter your first name.", "su-first");
     if (!last.trim()) return fail("Enter your last name.", "su-last");
@@ -179,14 +224,16 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const oauth = (
     <div className="auth-oauth">
       <Button
-        className="auth-google"
+        className="auth-icon-btn"
+        aria-label="Continue with Google"
         disabled={busy}
         onClick={() => run(() => signInWithPopup(auth, new GoogleAuthProvider()))}
       >
-        Continue with Google
+        <GoogleIcon />
       </Button>
       <Button
-        className="auth-google"
+        className="auth-icon-btn"
+        aria-label="Continue with Apple"
         disabled={busy}
         onClick={() =>
           run(() => {
@@ -197,7 +244,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           })
         }
       >
-        Continue with Apple
+        <AppleIcon />
       </Button>
     </div>
   );
@@ -218,61 +265,89 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   );
 
   if (!signUp) {
+    const one = step === 1;
     return (
-      <div className="auth-card">
-        <AuthHero />
+      <div className="auth-card auth-card-phone">
+        <AuthBrand tagline={!one} />
+        {one && <AuthShowcase paused={idFocused} />}
         <header className="auth-head">
-          <h1>Welcome back</h1>
-          <p>Log in to get back to your teams, games and people.</p>
+          <h1>{one ? "Log in" : "Welcome back"}</h1>
         </header>
-        {oauth}
-        <p className="auth-or">
-          <span>or</span>
-        </p>
         <form onSubmit={submit}>
-          <TextField
-            label="Email or username"
-            type="text"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
-          <TextField
-            id="si-password"
-            label="Password"
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-          <p className="auth-forgot">
-            <button
-              className="link-button small"
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  if (!email.trim().includes("@")) throw new FirebaseError("auth/invalid-email", "");
-                  await sendPasswordResetEmail(auth, email.trim());
-                  setNotice("If there's an account with that email, we've sent a link to reset its password.");
-                })
-              }
-            >
-              Forgot your password?
-            </button>
-          </p>
+          {/* One form for both steps, and both fields always on the page (the one not in use is off
+              screen, never display:none), so Chrome, Safari and iCloud Keychain pair the username with the
+              password and can fill both at once. */}
+          {!one && (
+            <div className="auth-who">
+              <span>{email.trim()}</span>
+              <button className="link-button small" type="button" disabled={busy} onClick={() => toStep(1)}>
+                Change
+              </button>
+            </div>
+          )}
+          <div className={one ? undefined : "auth-offscreen"} aria-hidden={one ? undefined : true}>
+            <TextField
+              id="si-id"
+              label="Email or username"
+              type="text"
+              required={one}
+              tabIndex={one ? undefined : -1}
+              onFocus={() => setIdFocused(true)}
+              onBlur={() => setIdFocused(false)}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </div>
+          <div className={one ? "auth-offscreen" : undefined} aria-hidden={one ? true : undefined}>
+            <TextField
+              id="si-password"
+              label="Password"
+              type="password"
+              required={!one}
+              minLength={one ? undefined : 6}
+              tabIndex={one ? -1 : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          {!one && (
+            <p className="auth-forgot">
+              <button
+                className="link-button small"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    if (!email.trim().includes("@")) throw new FirebaseError("auth/invalid-email", "");
+                    await sendPasswordResetEmail(auth, email.trim());
+                    setNotice("If there's an account with that email, we've sent a link to reset its password.");
+                  })
+                }
+              >
+                Forgot your password?
+              </button>
+            </p>
+          )}
           {alerts}
           <Button variant="primary" type="submit" disabled={busy}>
-            {busy ? "Logging in…" : "Log in"}
+            {busy ? "Logging in…" : one ? "Continue" : "Log in"}
           </Button>
         </form>
+        {one && (
+          <>
+            <p className="auth-or-small">or continue with</p>
+            {oauth}
+          </>
+        )}
         <p className="auth-alt">
           New to Hylite? <Link href={`/sign-up?next=${encodeURIComponent(next)}`}>Create an account</Link>
+        </p>
+        <p className="auth-legal">
+          <Link href="/terms">Terms of Service</Link> · <Link href="/privacy">Privacy Policy</Link>
         </p>
       </div>
     );
@@ -280,7 +355,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <div className="auth-card auth-card-wide">
-      <AuthHero />
+      <AuthBrand />
       <SignUpSteps at={1} />
       <header className="auth-head">
         <h1>Create your account</h1>
@@ -291,7 +366,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         <span>or sign up with email</span>
       </p>
       <form onSubmit={submit} noValidate>
-        <div className="form-grid">
+        <div className="form-grid auth-stack">
           <TextField id="su-first" label="First name" value={first} onChange={(e) => setFirst(e.target.value)} autoComplete="given-name" maxLength={personNameLimits.first} />
           <TextField id="su-last" label="Last name" value={last} onChange={(e) => setLast(e.target.value)} autoComplete="family-name" maxLength={personNameLimits.last} />
         </div>
