@@ -329,7 +329,8 @@ export class TournamentService {
     const r: CreateTournamentInput = parseBody(createTournamentRequestSchema, body);
     const hostId = docIdParam(r.hostId);
     this.checkHosted(r.kind, r.entryType, r);
-    const id = this.store.newId("tournaments");
+    // A client-chosen id makes a replay a 409 (tx.create below); the divisions get their own ids.
+    const id = r.id ?? this.store.newId("tournaments");
     const opened = allDivisions.filter((d) => r.divisions.includes(d));
     const ids = opened.map(() => this.store.newId(p.divisions(id)));
     await this.store.transact(async (tx) => {

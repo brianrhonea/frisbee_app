@@ -7,6 +7,7 @@ import {
 } from "@stall10/shared";
 import { type Caller, callerLabel, type UserLookup } from "../auth.js";
 import { ApiError, fromZod } from "../errors.js";
+import { AlreadyExists } from "../store.js";
 import { ClubAgeGate } from "./club_age.js";
 import type { TeamRepository } from "./repository.js";
 
@@ -41,6 +42,14 @@ export class TeamService {
     if (!parsed.success) throw fromZod(parsed.error);
     const input: CreateTeamInput = parsed.data;
 
+    // A client-chosen id: a replay by whoever made the team answers the same id and
+    // writes nothing (before the name check, which would find the team's own listing).
+    // Anyone else's is a 409 that says nothing about the team.
+    if (input.id) {
+      const found = await this.repo.createdBy(input.id);
+      if (found) return this.replayOf(found.by, caller.uid, input.id);
+    }
+
     const [until, leagueOk, listings, user] = await Promise.all([
       this.repo.mutedUntil(caller.uid),
       input.leagueId == null ? true : this.repo.leagueTakesTeams(input.leagueId),
@@ -55,7 +64,7 @@ export class TeamService {
       throw new ApiError("failed_precondition", "That league isn't taking teams.");
     }
     const clash = listings.find((l) =>
-      teamNameClashes(l, { name: input.name, kind: input.kind, division: input.division }),
+      teamNameClashes(l, { name: input.name, kind: input.kind, division: input.division, ...(input.id && { excludeId: input.id }) }),
     );
     if (clash) {
       throw new ApiError("already_exists", nameTakenMessage(clash.name, input.kind, input.division));
@@ -64,6 +73,20 @@ export class TeamService {
     await this.clubAges.check({ kind: input.kind, level: input.level }, caller.uid);
 
     const label = callerLabel({ uid: caller.uid, ...(user ?? { name: caller.name, email: caller.email }) });
-    return this.repo.createTeam(input, { uid: caller.uid, label });
+    try {
+      return await this.repo.createTeam(input, { uid: caller.uid, label });
+    } catch (e) {
+      // Two requests with the same id raced: the loser answers like a replay.
+      if (e instanceof AlreadyExists && input.id) {
+        const found = await this.repo.createdBy(input.id);
+        if (found) return this.replayOf(found.by, caller.uid, input.id);
+      }
+      throw e;
+    }
+  }
+
+  private replayOf(by: string | null, uid: string, id: string): string {
+    if (by !== null && by === uid) return id;
+    throw new ApiError("already_exists", "That id is already taken.");
   }
 }

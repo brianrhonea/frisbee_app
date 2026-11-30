@@ -5,6 +5,7 @@
 import { repeatSchema } from "./recurrence.js";
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 import { isoDateTime } from "./dates.js";
 
 // Team posts ---------------------------------------------------------------
@@ -267,6 +268,8 @@ const chatName = clean(z.string().trim().min(1, "Name it.").max(chatRoomLimits.n
 
 /** `POST /v1/teams/:teamId/chat-rooms` and `PATCH .../chat-rooms/:roomId` (kind is set once). */
 export const saveChatRoomRequestSchema = z.strictObject({
+  /** POST only: a client-chosen id (a replay is 409). PATCH accepts only its own id. */
+  id: clientIdSchema.optional(),
   name: chatName,
   kind: z.enum(["text", "voice"]).default("text"),
   folderId: folderIdSchema.nullable().default(null),
@@ -275,7 +278,12 @@ export const saveChatRoomRequestSchema = z.strictObject({
 export type SaveChatRoomRequest = z.input<typeof saveChatRoomRequestSchema>;
 
 /** `POST /v1/teams/:teamId/chat-folders` and `PATCH .../chat-folders/:folderId`. */
-export const saveChatFolderRequestSchema = z.strictObject({ name: chatName, access: chatAccessSchema });
+export const saveChatFolderRequestSchema = z.strictObject({
+  /** POST only: a client-chosen id (a replay is 409). PATCH accepts only its own id. */
+  id: clientIdSchema.optional(),
+  name: chatName,
+  access: chatAccessSchema,
+});
 
 /** `PUT /v1/teams/:teamId/chat-layout`: folder and room order, and which folder each room is in. */
 export const chatLayoutRequestSchema = z.strictObject({

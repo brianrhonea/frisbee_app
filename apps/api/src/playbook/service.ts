@@ -8,7 +8,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { type Caller, requireCaller } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import { hubLimits } from "../hub/routes.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import { type DocStore, serverTime, type Tx } from "../store.js";
 import { can, isMember } from "../teams/access.js";
@@ -54,7 +54,8 @@ export class PlaybookService {
   async create(caller: Caller, rawTeam: unknown, body: unknown): Promise<{ id: string }> {
     const teamId = docIdParam(rawTeam);
     const play = parseBody(savePlayRequestSchema, body);
-    const id = this.store.newId(`teams/${teamId}/plays`);
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = play.id ?? this.store.newId(`teams/${teamId}/plays`);
     await this.store.transact(async (tx) => {
       await this.editor(tx, teamId, caller);
       tx.create(`teams/${teamId}/plays/${id}`, playFields(play, caller.uid));
@@ -66,6 +67,7 @@ export class PlaybookService {
     const teamId = docIdParam(rawTeam);
     const id = docIdParam(rawPlay);
     const play = parseBody(savePlayRequestSchema, body);
+    sameIdOnly(play.id, id, "A play");
     await this.store.transact(async (tx) => {
       await this.editor(tx, teamId, caller);
       const stored = await tx.get(`teams/${teamId}/plays/${id}`);

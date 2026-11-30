@@ -22,7 +22,7 @@ import type { z } from "zod";
 import { type Caller, requireCaller } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import { hubLimits } from "../hub/routes.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { DocQueries } from "../queries.js";
 import { type Data, type DocStore, serverTime, type Tx } from "../store.js";
@@ -247,7 +247,8 @@ export class GroupTournamentService {
     const teamId = docIdParam(rawTeam);
     const d = parseBody(saveGroupTournamentRequestSchema, body);
     requireOrganizer(await this.store.get(p.team(teamId)), caller.uid, true);
-    const id = this.store.newId(p.tournaments(teamId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = d.id ?? this.store.newId(p.tournaments(teamId));
     await this.store.transact(async (tx) => {
       const [t, listing] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.listing(teamId, id))]);
       const team = requireOrganizer(t, caller.uid, true);
@@ -263,6 +264,7 @@ export class GroupTournamentService {
     const teamId = docIdParam(rawTeam);
     const id = docIdParam(rawId);
     const d = parseBody(saveGroupTournamentRequestSchema, body);
+    sameIdOnly(d.id, id, "A tournament");
     await this.store.transact(async (tx) => {
       const [t, existing, listing] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.tournament(teamId, id)), tx.get(p.listing(teamId, id))]);
       const team = requireOrganizer(t, caller.uid, true);
@@ -284,6 +286,7 @@ export class GroupTournamentService {
     const teamId = docIdParam(rawTeam);
     const id = docIdParam(rawId);
     const d = parseBody(saveGroupTournamentRequestSchema, body);
+    sameIdOnly(d.id, id, "A tournament");
     // Checked before the schedule is worked out or any game is replaced
     // (the biggest schedules take several transactions).
     const [team, tour, listing] = await Promise.all([this.store.get(p.team(teamId)), this.store.get(p.tournament(teamId, id)), this.store.get(p.listing(teamId, id))]);

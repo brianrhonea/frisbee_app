@@ -219,3 +219,89 @@ describe("misc", () => {
     expect(tooFastMessage(now + 125_000, now)).toBe("You're going too fast. Try again in 3 minutes.");
   });
 });
+
+describe("POST /v1/teams takes an optional client id (duplicate prevention)", () => {
+  let t: Awaited<ReturnType<typeof setup>>;
+  const as = (uid: string) => ({ authorization: `Bearer token:${uid}:Pat` });
+  beforeEach(async () => {
+    t = await setup();
+    await seedBirthDate(t.store, t.cipher, "u2", "1995-06-01");
+  });
+
+  it("creates the team under the id", async () => {
+    const res = await t.post({ ...team, id: "team1abc" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ id: "team1abc" });
+    expect(t.teams.created).toHaveLength(1);
+    expect(t.teams.created[0]).toMatchObject({ id: "team1abc", owner: { uid: "u1" } });
+  });
+
+  it("answers a replay by the same person with success and the same id, and creates nothing more", async () => {
+    await t.post({ ...team, id: "team1abc" });
+    // The first request's listing is now there: the replay's own name must not clash with it.
+    t.teams.listings.push({ id: "team1abc", name: "The Haze", kind: "team", division: "open", keywords: searchKeywords("The Haze Austin") });
+    const replay = await t.post({ ...team, id: "team1abc", name: "A Different Name" });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual({ id: "team1abc" });
+    expect(t.teams.created).toHaveLength(1);
+    expect(t.teams.created[0]!.input.name).toBe("The Haze");
+  });
+
+  it("leaves one team, and both requests succeed, when two with the same id race", async () => {
+    const both = await Promise.all([t.post({ ...team, id: "race1" }), t.post({ ...team, id: "race1" })]);
+    expect(both.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(both.map((r) => r.json().id)).toEqual(["race1", "race1"]);
+    expect(t.teams.created).toHaveLength(1);
+  });
+
+  it("answers a double tap whose first request's listing is already there with success, not a name clash", async () => {
+    await t.post({ ...team, id: "team1abc" });
+    t.teams.listings.push({ id: "team1abc", name: "The Haze", kind: "team", division: "open", keywords: searchKeywords("The Haze Austin") });
+    // The second request read before the first committed: its pre-check finds nothing, then its name query finds the first's listing.
+    const real = t.teams.createdBy.bind(t.teams);
+    let first = true;
+    t.teams.createdBy = async (id: string) => (first ? ((first = false), null) : real(id));
+    const replay = await t.post({ ...team, id: "team1abc" });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual({ id: "team1abc" });
+    expect(t.teams.created).toHaveLength(1);
+    // Another person's team under that name is still a clash.
+    t.teams.listings.push({ id: "other9", name: "Other Club", kind: "team", division: "open", keywords: searchKeywords("Other Club") });
+    expect((await t.post({ ...team, name: "Other Club", id: "fresh9" })).statusCode).toBe(409);
+  });
+
+  it("refuses another person's replay with a plain 409, writing and returning nothing", async () => {
+    await t.post({ ...team, id: "team1abc" });
+    const res = await t.post({ ...team, name: "Other Team", id: "team1abc" }, as("u2"));
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("already_exists");
+    expect(JSON.stringify(res.json())).not.toContain("The Haze");
+    expect(t.teams.created).toHaveLength(1);
+    expect(t.teams.created[0]!.owner.uid).toBe("u1");
+  });
+
+  it("keeps a name clash a 409, and a replay by the same person success", async () => {
+    t.teams.listings.push({ id: "x", name: "The Haze", kind: "team", division: "open", keywords: searchKeywords("The Haze Austin") });
+    const clash = await t.post({ ...team, id: "fresh1" });
+    expect(clash.statusCode).toBe(409);
+    expect(clash.json().error.message).toContain("The Haze");
+    expect(t.teams.created).toHaveLength(0);
+    t.teams.listings.length = 0;
+    expect((await t.post({ ...team, id: "fresh1" })).statusCode).toBe(201);
+    expect((await t.post({ ...team, id: "fresh1" })).statusCode).toBe(201);
+    expect(t.teams.created).toHaveLength(1);
+  });
+
+  it("mints an id when none is given, as before", async () => {
+    expect((await t.post(team)).json()).toEqual({ id: "team1" });
+    expect((await t.post({ ...team, name: "Second" })).json()).toEqual({ id: "team2" });
+  });
+
+  it("refuses a bad id, and still refuses an unauthenticated caller", async () => {
+    for (const id of ["has space", "a/b", "x".repeat(41), 12]) {
+      expect((await t.post({ ...team, id })).statusCode, String(id)).toBe(400);
+    }
+    expect((await t.post({ ...team, id: "anon1" }, {})).statusCode).toBe(401);
+    expect(t.teams.created).toHaveLength(0);
+  });
+});

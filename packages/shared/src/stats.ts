@@ -7,6 +7,7 @@
 // calculations, the tracker and its save scheduling are ports of the app's
 // models and GameTrackerViewModel, so the website and the app agree.
 import { z } from "zod";
+import { clientIdSchema } from "./ids.js";
 import { isoDateTime } from "./dates.js";
 
 // ---- Shapes ------------------------------------------------------------------
@@ -298,6 +299,8 @@ const linesSchema = z.array(statLineSchema).max(statsLimits.lines, `Keep at most
  */
 export const saveStatsGameSchema = z
   .strictObject({
+    /** POST only: a client-chosen id (a replay is 409). PUT accepts only its own id. */
+    id: clientIdSchema.optional(),
     opponent: z.string().trim().min(1, "Name the opponent.").max(statsLimits.opponent, `Keep the opponent under ${statsLimits.opponent} characters.`),
     date: isoDate,
     gameTo: z.number().int().min(1).max(statsLimits.gameToMax),
@@ -318,6 +321,8 @@ export type SaveStatsGameInput = z.output<typeof saveStatsGameSchema>;
 
 /** `POST /v1/teams/:teamId/stats-tournaments` and `PUT .../:tournamentId` (StatsTournament.toMap). */
 export const saveStatsTournamentSchema = z.strictObject({
+  /** POST only: a client-chosen id (a replay is 409). PUT accepts only its own id. */
+  id: clientIdSchema.optional(),
   name: z.string().trim().min(1, "Name the tournament.").max(statsLimits.tournamentName, `Keep the name under ${statsLimits.tournamentName} characters.`),
   startDate: isoDate,
   location: z.string().max(statsLimits.location).default(""),

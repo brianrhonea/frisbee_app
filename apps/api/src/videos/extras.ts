@@ -65,7 +65,8 @@ export class VideoExtrasService {
     const req = parseBody(videoCommentRequestSchema, body);
     await checkNotMuted(this.store, caller.uid, this.now());
     const me = await authorOf(this.store, this.users, caller);
-    const id = this.store.newId(p.comments(teamId, videoId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = req.id ?? this.store.newId(p.comments(teamId, videoId));
     await this.store.transact(async (tx) => {
       const [team, video] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.video(teamId, videoId))]);
       if (!team) throw noTeam();

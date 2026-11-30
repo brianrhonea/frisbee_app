@@ -26,6 +26,9 @@ const voiceRooms: ReadonlyArray<readonly [string, string]> = [
   ["voice-film", "Film Room"],
 ];
 
+/** Chat room and folder ids every new team starts with: a client id never takes one. */
+export const reservedChatIds: ReadonlySet<string> = new Set([generalRoomId, voiceFolderId, ...voiceRooms.map(([id]) => id)]);
+
 /** A group's own fields (communityFields in the app); none for a team. */
 function communityFields(t: CreateTeamInput, location: GroupLocation | null) {
   return isGroupLike(t.kind)
@@ -38,6 +41,9 @@ export interface OrgRef {
   id: string;
   name: string;
 }
+
+/** The room a new team's creator is recorded on (createdBy never changes, unlike ownerId). */
+export const creatorRoomPath = (teamId: string) => `teams/${teamId}/chats/${generalRoomId}`;
 
 /**
  * Every document a new team starts with, by path, with [createdAt] as each
@@ -87,7 +93,7 @@ export function newTeamDocuments<T>(
       ...communityFields(t, privateGroup ? null : t.location),
       keywords: searchKeywords(`${t.name} ${t.city}`),
     },
-    [`teams/${teamId}/chats/${generalRoomId}`]: room("General", "text", null, 0),
+    [creatorRoomPath(teamId)]: room("General", "text", null, 0),
     [`teams/${teamId}/chatFolders/${voiceFolderId}`]: {
       name: "Voice Channels",
       position: 1000,

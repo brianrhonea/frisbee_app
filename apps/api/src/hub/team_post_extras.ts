@@ -97,7 +97,8 @@ export class TeamPostExtrasService {
     const req = parseBody(teamPostCommentRequestSchema, body);
     await checkNotMuted(this.store, caller.uid, this.now());
     const me = await authorOf(this.store, this.users, caller);
-    const id = this.store.newId(p.comments(teamId, postId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = req.id ?? this.store.newId(p.comments(teamId, postId));
     await this.store.transact(async (tx) => {
       const [team, post] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.post(teamId, postId))]);
       if (!team) throw noTeam();

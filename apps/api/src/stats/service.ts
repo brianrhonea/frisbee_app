@@ -16,7 +16,7 @@ import {
 } from "@stall10/shared";
 import type { Caller } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import type { DocQueries } from "../queries.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
 import { can, isMember, own, roleIn, strings } from "../teams/access.js";
@@ -90,7 +90,8 @@ export class StatsService {
   async createGame(caller: Caller, rawTeam: unknown, body: unknown): Promise<{ id: string }> {
     const teamId = docIdParam(rawTeam);
     const game = parseBody(saveStatsGameSchema, body);
-    const id = this.store.newId(paths.games(teamId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = game.id ?? this.store.newId(paths.games(teamId));
     await this.store.transact(async (tx) => {
       await this.keeper((p) => tx.get(p), teamId, caller.uid);
       tx.create(paths.game(teamId, id), gameFields(game));
@@ -102,6 +103,7 @@ export class StatsService {
     const teamId = docIdParam(rawTeam);
     const id = docIdParam(rawGame);
     const game = parseBody(saveStatsGameSchema, body);
+    sameIdOnly(game.id, id, "A game");
     await this.store.transact(async (tx) => {
       await this.keeper((p) => tx.get(p), teamId, caller.uid);
       if (!(await tx.get(paths.game(teamId, id)))) throw new ApiError("not_found", "That game was deleted.");
@@ -123,7 +125,8 @@ export class StatsService {
   async createTournament(caller: Caller, rawTeam: unknown, body: unknown): Promise<{ id: string }> {
     const teamId = docIdParam(rawTeam);
     const t = parseBody(saveStatsTournamentSchema, body);
-    const id = this.store.newId(`teams/${teamId}/statsTournaments`);
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = t.id ?? this.store.newId(`teams/${teamId}/statsTournaments`);
     await this.store.transact(async (tx) => {
       await this.keeper((p) => tx.get(p), teamId, caller.uid);
       tx.create(paths.tournament(teamId, id), tournamentFields(t));
@@ -135,6 +138,7 @@ export class StatsService {
     const teamId = docIdParam(rawTeam);
     const id = docIdParam(rawId);
     const t = parseBody(saveStatsTournamentSchema, body);
+    sameIdOnly(t.id, id, "A tournament");
     await this.store.transact(async (tx) => {
       await this.keeper((p) => tx.get(p), teamId, caller.uid);
       if (!(await tx.get(paths.tournament(teamId, id)))) throw new ApiError("not_found", "That tournament was deleted.");
