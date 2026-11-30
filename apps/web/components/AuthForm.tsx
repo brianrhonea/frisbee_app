@@ -25,6 +25,7 @@ import { saveSignUpDetails } from "@/lib/signupAccount";
 import { signupDraft } from "@/lib/signupDraft";
 import { useAuth } from "./AuthProvider";
 import { isSignInCancelled, popupBlockedMessage } from "@/lib/auth_errors";
+import { AuthHero } from "@/components/brand/AuthHero";
 import { PasswordHints } from "./PasswordHints";
 import { localToday, signUpBirthDateProblem } from "./PersonalDetailsForm";
 import { SignUpSteps } from "./SignUpSteps";
@@ -219,6 +220,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   if (!signUp) {
     return (
       <div className="auth-card">
+        <AuthHero />
         <header className="auth-head">
           <h1>Welcome back</h1>
           <p>Log in to get back to your teams, games and people.</p>
@@ -270,7 +272,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           </Button>
         </form>
         <p className="auth-alt">
-          New to Stall 10? <Link href={`/sign-up?next=${encodeURIComponent(next)}`}>Create an account</Link>
+          New to Hylite? <Link href={`/sign-up?next=${encodeURIComponent(next)}`}>Create an account</Link>
         </p>
       </div>
     );
@@ -278,6 +280,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <div className="auth-card auth-card-wide">
+      <AuthHero />
       <SignUpSteps at={1} />
       <header className="auth-head">
         <h1>Create your account</h1>

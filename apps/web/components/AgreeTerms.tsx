@@ -33,7 +33,7 @@ export function AgreeTerms({ user, onDone }: { user: User; onDone: () => void })
       <div className="auth-card auth-card-wide agree-terms">
         <header className="auth-head">
           <h1>Before you start</h1>
-          <p>Stall 10 is for players, teams and families. Everyone agrees to keep it that way.</p>
+          <p>Hylite is for players, teams and families. Everyone agrees to keep it that way.</p>
         </header>
         <ul className="agree-points">
           {agreementPoints.map((p) => (

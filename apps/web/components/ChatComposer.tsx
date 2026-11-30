@@ -36,7 +36,7 @@ export function ChatComposer({
   mentions,
 }: {
   path: string;
-  /** Where this thread's messages wait while Stall 10 can't be reached (the app's OutboxKind and target). */
+  /** Where this thread's messages wait while Hylite can't be reached (the app's OutboxKind and target). */
   outbox: { kind: OutboxKind; target: string };
   upload: { targetId: string };
   placeholder: string;

@@ -1,4 +1,5 @@
 "use client";
+import { HyliteWordmark } from "@/components/brand/HyliteMark";
 import { scrollBehavior } from "@/lib/motion";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -232,8 +233,9 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
       </a>
       <header className="top-bar">
         <div className="top-brand">
-          <Link className="brand wordmark" href="/" aria-label="Stall 10 home">
-            STALL 10
+          <Link className="brand wordmark" href="/" aria-label="Hylite home">
+            <img className="brand-logo" src="/logo.png" alt="" width={34} height={34} />
+            <HyliteWordmark height={22} />
           </Link>
           <span className="top-tagline">The ultimate community</span>
         </div>
@@ -244,7 +246,7 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
               type="search"
               name="q"
               placeholder={user ? "Search players, teams and events" : "Search tournaments, teams and communities"}
-              aria-label="Search Stall 10"
+              aria-label="Search Hylite"
               enterKeyHint="search"
             />
           </form>
@@ -282,9 +284,9 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
             <span>Create a post</span>
           </button>
         ) : (
-          <Link className="btn btn-primary side-create" href="/sign-up" aria-label="Join Stall 10">
+          <Link className="btn btn-primary side-create" href="/sign-up" aria-label="Join Hylite">
             <NavIcon name="plus" size={18} />
-            <span>Join Stall 10</span>
+            <span>Join Hylite</span>
           </Link>
         )}
         <SideTeams />
@@ -297,7 +299,7 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
               </Link>
             ))}
           </nav>
-          <small className="side-copy">© {new Date().getFullYear()} Stall 10</small>
+          <small className="side-copy">© {new Date().getFullYear()} Hylite</small>
         </div>
       </div>
 

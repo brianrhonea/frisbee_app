@@ -120,7 +120,7 @@ describe("New team events carry a client id (S4 fix D1)", () => {
   });
 
   it("reuses the same id on a retry after a failure", async () => {
-    callApi.mockRejectedValueOnce(new ApiError("Couldn't reach Stall 10.", 0)).mockResolvedValueOnce({ id: "x" });
+    callApi.mockRejectedValueOnce(new ApiError("Couldn't reach Hylite.", 0)).mockResolvedValueOnce({ id: "x" });
     const onDone = setup();
     fill("Morning run", 9, 10);
     fireEvent.click(screen.getByRole("button", { name: "Add" }));

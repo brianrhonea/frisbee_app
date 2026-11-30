@@ -95,7 +95,7 @@ export function LivePost({ postId, initial }: { postId: string; initial: PublicP
 function OpenInAppCard({ postId }: { postId: string }) {
   return (
     <div className="cta-card">
-      <p>See the replies in the Stall 10 app.</p>
+      <p>See the replies in the Hylite app.</p>
       <a className={buttonClass({ variant: "primary", size: "small" })} href={`${appScheme}://open/p/${encodeURIComponent(postId)}`}>
         Open in the app
       </a>

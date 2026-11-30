@@ -4,7 +4,7 @@ import { ignorableConsole } from "./routeMap";
 
 // N8 (signed out): who may open what (docs/specifications/navigation-route-map.md section 4).
 // On the website a member-only page does not bounce the visitor with an HTTP redirect: it shows a
-// "Join Stall 10 to see this" card whose Log in and Sign up links carry `?next=<this page>`, and
+// "Join Hylite to see this" card whose Log in and Sign up links carry `?next=<this page>`, and
 // signing in comes back to it. These tests pin that behaviour, and that the pages visitors may see
 // (Learn, events, teams, tournaments, Discover, rankings) do not ask them to join.
 

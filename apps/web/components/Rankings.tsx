@@ -20,7 +20,7 @@ import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { formatDateTime } from "@/lib/dates";
 import { ErrorNote } from "@/components/StatusViews";
 
-// Stall 10's own rankings (the `rankings` Cloud Functions, nightly), as the
+// Hylite's own rankings (the `rankings` Cloud Functions, nightly), as the
 // app's Rankings screen shows them: rankings/{level-division} for teams and
 // playerRankings/all for players. Members read them live from Firestore
 // (firestore.rules lets them); visitors get the team rankings the server
@@ -146,7 +146,7 @@ function NoRankings() {
   return (
     <div className="card">
       <h2 className="card-title">No team rankings yet</h2>
-      <p className="muted">Teams get ranked once they play 5 games in public tournaments hosted on Stall 10.</p>
+      <p className="muted">Teams get ranked once they play 5 games in public tournaments hosted on Hylite.</p>
     </div>
   );
 }

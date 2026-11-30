@@ -2,7 +2,7 @@
 // Online payments for tournament fees (packages/shared/src/payments.ts):
 // the host's payouts card (with what it has been paid), the Pay button
 // for a team's bid or spot fee or a player's own entry fee, and the
-// organizers' Refund. Stall 10 takes each payment and sends the host its
+// organizers' Refund. Hylite takes each payment and sends the host its
 // fee once the event is over. Everything shows nothing until the API says
 // online payments are available. With a publishable key
 // (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY), Checkout and the payout setup
@@ -43,7 +43,7 @@ import { ErrorNote } from "@/components/StatusViews";
 const earningsStatusLabels: Record<EarningsView["items"][number]["status"], string> = {
   held: "Held until the event is over",
   sent: "Sent",
-  kept: "Stall 10 event",
+  kept: "Hylite event",
   refunded: "Refunded",
   disputed: "Disputed",
 };
@@ -86,8 +86,8 @@ const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
 /**
  * Stripe's Checkout inside this page, for the session [clientSecret] on
- * Stall 10's account ([account] null; a host's for a session made before
- * Stall 10 collected). Paying sends the payer on to /payments/done, as
+ * Hylite's account ([account] null; a host's for a session made before
+ * Hylite collected). Paying sends the payer on to /payments/done, as
  * Stripe's own page does; [onClose] puts the Pay button back.
  */
 function EmbeddedPay({ clientSecret, account, onClose }: { clientSecret: string; account: string | null; onClose: () => void }) {
@@ -265,13 +265,13 @@ export function PayoutsCard({ user, teamId, amountCents }: { user: User; teamId:
   const copy = {
     none: {
       title: "Take payments online",
-      body: `Let teams and players pay their fees in Stall 10 instead of collecting them yourself. Stall 10 takes the payments and sends you the whole fee a few days after each event: payers also pay Stall 10's ${account.feeLabel} and Stripe's card fee. Add your bank details here; you don't need a Stripe account.`,
+      body: `Let teams and players pay their fees in Hylite instead of collecting them yourself. Hylite takes the payments and sends you the whole fee a few days after each event: payers also pay Hylite's ${account.feeLabel} and Stripe's card fee. Add your bank details here; you don't need a Stripe account.`,
       action: "Set up payouts",
     },
-    pending: { title: "Finish setting up payments", body: "Stripe needs a few more details before Stall 10 can send you your fees.", action: "Finish setup" },
+    pending: { title: "Finish setting up payments", body: "Stripe needs a few more details before Hylite can send you your fees.", action: "Finish setup" },
     ready: {
       title: "Online payments are on",
-      body: `Teams and players pay their fees in Stall 10, and Stall 10 sends you the whole fee a few days after each event. ${payoutReviewNote} Refund a team from the event's Teams tab. Payers also pay Stall 10's ${account.feeLabel} and Stripe's card fee.`,
+      body: `Teams and players pay their fees in Hylite, and Hylite sends you the whole fee a few days after each event. ${payoutReviewNote} Refund a team from the event's Teams tab. Payers also pay Hylite's ${account.feeLabel} and Stripe's card fee.`,
       action: null,
     },
   }[account.status];
@@ -374,7 +374,7 @@ export function PayoutsStatus({ user, teamId, href }: { user: User; teamId: stri
 
 /**
  * The fee's state for [teamId] (or the user's own entry fee without one),
- * and a Pay button when the host takes payments through Stall 10.
+ * and a Pay button when the host takes payments through Hylite.
  * [withStatus] also says whether it's paid (the team card has no other
  * line for it).
  */
@@ -533,7 +533,7 @@ export function feeNote(fees: PaymentFees, amountCents: number, currency: string
   const [total, amount, ours, stripe] = [c.chargeCents, amountCents, c.platformCents, c.processingCents - c.platformCents].map(centsLabel);
   if (compact) return `On a ${amount} fee, payers pay ${total} online and you get the whole ${amount}.`;
   return (
-    `Paid online, they pay ${total}: ${amount}, plus ${ours} for Stall 10 (${platformFeeLabel(fees.platform)}) and about ${stripe} for Stripe's card fee. ` +
+    `Paid online, they pay ${total}: ${amount}, plus ${ours} for Hylite (${platformFeeLabel(fees.platform)}) and about ${stripe} for Stripe's card fee. ` +
     `You get the whole ${amount}. Paid your own way, they pay ${amount}.`
   );
 }
@@ -580,16 +580,16 @@ export function paymentStatusLabel(p: PaymentDoc | undefined, overdue: boolean):
   return overdue ? "Overdue" : "Unpaid";
 }
 
-/** Whether [p] was paid online through Stall 10 (the server's note): refunded, never ticked off by hand. */
+/** Whether [p] was paid online through Hylite (the server's note): refunded, never ticked off by hand. */
 export const isPaidOnline = (p: PaymentDoc | undefined) => p?.paid === true && p.note === paidOnlineNote;
 
-/** "Paid online · Refund" for a fee paid through Stall 10 (the event's organizers); asks first. */
+/** "Paid online · Refund" for a fee paid through Hylite (the event's organizers); asks first. */
 function RefundControl({ user, tournamentId, payerId, payerName, amountCents }: { user: User; tournamentId: string; payerId: string; payerName?: string; amountCents?: number }) {
   const [refunding, setRefunding] = useState(false);
   const [error, setError] = useState("");
   const refund = async () => {
     const what = amountCents ? centsLabel(amountCents) : "the fee";
-    if (!window.confirm(`Refund ${what}${payerName ? ` to ${payerName}` : ""}? ${refundPolicyNote} If Stall 10 already sent you the fee, it comes back out of your payouts.`)) return;
+    if (!window.confirm(`Refund ${what}${payerName ? ` to ${payerName}` : ""}? ${refundPolicyNote} If Hylite already sent you the fee, it comes back out of your payouts.`)) return;
     setRefunding(true);
     setError("");
     try {

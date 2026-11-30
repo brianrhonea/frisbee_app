@@ -37,7 +37,7 @@ export function TeamBannerActions() {
       <JoinButton />
       {showsFollow(viewer.state) && <FollowButton type="team" targetId={teamId} />}
       <MessageStaff />
-      <ShareButton url={new URL(`/teams/${encodeURIComponent(teamId)}`, siteUrl).toString()} title={`${name} on Stall 10`} className="btn btn-small btn-quiet" />
+      <ShareButton url={new URL(`/teams/${encodeURIComponent(teamId)}`, siteUrl).toString()} title={`${name} on Hylite`} className="btn btn-small btn-quiet" />
       {member && (
         <Link
           href={`${base}/settings`}

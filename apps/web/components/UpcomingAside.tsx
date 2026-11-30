@@ -72,7 +72,7 @@ export function UpcomingAside() {
       <PickupCard />
       <ForVisitors>
         <div className="card promo-card">
-          <small>New to Stall 10?</small>
+          <small>New to Hylite?</small>
           <b>Good people. Great ultimate.</b>
           <p>Follow players, join teams and communities, and keep up with your season.</p>
           <Link className="btn btn-primary btn-small" href="/sign-up">

@@ -43,8 +43,8 @@ import { ErrorNote } from "@/components/StatusViews";
 
 type Fee = NonNullable<TournamentDoc["bidFee"]>;
 
-/** How to pay: the host's instructions, as paying on Stall 10 isn't here yet. */
-const howToPay = (fee: Fee) => fee.instructions?.trim() || "Paying on Stall 10 is coming soon: the host will tell you how to pay.";
+/** How to pay: the host's instructions, as paying on Hylite isn't here yet. */
+const howToPay = (fee: Fee) => fee.instructions?.trim() || "Paying on Hylite is coming soon: the host will tell you how to pay.";
 
 const overdue = (fee: Fee | null | undefined, paid: boolean) =>
   !!fee && fee.amountCents > 0 && !!fee.dueAt && Date.now() > Date.parse(fee.dueAt) && !paid;

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const when = [day, t.location].filter(Boolean).join(" · ");
   return {
     title: t.name || "Tournament",
-    description: (t.description || `${t.name} hosted by ${t.hostName}. ${when}. Schedule, scores and standings on Stall 10.`).slice(0, 200),
+    description: (t.description || `${t.name} hosted by ${t.hostName}. ${when}. Schedule, scores and standings on Hylite.`).slice(0, 200),
   };
 }
 

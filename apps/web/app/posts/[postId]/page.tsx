@@ -18,13 +18,13 @@ const load = cache((id: string) =>
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await load((await params).postId);
-  if (!post) return { title: "A post on Stall 10", robots: { index: false } };
+  if (!post) return { title: "A post on Hylite", robots: { index: false } };
   const who = post.authorName || "A player";
-  const text = post.body?.slice(0, 200) || `A post by ${who} on Stall 10.`;
+  const text = post.body?.slice(0, 200) || `A post by ${who} on Hylite.`;
   return {
-    title: { absolute: `${who} on Stall 10` },
+    title: { absolute: `${who} on Hylite` },
     description: text,
-    openGraph: { title: `${who} on Stall 10`, description: text, images: post.images?.[0]?.url ?? "/logo.png" },
+    openGraph: { title: `${who} on Hylite`, description: text, images: post.images?.[0]?.url ?? "/logo.png" },
   };
 }
 

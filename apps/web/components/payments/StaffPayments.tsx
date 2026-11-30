@@ -1,5 +1,5 @@
 "use client";
-// Stall 10 staff's view of every payment through Stall 10 (Stall 10
+// Hylite staff's view of every payment through Hylite (Hylite
 // collects fees and pays hosts out): problems the daily check against
 // Stripe found, the latest payments, and the two staff actions: send what's
 // due to hosts now, and check everything against Stripe now. Ids and
@@ -37,7 +37,7 @@ const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(unde
 
 /** Where the host's share stands. */
 function payoutLabel(c: StaffChargeView): string {
-  if (c.kept) return "Stall 10 event";
+  if (c.kept) return "Hylite event";
   if (c.reversed) return c.owedCents > 0 ? `Owed ${centsLabel(c.owedCents)}` : "Taken back";
   if (c.released) return `Sent ${centsLabel(c.transferCents)}`;
   if (c.review) return `Held: ${payoutReviewLabels[c.review]}`;

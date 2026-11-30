@@ -199,7 +199,7 @@ function ShareLink({ link }: { link: TeamLink }) {
             <button type="button" className="btn btn-small" aria-expanded={qr} onClick={() => setQr((o) => !o)}>
               {qr ? "Hide QR" : "QR code"}
             </button>
-            <ShareSheetButton url={url} title={`Join on Stall 10`} />
+            <ShareSheetButton url={url} title={`Join on Hylite`} />
           </div>
           {qr && <QrCode url={url} />}
         </>

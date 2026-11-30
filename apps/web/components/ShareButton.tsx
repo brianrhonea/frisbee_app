@@ -4,7 +4,7 @@ import { NavIcon } from "./NavIcons";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-/** A post's address on this site, for sharing outside Stall 10. */
+/** A post's address on this site, for sharing outside Hylite. */
 export const postUrl = (id: string) => new URL(`/posts/${encodeURIComponent(id)}`, siteUrl).toString();
 
 /** A player's page on this site, for sharing (the app shares the same link). */
@@ -43,7 +43,7 @@ export async function shareLink(url: string, title: string): Promise<"shared" | 
  */
 export function ShareButton({
   url,
-  title = "A post on Stall 10",
+  title = "A post on Hylite",
   className = "post-action",
 }: {
   url: string;

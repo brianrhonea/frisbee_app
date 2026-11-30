@@ -29,10 +29,10 @@ const groups: ReadonlyArray<ReadonlyArray<readonly [string, string]>> = [
 export function SettingsNav() {
   const path = usePathname();
   const { user } = useAuth();
-  // Stall 10 staff (staff/{uid}, set by firebase/scripts/set-staff.mjs) get
+  // Hylite staff (staff/{uid}, set by firebase/scripts/set-staff.mjs) get
   // a way into the report queue.
   const staff = useLiveDoc(user ? `staff/${user.uid}` : null).data != null;
-  const shown = staff ? [...groups, [["/staff", "Stall 10 staff: reports"] as const]] : groups;
+  const shown = staff ? [...groups, [["/staff", "Hylite staff: reports"] as const]] : groups;
   return (
     <nav className="settings-nav" aria-label="Settings">
       {user && (

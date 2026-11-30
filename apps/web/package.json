@@ -1,8 +1,8 @@
 {
   "name": "@stall10/web",
-  "version": "0.78.0",
+  "version": "0.79.0",
   "private": true,
-  "description": "Stall 10 website (phase 3): Next.js on Vercel; writes through apps/api, member reads from Firestore. Replaced the Flutter web build on Firebase Hosting.",
+  "description": "Hylite website (phase 3): Next.js on Vercel; writes through apps/api, member reads from Firestore. Replaced the Flutter web build on Firebase Hosting.",
   "scripts": {
     "dev": "next dev",
     "build": "pnpm --filter @stall10/shared build && next build",

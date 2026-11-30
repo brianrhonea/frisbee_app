@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Tournaments and leagues",
-  description: "Tournaments, hat tournaments and leagues hosted on Stall 10: schedules, scores and standings.",
+  description: "Tournaments, hat tournaments and leagues hosted on Hylite: schedules, scores and standings.",
 };
 
 /**
@@ -21,7 +21,7 @@ export default async function TournamentsPage() {
     <div className="page">
       <header className="page-head">
         <h1>Tournaments and leagues</h1>
-        <p>Events hosted on Stall 10: enter a team, sign up to play or follow along.</p>
+        <p>Events hosted on Hylite: enter a team, sign up to play or follow along.</p>
       </header>
       <TournamentsForEveryone list={list?.tournaments ?? null} />
     </div>

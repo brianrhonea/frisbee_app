@@ -766,10 +766,10 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
               <small className="muted">
                 {" "}
                 {players && f.teamEntry
-                  ? "What each player who signs up pays, and what a team pays to reserve a spot. You mark them paid, or Stall 10 does when they pay online."
+                  ? "What each player who signs up pays, and what a team pays to reserve a spot. You mark them paid, or Hylite does when they pay online."
                   : players
-                    ? "What each player pays to sign up. You mark them paid, or Stall 10 does when they pay online."
-                    : "What each team pays to hold its spot. You mark them paid, or Stall 10 does when they pay online."}
+                    ? "What each player pays to sign up. You mark them paid, or Hylite does when they pay online."
+                    : "What each team pays to hold its spot. You mark them paid, or Hylite does when they pay online."}
               </small>
             </span>
           </label>
@@ -923,7 +923,7 @@ function Review({ f, onEdit }: { f: FormState; onEdit: (step: number) => void })
             .filter(Boolean)
             .join(" · ") + (f.entryDeadline ? ` · due ${day(f.entryDeadline)}` : ""),
     ],
-    [5, "Director", f.director ? [f.director.name || "Name missing", f.director.uid ? "Stall 10 member" : f.director.email || f.director.phone].filter(Boolean).join(" · ") : "None"],
+    [5, "Director", f.director ? [f.director.name || "Name missing", f.director.uid ? "Hylite member" : f.director.email || f.director.phone].filter(Boolean).join(" · ") : "None"],
   ];
   return (
     <section className="card settings-form">

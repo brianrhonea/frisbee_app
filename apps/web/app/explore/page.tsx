@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Discover",
-  description: "Find ultimate tournaments, leagues, pickup, teams and communities on Stall 10. No account needed to look around.",
+  description: "Find ultimate tournaments, leagues, pickup, teams and communities on Hylite. No account needed to look around.",
 };
 
 type Props = { searchParams: Promise<{ q?: string | string[]; only?: string | string[] }> };

@@ -1,6 +1,6 @@
 "use client";
 // The event form's Director step (DirectorStep in the app): the event's
-// main contact for questions and logistics. A Stall 10 member (anyone,
+// main contact for questions and logistics. A Hylite member (anyone,
 // not only the host's members), found by name, or someone without an
 // account by name with an optional email and phone. Not an organizer.
 import { type SearchPage, tournamentLimits } from "@stall10/shared";
@@ -53,7 +53,7 @@ export function DirectorStep({
       <p className="muted small">The main contact for questions and logistics. They don&apos;t have to be in {host?.name ?? "the host"}, and they get no organizer rights.</p>
       <div className="segmented" role="group" aria-label="Director">
         <button type="button" className={mode === "member" ? "on" : ""} aria-pressed={mode === "member"} onClick={() => setMode("member")}>
-          On Stall 10
+          On Hylite
         </button>
         <button
           type="button"
@@ -64,7 +64,7 @@ export function DirectorStep({
             if (d?.uid) onChange({ uid: null, name: "", email: "", phone: "" });
           }}
         >
-          Not on Stall 10
+          Not on Hylite
         </button>
       </div>
       {d?.uid && mode === "member" && (
@@ -88,7 +88,7 @@ export function DirectorStep({
             Find someone
             <input type="search" value={q} placeholder="Name or username" onChange={(e) => setQ(e.target.value)} />
           </label>
-          {results && results.length === 0 && <p className="muted small">Nobody found. Not on Stall 10? Enter their details instead.</p>}
+          {results && results.length === 0 && <p className="muted small">Nobody found. Not on Hylite? Enter their details instead.</p>}
           {results && results.length > 0 && (
             <ul className="stack director-results">
               {results.map((p) => (
@@ -129,7 +129,7 @@ export function DirectorStep({
               <input type="tel" value={d?.phone ?? ""} maxLength={tournamentLimits.directorPhone} onChange={(e) => onChange({ uid: null, name: d?.name ?? "", email: d?.email ?? "", phone: e.target.value })} />
             </label>
           </div>
-          <p className="muted small">Signed-in members see the email and phone; visitors see the name only. Better still, ask them to join Stall 10.</p>
+          <p className="muted small">Signed-in members see the email and phone; visitors see the name only. Better still, ask them to join Hylite.</p>
           {d && (
             <div className="home-actions">
               <button type="button" className="text-btn" onClick={() => onChange(null)}>

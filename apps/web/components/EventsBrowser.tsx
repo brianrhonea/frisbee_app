@@ -146,7 +146,7 @@ export function EventsBrowser({ events, tournaments }: EventsPage) {
                   <>
                     <LocalTime iso={t.startsAt} />
                     {t.endsOn && t.endsOn !== t.startsAt?.slice(0, 10) ? ` – ${t.endsOn}` : ""}
-                    {t.groupId ? " · Hosted by a community on Stall 10" : ""}
+                    {t.groupId ? " · Hosted by a community on Hylite" : ""}
                   </>
                 }
               />

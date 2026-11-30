@@ -14,7 +14,7 @@ const confirms: Partial<Record<StaffAction, { title: string; message?: string; c
 };
 
 /**
- * Every open report, newest first, for Stall 10's staff (App Store
+ * Every open report, newest first, for Hylite's staff (App Store
  * guideline 1.2): remove the content, dismiss the report, warn the author,
  * or suspend their account (and lift it). A staff tool, on the website only.
  */
@@ -58,7 +58,7 @@ export function StaffQueue() {
     }
   }
 
-  if (staff === false) return <p className="empty">This page is for Stall 10&apos;s staff.</p>;
+  if (staff === false) return <p className="empty">This page is for Hylite&apos;s staff.</p>;
   return (
     <div className="stack">
       {error && <ErrorNote>{error}</ErrorNote>}

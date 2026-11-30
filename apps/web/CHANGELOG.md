@@ -1,8 +1,17 @@
-# Stall 10 website changelog
+# Hylite website changelog
 
 The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
+
+## 0.79.0 — 2026-11-29
+
+Hylite rebrand (owner-approved; parity with the app's Hylite brand).
+
+- The site's name is Hylite in page titles, the header and footer, page copy, alt text and empty states. Web addresses (stall10.app), the legal pages (Terms, Privacy, Guidelines, Cookies, Delete account) and Stripe-side text are unchanged.
+- Header: the Hylite logo and wordmark image (ink on light, white on dark). Footer: the wordmark.
+- Log in and Sign up: a dark brand panel with the H, the wordmark and "MADE TO STAND OUT"; the forms are unchanged.
+- New `HyliteMark` (the H as SVG) and `HyliteWordmark` components.
 
 ## 0.78.0 — 2026-11-28
 

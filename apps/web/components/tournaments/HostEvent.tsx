@@ -14,7 +14,7 @@ import "./host_event.css";
 import { ErrorNote } from "@/components/StatusViews";
 
 const sections = [
-  { key: "official", title: "Official organizer", blurb: "Events you run for an official organizer like Stall 10 carry its verified badge." },
+  { key: "official", title: "Official organizer", blurb: "Events you run for an official organizer like Hylite carry its verified badge." },
   { key: "organization", title: "Your schools and clubs", blurb: "Host for everyone in the school or club, across its teams." },
   { key: "community", title: "Your pickup communities", blurb: "Pickup and hat events for the community to sign up to." },
   { key: "team", title: "Your teams", blurb: "Host as a team, for example your own tournament." },

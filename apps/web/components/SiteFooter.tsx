@@ -1,3 +1,4 @@
+import { HyliteWordmark } from "@/components/brand/HyliteMark";
 import Link from "next/link";
 
 export function SiteFooter() {
@@ -5,10 +6,10 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="wrap">
         <span className="footer-mark" aria-hidden="true">
-          STALL 10
+          <HyliteWordmark height={18} alt="" />
         </span>
         <span>
-          © {new Date().getFullYear()} Stall 10 <span className="version">· web v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
+          © {new Date().getFullYear()} Hylite <span className="version">· web v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
         </span>
         <nav aria-label="Footer">
           <Link href="/about">About</Link>

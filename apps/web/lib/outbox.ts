@@ -1,6 +1,6 @@
 "use client";
 // The offline queue: messages, team chat, posts, team posts and comments
-// sent while Stall 10 can't be reached wait in this browser (IndexedDB)
+// sent while Hylite can't be reached wait in this browser (IndexedDB)
 // and go out by themselves, in order, once it can. Each keeps the id it
 // was given when the member sent it, and the API turns down a second
 // copy (already_exists), so nothing is posted twice. Photos and files are
@@ -161,7 +161,7 @@ function timeout<T>(p: Promise<T>): Promise<T> {
 }
 
 /**
- * Sends [req] now when Stall 10 can be reached, else (or when the send
+ * Sends [req] now when Hylite can be reached, else (or when the send
  * can't get through) queues it to go out later under the same id. Resolves
  * "sent" or "queued"; throws when the server turned it down.
  */
@@ -344,5 +344,5 @@ export function outboxStateText(job: WebOutboxJob): string {
 
 /** What a composer shows when its item was queued instead of sent. */
 export function queuedNotice(label: string): string {
-  return `Couldn't reach Stall 10. Your ${label.toLowerCase()} will send by itself once it can.`;
+  return `Couldn't reach Hylite. Your ${label.toLowerCase()} will send by itself once it can.`;
 }

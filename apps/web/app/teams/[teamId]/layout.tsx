@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   const { team } = await loadTeam((await params).teamId);
   const name = team.name || "A team";
   return {
-    title: { default: name, template: `%s · ${name} — Stall 10` },
-    description: team.description?.slice(0, 200) || `${name} on Stall 10. ${listingSubtitle(team)}`.trim(),
+    title: { default: name, template: `%s · ${name} — Hylite` },
+    description: team.description?.slice(0, 200) || `${name} on Hylite. ${listingSubtitle(team)}`.trim(),
   };
 }
 
@@ -62,7 +62,7 @@ export default async function TeamLayout({ params, children }: Props) {
           </div>
           <ForVisitors>
             <div className="cta-card">
-              <p>{group ? "Join this community on Stall 10." : "Follow this team and keep up with its season on Stall 10."}</p>
+              <p>{group ? "Join this community on Hylite." : "Follow this team and keep up with its season on Hylite."}</p>
               <Link className="btn btn-primary btn-small" href={`/sign-up?next=${encodeURIComponent(`/teams/${teamId}`)}`}>
                 {group ? "Sign up to join" : "Sign up free"}
               </Link>

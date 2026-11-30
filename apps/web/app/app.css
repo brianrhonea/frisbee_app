@@ -136,6 +136,28 @@
 .center-card .btn { margin: var(--space-sm) 0 var(--space-lg); }
 .center-logo { border-radius: 22px; }
 
+/* Log in / Sign up brand panel (as the app's sign-in): dark, soft lift, periwinkle H. */
+.auth-hero {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-md);
+  margin: calc(-1 * var(--auth-pt, var(--space-xxl))) calc(-1 * var(--auth-px, var(--space-xxl))) var(--space-xl);
+  padding: 36px var(--space-lg) 30px;
+  background: radial-gradient(ellipse at 50% 0%, #1C1E29 0%, #0E0F14 70%);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  text-align: center;
+}
+.auth-hero-mark { display: block; }
+.auth-hero .wordmark-img { max-width: 100%; height: auto; }
+.auth-tagline {
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; max-width: 100%;
+  color: #A9A3FF; font-size: 11px; font-weight: 800; font-style: italic; letter-spacing: 0.32em; white-space: nowrap;
+}
+.auth-tagline span { flex: none; width: 22px; height: 1px; background: #A9A3FF; opacity: 0.7; }
+@media (max-width: 420px) {
+  .auth-hero { margin-bottom: var(--space-lg); }
+  .auth-tagline { font-size: 10px; letter-spacing: 0.24em; }
+  .auth-tagline span { width: 14px; }
+}
+
 /* Sign in and sign up (AuthForm, PersonalGate's steps) */
 .auth-card {
   max-width: 440px; margin: 40px auto 72px; padding: var(--space-xxl) var(--space-xxl) 28px;
@@ -216,7 +238,7 @@
 .username-step-form { display: grid; gap: var(--space-lg); }
 .username-step-form .btn { height: 46px; }
 @media (max-width: 560px) {
-  .auth-card { margin: var(--space-lg) auto 40px; padding: var(--space-xl) 18px 20px; }
+  .auth-card { --auth-pt: var(--space-xl); --auth-px: 18px; margin: var(--space-lg) auto 40px; padding: var(--space-xl) 18px 20px; }
   .auth-head h1 { font-size: var(--text-heading3-size); }
 }
 .form-error { color: var(--danger); margin: 0; font-size: 0.9rem; }
@@ -468,7 +490,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 }
 .top-brand { display: flex; align-items: center; gap: 20px; min-width: 0; }
 /* The face is site.css's .wordmark (Barlow Condensed 800 italic). */
-.wordmark { flex: none; font-size: 30px; }
+.wordmark { flex: none; font-size: 30px; gap: 10px; }
 .top-tagline {
   flex: none; width: 150px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--muted); white-space: nowrap;
@@ -624,6 +646,8 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   .side-nav { display: none; }
   .top-bar { height: 56px; padding: 0 var(--space-md) 0 var(--space-lg); grid-template-columns: auto 1fr; column-gap: var(--space-sm); }
   .wordmark { font-size: 25px; }
+  .top-bar .wordmark-img { width: auto; height: 18px; }
+  .top-bar .brand-logo { width: 30px; height: 30px; }
   .top-search, .top-search-gap, .top-divider { display: none; }
   .top-bar .header-actions { grid-column: 2; gap: var(--space-xs); }
   .top-bar .top-search-icon { display: inline-grid; }
@@ -1747,7 +1771,7 @@ dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
 .report-snapshot img { max-width: 160px; max-height: 160px; border-radius: 8px; margin: var(--space-xs) var(--space-xs) 0 0; }
 .report-note { min-width: 0; flex: 1 1 160px; }
 
-/* "Stall 10 staff" under a staff member's name (ProfileCard). */
+/* "Hylite staff" under a staff member's name (ProfileCard). */
 .staff-badge { display: inline-flex; align-items: center; gap: var(--space-xs); margin: var(--space-xs) 0; padding: 2px 10px; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font-size: var(--text-caption-size); font-weight: 700; }
 
 /* Repeating events (components/Repeat.tsx): the editor's Repeat row, the series note, "this or following". */

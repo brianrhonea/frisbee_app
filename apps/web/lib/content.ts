@@ -25,7 +25,7 @@ export async function contentPage(slug: ContentSlug): Promise<ContentPage> {
   return {
     html: header ? raw.slice(header[0].length) : raw,
     className: /class="([^"]*)"/.exec(meta)?.[1] ?? "",
-    title: /title:\s*(.*?)\s*\|/.exec(meta)?.[1] ?? "Stall 10",
+    title: /title:\s*(.*?)\s*\|/.exec(meta)?.[1] ?? "Hylite",
     description: /description:\s*(.*?)\s*$/.exec(meta)?.[1] ?? "",
   };
 }

@@ -1,5 +1,5 @@
 "use client";
-// Whether Stall 10 can be reached. The browser's online/offline events are
+// Whether Hylite can be reached. The browser's online/offline events are
 // a hint (offline means offline straight away); a send that couldn't reach
 // the API also marks it offline. While offline it asks the API
 // (`GET /health`) every 15 seconds until it answers. The app's
@@ -72,7 +72,7 @@ export function onOnlineChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Whether Stall 10 can be reached, kept up to date. */
+/** Whether Hylite can be reached, kept up to date. */
 export function useOnline(): boolean {
   return useSyncExternalStore(onOnlineChange, isOnline, () => true);
 }

@@ -297,7 +297,7 @@ function NoticeRow({ n, onOpen, onClear }: { n: Doc<Notice>; onOpen: () => void;
   const title = (
     <>
       <span className="notice-title">
-        <b>{n.title || "Stall 10"}</b>
+        <b>{n.title || "Hylite"}</b>
         {n.count && n.count > 1 ? <span className="pill">{n.count}</span> : null}
       </span>
       {n.body && <span className="notice-body">{n.body}</span>}

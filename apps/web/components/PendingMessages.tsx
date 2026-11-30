@@ -3,7 +3,7 @@ import type { OutboxKind } from "@stall10/shared";
 import { outboxStateText, useOutboxFor } from "@/lib/outbox";
 
 /**
- * The member's messages still waiting to go out (sent while Stall 10
+ * The member's messages still waiting to go out (sent while Hylite
  * couldn't be reached), at the end of the thread until the real one
  * arrives with the same id. As the app's thread shows them.
  */

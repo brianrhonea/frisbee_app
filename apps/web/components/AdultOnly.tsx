@@ -8,7 +8,7 @@ import { deleteOwnAccount, firebaseAuth } from "@/lib/firebase";
 import { ErrorNote } from "@/components/StatusViews";
 
 export const adultOnlyCopy = {
-  title: "Stall 10 is for players 18 and older",
+  title: "Hylite is for players 18 and older",
   body: adultOnlyMessage,
   deletePrompt: "Delete your account and its data? This can't be undone.",
   deleteFailed: "Couldn't delete the account. Sign in again and retry, or email support@stall10.app.",
