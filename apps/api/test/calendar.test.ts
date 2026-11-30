@@ -58,10 +58,11 @@ class FakeLimiter implements RateLimiter {
 
 function setup() {
   const store = new FakeStore(() => now);
+  const users = new FakeUsers();
   const limiter = new FakeLimiter();
   const app = buildApp({
     verifier: new FakeVerifier(),
-    users: new FakeUsers(),
+    users,
     teams: new FakeTeamRepository(),
     store,
     calendar: new FakeCalendar(store),
@@ -76,7 +77,7 @@ function setup() {
       ...(body && { payload: body }),
       headers: uid ? { authorization: `Bearer token:${uid}` } : {},
     });
-  return { store, limiter, call, app };
+  return { store, limiter, call, app, users };
 }
 
 const event = {
@@ -531,16 +532,16 @@ describe("POST /v1/me/calendars takes an optional client id (duplicate preventio
   const url = "/v1/me/calendars";
 
   it("creates the calendar under the id, and a replay is a 409 that changes nothing and doesn't count against the cap", async () => {
-    const first = await s.call("POST", url, { name: "Training", id: "cal1abc" });
+    const first = await s.call("POST", url, { name: "Training", id: "cal1abcabcdefghijklm" });
     expect(first.statusCode).toBe(201);
-    expect(first.json().id).toBe("cal1abc");
-    const stored = structuredClone(s.store.doc("calendars/cal1abc"));
+    expect(first.json().id).toBe("cal1abcabcdefghijklm");
+    const stored = structuredClone(s.store.doc("calendars/cal1abcabcdefghijklm"));
     expect(stored).toMatchObject({ name: "Training", ownerId: "me" });
     const snapshot = new Map(s.store.docs);
-    const replay = await s.call("POST", url, { name: "Changed", id: "cal1abc" });
+    const replay = await s.call("POST", url, { name: "Changed", id: "cal1abcabcdefghijklm" });
     expect(replay.statusCode).toBe(409);
     expect(replay.json().error.code).toBe("already_exists");
-    expect(s.store.doc("calendars/cal1abc")).toEqual(stored);
+    expect(s.store.doc("calendars/cal1abcabcdefghijklm")).toEqual(stored);
     expect(s.store.docs).toEqual(snapshot);
     // My calendar and this one: the replay used no more of the 20.
     for (let i = 0; i < 18; i++) expect((await s.call("POST", url, { name: `C${i}` })).statusCode).toBe(201);
@@ -549,15 +550,15 @@ describe("POST /v1/me/calendars takes an optional client id (duplicate preventio
 
   it("answers a replay at the cap 409, not 412", async () => {
     for (let i = 0; i < 18; i++) await newCalendar(`C${i}`);
-    expect((await s.call("POST", url, { name: "Last", id: "lastcal" })).statusCode).toBe(201);
-    expect((await s.call("POST", url, { name: "Last", id: "lastcal" })).statusCode).toBe(409);
-    expect((await s.call("POST", url, { name: "Over", id: "overcal" })).statusCode).toBe(412);
+    expect((await s.call("POST", url, { name: "Last", id: "lastcalabcdefghijklm" })).statusCode).toBe(201);
+    expect((await s.call("POST", url, { name: "Last", id: "lastcalabcdefghijklm" })).statusCode).toBe(409);
+    expect((await s.call("POST", url, { name: "Over", id: "overcalabcdefghijklm" })).statusCode).toBe(412);
   });
 
   it("leaves one calendar when two requests with the same id race", async () => {
-    const both = await Promise.all([s.call("POST", url, { name: "Race", id: "race1" }), s.call("POST", url, { name: "Race", id: "race1" })]);
+    const both = await Promise.all([s.call("POST", url, { name: "Race", id: "race1abcdefghijklmno" }), s.call("POST", url, { name: "Race", id: "race1abcdefghijklmno" })]);
     expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
-    expect([...s.store.docs.keys()].filter((k) => /^calendars\/[^/]+$/.test(k) && s.store.doc(k)?.name === "Race")).toEqual(["calendars/race1"]);
+    expect([...s.store.docs.keys()].filter((k) => /^calendars\/[^/]+$/.test(k) && s.store.doc(k)?.name === "Race")).toEqual(["calendars/race1abcdefghijklmno"]);
   });
 
   it("mints an id when none is given, as before; two with the same name are two calendars", async () => {
@@ -574,27 +575,116 @@ describe("POST /v1/me/calendars takes an optional client id (duplicate preventio
   });
 
   it("refuses someone else's replay without overwriting or returning anything", async () => {
-    expect((await s.call("POST", url, { name: "Mine", id: "mine1" })).statusCode).toBe(201);
+    expect((await s.call("POST", url, { name: "Mine", id: "mine1abcdefghijklmno" })).statusCode).toBe(201);
     const snapshot = new Map(s.store.docs);
-    const res = await s.call("POST", url, { name: "Changed", id: "mine1" }, "pat");
+    const res = await s.call("POST", url, { name: "Changed", id: "mine1abcdefghijklmno" }, "pat");
     expect(res.statusCode).toBe(409);
     expect(JSON.stringify(res.json())).not.toContain("Mine");
-    expect(s.store.docs.get("calendars/mine1")).toEqual(snapshot.get("calendars/mine1"));
-    expect(s.store.doc("calendars/mine1")?.ownerId).toBe("me");
-    expect((await s.call("POST", url, { name: "x", id: "anon1" }, null)).statusCode).toBe(401);
+    expect(s.store.docs.get("calendars/mine1abcdefghijklmno")).toEqual(snapshot.get("calendars/mine1abcdefghijklmno"));
+    expect(s.store.doc("calendars/mine1abcdefghijklmno")?.ownerId).toBe("me");
+    expect((await s.call("POST", url, { name: "x", id: "anon1abcdefghijklmno" }, null)).statusCode).toBe(401);
   });
 
-  it("never lets an id take another person's uid, which is their My calendar", async () => {
-    expect((await s.call("POST", url, { name: "Squat", id: "pat" })).statusCode).toBe(409);
+  it("takes only 20-character ids, so none is shaped like an Auth uid", async () => {
+    for (const id of ["pat", "a".repeat(19), "a".repeat(21), "a".repeat(28), "a".repeat(40)]) {
+      expect((await s.call("POST", url, { name: "Bad", id })).statusCode, id).toBe(400);
+    }
+    expect((await s.call("POST", url, { name: "Squat", id: "pat" })).statusCode).toBe(400);
     expect(s.store.doc("calendars/pat")).toBeUndefined();
-    expect((await s.call("POST", url, { name: "Own", id: "me" })).statusCode).toBe(409);
+  });
+
+  it("refuses a 20-character id that is an Auth account, with or without a profile", async () => {
+    const uid = "legacyuid1234567890a";
+    s.users.records.set(uid, { name: "No Profile" });
+    const res = await s.call("POST", url, { name: "Squat", id: uid });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("already_exists");
+    expect(s.store.doc(`calendars/${uid}`)).toBeUndefined();
+  });
+
+  it("a normal 20-character id creates once, then a replay is 409", async () => {
+    const id = "abcdefghij0123456789";
+    expect((await s.call("POST", url, { name: "Fresh", id })).statusCode).toBe(201);
+    expect((await s.call("POST", url, { name: "Fresh", id })).statusCode).toBe(409);
   });
 
   it("lets an edit name only its own id", async () => {
-    expect((await s.call("POST", url, { name: "Training", id: "edit1" })).statusCode).toBe(201);
-    expect((await s.call("PATCH", "/v1/calendars/edit1", { name: "Renamed", id: "other1" })).statusCode).toBe(400);
-    expect(s.store.doc("calendars/edit1")?.name).toBe("Training");
-    expect((await s.call("PATCH", "/v1/calendars/edit1", { name: "Renamed", id: "edit1" })).statusCode).toBe(204);
-    expect(s.store.doc("calendars/edit1")?.name).toBe("Renamed");
+    expect((await s.call("POST", url, { name: "Training", id: "edit1abcdefghijklmno" })).statusCode).toBe(201);
+    expect((await s.call("PATCH", "/v1/calendars/edit1abcdefghijklmno", { name: "Renamed", id: "other1abcdefghijklmn" })).statusCode).toBe(400);
+    expect(s.store.doc("calendars/edit1abcdefghijklmno")?.name).toBe("Training");
+    expect((await s.call("PATCH", "/v1/calendars/edit1abcdefghijklmno", { name: "Renamed", id: "edit1abcdefghijklmno" })).statusCode).toBe(204);
+    expect(s.store.doc("calendars/edit1abcdefghijklmno")?.name).toBe("Renamed");
+  });
+});
+
+describe("a calendars/{uid} document someone else made (a squat) is never My calendar", () => {
+  // As if made before the guard: "pat" has an account and no profile; "me" owns calendars/pat.
+  const squat = () =>
+    s.store.put("calendars/pat", {
+      ownerId: "me",
+      name: "Squatted",
+      color: "red",
+      members: { me: "owner" },
+      memberIds: ["me"],
+      pending: {},
+    });
+  beforeEach(() => {
+    s.store.docs.delete("profiles/pat");
+    squat();
+  });
+
+  it("does not break listing: the real user's My calendar is shown, and the squatter's document isn't", async () => {
+    const res = await s.call("GET", "/v1/me/calendars", undefined, "pat");
+    expect(res.statusCode).toBe(200);
+    const cals = res.json().calendars;
+    expect(cals).toHaveLength(1);
+    expect(cals[0]).toMatchObject({ id: "pat", name: "My calendar", isDefault: true, role: "owner", owner: { uid: "pat" } });
+    expect(JSON.stringify(res.json())).not.toContain("Squatted");
+    expect(s.store.doc("calendars/pat")).toMatchObject({ ownerId: "me", name: "Squatted", memberIds: ["me"] });
+  });
+
+  it("keeps the squatter's own view of that document as it was", async () => {
+    const res = await s.call("GET", "/v1/me/calendars", undefined, "me");
+    expect(res.json().calendars.map((c: { id: string }) => c.id)).toContain("pat");
+  });
+
+  it("puts the real user's events in users/{uid}/events, and reads them back", async () => {
+    const add = await s.call("POST", "/v1/calendars/pat/events", event, "pat");
+    expect(add.statusCode).toBe(201);
+    const id = add.json().id;
+    expect(s.store.doc(`users/pat/events/${id}`)).toMatchObject({ title: "Track session" });
+    expect(s.store.doc(`calendars/pat/events/${id}`)).toBeUndefined();
+    const week2 = await s.call("GET", `/v1/me/calendar-events?${week}`, undefined, "pat");
+    expect(week2.json().events.map((e: { id: string }) => e.id)).toEqual([id]);
+    expect((await s.call("GET", `/v1/calendars/pat/events/${id}`, undefined, "pat")).statusCode).toBe(200);
+    expect((await s.call("PATCH", `/v1/calendars/pat/events/${id}`, { ...event, title: "Moved" }, "pat")).statusCode).toBe(204);
+    expect(s.store.doc(`users/pat/events/${id}`)?.title).toBe("Moved");
+    expect((await s.call("DELETE", `/v1/calendars/pat/events/${id}`, undefined, "pat")).statusCode).toBe(204);
+    expect(s.store.doc(`users/pat/events/${id}`)).toBeUndefined();
+  });
+
+  it("never writes to the squatter's document or its events on the real user's behalf", async () => {
+    const before = structuredClone(s.store.doc("calendars/pat"));
+    await s.call("POST", "/v1/calendars/pat/events", event, "pat");
+    await s.call("GET", "/v1/me/calendars", undefined, "pat");
+    expect((await s.call("PATCH", "/v1/calendars/pat", { name: "Mine now" }, "pat")).statusCode).toBe(404);
+    expect((await s.call("DELETE", "/v1/calendars/pat", undefined, "pat")).statusCode).toBe(404);
+    expect(s.store.doc("calendars/pat")).toEqual(before);
+    expect([...s.store.docs.keys()].filter((k) => k.startsWith("calendars/pat/"))).toEqual([]);
+  });
+
+  it("fails the chain: inviting the victim to the squatted calendar, and accepting, do nothing", async () => {
+    s.store.put("profiles/pat", { name: "Pat Player" });
+    const invite = await s.call("POST", "/v1/calendars/pat/invites", { uid: "pat", role: "edit" }, "me");
+    expect(invite.statusCode).toBe(400);
+    // Even a hand-made pending invite can't be accepted into a calendar named for the accepter's uid.
+    s.store.put("calendars/pat", { ...s.store.doc("calendars/pat"), pending: { pat: "edit" } });
+    s.store.put("users/pat/calendarInvites/pat", { calendarId: "pat", calendarName: "Squatted", color: "red" });
+    const accept = await s.call("POST", "/v1/me/calendar-invites/pat/accept", undefined, "pat");
+    expect(accept.statusCode).toBe(404);
+    expect(s.store.doc("calendars/pat")!.members).toEqual({ me: "owner" });
+    // So the victim's events never reach the squatter.
+    await s.call("POST", "/v1/calendars/pat/events", event, "pat");
+    expect([...s.store.docs.keys()].filter((k) => k.startsWith("calendars/pat/"))).toEqual([]);
   });
 });
