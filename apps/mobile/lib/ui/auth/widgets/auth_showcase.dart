@@ -177,7 +177,8 @@ class _AuthShowcaseState extends State<AuthShowcase>
                           ? Duration.zero
                           : authShowcaseTransition,
                       layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topLeft,
+                        alignment: Alignment.bottomLeft,
+                        fit: StackFit.expand,
                         children: [...previous, ?current],
                       ),
                       transitionBuilder: (child, animation) => FadeTransition(
@@ -194,7 +195,7 @@ class _AuthShowcaseState extends State<AuthShowcase>
                         key: ValueKey(_index),
                         builder: (context, box) => FittedBox(
                           fit: BoxFit.scaleDown,
-                          alignment: Alignment.topLeft,
+                          alignment: Alignment.bottomLeft,
                           child: SizedBox(width: box.maxWidth, child: text),
                         ),
                       ),
@@ -204,7 +205,7 @@ class _AuthShowcaseState extends State<AuthShowcase>
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
           Row(
             children: [
               for (var i = 0; i < _lineCount; i++) ...[
@@ -264,14 +265,14 @@ class _AuthShowcaseState extends State<AuthShowcase>
                   children: [
                     ColoredBox(color: c.border),
                     if (i < _index)
-                      ColoredBox(color: c.ink)
+                      ColoredBox(color: c.accent)
                     else if (i == _index)
                       AnimatedBuilder(
                         animation: _fill,
                         builder: (context, _) => FractionallySizedBox(
                           alignment: Alignment.centerLeft,
                           widthFactor: _fillFor(),
-                          child: ColoredBox(color: c.ink),
+                          child: ColoredBox(color: c.accent),
                         ),
                       ),
                   ],
