@@ -14,6 +14,7 @@ Log in and Sign up, minimal restyle (owner-approved "Option A"). Same sign-in lo
 - Google and Apple are small round outline icon buttons ("Continue with Google" / "Continue with Apple" as their names) under "or continue with"; same handlers. Sign up shows them the same way where it already had them.
 - Card footer: "New to Hylite? Create an account", then Terms of Service and Privacy Policy.
 - Sign up: same fields, order, validation and steps; first and last name now stack; the lockup replaces the dark panel.
+- Log in sits low on phones (under 600 px, `/sign-in` only): the panel fills the space between the top bar and the tab bar (`dvh`, with a `vh` fallback; min-height only, so short screens and the keyboard just scroll), the lockup stays high and the heading, field, button, social icons and card footer are anchored to the bottom. Desktop, tablet and Sign up are unchanged.
 - Tests: new `AuthForm.test.tsx`; `HyliteBrand.test.tsx` updated; Playwright (shell) checks overflow and axe on both pages at 320, 390 and 1440 px in light and dark, and the two-step flow; the signed-in suites press Continue between the fields. The Playwright config gives the non-world dev server demo Firebase values so the forms render (never a real project).
 
 ## 0.80.0 — 2026-11-29

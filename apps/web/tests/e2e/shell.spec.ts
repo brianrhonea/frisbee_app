@@ -327,3 +327,45 @@ test.describe("Log in and Sign up pages", () => {
     await expect(page.locator(".auth-card .btn-primary")).toHaveCount(1);
   });
 });
+
+// Log in on phones sits low: the lockup high, everything to use anchored above the card footer.
+test.describe("Log in on phones", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  for (const [width, height] of [
+    [390, 844],
+    [430, 932],
+  ]) {
+    test(`/sign-in at ${width}x${height}: Continue and Log in sit in the lower half, the lockup in the top 40%, no overflow, axe clean`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, "/sign-in");
+      await page.waitForTimeout(2500); // the dev server hydrates late
+      for (const step of [1, 2]) {
+        if (step === 2) {
+          await page.getByLabel("Email or username").fill("alex@example.com");
+          await page.getByRole("button", { name: "Continue", exact: true }).click();
+          await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+        }
+        const primary = await page.locator(".auth-card form > .btn-primary").boundingBox();
+        const lockup = await page.locator(".auth-card .auth-brand").boundingBox();
+        expect(primary!.y, `step ${step} button top`).toBeGreaterThan(height * 0.5);
+        expect(lockup!.y + lockup!.height, `step ${step} lockup bottom`).toBeLessThan(height * 0.4);
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(over).toBeLessThanOrEqual(0);
+        const result = await new AxeBuilder({ page }).include(".auth-card").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+      }
+    });
+  }
+
+  test("/sign-in on a short landscape phone (568x320): nothing overflows sideways and the page scrolls to the button", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await open(page, "/sign-in");
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over).toBeLessThanOrEqual(0);
+    await page.getByRole("button", { name: "Continue", exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeInViewport();
+  });
+});

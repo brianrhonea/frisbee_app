@@ -264,7 +264,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   if (!signUp) {
     const one = step === 1;
     return (
-      <div className="auth-card">
+      <div className="auth-card auth-card-phone">
         <AuthBrand />
         <header className="auth-head">
           <h1>{one ? "Log in" : "Welcome back"}</h1>

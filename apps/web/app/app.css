@@ -249,6 +249,26 @@
   .auth-card { --auth-pt: var(--space-xl); --auth-px: 18px; margin: var(--space-lg) auto 40px; padding: var(--space-xl) 18px 20px; }
   .auth-head h1 { font-size: var(--text-heading3-size); }
 }
+/* Log in on phones: the panel fills the space between the top bar and the tab bar; the lockup stays
+   high and everything to use sits low, above the card footer. min-height only, so a short screen or
+   the keyboard just scrolls (never clipped). 76px is the phone top bar (56) and the page padding above the card (20), --tabbar-h the tab bar. */
+@media (max-width: 599px) {
+  .auth-card.auth-card-phone {
+    --auth-fill: calc(100vh - 76px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+    min-height: var(--auth-fill);
+    display: flex; flex-direction: column;
+    margin: 0 auto; max-width: none; width: 100%;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  .auth-card.auth-card-phone .auth-brand { margin-bottom: auto; padding-bottom: var(--space-xl); }
+  .auth-card.auth-card-phone .auth-alt { margin-top: var(--space-xl); }
+}
+@supports (min-height: 100dvh) {
+  @media (max-width: 599px) {
+    .auth-card.auth-card-phone { --auth-fill: calc(100dvh - 76px - var(--tabbar-h) - env(safe-area-inset-bottom, 0px)); }
+  }
+}
+
 .form-error { color: var(--danger); margin: 0; font-size: 0.9rem; }
 .form-notice { color: var(--ink-soft); margin: 0; font-size: 0.9rem; }
 .link-button {
