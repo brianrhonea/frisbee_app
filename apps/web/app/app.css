@@ -669,8 +669,14 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   .tab-item.active svg { color: var(--accent); }
 }
 /* Visitors' Log in beside Join free, where the phone has room for it. */
-@media (min-width: 380px) and (max-width: 599px) {
-  .top-bar .header-actions .link { display: inline-block; padding: 0 var(--space-xs); }
+@media (max-width: 599px) {
+  .top-bar .header-actions .link { display: inline-block; padding: 0 var(--space-xs); white-space: nowrap; }
+  .top-bar .header-actions .btn { white-space: nowrap; }
+}
+/* The logo tile stands for the name where the wordmark would crowd the buttons. */
+@media (max-width: 420px) {
+  :root .top-bar .brand .wordmark-img { display: none !important; }
+  .top-bar .top-brand { gap: 0; }
 }
 
 /* Member area (website parity W1) ---------------------------------------- */

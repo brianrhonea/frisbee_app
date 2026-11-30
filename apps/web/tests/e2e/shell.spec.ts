@@ -53,6 +53,38 @@ test("the navigation fits the width and nothing scrolls sideways", async ({ page
   void info;
 });
 
+test("the visitor header fits phones: Log in and Join free show on one line each, nothing overflows", async ({ page }) => {
+  for (const theme of ["light", "dark"] as const) {
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, "/sign-in", theme);
+      const at = `${width} ${theme}`;
+      const header = page.locator("header.top-bar");
+      await expect(header.getByRole("link", { name: "Hylite home" }), at).toBeVisible();
+      const logIn = header.getByRole("link", { name: "Log in" });
+      const join = header.getByRole("link", { name: "Join free" });
+      await expect(logIn, at).toBeVisible();
+      await expect(join, at).toBeVisible();
+      // One line: a lone word's height is a line of text (about 20 px), never two.
+      const lineHeight = await logIn.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || el.getBoundingClientRect().height);
+      const a = (await logIn.boundingBox())!;
+      const b = (await join.boundingBox())!;
+      expect(a.height, `Log in height at ${at}`).toBeLessThanOrEqual(lineHeight * 1.5);
+      expect(b.height, `Join free height at ${at}`).toBeLessThanOrEqual(48);
+      // Both sit inside the viewport, and the header doesn't overflow sideways.
+      for (const box of [a, b]) expect(box.x + box.width, at).toBeLessThanOrEqual(width);
+      // The brand never runs under the buttons and icons beside it.
+      const brand = (await header.getByRole("link", { name: "Hylite home" }).boundingBox())!;
+      const firstAction = (await header.locator(".header-actions > *:visible").first().boundingBox())!;
+      expect(brand.x + brand.width, `brand overlaps actions at ${at}`).toBeLessThanOrEqual(firstAction.x);
+      const over = await header.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(over, `header overflow at ${at}`).toBeLessThanOrEqual(0);
+      const page_over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(page_over, `page overflow at ${at}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test("each tab opens its page (visitors)", async ({ page }) => {
   await open(page, "/explore");
   const w = page.viewportSize()!.width;
