@@ -42,7 +42,7 @@ class OutboxViewModel extends ChangeNotifier {
     final things = waiting == 1 ? '1 item' : '$waiting items';
     if (!online) {
       final lead = serverUnreachable
-          ? "Can't reach Stall 10 right now."
+          ? "Can't reach Hylite right now."
           : "You're offline.";
       return waiting == 0
           ? "$lead What you send will go out when you're back."
@@ -73,5 +73,5 @@ class OutboxViewModel extends ChangeNotifier {
 
 /// "Couldn't reach Stall 10. Your message will send by itself once it can."
 String queuedNotice(OutboxJob job) =>
-    "Couldn't reach Stall 10. Your ${job.label.toLowerCase()} will send by "
+    "Couldn't reach Hylite. Your ${job.label.toLowerCase()} will send by "
     'itself once it can.';

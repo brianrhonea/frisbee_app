@@ -173,7 +173,7 @@ class _CommandPaletteState extends State<CommandPalette> {
     if (q.isEmpty) return widget.commands;
     return [
       PaletteCommand(
-        label: 'Search Stall 10 for “$q”',
+        label: 'Search Hylite for “$q”',
         icon: Icons.search,
         group: 'Search',
         run: (c) => c.go(Routes.explore(query: q)),

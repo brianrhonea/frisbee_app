@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.88  | 2026-11-29 | `feature/hylite-brand-app`                  |                     |
 | 0.0.87  | 2026-11-28 | `sprint5` (feature/jan-4-release)           |                     |
 | 0.0.86  | 2026-11-27 | `sprint4/fix-b`                             |                     |
 | 0.0.85  | 2026-11-27 | `sprint4/lane-b`, `sprint4/lane-b2`         |                     |
@@ -100,6 +101,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.88 — Hylite rebrand (app)
+
+- The app is now called Hylite: new H logo and launcher icons (indigo), the HYLITE wordmark in the top bars, and "Hylite" wherever the app named itself. Package and bundle IDs, domains, Firebase config, the payment sheet's merchant name, the legal pages and the strings shared with the website and API (guides, payment notes, the 18+ message) are unchanged.
+- A short intro (the H splits and locks, the wordmark and "Made to stand out" appear, about 1.4 s) plays on every cold start before the first screen. Tap to skip; with reduced motion it shows the finished frame for half a second. It plays over the app, which starts as before.
+- Sign in and Sign up show the static Hylite hero instead of the disc-throw animation; the forms are unchanged.
+- Launch screens (iOS storyboard, Android launch drawables and the Android 12+ splash) are dark to match the intro's first frame.
 
 ## 0.0.87 — Sprint 5
 

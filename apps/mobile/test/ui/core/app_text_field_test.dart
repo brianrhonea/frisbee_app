@@ -31,7 +31,7 @@ Widget _gallery() => Padding(
         const SizedBox(height: 16),
         const AppTextField(label: 'Notes', maxLines: 4, maxLength: 200),
         const SizedBox(height: 16),
-        const AppSearchField(hint: 'Search Stall 10'),
+        const AppSearchField(hint: 'Search Hylite'),
       ],
     ),
   ),
@@ -106,8 +106,8 @@ void main() {
   });
 
   testWidgets('the search field keeps its hint and clear button', (t) async {
-    await pumpInApp(t, const AppSearchField(hint: 'Search Stall 10'));
-    expect(find.text('Search Stall 10'), findsOneWidget);
+    await pumpInApp(t, const AppSearchField(hint: 'Search Hylite'));
+    expect(find.text('Search Hylite'), findsOneWidget);
     await t.enterText(find.byType(TextField), 'flyers');
     await t.pump();
     expect(find.byTooltip('Clear'), findsOneWidget);

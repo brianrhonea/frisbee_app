@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tool/brand/hylite_logo.py: the Hylite H for the Android 12+
+     splash screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="#A9A3FF"
+        android:pathData="M88.00,178.78 L118.65,124.55 L143.41,115.12 L130.44,136.93 L173.47,135.16 L164.63,131.62 L175.24,113.94 L200.00,108.04 L165.81,168.76 L139.87,179.96 L154.02,154.02 L108.63,154.02 L120.42,158.74 L112.76,170.53 Z" />
+</vector>

@@ -2,172 +2,96 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/ui/auth/view_models/sign_in_viewmodel.dart';
 import 'package:frisbee_app/ui/auth/view_models/sign_up_viewmodel.dart';
-import 'package:frisbee_app/ui/auth/widgets/auth_layout.dart';
-import 'package:frisbee_app/ui/auth/widgets/disc_throw_hero.dart';
+import 'package:frisbee_app/ui/auth/widgets/hylite_hero.dart';
 import 'package:frisbee_app/ui/auth/widgets/sign_in_screen.dart';
 import 'package:frisbee_app/ui/auth/widgets/sign_up_screen.dart';
-import 'package:frisbee_app/ui/core/themes/theme.dart';
+import 'package:frisbee_app/ui/core/ui/brand.dart';
+import 'package:frisbee_app/ui/core/ui/hylite_lockup.dart';
 
 import '../testing/fakes.dart';
 
 void main() {
-  setUp(AuthLayout.debugReset);
+  Widget signIn() => SignInScreen(
+    viewModel: SignInViewModel(authRepository: FakeAuthRepository()),
+  );
 
-  Widget signIn({bool reduceMotion = false}) => MaterialApp(
-    home: MediaQuery(
-      data: MediaQueryData(
-        size: const Size(400, 860),
-        disableAnimations: reduceMotion,
-      ),
-      child: SignInScreen(
-        viewModel: SignInViewModel(authRepository: FakeAuthRepository()),
-      ),
+  Widget signUp() => SignUpScreen(
+    viewModel: SignUpViewModel(
+      authRepository: FakeAuthRepository(),
+      personalRepository: FakePersonalDetailsRepository(),
     ),
   );
 
-  void phone(WidgetTester tester) {
-    tester.view.physicalSize = const Size(400, 860);
+  void view(WidgetTester tester, Size size) {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
 
-  test('the stall counts 1 to 9 in flight, then 10 on the catch', () {
-    expect(DiscThrowTimeline.stall(0), 1);
-    expect(DiscThrowTimeline.stall(0.3), inInclusiveRange(2, 9));
-    expect(DiscThrowTimeline.stall(0.6), 9);
-    expect(DiscThrowTimeline.stall(1), 10);
-    var last = 0;
-    for (var t = 0.0; t <= 1; t += 0.01) {
-      final n = DiscThrowTimeline.stall(t);
-      expect(n, greaterThanOrEqualTo(last), reason: 'never counts back');
-      last = n;
-    }
-  });
+  Finder wordmark() => find.byWidgetPredicate(
+    (w) =>
+        w is Image &&
+        w.image is AssetImage &&
+        (w.image as AssetImage).assetName == wordmarkWhiteAsset,
+  );
 
-  testWidgets('the throw counts the stall up to 10, then settles', (
+  testWidgets('the hero is the intro\'s finished frame: H, wordmark, tagline', (
     tester,
   ) async {
-    phone(tester);
-    await tester.pumpWidget(signIn());
-    expect(find.textContaining('Stall'), findsOneWidget);
-    expect(find.text('Stall 10', findRichText: true), findsNothing);
-
-    await tester.pumpAndSettle();
-    expect(find.text('Stall 10', findRichText: true), findsOneWidget);
+    view(tester, const Size(400, 860));
+    await tester.pumpWidget(MaterialApp(home: signIn()));
+    // Static: nothing to wait for, nothing running.
+    expect(find.byType(HyliteHero), findsOneWidget);
+    expect(find.byType(HyliteMark), findsOneWidget);
+    expect(wordmark(), findsOneWidget);
+    expect(find.text(hyliteTagline), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+    // The form below is the same as before.
     expect(
       find.text('Your team, from the pull to the final point.'),
-      findsOneWidget,
+      findsNothing,
+      reason: 'the old disc-throw tagline is gone',
     );
     expect(find.text('Good to see you again.'), findsOneWidget);
-    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
   });
 
-  testWidgets('the tagline is readable over the grass: full chalk, 4.5:1', (
+  testWidgets('the hero says Hylite to a screen reader', (tester) async {
+    view(tester, const Size(400, 860));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(home: signIn()));
+    expect(find.bySemanticsLabel('Hylite. made to stand out'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the tagline is readable on the dark hero: 4.5:1', (
     tester,
   ) async {
-    phone(tester);
-    await tester.pumpWidget(signIn());
-    await tester.pumpAndSettle();
-    final style = tester
-        .widget<Text>(find.text('Your team, from the pull to the final point.'))
-        .style!;
-    final colour = style.color!;
-    expect(colour.a, 1, reason: 'no alpha: it is composited over the grass');
-    double lum(Color c) => c.computeLuminance();
-    final hi = lum(colour) > lum(FieldColors.grass)
-        ? colour
-        : FieldColors.grass;
-    final lo = lum(colour) > lum(FieldColors.grass)
-        ? FieldColors.grass
-        : colour;
-    expect((lum(hi) + 0.05) / (lum(lo) + 0.05), greaterThanOrEqualTo(4.5));
+    view(tester, const Size(400, 860));
+    await tester.pumpWidget(MaterialApp(home: signIn()));
+    final colour = tester.widget<Text>(find.text(hyliteTagline)).style!.color!;
+    expect(colour.a, 1, reason: 'no alpha: it is composited over the dark');
+    final hi = colour.computeLuminance();
+    final lo = hyliteBackground.computeLuminance();
+    expect((hi + 0.05) / (lo + 0.05), greaterThanOrEqualTo(4.5));
   });
 
-  testWidgets('tapping the field throws again; the form stays', (tester) async {
-    phone(tester);
-    await tester.pumpWidget(signIn());
+  testWidgets('wide screens put the hero beside the form', (tester) async {
+    view(tester, const Size(1280, 800));
+    await tester.pumpWidget(MaterialApp(home: signIn()));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byType(DiscThrowHero));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Stall 10', findRichText: true), findsNothing);
-    final form = tester.widget<Opacity>(
-      find
-          .ancestor(
-            of: find.text('Sign in').first,
-            matching: find.byType(Opacity),
-          )
-          .first,
-    );
-    expect(form.opacity, 1);
-    await tester.pumpAndSettle();
-    expect(find.text('Stall 10', findRichText: true), findsOneWidget);
-  });
-
-  testWidgets('plays once per launch', (tester) async {
-    phone(tester);
-    await tester.pumpWidget(signIn());
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(signIn());
-    expect(find.text('Stall 10', findRichText: true), findsOneWidget);
-    expect(tester.hasRunningAnimations, isFalse);
-  });
-
-  testWidgets('with reduced motion it shows the logo straight away', (
-    tester,
-  ) async {
-    phone(tester);
-    await tester.pumpWidget(signIn(reduceMotion: true));
-    expect(find.text('Stall 10', findRichText: true), findsOneWidget);
-    expect(tester.hasRunningAnimations, isFalse);
-    await tester.tap(find.byType(DiscThrowHero));
-    await tester.pump();
-    expect(tester.hasRunningAnimations, isFalse);
-  });
-
-  testWidgets('wide screens put the field beside the form', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SignInScreen(
-          viewModel: SignInViewModel(authRepository: FakeAuthRepository()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final hero = tester.getRect(find.byType(DiscThrowHero));
+    final hero = tester.getRect(find.byType(HyliteHero));
     final button = tester.getRect(find.widgetWithText(FilledButton, 'Sign in'));
     expect(hero.right, lessThanOrEqualTo(button.left));
     expect(tester.takeException(), isNull);
   });
 
-  for (final (name, screen) in [
-    (
-      'sign-in',
-      () => SignInScreen(
-        viewModel: SignInViewModel(authRepository: FakeAuthRepository()),
-      ),
-    ),
-    (
-      'sign-up',
-      () => SignUpScreen(
-        viewModel: SignUpViewModel(
-          authRepository: FakeAuthRepository(),
-          personalRepository: FakePersonalDetailsRepository(),
-        ),
-      ),
-    ),
-  ]) {
+  for (final (name, screen) in [('sign-in', signIn), ('sign-up', signUp)]) {
     testWidgets('the whole $name form fits on a big phone without scrolling', (
       tester,
     ) async {
       // iPhone 17 Pro Max, in logical pixels.
-      tester.view.physicalSize = const Size(440, 956);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+      view(tester, const Size(440, 956));
       await tester.pumpWidget(MaterialApp(home: screen()));
       await tester.pumpAndSettle();
 
@@ -176,9 +100,54 @@ void main() {
       );
       expect(scroll.position.maxScrollExtent, 0);
       expect(
-        tester.getSize(find.byType(DiscThrowHero)).height,
+        tester.getSize(find.byType(HyliteHero)).height,
         greaterThanOrEqualTo(200),
       );
     });
+
+    // The hero shrinks to what the form leaves; it never overflows.
+    for (final (label, size, scale) in [
+      ('a 320 x 568 phone', const Size(320, 568), 1.0),
+      ('text at 200%', const Size(400, 860), 2.0),
+      ('a 320 x 568 phone with text at 200%', const Size(320, 568), 2.0),
+      ('a phone on its side', const Size(667, 375), 1.0),
+      ('a phone on its side with text at 200%', const Size(667, 375), 2.0),
+    ]) {
+      testWidgets('$name: the hero fits on $label', (tester) async {
+        view(tester, size);
+        // Collect layout errors: the sign-up form's name row is too tight at
+        // 320 px wide with text at 200% (as before this change; the form is
+        // unchanged), so tell the hero's own apart.
+        final errors = <FlutterErrorDetails>[];
+        final previous = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: MediaQuery.withClampedTextScaling(
+                minScaleFactor: scale,
+                maxScaleFactor: scale,
+                child: screen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        } finally {
+          FlutterError.onError = previous;
+        }
+        expect(
+          errors.where((e) => e.toString().contains('hylite_')),
+          isEmpty,
+          reason: 'the hero overflowed',
+        );
+        expect(find.byType(HyliteMark), findsOneWidget);
+        expect(wordmark(), findsOneWidget);
+        final hero = tester.getRect(find.byType(HyliteHero));
+        final mark = tester.getRect(find.byType(HyliteMark));
+        expect(mark.width, greaterThan(0));
+        expect(hero.contains(mark.topLeft), isTrue);
+        expect(hero.contains(mark.bottomRight - const Offset(0.5, 0.5)), true);
+      });
+    }
   }
 }

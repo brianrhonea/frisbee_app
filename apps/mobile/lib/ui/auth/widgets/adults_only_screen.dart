@@ -65,7 +65,7 @@ class AdultsOnlyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AuthLayout(
-    title: 'Stall 10 is for players 18 and older',
+    title: 'Hylite is for players 18 and older',
     subtitle: adultOnlyMessage,
     child: ListenableBuilder(
       listenable: Listenable.merge([

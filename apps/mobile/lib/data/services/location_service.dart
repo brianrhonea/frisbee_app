@@ -76,7 +76,7 @@ class GeolocatorLocationService implements LocationService {
       intervalDuration: const Duration(seconds: 1),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Recording your workout',
-        notificationText: 'Stall 10 is mapping your route.',
+        notificationText: 'Hylite is mapping your route.',
         notificationChannelName: 'Workout recording',
         enableWakeLock: true,
         setOngoing: true,

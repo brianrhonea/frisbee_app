@@ -46,11 +46,11 @@ void main() {
 
   test('finds links in message text, leaving trailing punctuation', () {
     final parts = splitLinks(
-      'Join Cascades on Stall 10: https://dev.stall10.app/join/ABC234. '
+      'Join Cascades on Hylite: https://dev.stall10.app/join/ABC234. '
       'Field map at www.example.com/map!',
     );
     expect(parts.map((p) => p.$1), [
-      'Join Cascades on Stall 10: ',
+      'Join Cascades on Hylite: ',
       'https://dev.stall10.app/join/ABC234',
       '. Field map at ',
       'www.example.com/map',

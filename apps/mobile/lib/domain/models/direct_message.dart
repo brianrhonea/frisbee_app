@@ -256,7 +256,7 @@ class Conversation {
   String otherId(String me) =>
       participants.firstWhere((p) => p != me, orElse: () => me);
 
-  String otherName(String me) => names[otherId(me)] ?? 'Stall 10 user';
+  String otherName(String me) => names[otherId(me)] ?? 'Hylite user';
 
   /// The name account deletion leaves on a conversation for the person who
   /// left (deletedUserName in firebase/functions/src/account/model.ts).

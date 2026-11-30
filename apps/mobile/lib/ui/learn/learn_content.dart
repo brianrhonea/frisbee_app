@@ -92,7 +92,7 @@ const learnSections = <LearnSection>[
     LearnText(
       'The defender guarding the thrower counts out loud: "stalling one, '
       'two, three…" up to ten. If the disc hasn\'t left the thrower\'s hand '
-      "by ten, it's a turnover. That's where Stall 10 gets its name.",
+      "by ten, it's a turnover. That's where Hylite gets its name.",
     ),
     LearnText(
       'The count keeps play moving: nobody can hold the disc and wait for '

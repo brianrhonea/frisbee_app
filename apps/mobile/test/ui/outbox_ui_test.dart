@@ -204,7 +204,7 @@ void main() {
         expect(vm.serverUnreachable, isTrue);
         expect(
           vm.bannerText,
-          "Can't reach Stall 10 right now. What you send will go out when "
+          "Can't reach Hylite right now. What you send will go out when "
           "you're back.",
         );
       },
@@ -222,7 +222,7 @@ void main() {
       await pumpEventQueue();
       expect(
         vm.bannerText,
-        "Can't reach Stall 10 right now. 1 item will send when you're back.",
+        "Can't reach Hylite right now. 1 item will send when you're back.",
       );
     });
 

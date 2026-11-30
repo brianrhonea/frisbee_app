@@ -221,7 +221,7 @@ class _WhoCanHost extends StatelessWidget {
           ),
           line(
             Icons.verified_outlined,
-            'An official organizer, like Stall 10. Its events get a '
+            'An official organizer, like Hylite. Its events get a '
             'verified badge.',
           ),
           line(Icons.apartment_outlined, 'A school or club'),

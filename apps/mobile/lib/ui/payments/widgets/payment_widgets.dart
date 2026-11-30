@@ -101,7 +101,7 @@ class RefundButton extends StatelessWidget {
               context,
               title: 'Refund ${centsLabel(amountCents)} to $name?',
               message:
-                  '$refundPolicyNote If Stall 10 already sent you the fee, '
+                  '$refundPolicyNote If Hylite already sent you the fee, '
                   'it comes back out of your payouts.',
               confirmLabel: 'Refund',
               destructive: true,
@@ -216,25 +216,25 @@ class PayoutsCard extends StatelessWidget {
     final (title, body, action) = switch (a.status) {
       PayoutStatus.none => (
         'Take payments online',
-        'Let teams and players pay their fees in Stall 10 instead of '
-            'collecting them yourself. Stall 10 takes the payments and '
+        'Let teams and players pay their fees in Hylite instead of '
+            'collecting them yourself. Hylite takes the payments and '
             'sends you the whole fee a few days after each event: payers also '
-            "pay Stall 10's ${a.feeLabel} and Stripe's card fee. Add your "
+            "pay Hylite's ${a.feeLabel} and Stripe's card fee. Add your "
             "bank details here; you don't need a Stripe account.",
         'Set up payouts',
       ),
       PayoutStatus.pending => (
         'Finish setting up payments',
-        'Stripe needs a few more details before Stall 10 can send you '
+        'Stripe needs a few more details before Hylite can send you '
             'your fees.',
         'Finish setup',
       ),
       PayoutStatus.ready => (
         'Online payments are on',
-        'Teams and players pay their fees in Stall 10, and Stall 10 sends '
+        'Teams and players pay their fees in Hylite, and Hylite sends '
             'you the whole fee a few days after each event. $payoutReviewNote '
             'Refund a team from '
-            "the event's Teams tab. Payers also pay Stall 10's "
+            "the event's Teams tab. Payers also pay Hylite's "
             "${a.feeLabel} and Stripe's card fee.",
         null,
       ),
@@ -559,7 +559,7 @@ String? feeNote(
     charge - amountCents - fees.platformOn(amountCents),
   );
   return 'Paid online, they pay ${centsLabel(charge)}: $amount, plus '
-      "$ours for Stall 10 (${fees.platform.label}) and about $stripe for "
+      "$ours for Hylite (${fees.platform.label}) and about $stripe for "
       "Stripe's card fee. You get the whole $amount. Paid your own way, "
       'they pay $amount.';
 }

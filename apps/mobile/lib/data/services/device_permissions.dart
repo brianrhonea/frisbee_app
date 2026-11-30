@@ -94,6 +94,6 @@ class AccessDeniedException implements Exception {
 
   @override
   String toString() =>
-      'Stall 10 needs ${access.label.toLowerCase()} access for that. Turn it '
+      'Hylite needs ${access.label.toLowerCase()} access for that. Turn it '
       'on in Settings > Privacy, or in your phone\'s settings.';
 }

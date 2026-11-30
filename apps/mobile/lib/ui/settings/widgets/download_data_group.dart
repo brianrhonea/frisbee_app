@@ -25,7 +25,7 @@ Future<void> shareDataFile(BuildContext context, DataExportFile file) async {
         ),
       ],
       fileNameOverrides: [file.name],
-      subject: 'Your Stall 10 data',
+      subject: 'Your Hylite data',
       // iPad anchors the sheet here.
       sharePositionOrigin: box == null
           ? null

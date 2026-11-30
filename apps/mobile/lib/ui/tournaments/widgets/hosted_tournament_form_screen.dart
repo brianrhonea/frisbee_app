@@ -171,7 +171,7 @@ class _HostedTournamentFormScreenState
             ? 'None'
             : [
                 vm.director!.name,
-                if (vm.director!.isMember) 'Stall 10 member',
+                if (vm.director!.isMember) 'Hylite member',
                 if (vm.director!.email.isNotEmpty) vm.director!.email,
                 if (vm.director!.phone.isNotEmpty) vm.director!.phone,
               ].join(' · '),
@@ -807,14 +807,14 @@ class _HostedTournamentFormScreenState
                           vm.teamEntry
                               ? 'What each player who signs up pays, and what '
                                     'a team pays to reserve a spot. You mark '
-                                    'them paid, or Stall 10 does when they '
+                                    'them paid, or Hylite does when they '
                                     'pay online.'
                               : vm.takesPlayers
                               ? 'What each player pays to sign up. You mark '
-                                    'them paid, or Stall 10 does when they '
+                                    'them paid, or Hylite does when they '
                                     'pay online.'
                               : 'What each team pays to hold its spot. You '
-                                    'mark them paid, or Stall 10 does when '
+                                    'mark them paid, or Hylite does when '
                                     'they pay online.',
                         ),
                         value: vm.hasFee,

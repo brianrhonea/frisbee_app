@@ -359,7 +359,7 @@ void main() {
     });
   });
 
-  testWidgets('Stall 10 staff have a badge by their name', (tester) async {
+  testWidgets('Hylite staff have a badge by their name', (tester) async {
     profiles.put(const PlayerProfile(uid: 'p2', name: 'Pat'));
     profiles.put(const PlayerProfile(uid: 'p3', name: 'Quinn'));
     final mod = FakeModerationRepository()..staff.add('p2');
@@ -382,7 +382,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(vm.isStaff, badge == findsOneWidget);
-      expect(find.text('STALL 10 STAFF'), badge);
+      expect(find.text('HYLITE STAFF'), badge);
       vm.dispose();
     }
   });

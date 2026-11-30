@@ -77,7 +77,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget build(BuildContext context) {
     return AuthLayout(
       title: 'Create your account',
-      subtitle: 'Join your team on Stall 10.',
+      subtitle: 'Join your team on Hylite.',
       child: ListenableBuilder(
         listenable: vm.signUp,
         builder: (context, _) {

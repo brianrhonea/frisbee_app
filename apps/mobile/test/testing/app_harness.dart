@@ -23,6 +23,7 @@ import 'package:frisbee_app/domain/models/team_event.dart';
 import 'package:frisbee_app/routing/router.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/home/widgets/home_screen.dart';
+import 'package:frisbee_app/ui/intro/widgets/hylite_intro.dart';
 import 'package:provider/provider.dart';
 import 'package:frisbee_app/data/repositories/follow/follow_repository.dart';
 import 'package:frisbee_app/data/repositories/group_tournament/group_tournament_repository.dart';
@@ -57,6 +58,10 @@ Future<AppFakes> pumpFullApp(
   Size size = const Size(390, 844),
   bool signedIn = true,
   bool expectHome = true,
+
+  /// Wraps the app in the cold-start intro, as main.dart does, and leaves
+  /// the clock to the test (nothing is settled).
+  bool intro = false,
 }) async {
   final location = FakeLocationService();
   late FakeUserPostRepository userPosts;
@@ -147,6 +152,13 @@ Future<AppFakes> pumpFullApp(
       ],
       child: MaterialApp.router(
         theme: AppTheme.light,
+        builder: intro
+            ? (_, child) => HyliteIntroGate(
+                ready: auth,
+                isReady: () => auth.isReady,
+                child: child ?? const SizedBox.shrink(),
+              )
+            : null,
         routerConfig: router(
           auth,
           FakePersonalDetailsRepository(),
@@ -155,6 +167,7 @@ Future<AppFakes> pumpFullApp(
       ),
     ),
   );
+  if (intro) return AppFakes(teams, events, auth);
   await tester.pumpAndSettle();
   if (signedIn && expectHome) expect(find.byType(HomeScreen), findsOneWidget);
   return AppFakes(teams, events, auth);

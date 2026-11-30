@@ -285,7 +285,7 @@ void main() {
       expect(find.text('Take payments online'), findsOneWidget);
       expect(
         find.textContaining(
-          "payers also pay Stall 10's 3% and Stripe's card fee",
+          "payers also pay Hylite's 3% and Stripe's card fee",
         ),
         findsOneWidget,
       );
@@ -485,7 +485,7 @@ void main() {
       );
       expect(
         find.text(
-          r'Paid online, they pay $106.39: $100, plus $3 for Stall 10 (3%) '
+          r'Paid online, they pay $106.39: $100, plus $3 for Hylite (3%) '
           r"and about $3.39 for Stripe's card fee. You get the whole $100. "
           r'Paid your own way, they pay $100.',
         ),
@@ -695,7 +695,7 @@ void main() {
         feeCents: 500,
         feeLabel: r'1% + $1',
         paid: false,
-        reason: "The host doesn't take payments through Stall 10.",
+        reason: "The host doesn't take payments through Hylite.",
       );
       await pump(tester, const PayOnlineButton(tournamentId: 't1'));
       expect(find.byType(FilledButton), findsNothing);

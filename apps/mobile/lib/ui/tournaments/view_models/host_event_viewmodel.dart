@@ -96,7 +96,7 @@ class HostEventViewModel extends ChangeNotifier {
 enum HostSectionKind {
   official(
     'Official organizer',
-    'Events you run for an official organizer like Stall 10 carry its '
+    'Events you run for an official organizer like Hylite carry its '
         'verified badge.',
   ),
   organizations(

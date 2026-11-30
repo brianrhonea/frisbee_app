@@ -194,7 +194,7 @@ void main() {
     expect(vm.recent!.map((p) => p.uid), ['zed']);
     expect(
       vm.messageText,
-      startsWith('Check out my post on Stall 10: “My first 5k”'),
+      startsWith('Check out my post on Hylite: “My first 5k”'),
     );
     expect(vm.messageText, endsWith('/p/p1'));
 

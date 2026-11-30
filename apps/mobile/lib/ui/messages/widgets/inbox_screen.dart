@@ -422,7 +422,7 @@ class _InboxListState extends State<InboxList> {
                           message:
                               vm.allItems.isEmpty &&
                                   vm.filter == InboxFilter.all
-                              ? 'Message anyone on Stall 10 privately. Tap '
+                              ? 'Message anyone on Hylite privately. Tap '
                                     'New message and search by name. Your '
                                     "teams' chats show here too."
                               : null,

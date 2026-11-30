@@ -203,10 +203,14 @@ void main() {
     testWidgets('the phone top bar shows the name without the logo', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(appBar: MobileTopBar())),
       );
-      expect(find.text('STALL 10'), findsOneWidget);
+      // The wordmark image, labelled with the name.
+      expect(find.bySemanticsLabel('Hylite'), findsOneWidget);
+      expect(find.byType(AppWordmark), findsOneWidget);
+      handle.dispose();
       expect(find.byType(AppLogo), findsNothing);
       expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
     });

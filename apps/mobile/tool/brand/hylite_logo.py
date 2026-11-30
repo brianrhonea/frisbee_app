@@ -11,8 +11,12 @@ Run from apps/mobile (needs Pillow: `pip install pillow`):
     python tool/brand/hylite_logo.py
 
 It overwrites assets/brand/hylite_logo.png, the Android and iOS launcher
-icons, and the website's logo and favicon (apps/web/public and
-firebase/hosting).
+icons, the launch-screen images (a transparent iOS LaunchImage, the Android
+12+ splash icon: the periwinkle H) and the website's logo and favicon
+(apps/web/public and firebase/hosting).
+
+The launch screens are the intro's dark background (#0E0F14) and nothing
+else, so the first frame of the in-app intro matches them exactly.
 """
 import json
 import os
@@ -57,6 +61,40 @@ def rounded(img, radius_frac=0.2237):
     return out
 
 
+PERIWINKLE = '#A9A3FF'
+
+
+def launch_assets():
+    """The iOS LaunchImage (transparent; the storyboard is the dark
+    background) and the Android 12+ splash icon (the H, periwinkle, inside
+    the 192 dp circle the system shows of a 288 dp icon)."""
+    ios = 'ios/Runner/Assets.xcassets/LaunchImage.imageset'
+    for name, px in [('LaunchImage.png', 1), ('LaunchImage@2x.png', 2),
+                     ('LaunchImage@3x.png', 3)]:
+        Image.new('RGBA', (px, px), (0, 0, 0, 0)).save(
+            os.path.join(ios, name))
+    k = 112 / H_W
+    ox, oy = (288 - H_W * k) / 2, (288 - H_H * k) / 2
+    path = ' '.join(
+        ('M' if i == 0 else 'L') + f'{ox + x * k:.2f},{oy + y * k:.2f}'
+        for i, (x, y) in enumerate(HYLITE_H)) + ' Z'
+    with open('android/app/src/main/res/drawable/splash_icon.xml', 'w',
+              encoding='utf-8', newline='\n') as f:
+        f.write(f'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tool/brand/hylite_logo.py: the Hylite H for the Android 12+
+     splash screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="{PERIWINKLE}"
+        android:pathData="{path}" />
+</vector>
+''')
+
+
 def main():
     square = draw(1024)
     corners = rounded(square, 0.18)
@@ -84,6 +122,7 @@ def main():
     for site in ('../web/public', '../../firebase/hosting'):
         square.resize((256, 256), Image.LANCZOS).save(f'{site}/logo.png')
         corners.resize((64, 64), Image.LANCZOS).save(f'{site}/favicon.png')
+    launch_assets()
     print('Wrote the logo, every app icon and the website icons.')
 
 

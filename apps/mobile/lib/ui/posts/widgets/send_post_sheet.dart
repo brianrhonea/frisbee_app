@@ -229,7 +229,7 @@ class _PeopleList extends StatelessWidget {
           ListTile(
             leading: PersonAvatar(name: p.name, photoUrl: p.photoUrl),
             title: Text(
-              p.name.isEmpty ? 'Stall 10 user' : p.name,
+              p.name.isEmpty ? 'Hylite user' : p.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

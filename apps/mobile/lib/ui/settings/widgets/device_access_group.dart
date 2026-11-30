@@ -27,7 +27,7 @@ class DeviceAccessGroup extends StatelessWidget {
       return SettingsGroup(
         title: 'Photos, camera & microphone',
         footer:
-            'Stall 10 asks the first time it needs each one. To change one '
+            'Hylite asks the first time it needs each one. To change one '
             "you've already answered, open your phone's settings.",
         children: [
           for (final a in DeviceAccess.values)
