@@ -151,6 +151,7 @@ class _SignInScreenState extends State<SignInScreen> {
       child: AuthLayout(
         title: second ? 'Welcome back' : 'Sign in',
         compactHeader: second,
+        anchorBottom: true,
         footer: ListenableBuilder(
           listenable: listenable,
           builder: (context, _) => _footer(context, second),

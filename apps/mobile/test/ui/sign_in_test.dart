@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/ui/auth/view_models/sign_in_viewmodel.dart';
+import 'package:frisbee_app/ui/auth/widgets/auth_header.dart';
 import 'package:frisbee_app/ui/auth/widgets/sign_in_screen.dart';
 
 import '../testing/fakes.dart';
@@ -367,5 +368,80 @@ void main() {
         expect(button('Sign in'), findsOneWidget);
       });
     }
+    for (final size in [const Size(390, 844), const Size(440, 956)]) {
+      testWidgets('phone ${size.width.toInt()} x ${size.height.toInt()}: '
+          'lockup in the top third, button in the lower half', (tester) async {
+        await pump(tester, size: size);
+        for (final primary in ['Continue', 'Sign in']) {
+          if (primary == 'Sign in') await next(tester, 'pat@x.org');
+          final lockup = tester.getRect(find.byType(AuthHeader));
+          final b = tester.getRect(button(primary));
+          expect(lockup.bottom, lessThan(size.height / 3), reason: primary);
+          expect(b.top, greaterThan(size.height / 2), reason: primary);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+
+    testWidgets('wide screens keep the form up, not anchored low', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(1280, 800));
+      expect(tester.getRect(button('Continue')).top, lessThan(400));
+    });
+
+    for (final size in [const Size(390, 844), const Size(440, 956)]) {
+      testWidgets('keyboard open on ${size.width.toInt()} x '
+          '${size.height.toInt()}: field and button stay visible', (
+        tester,
+      ) async {
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetViewInsets);
+        await pump(tester, size: size);
+        final visible = size.height - 300;
+        await tester.tap(field('Email or username'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(field('Email or username')).bottom,
+          lessThanOrEqualTo(visible),
+        );
+        expect(
+          tester.getRect(button('Continue')).bottom,
+          lessThanOrEqualTo(visible),
+        );
+        await tester.enterText(field('Email or username'), 'pat@x.org');
+        await tester.tap(button('Continue'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(field('Password')).bottom,
+          lessThanOrEqualTo(visible),
+        );
+        expect(
+          tester.getRect(button('Sign in')).bottom,
+          lessThanOrEqualTo(visible),
+        );
+      });
+    }
+
+    testWidgets('keyboard open on a 320 x 568 phone: no overflow, the field '
+        'is visible and the button scrolls into reach', (tester) async {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await pump(tester, size: const Size(320, 568));
+      await tester.tap(field('Email or username'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(field('Email or username'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(field('Email or username')).bottom,
+        lessThanOrEqualTo(268),
+      );
+      await tester.ensureVisible(button('Continue'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(button('Continue')).bottom, lessThanOrEqualTo(268));
+    });
   });
 }

@@ -20,6 +20,7 @@ class AuthLayout extends StatelessWidget {
     required this.child,
     this.footer,
     this.compactHeader = false,
+    this.anchorBottom = false,
   });
 
   final String title;
@@ -31,6 +32,12 @@ class AuthLayout extends StatelessWidget {
 
   /// Leave the one-line description out of the lockup.
   final bool compactHeader;
+
+  /// On phones (under 600 wide) with a [footer]: the lockup sits in the upper
+  /// part and everything else is anchored above the footer, so thumbs reach
+  /// it. The space between flexes and collapses on short screens or with the
+  /// keyboard open (the page scrolls instead). Wider screens ignore this.
+  final bool anchorBottom;
 
   static const _padding = EdgeInsets.fromLTRB(24, 16, 24, 16);
 
@@ -71,10 +78,16 @@ class AuthLayout extends StatelessWidget {
   }
 
   Widget _body(BuildContext context, AppColors c) {
+    final anchored =
+        anchorBottom &&
+        footer != null &&
+        MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (anchored) const Spacer(),
         AuthHeader(compact: compactHeader),
+        if (anchored) const Spacer(flex: 3),
         const SizedBox(height: 20),
         BalancedText(title, style: AppText.heading3.copyWith(color: c.ink)),
         if (subtitle case final s?) ...[
@@ -84,7 +97,7 @@ class AuthLayout extends StatelessWidget {
         const SizedBox(height: 20),
         child,
         if (footer case final f?) ...[
-          const Spacer(),
+          if (!anchored) const Spacer(),
           const SizedBox(height: 16),
           f,
         ],
