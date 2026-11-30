@@ -32,6 +32,7 @@ import { inChats, OrganizerChats, TeamChatButton } from "./TournamentChats";
 import { limit } from "firebase/firestore";
 import { callApi } from "@/lib/client";
 import { useLiveQuery } from "@/lib/live";
+import { useClientId } from "@/lib/useClientId";
 import { dayKey, useRenderZone } from "@/lib/renderZone";
 import { SignupsSlot } from "./SignupsSlot";
 import { DivisionPicker, NoDivisions, planFor, ResultsTab, ScheduleTab, TeamMark } from "./TournamentGames";
@@ -716,19 +717,34 @@ function YourTeams({ s }: { s: TournamentState }) {
 function ReserveSpot({ s }: { s: TournamentState }) {
   const [name, setName] = useState("");
   const [div, setDiv] = useState(s.divisions[0]?.id ?? "");
-  const { busy, error, setError, run } = useAction();
+  const { busy: actionBusy, error, setError, run } = useAction();
+  // The new team's id: made once, sent on every try. The API answers a replay by the same person with the same
+  // id (201), so a 409 here is a real name clash and is not treated as done. `submitting` covers both steps (the
+  // team, then its spot), which `busy` alone doesn't between them.
+  const newTeamId = useClientId();
+  const submitting = useRef(false);
+  const [working, setWorking] = useState(false);
+  const busy = actionBusy || working;
   const fee = s.t ? spotFee(s.t) : null;
   return (
     <form
       className="settings-form"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (submitting.current) return;
         const d = s.divisions.find((x) => x.id === div);
         if (!d || !s.uid) return setError("Pick a division.");
         if (!name.trim()) return setError("Name your team.");
-        const made = await run<CreateTeamResponse>("/v1/teams", "POST", { name: name.trim(), division: d.division, level: d.level, leagueId: s.id });
-        if (!made.ok) return;
-        await run(`${tournamentPath(s.id)}/entries/${encodeURIComponent(made.value.id)}`, "PUT", { divisionId: d.id, captainIds: [s.uid] });
+        submitting.current = true;
+        setWorking(true);
+        try {
+          const made = await run<CreateTeamResponse>("/v1/teams", "POST", { name: name.trim(), division: d.division, level: d.level, leagueId: s.id, id: newTeamId.current });
+          if (!made.ok) return;
+          await run(`${tournamentPath(s.id)}/entries/${encodeURIComponent(made.value.id)}`, "PUT", { divisionId: d.id, captainIds: [s.uid] });
+        } finally {
+          submitting.current = false;
+          setWorking(false);
+        }
       }}
     >
       <b>Or reserve a spot for your team{fee ? ` · ${feeLabel(fee)}` : ""}</b>

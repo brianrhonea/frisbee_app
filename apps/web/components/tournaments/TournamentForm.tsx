@@ -48,12 +48,13 @@ import {
 } from "@stall10/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { FeeBreakdownNote, PayoutsCard, usePaymentFees } from "@/components/payments/Payments";
 import { DirectorStep } from "./DirectorStep";
 import type { TeamDoc } from "@/components/team/TeamContext";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
+import { useClientId } from "@/lib/useClientId";
 import { tournamentHref } from "./TournamentLists";
 import { canOn, tournamentPath, useAction } from "./useTournament";
 import "./tournaments.css";
@@ -269,9 +270,17 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
     setStepState(next);
     window.scrollTo({ top: 0 });
   };
-  const { busy, error, run } = useAction();
-  // A new event created as a draft whose Publish then failed: further saves update it (the app's createdDraftId).
+  const { busy: actionBusy, error, run } = useAction();
+  // Set from the first Save click until the form leaves (or a failed save hands control back), so the buttons stay
+  // off between the steps of a save and while the page changes, and a second click can't start a second save.
+  const [saving, setSaving] = useState(false);
+  const savingNow = useRef(false);
+  const busy = actionBusy || saving;
+  // The id this new event is created under (made once per form, sent on every try). Once it exists it is kept
+  // (the app's createdDraftId) and any later save updates it, so a retry or a second Save never creates it twice.
+  const newTournamentId = useClientId();
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const createdNow = useRef<string | null>(null);
 
   // A team hosting a new event likely hosts for its own division and level
   // (hostDefaults, as the app): ticked until the user changes them.
@@ -340,31 +349,48 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
    * and the next save updates that draft, so it isn't created twice.
    */
   async function save(publish: boolean) {
-    if (problem) return;
-    let id = tournamentId ?? createdId;
-    if (isNew && !createdId) {
-      const res = await run<{ id: string }>("/v1/tournaments", "POST", {
-        hostId,
-        kind: f.kind,
-        entryType: f.entryType,
-        ...(canEnterHost && f.enterHost && { enterHost: true }),
-        ...requestOf(f),
-      });
-      if (!res.ok) return;
-      id = res.value.id;
-    } else if (id) {
-      const res = await run(tournamentPath(id), "PATCH", requestOf(f));
-      if (!res.ok) return;
-    }
-    if (!id) return;
-    if (publish) {
-      const res = await run(`${tournamentPath(id)}/status`, "PUT", { status: "registration" });
-      if (!res.ok) {
-        if (isNew) setCreatedId(id);
-        return;
+    if (problem || savingNow.current) return;
+    savingNow.current = true;
+    setSaving(true);
+    let leaving = false;
+    try {
+      let id = tournamentId ?? createdNow.current;
+      if (isNew && !createdNow.current) {
+        const made = newTournamentId.current;
+        const res = await run<{ id: string }>(
+          "/v1/tournaments",
+          "POST",
+          {
+            hostId,
+            kind: f.kind,
+            entryType: f.entryType,
+            ...(canEnterHost && f.enterHost && { enterHost: true }),
+            ...requestOf(f),
+            id: made,
+          },
+          { replayAs: { id: made } },
+        );
+        if (!res.ok) return;
+        id = res.value.id;
+        createdNow.current = id;
+        setCreatedId(id);
+      } else if (id) {
+        const res = await run(tournamentPath(id), "PATCH", requestOf(f));
+        if (!res.ok) return;
+      }
+      if (!id) return;
+      if (publish) {
+        const res = await run(`${tournamentPath(id)}/status`, "PUT", { status: "registration" });
+        if (!res.ok) return;
+      }
+      leaving = true;
+      router.push(tournamentHref(id));
+    } finally {
+      if (!leaving) {
+        savingNow.current = false;
+        setSaving(false);
       }
     }
-    router.push(tournamentHref(id));
   }
 
   const number = (label: string, value: number, options: number[], onChange: (v: number) => void, text?: (v: number) => string) => (

@@ -2,6 +2,8 @@
 import { formatVideoBytes, videoLimits, youtubeIdFrom } from "@stall10/shared";
 import { useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { type Folder, type Video, videosApi } from "./model";
 import { ErrorNote } from "@/components/StatusViews";
@@ -85,6 +87,10 @@ export function VideoEditor({
   const [folderId, setFolderId] = useState(folders.some((f) => f.id === start) ? start! : "");
   const [check, setCheck] = useState<LinkCheck>({ state: "empty" });
   const [busy, setBusy] = useState(false);
+  // A new video's id: made once, sent on every try. `submitting` is the synchronous guard behind `busy`, which
+  // stays on once the save lands because onDone changes the page.
+  const newVideoId = useClientId();
+  const submitting = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // The title YouTube gave, while the field still shows it unchanged.
   const autoTitle = useRef<string | null>(null);
@@ -122,12 +128,13 @@ export function VideoEditor({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || submitting.current) return;
     const youtubeId = editingFile ? "" : youtubeIdFrom(link);
     if (youtubeId === null) return setError("Paste a YouTube link.");
     const fallback = check.state === "embeddable" ? check.title : "";
     const name = clip(title.trim() || fallback.trim());
     if (!name) return setError("Give the video a title.");
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -136,11 +143,12 @@ export function VideoEditor({
         await callApi(user, `${videosApi(teamId)}/${encodeURIComponent(video.id)}`, { method: "PATCH", body });
         onDone(video.id);
       } else {
-        const r = await callApi<{ id: string }>(user, videosApi(teamId), { method: "POST", body });
+        const r = await postWithId(user, videosApi(teamId), body, newVideoId.current, { conflictIsSuccess: true });
         onDone(r.id);
       }
     } catch (err) {
       setError((err as Error).message);
+      submitting.current = false;
       setBusy(false);
     }
   }

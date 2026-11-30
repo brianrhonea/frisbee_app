@@ -1,9 +1,11 @@
 "use client";
-import { competitionLevels, type CreateTeamRequest, type CreateTeamResponse, divisions, type JoinByCodeResponse } from "@stall10/shared";
+import { competitionLevels, type CreateTeamRequest, divisions, type JoinByCodeResponse } from "@stall10/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "./AuthProvider";
 import { ClubAgeNote } from "./ClubAge";
 import "./member.css";
@@ -34,10 +36,16 @@ export function CreateTeam() {
   const [approval, setApproval] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The team's id: made once, sent on every try. The API answers a replay by the same person with the same id
+  // (201), so a 409 here is a real name clash and is never treated as done. `submitting` is the synchronous guard
+  // behind `busy`, which stays on once the team is made because the page changes next.
+  const newTeamId = useClientId();
+  const submitting = useRef(false);
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     const body: CreateTeamRequest = {
@@ -49,10 +57,11 @@ export function CreateTeam() {
       ...(kind !== "team" && { description: description.trim(), requiresApproval: approval }),
     };
     try {
-      const res = await callApi<CreateTeamResponse>(user, "/v1/teams", { method: "POST", body });
+      const res = await postWithId(user, "/v1/teams", body, newTeamId.current, { conflictIsSuccess: false });
       router.push(`/teams/${encodeURIComponent(res.id)}`);
     } catch (err) {
       setError((err as Error).message);
+      submitting.current = false;
       setBusy(false);
     }
   }

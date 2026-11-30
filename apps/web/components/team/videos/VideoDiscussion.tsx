@@ -2,10 +2,12 @@
 import { splitVideoComments, type VideoCommentDoc, videoCommentLimits, videoNoteTime, formatVideoTime } from "@stall10/shared";
 import { limit, orderBy, Timestamp, where } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../AuthProvider";
 import { LocalTime } from "../../LocalTime";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { DateTile } from "../DateTile";
 import { useTeamHub } from "../TeamContext";
@@ -43,22 +45,29 @@ export function useVideoComments(videoId: string) {
   return { ...split, loading: live.data === undefined && !live.error, error: live.error };
 }
 
-/** One write at a time, with its error. */
+/**
+ * One write at a time (a second call while one is in flight is ignored), with its error. A create passes the
+ * client [id] it is made under: every try sends the same, and the API's 409 for a replay counts as done.
+ */
 function useSend() {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function send(path: string, init: { method: string; body?: unknown }): Promise<boolean> {
-    if (!user) return false;
+  const inFlight = useRef(false);
+  async function send(path: string, init: { method: string; body?: unknown; id?: string }): Promise<boolean> {
+    if (!user || inFlight.current) return false;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(user, path, init);
+      if (init.id) await postWithId(user, path, (init.body ?? {}) as Record<string, unknown>, init.id, { conflictIsSuccess: true });
+      else await callApi(user, path, init);
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
@@ -240,6 +249,7 @@ export function VideoNotes({ videoId, notes, seeker }: { videoId: string; notes:
   const { teamId, viewer } = useTeamHub();
   const member = viewer.state === "member";
   const { busy, error, send } = useSend();
+  const noteId = useClientId();
   const [start, setStart] = useState<number | null>(null);
   const [end, setEnd] = useState<number | null>(null);
   // A player that hasn't loaded yet is at the start (as the app); none at all can't be marked.
@@ -259,8 +269,9 @@ export function VideoNotes({ videoId, notes, seeker }: { videoId: string; notes:
   async function post(body: string) {
     const at = start ?? now();
     if (at === null) return false;
-    const ok = await send(commentsApi(teamId, videoId), { method: "POST", body: { body, atMs: at, ...(end !== null && end > at && { endMs: end }) } });
+    const ok = await send(commentsApi(teamId, videoId), { method: "POST", id: noteId.current, body: { body, atMs: at, ...(end !== null && end > at && { endMs: end }) } });
     if (ok) {
+      noteId.reset();
       setStart(null);
       setEnd(null);
     }
@@ -311,6 +322,7 @@ export function VideoComments({ videoId, comments }: { videoId: string; comments
   const { teamId, viewer } = useTeamHub();
   const member = viewer.state === "member";
   const { busy, error, send } = useSend();
+  const commentId = useClientId();
   return (
     <section className="card video-notes" aria-labelledby="video-comments-h">
       <h2 id="video-comments-h">Comments{comments.length > 0 && ` · ${comments.length}`}</h2>
@@ -322,7 +334,11 @@ export function VideoComments({ videoId, comments }: { videoId: string; comments
           ))}
         </ul>
       )}
-      {member && <Composer placeholder="Add a comment" busy={busy} onPost={(body) => send(commentsApi(teamId, videoId), { method: "POST", body: { body } })} />}
+      {member && <Composer placeholder="Add a comment" busy={busy} onPost={async (body) => {
+        const ok = await send(commentsApi(teamId, videoId), { method: "POST", id: commentId.current, body: { body } });
+        if (ok) commentId.reset();
+        return ok;
+      }} />}
       {error && (
         <ErrorNote>
           {error}

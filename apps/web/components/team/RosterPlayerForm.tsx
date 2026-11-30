@@ -3,12 +3,16 @@ import type { SaveRosterPlayerRequest, StatsPlayer } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import { useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { newId } from "@/lib/upload";
 import { ErrorNote } from "../StatusViews";
 import "./roster_actions.css";
 
 /** One roster spot as the form edits it (the app's PlayerDialog). */
 export type PlayerDraft = {
   id: string;
+  /** A new spot's client-made id, made with the draft and sent on every try, so a retry can't add it twice. */
+  clientId: string;
   name: string;
   number: string;
   position: StatsPlayer["position"];
@@ -25,6 +29,7 @@ export const positions = [
 
 export const draftOf = (p?: StatsPlayer, userId: string | null = null, name = ""): PlayerDraft => ({
   id: p?.id ?? "",
+  clientId: p ? "" : newId(),
   name: p?.name ?? name,
   number: p?.number?.toString() ?? "",
   position: p?.position ?? "hybrid",
@@ -52,7 +57,8 @@ export async function saveRosterPlayer(user: User, teamId: string, d: PlayerDraf
       await callApi(user, `${rosterBase(teamId)}/${encodeURIComponent(d.id)}`, { method: "PUT", body });
       return { id: d.id, error: "" };
     }
-    const r = await callApi<{ id: string }>(user, rosterBase(teamId), { method: "POST", body });
+    // A replayed id (409: the first try landed) answers with the spot it made.
+    const r = await postWithId(user, rosterBase(teamId), body, d.clientId || newId(), { conflictIsSuccess: true });
     return { id: r.id, error: "" };
   } catch (e) {
     return { id: "", error: problem(e, "Couldn't save that. Try again.") };

@@ -19,8 +19,11 @@ import {
 } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { newId } from "@/lib/upload";
+import { useClientId } from "@/lib/useClientId";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { fromLocalInput } from "@/lib/dates";
 import { useAuth } from "../AuthProvider";
@@ -314,18 +317,25 @@ export function ShareEventDialog({
   const events = useTeamEvents(teamId, viewer);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One id per event shared (every try of sharing the same event sends the same), so a replay is one card.
+  // `sharing` is the synchronous guard behind `busy`.
+  const shareIds = useRef(new Map<string, string>());
+  const sharing = useRef(false);
   const org = viewer.state === "member" && viewer.team.kind === "organization";
   const list = (events.data ?? []).filter((e) => !org || (e.audience ?? []).includes("everyone"));
   async function share(eventId: string) {
-    if (!user) return;
+    if (!user || sharing.current) return;
+    sharing.current = true;
     setBusy(true);
     setError(null);
+    if (!shareIds.current.has(eventId)) shareIds.current.set(eventId, newId());
     try {
-      await callApi(user, `${roomPath(teamId, roomId)}/event-shares`, { method: "POST", body: { eventId } });
+      await postWithId(user, `${roomPath(teamId, roomId)}/event-shares`, { eventId }, shareIds.current.get(eventId)!, { conflictIsSuccess: true });
       onClose();
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      sharing.current = false;
       setBusy(false);
     }
   }
@@ -534,6 +544,9 @@ export function CreatePollDialog({ teamId, roomId, onClose }: { teamId: string; 
   const [closesAt, setClosesAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The poll's id: made once, sent on every try. `posting` is the synchronous guard behind `busy`.
+  const pollId = useClientId();
+  const posting = useRef(false);
   const texts = options.map((o) => o.text.trim());
   const closes = fromLocalInput(closesAt);
   const problem = !question.trim()
@@ -547,18 +560,23 @@ export function CreatePollDialog({ teamId, roomId, onClose }: { teamId: string; 
           : null;
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!user || problem) return;
+    if (!user || problem || posting.current) return;
+    posting.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(user, `${roomPath(teamId, roomId)}/polls`, {
-        method: "POST",
-        body: { question: question.trim(), options: texts, multiple, ...(closes && { closesAt: closes }) },
-      });
+      await postWithId(
+        user,
+        `${roomPath(teamId, roomId)}/polls`,
+        { question: question.trim(), options: texts, multiple, ...(closes && { closesAt: closes }) },
+        pollId.current,
+        { conflictIsSuccess: true },
+      );
       onClose();
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      posting.current = false;
       setBusy(false);
     }
   }

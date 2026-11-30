@@ -1,7 +1,9 @@
 "use client";
 import { chatRoomLimits, type SaveChatRoomRequest } from "@stall10/shared";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import type { Doc } from "@/lib/live";
 import { useAuth } from "../AuthProvider";
 import { rolesInOrder, useTeamHub } from "./TeamContext";
@@ -155,6 +157,11 @@ export function ChatManager({
   const [access, setAccess] = useState<Access>(accessOf(undefined));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The ids a new room and a new folder are made under: each made once, sent on every try, new after one is
+  // made. `working` is the synchronous one-write-at-a-time guard behind `busy`.
+  const newRoomId = useClientId();
+  const newFolderId = useClientId();
+  const working = useRef(false);
   if (viewer.state !== "member" || !user) return null;
   const me = user;
   const base = `/v1/teams/${encodeURIComponent(teamId)}`;
@@ -162,16 +169,21 @@ export function ChatManager({
   const sortedFolders = folders.slice().sort(byPos);
   const inFolder = (id: string | null) => rooms.filter((r) => (r.folderId ?? null) === id || (id === null && r.folderId && !folders.some((f) => f.id === r.folderId))).sort(byPos);
 
-  async function run(path: string, method: string, body?: unknown) {
+  /** One write, or a create made under its client [id] (a replayed id is a 409: done). */
+  async function run(path: string, method: string, body?: unknown, id?: string) {
+    if (working.current) return false;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(me, path, { method, body });
+      if (id) await postWithId(me, path, (body ?? {}) as Record<string, unknown>, id, { conflictIsSuccess: true });
+      else await callApi(me, path, { method, body });
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -190,12 +202,15 @@ export function ChatManager({
     let ok: boolean;
     if (editing.type === "room") {
       const body: SaveChatRoomRequest = { name: name.trim(), kind: editing.kind, folderId, access };
-      ok = editing.id ? await run(`${base}/chat-rooms/${encodeURIComponent(editing.id)}`, "PATCH", body) : await run(`${base}/chat-rooms`, "POST", body);
+      ok = editing.id ? await run(`${base}/chat-rooms/${encodeURIComponent(editing.id)}`, "PATCH", body) : await run(`${base}/chat-rooms`, "POST", body, newRoomId.current);
     } else {
       const body = { name: name.trim(), access };
-      ok = editing.id ? await run(`${base}/chat-folders/${encodeURIComponent(editing.id)}`, "PATCH", body) : await run(`${base}/chat-folders`, "POST", body);
+      ok = editing.id ? await run(`${base}/chat-folders/${encodeURIComponent(editing.id)}`, "PATCH", body) : await run(`${base}/chat-folders`, "POST", body, newFolderId.current);
     }
-    if (ok) setEditing(null);
+    if (ok) {
+      if (!editing.id) (editing.type === "room" ? newRoomId : newFolderId).reset();
+      setEditing(null);
+    }
   }
 
   /** Moves [id] one place up or down within its folder (or the folder list). */

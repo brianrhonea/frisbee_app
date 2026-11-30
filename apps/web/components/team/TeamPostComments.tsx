@@ -2,8 +2,10 @@
 import { teamPostCommentLimits } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useLiveQuery } from "@/lib/live";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
@@ -36,11 +38,16 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [problemText, setProblem] = useState<string | null>(null);
+  // One id per comment: every try of it sends the same, and a posted comment makes the next a new id.
+  const commentId = useClientId();
+  const working = useRef(false);
   if (!user) return null;
   const me = user;
   const base = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(postId)}/comments`;
 
   async function run(fn: () => Promise<unknown>) {
+    if (working.current) return false;
+    working.current = true;
     setBusy(true);
     setProblem(null);
     try {
@@ -50,6 +57,7 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
       setProblem(problem(e));
       return false;
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -58,7 +66,10 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
     e?.preventDefault();
     const text = body.trim();
     if (!text || busy) return;
-    if (await run(() => callApi(me, base, { method: "POST", body: { body: text } }))) setBody("");
+    if (await run(() => postWithId(me, base, { body: text }, commentId.current, { conflictIsSuccess: true }))) {
+      commentId.reset();
+      setBody("");
+    }
   }
 
   const all = [...(data ?? [])].reverse();

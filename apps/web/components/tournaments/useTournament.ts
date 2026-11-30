@@ -16,10 +16,10 @@ import {
   type TournamentDoc,
 } from "@stall10/shared";
 import { orderBy } from "firebase/firestore";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import type { TeamDoc } from "@/components/team/TeamContext";
-import { callApi, problem } from "@/lib/client";
+import { ApiError, callApi, problem } from "@/lib/client";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { useMyTeams } from "../useMyTeams";
 import { canKeepLiveScore, type LiveControls, type RunningScore, serverLive, useLiveScores, useNow } from "./useLiveScores";
@@ -147,25 +147,48 @@ export function useTournament(id: string) {
 
 export type TournamentState = ReturnType<typeof useTournament>;
 
-/** Calls the API with a busy flag and the error to show. */
+/**
+ * Calls the API with a busy flag and the error to show. A call made while another is in flight is ignored (a
+ * synchronous check, so two clicks in one frame make one request). With [keepBusy] a success leaves `busy` set
+ * (and further calls ignored) for the caller that navigates next, until it calls `release`. A create sent with a
+ * client id passes [replayAs]: the API's 409 `already_exists` then means an earlier try landed, a success with that value.
+ */
 export function useAction() {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function run<T = void>(path: string, method: string, body?: unknown): Promise<{ ok: true; value: T } | { ok: false }> {
-    if (!user) return { ok: false };
+  const inFlight = useRef(false);
+  const release = useCallback(() => {
+    inFlight.current = false;
+    setBusy(false);
+  }, []);
+  async function run<T = void>(
+    path: string,
+    method: string,
+    body?: unknown,
+    options?: { keepBusy?: boolean; replayAs?: T },
+  ): Promise<{ ok: true; value: T } | { ok: false }> {
+    if (!user || inFlight.current) return { ok: false };
+    inFlight.current = true;
     setBusy(true);
     setError(null);
+    let keep = false;
     try {
-      return { ok: true, value: await callApi<T>(user, path, { method, body }) };
+      const value = await callApi<T>(user, path, { method, body });
+      keep = options?.keepBusy === true;
+      return { ok: true, value };
     } catch (e) {
+      if (options?.replayAs !== undefined && e instanceof ApiError && e.status === 409 && e.code === "already_exists") {
+        keep = options.keepBusy === true;
+        return { ok: true, value: options.replayAs };
+      }
       setError(problem(e));
       return { ok: false };
     } finally {
-      setBusy(false);
+      if (!keep) release();
     }
   }
-  return { busy, error, setError, run };
+  return { busy, error, setError, run, release };
 }
 
 export const tournamentPath = (id: string) => `/v1/tournaments/${encodeURIComponent(id)}`;
