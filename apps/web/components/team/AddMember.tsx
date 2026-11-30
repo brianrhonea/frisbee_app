@@ -22,6 +22,8 @@ export function AddMember({ roster, onAdded }: { roster: TeamRoster | OutsiderTe
   const [adding, setAdding] = useState<PlayerDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // One save at a time, checked synchronously (`busy` only catches the next render).
+  const saving = useRef(false);
   const wrap = useRef<HTMLSpanElement>(null);
 
   // Esc and a click elsewhere close the menu.
@@ -48,10 +50,12 @@ export function AddMember({ roster, onAdded }: { roster: TeamRoster | OutsiderTe
   const members = roster.members.flatMap((m) => (m.uid ? [{ uid: m.uid, name: m.name }] : []));
 
   async function save(d: PlayerDraft) {
-    if (!user) return;
+    if (!user || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError("");
     const r = await saveRosterPlayer(user, teamId, d);
+    saving.current = false;
     setBusy(false);
     if (r.error) return setError(r.error);
     onAdded();

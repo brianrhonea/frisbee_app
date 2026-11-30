@@ -18,6 +18,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { type FieldHit, PlayField } from "./PlayField";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -110,6 +112,10 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   const [drawing, setDrawing] = useState<FieldPoint[] | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A new play's id: made once, sent on every try. `working` is the synchronous one-write-at-a-time guard behind
+  // `busy`, which stays on once a new play is created because the page changes to it next.
+  const newPlayId = useClientId();
+  const working = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const drag = useRef<{ id: string } | null>(null);
   const playback = usePlayback(play);
@@ -252,10 +258,12 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   });
 
   async function save() {
-    if (!user) return;
+    if (!user || working.current) return;
     if (!name.trim()) return setError("Name the play.");
+    working.current = true;
     setBusy(true);
     setError(null);
+    let leaving = false;
     try {
       // Always sends the strokes, so erased ones don't come back; never the
       // kind (a play stays a play).
@@ -263,8 +271,9 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
       const base = `/v1/teams/${encodeURIComponent(teamId)}/plays`;
       if (id) await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
       else {
-        const r = await callApi<{ id: string }>(user, base, { method: "POST", body });
+        const r = await postWithId(user, base, body, newPlayId.current, { conflictIsSuccess: true });
         setDirty(false);
+        leaving = true;
         router.replace(`/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}`);
         return;
       }
@@ -272,7 +281,10 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (!leaving) {
+        working.current = false;
+        setBusy(false);
+      }
     }
   }
   async function destroy() {

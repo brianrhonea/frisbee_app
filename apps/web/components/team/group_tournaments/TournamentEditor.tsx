@@ -20,6 +20,8 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../AuthProvider";
 import { callApi } from "@/lib/client";
+import { postNewEvent, postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { type TeamDoc, useTeamHub } from "../TeamContext";
 import { MembersOnlySection } from "../TeamNav";
@@ -149,6 +151,11 @@ function Editor({
   const [plan, setPlan] = useState<GroupSchedulePlan | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | null>(null);
+  // One id for the tournament's team event and one for the tournament, each made once per editor and sent on
+  // every try, so a double click or a retry after a lost answer can't create either twice.
+  const newEventClientId = useClientId();
+  const newTournamentClientId = useClientId();
+  const working = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [announce, setAnnounce] = useState<{ page: string; id: string } | null>(null);
@@ -332,7 +339,7 @@ function Editor({
       return (await callApi<{ id: string }>(user!, `${base}/${encodeURIComponent(event.id)}`, { method: "PATCH", body })).id;
     }
     const body: SaveTeamEventRequest = { title, type: "tournament", startsAt: settings.startsAt, endsAt };
-    return (await callApi<{ id: string }>(user!, base, { method: "POST", body })).id;
+    return (await postNewEvent(user!, base, body, newEventClientId.current)).id;
   }
 
   /** Saves (creating it the first time) and returns the tournament id. */
@@ -342,7 +349,7 @@ function Editor({
     const body = { ...draft(), eventId: linked };
     const api = `/v1/teams/${encodeURIComponent(teamId)}/group-tournaments`;
     if (id === null) {
-      const res = await callApi<{ id: string }>(user!, api, { method: "POST", body });
+      const res = await postWithId(user!, api, body, newTournamentClientId.current, { conflictIsSuccess: true });
       setId(res.id);
       if (publishing) await callApi(user!, `${api}/${encodeURIComponent(res.id)}/schedule`, { method: "POST", body });
       return res.id;
@@ -354,7 +361,8 @@ function Editor({
   }
 
   async function save() {
-    if (!user || saveProblem) return;
+    if (!user || saveProblem || working.current) return;
+    working.current = true;
     setBusy("save");
     setError(null);
     try {
@@ -363,23 +371,30 @@ function Editor({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      working.current = false;
       setBusy(null);
     }
   }
 
   async function publish() {
-    if (!user || problem) return;
-    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: "This replaces every game, including scores already entered.", confirmLabel: "Replace schedule", destructive: true }))) return;
+    if (!user || problem || working.current) return;
+    working.current = true;
+    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: "This replaces every game, including scores already entered.", confirmLabel: "Replace schedule", destructive: true }))) {
+      working.current = false;
+      return;
+    }
     const first = !published;
     let p: GroupSchedulePlan;
     try {
       p = schedule();
     } catch (e) {
       setError((e as Error).message);
+      working.current = false;
       return;
     }
     setBusy("publish");
     setError(null);
+    let leaving = false;
     try {
       const saved = await write(true);
       setPublished(true);
@@ -388,11 +403,18 @@ function Editor({
       const page = `/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(saved)}`;
       if (first && (await askConfirm({ title: "Tell the community?", message: `Post ${name.trim()} to the community feed so people see it and sign up. You can edit the post first.`, confirmLabel: "Post it", cancelLabel: "Not now" }))) {
         setAnnounce({ page, id: saved });
-      } else router.push(page);
+      } else {
+        leaving = true;
+        router.push(page);
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(null);
+      // Stays busy once the page is on its way, so the buttons aren't live again before it changes.
+      if (!leaving) {
+        working.current = false;
+        setBusy(null);
+      }
     }
   }
 
@@ -784,17 +806,22 @@ function Announcement({
   const [location, setLocation] = useState((group as TeamDoc & { location?: { address?: string } }).location?.address ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The post's id, made once and sent on every try; busy stays on after a success because onDone changes the page.
+  const postId = useClientId();
+  const posting = useRef(false);
 
   async function post(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || posting.current) return;
+    posting.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(user, `/v1/teams/${encodeURIComponent(teamId)}/posts`, { method: "POST", body: { title: title.trim(), body, location: location.trim(), public: true, tournamentKey: tournamentFollowKey(teamId, tournamentId) } });
+      await postWithId(user, `/v1/teams/${encodeURIComponent(teamId)}/posts`, { title: title.trim(), body, location: location.trim(), public: true, tournamentKey: tournamentFollowKey(teamId, tournamentId) }, postId.current, { conflictIsSuccess: true });
       onDone();
     } catch (err) {
       setError((err as Error).message);
+      posting.current = false;
       setBusy(false);
     }
   }

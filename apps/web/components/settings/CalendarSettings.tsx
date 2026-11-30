@@ -16,9 +16,11 @@ import {
 } from "@stall10/shared";
 import { devicePlatform } from "@/lib/device";
 import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { colorOf } from "@/lib/calendar";
 import { callApi, problem } from "@/lib/client";
+import { isReplay } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
 import { PersonPicker } from "../PersonPicker";
@@ -28,7 +30,8 @@ import { ErrorNote } from "@/components/StatusViews";
 
 const colorName = (c: CalendarColor) => c[0]!.toUpperCase() + c.slice(1);
 
-type Call = (path: string, init?: { method?: string; body?: unknown }) => Promise<void>;
+/** Runs one change; says whether it went through. [replayOk]: a create's replayed client id (409) counts as done. */
+type Call = (path: string, init?: { method?: string; body?: unknown; replayOk?: boolean }) => Promise<boolean>;
 
 /**
  * Settings → Calendars, as in Outlook or Apple Calendar: the member's
@@ -44,6 +47,8 @@ export function CalendarSettings() {
   const [invites, setInvites] = useState<CalendarInvitesResponse["invites"]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One change at a time, checked synchronously (`busy` only catches the next render).
+  const working = useRef(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -69,16 +74,23 @@ export function CalendarSettings() {
 
   /** Runs one change, then reloads; its problem shows at the top. */
   const run: Call = async (path, init) => {
+    if (working.current) return false;
+    working.current = true;
     setBusy(true);
     setError(null);
+    let ok = false;
     try {
-      await callApi(me, path, init);
+      await callApi(me, path, { method: init?.method, body: init?.body });
+      ok = true;
     } catch (e) {
-      setError(problem(e));
+      if (init?.replayOk && isReplay(e)) ok = true;
+      else setError(problem(e));
     } finally {
       await load();
+      working.current = false;
       setBusy(false);
     }
+    return ok;
   };
 
   const mine = (calendars ?? []).filter((c) => c.role === "owner");
@@ -297,6 +309,8 @@ function NewCalendar({ busy, run }: { busy: boolean; run: Call }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState<CalendarColor>("blue");
+  // The calendar's id: made once, sent on every try, new after one is made.
+  const calendarId = useClientId();
 
   if (!open) {
     return (
@@ -312,7 +326,8 @@ function NewCalendar({ busy, run }: { busy: boolean; run: Call }) {
       className="card settings-form"
       onSubmit={(e) => {
         e.preventDefault();
-        void run("/v1/me/calendars", { method: "POST", body: { name, color } }).then(() => {
+        void run("/v1/me/calendars", { method: "POST", body: { id: calendarId.current, name, color }, replayOk: true }).then((ok) => {
+          if (ok) calendarId.reset();
           setOpen(false);
           setName("");
         });

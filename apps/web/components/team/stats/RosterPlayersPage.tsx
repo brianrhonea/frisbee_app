@@ -1,6 +1,6 @@
 "use client";
 import type { SaveRosterPlayerRequest, StatsPlayer } from "@stall10/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
 import { useAuth } from "../../AuthProvider";
 import { useTeamHub } from "../TeamContext";
@@ -43,6 +43,8 @@ function RosterPlayers() {
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // One write at a time, checked synchronously (`busy` only catches the next render).
+  const working = useRef(false);
   if (viewer.state !== "member") return null;
   const team = viewer.team;
   const members = Object.keys(team.members ?? {})
@@ -58,7 +60,8 @@ function RosterPlayers() {
   const paidCount = roster.filter((p) => p.paid).length;
 
   async function run(fn: () => Promise<unknown>) {
-    if (!user) return;
+    if (!user || working.current) return;
+    working.current = true;
     setBusy(true);
     setError("");
     try {
@@ -68,6 +71,7 @@ function RosterPlayers() {
       setError(problem(e, "Couldn't save that. Try again."));
       return false;
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }

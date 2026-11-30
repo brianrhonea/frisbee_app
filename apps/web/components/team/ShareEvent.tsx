@@ -5,6 +5,7 @@
 // them from the stored event). RSVPs and notes stay on the event.
 import type { User } from "firebase/auth";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
 import "./share_event.css";
 
 /** The app's message box caps at 1,000 characters. */
@@ -47,11 +48,21 @@ export function ShareEventField({ value, onChange, personal = false }: { value: 
 /**
  * Posts the saved event, from team [teamId]'s schedule or (teamId null)
  * calendar [calendarId]'s; false when it couldn't (the event is saved
- * either way).
+ * either way). [postId] is the client id the post is made under (made once per
+ * form), so a second try can't post it twice: a replay (409) counts as posted.
  */
-export async function shareEvent(user: User, teamId: string | null, eventId: string, message: string, calendarId: string | null = null): Promise<boolean> {
+export async function shareEvent(
+  user: User,
+  teamId: string | null,
+  eventId: string,
+  message: string,
+  calendarId: string | null = null,
+  postId?: string,
+): Promise<boolean> {
   try {
-    await callApi(user, "/v1/posts", { method: "POST", body: { body: message.trim(), shareEvent: { eventId, teamId, ...(calendarId && { calendarId }) } } });
+    const body = { body: message.trim(), shareEvent: { eventId, teamId, ...(calendarId && { calendarId }) } };
+    if (postId) await postWithId(user, "/v1/posts", body, postId, { conflictIsSuccess: true });
+    else await callApi(user, "/v1/posts", { method: "POST", body });
     return true;
   } catch {
     return false;

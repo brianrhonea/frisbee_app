@@ -1,20 +1,20 @@
 "use client";
 import {
-  type CreatedId,
   gameToTargets,
   lineSources,
   linesForEvent,
   type SaveStatsGameRequest,
   type SaveStatsTournamentRequest,
-  type SaveTeamEventResult,
   type StatsGame,
   type StatsPlayer,
   type StatsTournament,
   timeoutChoices,
 } from "@stall10/shared";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { callApi, problem } from "@/lib/client";
+import { useRef, useState } from "react";
+import { postNewEvent, postWithId } from "@/lib/createOnce";
+import { problem } from "@/lib/client";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { apiUrl, gameUrl, type LinkableEvent, shortDate, tournamentUrl } from "./data";
 import "./stats.css";
@@ -76,6 +76,10 @@ export function NewStatsForm({
   const [creatingEvent, setCreatingEvent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The new game's or tournament's id: made once, sent on every try. `submitting` is the synchronous guard behind
+  // `busy`, which stays on once the create lands because the page changes next.
+  const newId = useClientId();
+  const submitting = useRef(false);
 
   const all = [...extra, ...events.filter((e) => !extra.some((x) => x.id === e.id))];
   const event = all.find((e) => e.id === eventId) ?? null;
@@ -92,7 +96,8 @@ export function NewStatsForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || !name.trim() || busy) return;
+    if (!user || !name.trim() || busy || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -105,7 +110,7 @@ export function NewStatsForm({
           roster: players.map((p) => p.id),
           lines,
         };
-        const { id } = await callApi<CreatedId>(user, apiUrl(teamId, "/stats-tournaments"), { method: "POST", body });
+        const { id } = await postWithId(user, apiUrl(teamId, "/stats-tournaments"), body, newId.current, { conflictIsSuccess: true });
         router.push(tournamentUrl(teamId, id));
       } else {
         const body: SaveStatsGameRequest = {
@@ -117,11 +122,12 @@ export function NewStatsForm({
           eventId: event?.id ?? null,
           lines,
         };
-        const { id } = await callApi<CreatedId>(user, apiUrl(teamId, "/stats-games"), { method: "POST", body });
+        const { id } = await postWithId(user, apiUrl(teamId, "/stats-games"), body, newId.current, { conflictIsSuccess: true });
         router.push(gameUrl(teamId, id));
       }
     } catch (err) {
       setError(problem(err, "Couldn't create it. Try again."));
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -255,22 +261,24 @@ function NewEvent({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The new event's id: made once, sent on every try (a replay is a success). `adding` is the synchronous guard.
+  const newEventId = useClientId();
+  const adding = useRef(false);
 
   async function add() {
-    if (!user || !title.trim()) return;
+    if (!user || !title.trim() || adding.current) return;
+    adding.current = true;
     const [y, m, d] = day.split("-").map(Number);
     const [hh, mm] = time.split(":").map(Number);
     const startsAt = new Date(y, m - 1, d, hh, mm).toISOString();
     setBusy(true);
     setError("");
     try {
-      const { id } = await callApi<SaveTeamEventResult>(user, apiUrl(teamId, "/events"), {
-        method: "POST",
-        body: { title: title.trim(), type, startsAt },
-      });
+      const { id } = await postNewEvent(user, apiUrl(teamId, "/events"), { title: title.trim(), type, startsAt }, newEventId.current);
       onDone({ id, title: title.trim(), type, startsAt, location: "" });
     } catch (err) {
       setError(problem(err, "Couldn't add the event. Try again."));
+      adding.current = false;
       setBusy(false);
     }
   }

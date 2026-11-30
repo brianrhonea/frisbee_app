@@ -39,7 +39,8 @@ import { TeamEventEditor } from "./team/TeamEventEditor";
 import { scheduleMeetings, type TeamEventDoc, teamEventQueries } from "./team/TeamSchedule";
 import { useAuth } from "./AuthProvider";
 import { ScheduleMonthList } from "./ScheduleMonthList";
-import { newEventId, postNewEvent } from "@/lib/createOnce";
+import { newEventId, postNewCalendar, postNewEvent } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
 import { type ShareChoice, ShareEventField, shareEvent } from "./team/ShareEvent";
 import { fromLocalInput, startOfToday, toLocalInput } from "@/lib/dates";
@@ -744,6 +745,8 @@ function EventEditor({
   const scope = useSeriesScope();
   // One id per form: a retry or a double-click sends the same one, so the API can't make two events.
   const eventId = useRef(newEventId());
+  // The "share with my followers" post's id, the same on every try, so it is posted once.
+  const sharePostId = useClientId();
   if (!user) return null;
   const me = user;
   const all = [...calendars, ...made.filter((m) => !calendars.some((c) => c.id === m.id))];
@@ -784,7 +787,7 @@ function EventEditor({
       } else {
         const res = await postNewEvent(me, base, body, eventId.current);
         // The event is saved either way, as in the app and TeamEventEditor.
-        if (canShare && share.on && !(await shareEvent(me, null, res.id, share.message, calendarId))) {
+        if (canShare && share.on && !(await shareEvent(me, null, res.id, share.message, calendarId, sharePostId.current))) {
           window.alert("Event created, but it couldn't be shared. Try posting it.");
         }
       }
@@ -927,13 +930,18 @@ function NewSharedCalendar({
   const [people, setPeople] = useState<PickedPerson[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The calendar's id: made once, sent on every try. `creating` is the synchronous guard behind `busy`.
+  const calendarClientId = useClientId();
+  const creating = useRef(false);
 
   async function create() {
     if (!name.trim()) return setError("Name the calendar.");
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     setError(null);
     try {
-      const cal = await callApi<CalendarInfo>(me, "/v1/me/calendars", { method: "POST", body: { name: name.trim(), color } });
+      const cal = await postNewCalendar(me, name.trim(), color, calendarClientId.current);
       let missed = 0;
       for (const p of people) {
         try {
@@ -946,6 +954,7 @@ function NewSharedCalendar({
       onMade(cal);
     } catch (err) {
       setError(problem(err));
+      creating.current = false;
       setBusy(false);
     }
   }

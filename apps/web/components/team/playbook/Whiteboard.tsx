@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useReducer, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useLiveDoc } from "@/lib/live";
 import { useAuth } from "../../AuthProvider";
 import { Dialog } from "../../Dialog";
@@ -90,6 +92,12 @@ function WhiteboardBoard({ teamId, canSave, back, initial }: { teamId: string; c
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState<Ask>(null);
   const [busy, setBusy] = useState(false);
+  // The ids a new play and a new whiteboard are created under: each made once, sent on every try, new after a
+  // save lands. `working` is the synchronous one-save-at-a-time guard behind `busy`. (Neither save changes the
+  // page, so `busy` clears when the save ends.)
+  const newPlayId = useClientId();
+  const newBoardId = useClientId();
+  const working = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; open?: string } | null>(null);
   const gesture = useRef<{ from: FieldPoint; moved: boolean; dragging: string | null; pending: string | null; erasing: boolean } | null>(null);
@@ -218,22 +226,26 @@ function WhiteboardBoard({ teamId, canSave, back, initial }: { teamId: string; c
   // ---- Saving and leaving ---------------------------------------------
 
   async function saveAsPlay(name: string, category: PlayCategory) {
-    if (!user) return;
+    if (!user || working.current) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
-      const r = await callApi<{ id: string }>(user, base, { method: "POST", body: boardBody(s, { kind: "play", name, category }) });
+      const r = await postWithId(user, base, boardBody(s, { kind: "play", name, category }), newPlayId.current, { conflictIsSuccess: true });
+      newPlayId.reset();
       dispatch({ type: "savedPlay" });
       setAsk(null);
       setToast({ text: "Saved as a play", open: `/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}` });
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
   async function saveWhiteboard(name: string) {
-    if (!user) return;
+    if (!user || working.current) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -241,7 +253,8 @@ function WhiteboardBoard({ teamId, canSave, back, initial }: { teamId: string; c
       let id = s.savedId;
       if (id) await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
       else {
-        id = (await callApi<{ id: string }>(user, base, { method: "POST", body })).id;
+        id = (await postWithId(user, base, body, newBoardId.current, { conflictIsSuccess: true })).id;
+        newBoardId.reset();
         // The address becomes the saved whiteboard's without reloading the board (undo and all).
         window.history.replaceState(null, "", `/teams/${encodeURIComponent(teamId)}/whiteboards/${encodeURIComponent(id)}`);
       }
@@ -251,6 +264,7 @@ function WhiteboardBoard({ teamId, canSave, back, initial }: { teamId: string; c
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }

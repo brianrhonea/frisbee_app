@@ -1,6 +1,5 @@
 "use client";
 import {
-  type CreatedId,
   gameWon,
   lineSize,
   type SaveStatsGameRequest,
@@ -15,6 +14,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { useTeamHub } from "../TeamContext";
 import { apiUrl, gameUrl, nameMap, statsAccess, useStatsGames, useStatsPlayers, useStatsTournaments } from "./data";
@@ -352,12 +353,17 @@ function AddGame({ teamId, tournament, onClose }: { teamId: string; tournament: 
   const [timeouts, setTimeouts] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The new game's id: made once, sent on every try. `submitting` is the synchronous guard behind `busy`, which
+  // stays on once the game is added because the page changes next.
+  const newGameId = useClientId();
+  const submitting = useRef(false);
   return (
     <form
       className="card settings-form st-new"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!user || !opponent.trim() || busy) return;
+        if (!user || !opponent.trim() || busy || submitting.current) return;
+        submitting.current = true;
         setBusy(true);
         setError("");
         const body: SaveStatsGameRequest = {
@@ -369,10 +375,11 @@ function AddGame({ teamId, tournament, onClose }: { teamId: string; tournament: 
           eventId: tournament.eventId,
         };
         try {
-          const { id } = await callApi<CreatedId>(user, apiUrl(teamId, "/stats-games"), { method: "POST", body });
+          const { id } = await postWithId(user, apiUrl(teamId, "/stats-games"), body, newGameId.current, { conflictIsSuccess: true });
           router.push(gameUrl(teamId, id));
         } catch (err) {
           setError(problem(err, "Couldn't add the game. Try again."));
+          submitting.current = false;
           setBusy(false);
         }
       }}

@@ -12,6 +12,7 @@ import { fromLocalInput, toLocalInput } from "@/lib/dates";
 import type { Repeat as RepeatRule } from "@stall10/shared";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { newEventId, postNewEvent } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
 import { browserTimeZone, RepeatField, RepeatNote, repeatFormProblem, scopeQuery, useSeriesScope } from "../Repeat";
 
@@ -58,6 +59,8 @@ export function TeamEventEditor({
   const scope = useSeriesScope();
   // One id per form: a retry or a double-click sends the same one, so the API can't make two events.
   const eventId = useRef(newEventId());
+  // The "share with my followers" post's id, the same on every try, so it is posted once.
+  const sharePostId = useClientId();
 
   const options = poll?.options ?? [];
   function setOption(i: number, text: string) {
@@ -109,7 +112,7 @@ export function TeamEventEditor({
             body,
           })
         : await postNewEvent(user, base, body, eventId.current);
-      if (canShare && share.on && !(await shareEvent(user, teamId, res.id, share.message))) {
+      if (canShare && share.on && !(await shareEvent(user, teamId, res.id, share.message, null, sharePostId.current))) {
         window.alert("Event created, but it couldn't be shared. Try posting it.");
       }
       onDone(res.id);

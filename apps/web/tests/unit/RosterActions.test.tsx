@@ -66,7 +66,7 @@ describe("saveRosterPlayer: one call, with the linked member in the body", () =>
     expect(callApi).toHaveBeenCalledTimes(1);
     expect(callApi).toHaveBeenCalledWith(user, "/v1/teams/t1/roster-players", {
       method: "POST",
-      body: { name: "Ben", number: 7, position: "hybrid", userId: "ben", paid: false },
+      body: { name: "Ben", number: 7, position: "hybrid", userId: "ben", paid: false, id: expect.stringMatching(/^[A-Za-z0-9]{1,40}$/) },
     });
   });
 

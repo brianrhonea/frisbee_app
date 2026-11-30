@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { isReplay } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { PendingMessages } from "./PendingMessages";
 import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
@@ -384,9 +386,14 @@ function NewConversation({ group, onDone }: { group: boolean; onDone: (id: strin
   const [people, setPeople] = useState<PickedPerson[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The group's id: made once, sent on every try (a replayed id is a 409: the first try landed). `submitting` is
+  // the synchronous guard behind `busy`, which stays on once the page moves on (onDone).
+  const newGroupId = useClientId();
+  const submitting = useRef(false);
 
   async function start(person: PickedPerson) {
-    if (!user) return;
+    if (!user || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -394,24 +401,35 @@ function NewConversation({ group, onDone }: { group: boolean; onDone: (id: strin
       onDone(res.id);
     } catch (e) {
       setError((e as Error).message);
+      submitting.current = false;
       setBusy(false);
     }
   }
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
+    const id = newGroupId.current;
     try {
-      const res = await callApi<GroupAddedResult>(user, "/v1/conversations/groups", {
-        method: "POST",
-        body: { name: name.trim(), members: people.map((p) => p.uid) },
-      });
+      let res: GroupAddedResult;
+      try {
+        res = await callApi<GroupAddedResult>(user, "/v1/conversations/groups", {
+          method: "POST",
+          body: { id, name: name.trim(), members: people.map((p) => p.uid) },
+        });
+      } catch (err) {
+        // The group is already made under this id: open it (who was left out was told the first time).
+        if (!isReplay(err)) throw err;
+        res = { id, notAdded: [] };
+      }
       if (res.notAdded.length) window.alert(`Not added (they need to follow you, or don't take messages): ${res.notAdded.join(", ")}`);
       onDone(res.id);
     } catch (err) {
       setError((err as Error).message);
+      submitting.current = false;
       setBusy(false);
     }
   }

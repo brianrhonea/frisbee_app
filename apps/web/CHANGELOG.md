@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.80.0 — 2026-11-29
+
+No duplicates, ever (owner requirement; pairs with API 0.56.0). Nothing looks or reads differently.
+
+- Everything a person creates is sent with a client-made id (made once per form and reused on every try), so a double click, a retry after a slow or lost answer, or a button live again before the page changes can't make a second copy: tournaments and leagues, group tournaments (and their event and announcement), tournament updates, meetings and the call chat, team-post and video comments and notes, videos and folders, plays and whiteboards, stats games and tournaments, personal and shared calendars, chat rooms, folders, polls and shared events, group messages, roster players, shared-event posts, and new schedule events made from the stats forms. A replayed id (the API's 409 `already_exists`) counts as done.
+- Teams (`POST /v1/teams` and a community's linked teams) send an id too, but a 409 there is still a real name clash and is shown, never treated as done.
+- `useAction` ignores a call made while one is in flight and can keep its buttons off after a save that changes the page; the create forms stay disabled until the page moves on (play editor and the rest).
+- A tournament created from the form is remembered, so a later Save updates it instead of making another.
+- New helpers: `postWithId` (lib/createOnce) and `useClientId` (lib/useClientId).
+
 ## 0.79.0 — 2026-11-29
 
 Hylite rebrand (owner-approved; parity with the app's Hylite brand).

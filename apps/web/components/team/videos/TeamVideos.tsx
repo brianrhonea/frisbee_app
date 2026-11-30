@@ -2,10 +2,12 @@
 import { scrollBehavior } from "@/lib/motion";
 import { formatVideoBytes, videoFileFormat, videoLimits, youtubeThumbnailUrl } from "@stall10/shared";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LocalTime } from "../../LocalTime";
 import { useAuth } from "../../AuthProvider";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { limit } from "firebase/firestore";
 import { useLiveQuery } from "@/lib/live";
 import { useTeamHub } from "../TeamContext";
@@ -55,6 +57,10 @@ export function TeamVideos() {
   const [folderForm, setFolderForm] = useState<{ id: string | null; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A new folder's id: made once, sent on every try, new after one is made. `working` is the synchronous
+  // one-write-at-a-time guard behind `busy`.
+  const newFolderId = useClientId();
+  const working = useRef(false);
 
   // The folder being viewed was deleted.
   useEffect(() => {
@@ -72,7 +78,8 @@ export function TeamVideos() {
   const unsorted = countIn({ kind: "unsorted" });
 
   async function run(path: string, method: string, body?: object): Promise<boolean> {
-    if (!user) return false;
+    if (!user || working.current) return false;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -82,15 +89,17 @@ export function TeamVideos() {
       setError((e as Error).message);
       return false;
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
 
   async function saveFolder(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || !folderForm) return;
+    if (!user || !folderForm || working.current) return;
     const name = folderForm.name.trim();
     if (!name) return;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -98,13 +107,15 @@ export function TeamVideos() {
         await callApi(user, `${foldersApi(teamId)}/${encodeURIComponent(folderForm.id)}`, { method: "PATCH", body: { name } });
       } else {
         // Opens the new folder, as the app does.
-        const r = await callApi<{ id: string }>(user, foldersApi(teamId), { method: "POST", body: { name } });
+        const r = await postWithId(user, foldersApi(teamId), { name }, newFolderId.current, { conflictIsSuccess: true });
+        newFolderId.reset();
         setFilter({ kind: "folder", id: r.id });
       }
       setFolderForm(null);
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }

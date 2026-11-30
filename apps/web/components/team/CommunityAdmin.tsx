@@ -8,9 +8,10 @@ import {
   teamLimits,
 } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { useLiveQuery } from "@/lib/live";
+import { useClientId } from "@/lib/useClientId";
 import { divisionLabels } from "@/lib/site";
 import { useAuth } from "../AuthProvider";
 import { ClubAgeNote } from "../ClubAge";
@@ -32,8 +33,11 @@ function useCall() {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // One write at a time, checked synchronously (`busy` only catches the next render).
+  const working = useRef(false);
   async function call(path: string, method: string, body?: unknown): Promise<boolean> {
-    if (!user) return false;
+    if (!user || working.current) return false;
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -43,6 +47,7 @@ function useCall() {
       setError((e as Error).message);
       return false;
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -90,11 +95,15 @@ export function CommunityAdmin() {
   const linked = Object.entries(viewer.team.linkedTeams ?? {}).sort(([, a], [, b]) => (a.name ?? "").localeCompare(b.name ?? ""));
   const full = linked.length >= roleLimits.linkedTeams;
   const base = `/v1/teams/${encodeURIComponent(orgId)}`;
+  // The new team's id: made once, sent on every try, new after one is made. The API answers a replay by the same
+  // person with the same id (201), so a 409 is a real name clash and is not treated as done.
+  const newTeamId = useClientId();
 
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim()) return;
-    if (await call(`${base}/linked-teams`, "POST", { ...form, name: form.name.trim(), city: form.city.trim(), roles })) {
+    if (await call(`${base}/linked-teams`, "POST", { ...form, name: form.name.trim(), city: form.city.trim(), roles, id: newTeamId.current })) {
+      newTeamId.reset();
       setAdding(false);
       setForm({ name: "", division: "mixed", level: "college", city: "" });
       setRoles([]);

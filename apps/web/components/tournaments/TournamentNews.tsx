@@ -8,10 +8,12 @@
 import { teamPostTitleMax, tournamentFollowKey } from "@stall10/shared";
 import { where } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { TeamPostCard, type TeamPostView } from "@/components/team/TeamPostCard";
-import { callApi, problem } from "@/lib/client";
+import { problem } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useLiveQuery } from "@/lib/live";
 import { canOn, type TournamentState } from "./useTournament";
 import "./tournament_news.css";
@@ -65,25 +67,34 @@ function NewsComposer({ hostId, tournamentKey, hostName }: { hostId: string; tou
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  // One id per update: every try of it sends the same, and a posted update makes the next one a new id.
+  const updateId = useClientId();
+  const posting = useRef(false);
 
   async function post(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || posting.current) return;
     // The rule needs words or a photo in the body; a headline alone isn't a post.
     if (!body.trim()) return setError(title.trim() ? "Add some details under the headline." : "Write something first.");
+    posting.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(user, `/v1/teams/${encodeURIComponent(hostId)}/posts`, {
-        method: "POST",
-        body: { title: title.trim(), body: body.trim(), public: true, tournamentKey },
-      });
+      await postWithId(
+        user,
+        `/v1/teams/${encodeURIComponent(hostId)}/posts`,
+        { title: title.trim(), body: body.trim(), public: true, tournamentKey },
+        updateId.current,
+        { conflictIsSuccess: true },
+      );
+      updateId.reset();
       setTitle("");
       setBody("");
       setOpen(false);
     } catch (err) {
       setError(problem(err, "Couldn't post that. Try again."));
     } finally {
+      posting.current = false;
       setBusy(false);
     }
   }

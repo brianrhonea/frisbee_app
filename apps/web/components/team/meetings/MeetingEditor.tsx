@@ -1,10 +1,12 @@
 "use client";
 import { EndsAtField, endBeforeStart } from "@/components/EndsAtField";
-import { meetingLimits, type SaveMeetingRequest, type SaveMeetingResult } from "@stall10/shared";
+import { meetingLimits, type SaveMeetingRequest } from "@stall10/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { useLiveDoc } from "@/lib/live";
 import { useAuth } from "../../AuthProvider";
 import { useTeamHub } from "../TeamContext";
@@ -62,6 +64,10 @@ function MeetingForm({ meetingId, initial }: { meetingId: string | null; initial
   const [approval, setApproval] = useState(initial?.requireApproval === true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A new meeting's id: made once, sent on every try. `submitting` is the synchronous guard behind `busy`, which
+  // stays on once the save lands because the page changes next.
+  const newMeetingId = useClientId();
+  const submitting = useRef(false);
 
   // Members who can be invited one by one, by name (invitableMembers).
   const invitable = Object.entries(team?.members ?? {})
@@ -71,7 +77,7 @@ function MeetingForm({ meetingId, initial }: { meetingId: string | null; initial
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || submitting.current) return;
     const start = fromLocalInput(startsAt);
     if (!start) return setError("Give a date and time.");
     const endProblem = endBeforeStart(startsAt, endsAt);
@@ -89,15 +95,17 @@ function MeetingForm({ meetingId, initial }: { meetingId: string | null; initial
       inviteUsers,
       requireApproval: approval,
     };
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
       const id = meetingId
         ? (await callApi<void>(user, meetingApi(teamId, meetingId), { method: "PATCH", body }), meetingId)
-        : (await callApi<SaveMeetingResult>(user, meetingsApi(teamId), { method: "POST", body })).id;
+        : (await postWithId(user, meetingsApi(teamId), body, newMeetingId.current, { conflictIsSuccess: true })).id;
       router.push(meetingHref(teamId, id));
     } catch (err) {
       setError((err as Error).message);
+      submitting.current = false;
       setBusy(false);
     }
   }

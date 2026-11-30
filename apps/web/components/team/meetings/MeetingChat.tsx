@@ -2,6 +2,8 @@
 import { meetingLimits } from "@stall10/shared";
 import { type FormEvent, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
+import { postWithId } from "@/lib/createOnce";
+import { useClientId } from "@/lib/useClientId";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { useAuth } from "../../AuthProvider";
 import { LocalTime } from "../../LocalTime";
@@ -31,21 +33,27 @@ export function MeetingChat({ teamId, meetingId, canModerate }: { teamId: string
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // One id per message: every try of it sends the same, and a sent message makes the next a new id.
+  const messageId = useClientId();
+  const sending = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const list = messages.list ?? [];
   useThreadScroll(body, list[0]?.id, list[list.length - 1]?.id);
 
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!user || !text.trim()) return;
+    if (!user || !text.trim() || sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
-      await callApi(user, `${meetingApi(teamId, meetingId)}/messages`, { method: "POST", body: { text: text.trim() } });
+      await postWithId(user, `${meetingApi(teamId, meetingId)}/messages`, { text: text.trim() }, messageId.current, { conflictIsSuccess: true });
+      messageId.reset();
       setText("");
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
