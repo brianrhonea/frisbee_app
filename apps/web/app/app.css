@@ -249,6 +249,38 @@
   .auth-card { --auth-pt: var(--space-xl); --auth-px: 18px; margin: var(--space-lg) auto 40px; padding: var(--space-xl) 18px 20px; }
   .auth-head h1 { font-size: var(--text-heading3-size); }
 }
+/* Log in's "what you can do" lines (AuthShowcase): rotating text, then four thin story bars. */
+.auth-showcase { display: grid; gap: var(--space-sm); margin: 0 0 var(--space-lg); }
+.auth-showcase-stage { display: grid; cursor: pointer; }
+.auth-showcase-line {
+  grid-area: 1 / 1; align-self: end; margin: 0; visibility: hidden; overflow-wrap: anywhere; text-wrap: balance;
+  font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; color: var(--ink);
+}
+.auth-showcase-line.long { font-size: 1.35rem; }
+.auth-showcase-line em { font-style: normal; color: var(--accent); }
+.auth-showcase-line.is-active { visibility: visible; animation: auth-rise 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes auth-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.auth-showcase-bars { display: flex; gap: 6px; }
+.auth-showcase-bars button {
+  flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center;
+}
+.auth-showcase-bars button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.auth-showcase-track { position: relative; display: block; width: 100%; height: 4px; border-radius: 4px; overflow: hidden; background: var(--line); }
+.auth-showcase-track i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.auth-showcase-track i.done { transform: scaleX(1); }
+.auth-showcase-track i.on { animation: auth-fill 3.2s linear forwards; }
+@keyframes auth-fill { to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-showcase-line.is-active, .auth-showcase-track i.on { animation: none; }
+  .auth-showcase-track i.on { transform: scaleX(1); }
+}
+/* Phones: the big size, low in the panel with the form. */
+@media (max-width: 599px) {
+  .auth-showcase-line { font-size: 1.875rem; }
+  .auth-showcase-line.long { font-size: 1.625rem; }
+}
+
 /* Log in on phones: the panel fills the space between the top bar and the tab bar; the lockup stays
    high and everything to use sits low, above the card footer. min-height only, so a short screen or
    the keyboard just scrolls (never clipped). 76px is the phone top bar (56) and the page padding above the card (20), --tabbar-h the tab bar. */

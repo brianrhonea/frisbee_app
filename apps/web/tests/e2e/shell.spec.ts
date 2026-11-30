@@ -369,3 +369,65 @@ test.describe("Log in on phones", () => {
     await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeInViewport();
   });
 });
+
+// Log in's "what you can do" lines: they rotate, the form never moves, nothing overflows at 320 px or 200% zoom.
+test.describe("Log in showcase", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  test("the lines rotate with motion, a bar jumps, the form stays put, and the step 2 page has none", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/sign-in");
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1500); // the dev server hydrates late
+    const active = page.locator(".auth-showcase-line.is-active");
+    const button = page.getByRole("button", { name: "Continue", exact: true });
+    const first = await active.textContent();
+    const y = (await button.boundingBox())!.y;
+    await expect.poll(async () => active.textContent(), { timeout: 8000 }).not.toBe(first);
+    expect((await button.boundingBox())!.y).toBe(y);
+    await page.getByRole("button", { name: "Show line 4 of 4" }).click();
+    await expect(active).toHaveText("Find pickup and other teams near you.");
+    expect((await button.boundingBox())!.y).toBe(y);
+    // Each bar is a 44 px target.
+    expect((await page.getByRole("button", { name: "Show line 1 of 4" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Focus in the field holds the lines still.
+    await page.getByLabel("Email or username").focus();
+    const held = await active.textContent();
+    await page.waitForTimeout(4000);
+    expect(await active.textContent()).toBe(held);
+    await page.getByLabel("Email or username").fill("alex@example.com");
+    await button.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+    await expect(page.locator(".auth-showcase")).toHaveCount(0);
+  });
+
+  test("axe clean while animating, and nothing overflows at 320 px or 200% text, light and dark", async ({ page }) => {
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
+      for (const width of [320, 160]) {
+        // 160 css px is a 320 px phone at 200% zoom.
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/sign-in");
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(1500);
+        // The showcase itself (not the site header, which is not part of this change) stays inside the screen.
+        const out = await page.evaluate(() => {
+          const w = document.documentElement.clientWidth;
+          return Array.from(document.querySelectorAll(".auth-showcase, .auth-showcase *"))
+            .filter((el) => !el.closest(".sr-only") && el.getBoundingClientRect().right > w + 0.5)
+            .map((el) => el.className);
+        });
+        expect(out, `${theme} ${width}px`).toEqual([]);
+        if (width === 320) {
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(over, `${theme} ${width}px`).toBeLessThanOrEqual(0);
+          const result = await new AxeBuilder({ page }).include(".auth-card").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+          expect(result.violations.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+        }
+      }
+    }
+  });
+});

@@ -26,6 +26,7 @@ import { signupDraft } from "@/lib/signupDraft";
 import { useAuth } from "./AuthProvider";
 import { isSignInCancelled, popupBlockedMessage } from "@/lib/auth_errors";
 import { AuthBrand } from "@/components/brand/AuthBrand";
+import { AuthShowcase } from "./AuthShowcase";
 import { PasswordHints } from "./PasswordHints";
 import { localToday, signUpBirthDateProblem } from "./PersonalDetailsForm";
 import { SignUpSteps } from "./SignUpSteps";
@@ -127,6 +128,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const [busy, setBusy] = useState(false);
   // Log in is two steps: who (1), then the password (2).
   const [step, setStep] = useState<1 | 2>(1);
+  // The showcase on step 1 holds still while the identifier field has focus.
+  const [idFocused, setIdFocused] = useState(false);
   const signUp = mode === "sign-up";
   const shownUsername = usernameEdited ? username : suggestUsername(joinPersonName(first, last));
   const check = useUsernameCheck(signUp ? shownUsername : "", null);
@@ -266,6 +269,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     return (
       <div className="auth-card auth-card-phone">
         <AuthBrand />
+        {one && <AuthShowcase paused={idFocused} />}
         <header className="auth-head">
           <h1>{one ? "Log in" : "Welcome back"}</h1>
         </header>
@@ -288,6 +292,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               type="text"
               required={one}
               tabIndex={one ? undefined : -1}
+              onFocus={() => setIdFocused(true)}
+              onBlur={() => setIdFocused(false)}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="username"
