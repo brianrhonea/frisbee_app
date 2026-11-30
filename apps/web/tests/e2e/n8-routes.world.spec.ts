@@ -46,6 +46,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(4000); // the dev server hydrates late
   await page.getByLabel("Email or username").fill(world().users.ben.email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(world().password);
   await page.getByRole("button", { name: /^Log in$|^Sign in$/ }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 60_000 });

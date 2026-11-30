@@ -136,27 +136,18 @@
 .center-card .btn { margin: var(--space-sm) 0 var(--space-lg); }
 .center-logo { border-radius: 22px; }
 
-/* Log in / Sign up brand panel (as the app's sign-in): dark, soft lift, periwinkle H. */
-.auth-hero {
-  display: flex; flex-direction: column; align-items: center; gap: var(--space-md);
-  margin: calc(-1 * var(--auth-pt, var(--space-xxl))) calc(-1 * var(--auth-px, var(--space-xxl))) var(--space-xl);
-  padding: 36px var(--space-lg) 30px;
-  background: radial-gradient(ellipse at 50% 0%, #1C1E29 0%, #0E0F14 70%);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  text-align: center;
+/* Log in / Sign up lockup: small, centred, on the card's own surface. */
+.auth-brand { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-xl); text-align: center; }
+.auth-brand-mark { display: block; }
+.auth-brand-mark-dark { display: none; }
+:root[data-theme="dark"] .auth-brand-mark-light { display: none; }
+:root[data-theme="dark"] .auth-brand-mark-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-brand-mark-light { display: none; }
+  :root:not([data-theme="light"]) .auth-brand-mark-dark { display: block; }
 }
-.auth-hero-mark { display: block; }
-.auth-hero .wordmark-img { max-width: 100%; height: auto; }
-.auth-tagline {
-  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; max-width: 100%;
-  color: #A9A3FF; font-size: 11px; font-weight: 800; font-style: italic; letter-spacing: 0.32em; white-space: nowrap;
-}
-.auth-tagline span { flex: none; width: 22px; height: 1px; background: #A9A3FF; opacity: 0.7; }
-@media (max-width: 420px) {
-  .auth-hero { margin-bottom: var(--space-lg); }
-  .auth-tagline { font-size: 10px; letter-spacing: 0.24em; }
-  .auth-tagline span { width: 14px; }
-}
+.auth-brand .wordmark-img { max-width: 100%; height: auto; }
+.auth-brand-line { margin: 0; max-width: 30ch; color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
 
 /* Sign in and sign up (AuthForm, PersonalGate's steps) */
 .auth-card {
@@ -179,9 +170,26 @@
 .auth-card .btn { width: 100%; justify-content: center; }
 .auth-card form > .btn-primary { margin-top: var(--space-xs); height: 48px; font-size: var(--text-body-size); }
 .auth-card .form-grid { gap: var(--space-md); }
-.auth-oauth { display: grid; gap: 10px; }
-.auth-google { border: 1px solid var(--line-2); background: var(--card); color: var(--ink); height: 46px; }
-.auth-google:hover:not(:disabled) { background: var(--field); }
+.auth-oauth { display: flex; justify-content: center; gap: var(--space-md); }
+.auth-card .btn.auth-icon-btn {
+  width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--ink);
+}
+.auth-icon-btn:hover:not(:disabled) { background: var(--field); }
+.auth-icon-btn svg { display: block; width: 22px; height: 22px; }
+.auth-or-small { margin: var(--space-xl) 0 var(--space-md); text-align: center; color: var(--muted); font-size: 0.82rem; }
+.auth-who {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--field); font-size: 0.92rem;
+}
+.auth-who span { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+.auth-who .link-button { flex: none; }
+/* Off screen but not display:none, so password managers still see the field. */
+.auth-offscreen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; pointer-events: none; }
+.auth-legal { margin: var(--space-md) 0 0; text-align: center; font-size: 0.78rem; color: var(--muted); }
+.auth-legal a { color: var(--muted); text-decoration: underline; }
+.auth-card .form-grid.auth-stack { grid-template-columns: 1fr; }
 .auth-or {
   display: flex; align-items: center; gap: var(--space-md); margin: 20px 0; color: var(--muted); font-size: 0.82rem;
 }

@@ -4,6 +4,18 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.81.0 — 2026-11-30
+
+Log in and Sign up, minimal restyle (owner-approved "Option A"). Same sign-in logic, redirects and routes; no business-logic change. Parity with the app's matching task is in behaviour, not pixels.
+
+- The large dark brand panel is gone. A small centred lockup (H 44 px, wordmark 24 px, one muted line) sits on the card's own surface in light and dark. `AuthHero` is replaced by `AuthBrand`.
+- Log in is two steps on `/sign-in`, in the page (no route or hash change). Step 1 "Log in": "Email or username" and Continue. Step 2 "Welcome back": the identifier with Change, Password, "Forgot your password?" and Log in. Nothing is looked up between the steps, so the second step says nothing about whether an account exists; errors appear only after Log in, with the same wording.
+- Password managers: one form holds both inputs on both steps (the one not in use is off screen, never `display:none`), `autocomplete="username"` and `current-password`. A browser that has already filled the password lets Continue log in straight away. Change clears the password.
+- Google and Apple are small round outline icon buttons ("Continue with Google" / "Continue with Apple" as their names) under "or continue with"; same handlers. Sign up shows them the same way where it already had them.
+- Card footer: "New to Hylite? Create an account", then Terms of Service and Privacy Policy.
+- Sign up: same fields, order, validation and steps; first and last name now stack; the lockup replaces the dark panel.
+- Tests: new `AuthForm.test.tsx`; `HyliteBrand.test.tsx` updated; Playwright (shell) checks overflow and axe on both pages at 320, 390 and 1440 px in light and dark, and the two-step flow; the signed-in suites press Continue between the fields. The Playwright config gives the non-world dev server demo Firebase values so the forms render (never a real project).
+
 ## 0.80.0 — 2026-11-29
 
 No duplicates, ever (owner requirement; pairs with API 0.56.0). Nothing looks or reads differently.

@@ -4,17 +4,21 @@ import { expect, test } from "@playwright/test";
 // on the shared Button and TextField, and a failed attempt says so in an alert.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("Sign in: Google, Apple, email or username, password, forgot, log in and create account", async ({ page }) => {
+test("Sign in: two steps, Google and Apple icons, forgot, log in, create account, terms and privacy", async ({ page }) => {
   await page.goto("/sign-in");
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
   await expect(page.getByLabel("Email or username")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", /\/sign-up/);
+  await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  await page.getByLabel("Email or username").fill("nobody@example.test");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("button", { name: "Forgot your password?" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", /\/sign-up/);
   // A wrong password is refused and said so.
-  await page.getByLabel("Email or username").fill("nobody@example.test");
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();

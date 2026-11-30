@@ -257,3 +257,73 @@ test.describe("breakpoint edges", () => {
     expect((await shell(page)).overflow).toBeLessThanOrEqual(0);
   });
 });
+
+// Log in and Sign up cards (minimal restyle): the small lockup, two-step Log in, quiet icon buttons.
+test.describe("Log in and Sign up pages", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "sets its own viewports; one project is enough");
+  });
+
+  for (const path of ["/sign-in", "/sign-up"]) {
+    test(`${path}: no horizontal overflow and axe clean at 320, 390 and 1440, light and dark`, async ({ page }) => {
+      for (const width of [320, 390, 1440]) {
+        for (const theme of ["light", "dark"] as const) {
+          await page.setViewportSize({ width, height: width === 1440 ? 900 : 800 });
+          await open(page, path, theme);
+          await expect(page.locator(".auth-card .auth-brand")).toBeVisible();
+          await expect(page.locator(".auth-hero")).toHaveCount(0);
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(over, `${path} ${width} ${theme} overflows by ${over}px`).toBeLessThanOrEqual(0);
+          const result = await new AxeBuilder({ page })
+            .include(".auth-card")
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          expect(result.violations.map((v) => `${width} ${theme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+        }
+      }
+    });
+  }
+
+  test("/sign-in: two steps in the browser, nothing looked up, Change keeps the value, a failed login says so", async ({ page }) => {
+    await open(page, "/sign-in");
+    await page.waitForTimeout(2500); // the dev server hydrates late
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    // An empty identifier does not move on.
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      if (!r.url().startsWith("data:") && !new URL(r.url()).pathname.startsWith("/_next")) requests.push(r.url());
+    });
+    await page.getByLabel("Email or username").fill("ada@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeFocused();
+    expect(requests.filter((u) => /identitytoolkit|googleapis|cloudfunctions|:8787|:8788|:9099/.test(u))).toEqual([]);
+    await expect(page).toHaveURL(/\/sign-in$/);
+    // The same form keeps a username field for password managers (off screen, not display:none).
+    const username = page.locator('form input[autocomplete="username"]');
+    await expect(username).toHaveValue("ada@example.test");
+    expect(await username.evaluate((el) => getComputedStyle(el.closest(".auth-offscreen") ?? el).display)).not.toBe("none");
+    await expect(page.locator('form input[autocomplete="current-password"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Change" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+    await expect(page.getByLabel("Email or username")).toHaveValue("ada@example.test");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
+  });
+
+  test("/sign-up: stacked names, Google and Apple icons and one primary button", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, "/sign-up");
+    const first = await page.getByLabel("First name").boundingBox();
+    const last = await page.getByLabel("Last name").boundingBox();
+    expect(last!.y).toBeGreaterThan(first!.y + first!.height - 1);
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
+    await expect(page.locator(".auth-card .btn-primary")).toHaveCount(1);
+  });
+});

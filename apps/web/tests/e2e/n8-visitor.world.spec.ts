@@ -53,6 +53,7 @@ test("logging in from a member-only page comes back to it", async ({ page }) => 
   await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/sign-up?next=%2Fschedule");
   await page.waitForTimeout(2500); // the dev server hydrates late
   await page.getByLabel("Email or username").fill(w.users.ben.email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(w.password);
   await page.getByRole("button", { name: /^Log in$|^Sign in$/ }).click();
   await expect(page).toHaveURL(/\/schedule$/, { timeout: 60_000 });

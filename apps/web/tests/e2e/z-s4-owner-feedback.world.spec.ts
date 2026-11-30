@@ -18,6 +18,7 @@ async function asUser(browser: Browser, baseURL: string, who: "ben" | "cam", vie
   await page.goto("/sign-in", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(5000); // the dev server hydrates late
   await page.getByLabel("Email or username").fill(w.users[who].email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(w.password);
   await page.getByRole("button", { name: /^Log in$|^Sign in$/ }).click();
   await expect(page).not.toHaveURL(/sign-in/, { timeout: 60_000 });
