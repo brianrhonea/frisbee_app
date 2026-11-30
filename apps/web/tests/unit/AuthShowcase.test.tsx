@@ -181,4 +181,16 @@ describe("AuthShowcase on the auth pages", () => {
     const { container } = render(<AuthForm mode="sign-up" />);
     expect(container.querySelector(".auth-showcase")).toBeNull();
   });
+
+  it("hides the lockup's tagline on step 1 (the showcase repeats it) and keeps it on step 2 and Sign up", () => {
+    const tagline = "Your ultimate teams, schedule and community in one place.";
+    const { unmount } = render(<AuthForm mode="sign-in" />);
+    expect(screen.queryByText(tagline)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Email or username"), { target: { value: "ada@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText(tagline)).toBeInTheDocument();
+    unmount();
+    render(<AuthForm mode="sign-up" />);
+    expect(screen.getByText(tagline)).toBeInTheDocument();
+  });
 });

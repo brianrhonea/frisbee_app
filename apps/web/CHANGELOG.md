@@ -10,6 +10,7 @@ Log in shows what you can do (owner-approved; the app has the same, built in par
 
 - Log in step 1 has four big rotating lines under the lockup and above "Log in": "The ultimate community, all in one place.", "Chat, plays and stats. Your whole team in one app.", "Every game, practice and event on one schedule." and "Find pickup and other teams near you." (the accent word in the accent colour). Four thin story bars sit under them; the current bar fills over 3.2 s, then the next line rises in and it loops. A bar jumps to its line, the text goes to the next.
 - Still: with reduced motion nothing advances or animates (bars up to the current one are full); while the identifier field has focus; and while the page is hidden. Screen readers get a hidden list of the four lines once, not the rotating text. The form never moves when a line changes (all four lines share one grid cell). Step 2, Sign up and the other auth pages have none.
+- On step 1 the lockup's muted line is hidden (the lines repeat it); it stays on step 2 and Sign up.
 - New `AuthShowcase` component; the lines live in one array (`showcaseLines`).
 
 ## 0.81.0 — 2026-11-30

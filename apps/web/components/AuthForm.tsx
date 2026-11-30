@@ -268,7 +268,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     const one = step === 1;
     return (
       <div className="auth-card auth-card-phone">
-        <AuthBrand />
+        <AuthBrand tagline={!one} />
         {one && <AuthShowcase paused={idFocused} />}
         <header className="auth-head">
           <h1>{one ? "Log in" : "Welcome back"}</h1>
