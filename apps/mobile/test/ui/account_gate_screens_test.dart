@@ -131,7 +131,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      expect(find.text('Stall 10 is for players 18 and older'), findsOneWidget);
+      expect(find.text('Hylite is for players 18 and older'), findsOneWidget);
       expect(find.text(adultOnlyMessage), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
       expect(find.text('Delete account'), findsOneWidget);

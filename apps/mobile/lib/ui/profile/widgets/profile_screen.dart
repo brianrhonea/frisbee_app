@@ -1674,7 +1674,7 @@ class StaffBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Semantics(
-      label: 'Stall 10 staff',
+      label: 'Hylite staff',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
@@ -1688,7 +1688,7 @@ class StaffBadge extends StatelessWidget {
             Icon(Icons.verified, size: 12, color: c.onAccent),
             const SizedBox(width: 4),
             Text(
-              'STALL 10 STAFF',
+              'HYLITE STAFF',
               style: AppText.caption.copyWith(
                 fontWeight: FontWeight.w700,
                 color: c.onAccent,

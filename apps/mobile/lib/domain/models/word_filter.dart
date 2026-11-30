@@ -91,7 +91,7 @@ const blockedEndings = <String>['s', 'es', 'z'];
 
 /// What the app (and the API) says when text has a blocked word.
 const blockedWordsMessage =
-    "That includes words that aren't allowed on Stall 10. See the community "
+    "That includes words that aren't allowed on Hylite. See the community "
     'guidelines.';
 
 const _lookAlikes = {

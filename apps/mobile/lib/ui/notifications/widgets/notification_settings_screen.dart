@@ -165,7 +165,7 @@ class _PushTile extends StatelessWidget {
           title: Text("Push notifications aren't available on Windows"),
           subtitle: Text(
             'You still get everything under the bell on Home, and on your '
-            'phone if Stall 10 is installed there.',
+            'phone if Hylite is installed there.',
           ),
         ),
       ),
@@ -215,7 +215,7 @@ class _PushTile extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Choose what you get below. Turn them off for Stall 10 '
+                    'Choose what you get below. Turn them off for Hylite '
                     "in your device's settings.",
                     style: TextStyle(
                       fontSize: 12,
@@ -233,7 +233,7 @@ class _PushTile extends StatelessWidget {
         title: 'Notifications are off on this phone',
         body:
             'Turn them on to hear about messages, events and your teams '
-            'when Stall 10 is closed. Busy chats send one notification, '
+            'when Hylite is closed. Busy chats send one notification, '
             'not one per message.',
         action: FilledButton(
           onPressed: busy ? null : vm.enablePush.execute,
@@ -243,7 +243,7 @@ class _PushTile extends StatelessWidget {
       PushStatus.denied => _OffCard(
         title: 'Notifications are off on this phone',
         body:
-            "Turn on notifications for Stall 10 in your phone's Settings "
+            "Turn on notifications for Hylite in your phone's Settings "
             'app, then come back here.',
         action: OutlinedButton(
           onPressed: busy ? null : vm.enablePush.execute,

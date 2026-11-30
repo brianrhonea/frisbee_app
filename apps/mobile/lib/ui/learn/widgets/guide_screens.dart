@@ -26,7 +26,7 @@ const rulesIntro =
 
 /// Under the rules on Learn to play.
 const rulesDisclaimer =
-    "This guide is Stall 10's summary, not an official rule book. Events "
+    "This guide is Hylite's summary, not an official rule book. Events "
     'can change things like game length and timeouts.';
 
 /// The official rule books ([officialRules]), each opening in the browser.

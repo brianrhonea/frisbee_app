@@ -85,8 +85,8 @@ class _DirectorSectionState extends State<DirectorSection> {
           const SizedBox(height: 12),
           AppSegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: true, label: Text('On Stall 10')),
-              ButtonSegment(value: false, label: Text('Not on Stall 10')),
+              ButtonSegment(value: true, label: Text('On Hylite')),
+              ButtonSegment(value: false, label: Text('Not on Hylite')),
             ],
             selected: {_member},
             onSelectionChanged: (s) {

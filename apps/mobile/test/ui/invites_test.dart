@@ -131,7 +131,7 @@ void main() {
       final dm = people.messages[Conversation.idFor(testUser.uid, 'sam')]!;
       expect(
         dm.single.text,
-        'Join Friends on Stall 10: https://dev.stall10.app/g/g1',
+        'Join Friends on Hylite: https://dev.stall10.app/g/g1',
       );
 
       await vm.invite.execute(vm.results.last);
@@ -156,7 +156,7 @@ void main() {
       await vm.createLink.execute();
       final token = vm.link!.pathSegments.last;
       expect(vm.link.toString(), 'https://dev.stall10.app/join/$token');
-      expect(vm.shareText, 'Join Team on Stall 10: ${vm.link}');
+      expect(vm.shareText, 'Join Team on Hylite: ${vm.link}');
       expect(teams.linkExpiries[token], InviteLinkExpiry.week);
       expect(
         vm.linkExpiresAt!.difference(DateTime.now()).inHours,
@@ -649,7 +649,7 @@ void main() {
       final dm = people.messages[Conversation.idFor(testUser.uid, 'sam')]!;
       expect(
         dm.single.text,
-        'I invited you to join Team on Stall 10. Accept it from your Teams '
+        'I invited you to join Team on Hylite. Accept it from your Teams '
         'tab.',
       );
       vm.dispose();
@@ -673,7 +673,7 @@ void main() {
       final token = vm.link!.pathSegments.last;
       expect(teams.linkExpiries[token], InviteLinkExpiry.day);
       final dm = people.messages[Conversation.idFor(testUser.uid, 'sam')]!;
-      expect(dm.single.text, 'Join Team on Stall 10: ${vm.link}');
+      expect(dm.single.text, 'Join Team on Hylite: ${vm.link}');
       vm.dispose();
     });
   });

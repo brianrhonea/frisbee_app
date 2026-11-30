@@ -4,14 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/ui/auth/view_models/account_check_viewmodel.dart';
 import 'package:frisbee_app/ui/auth/widgets/account_check_screen.dart';
-import 'package:frisbee_app/ui/auth/widgets/auth_layout.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 
 import '../testing/fakes.dart';
 
 void main() {
-  setUp(AuthLayout.debugReset);
-
   late FakeAgreementRepository agreement;
   late FakePersonalDetailsRepository personal;
   late FakeAuthRepository auth;

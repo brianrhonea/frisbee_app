@@ -325,7 +325,7 @@ class RankingsEmptyNote extends StatelessWidget {
   const RankingsEmptyNote.teams({super.key})
     : text =
           'Teams get ranked once they play 5 games in public '
-          'tournaments hosted on Stall 10.';
+          'tournaments hosted on Hylite.';
 
   const RankingsEmptyNote.players({super.key})
     : text =
@@ -609,7 +609,7 @@ class PublicEventRow extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  e.teamName.isEmpty ? 'A team on Stall 10' : e.teamName,
+                  e.teamName.isEmpty ? 'A team on Hylite' : e.teamName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

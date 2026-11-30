@@ -109,7 +109,7 @@ class _InviteMembersDialogState extends State<InviteMembersDialog> {
               _JoinRequestsCard(viewModel: vm),
               const SizedBox(height: 16),
               Text(
-                'Or invite someone on Stall 10',
+                'Or invite someone on Hylite',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,

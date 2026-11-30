@@ -147,7 +147,7 @@ class SettingsScreen extends StatelessWidget {
                     key: const Key('settings-help'),
                     icon: Icons.help_outline,
                     title: 'Help',
-                    subtitle: 'Common questions about Stall 10',
+                    subtitle: 'Common questions about Hylite',
                     onTap: () => context.push(Routes.settingsHelp),
                   ),
                   SettingsTile(
@@ -353,7 +353,7 @@ class PrivacySettingsScreen extends StatelessWidget {
             SettingsGroup(
               title: 'Account privacy',
               footer:
-                  'Off: anyone on Stall 10 can see your profile. On: people '
+                  'Off: anyone on Hylite can see your profile. On: people '
                   'ask to follow you, and only those you accept see your '
                   'posts, bio and what you show below. Everyone still sees '
                   'your name, @username and photo. People who already '
@@ -366,7 +366,7 @@ class PrivacySettingsScreen extends StatelessWidget {
                   subtitle: Text(
                     (vm.isPrivate ?? false)
                         ? 'On · people ask to follow you'
-                        : 'Off · anyone on Stall 10 can see your profile',
+                        : 'Off · anyone on Hylite can see your profile',
                   ),
                   value: vm.isPrivate ?? false,
                   onChanged: vm.isPrivate == null || vm.setPrivate.running
@@ -416,7 +416,7 @@ class PrivacySettingsScreen extends StatelessWidget {
               footer:
                   "Turn a section off and it's hidden from everyone, "
                   'followers included. Sections that are on are seen by '
-                  '${(vm.isPrivate ?? false) ? 'the followers you accept' : 'anyone on Stall 10'}.',
+                  '${(vm.isPrivate ?? false) ? 'the followers you accept' : 'anyone on Hylite'}.',
               children: [
                 for (final (icon, label, on, update)
                     in <

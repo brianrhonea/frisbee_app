@@ -140,7 +140,7 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
             : 'Location permission needed',
         message: why == LocationAccess.serviceOff
             ? 'Turn on location to map your route.'
-            : 'Allow Stall 10 to use your location to map your route '
+            : 'Allow Hylite to use your location to map your route '
                   'and time each mile.',
         action: Wrap(
           spacing: 8,

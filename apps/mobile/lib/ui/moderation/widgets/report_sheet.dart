@@ -153,9 +153,9 @@ class ReportSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   vm.target.team
-                      ? "Stall 10's team and the team's admins review it. "
+                      ? "Hylite's team and the team's admins review it. "
                             "$authorName isn't told who reported."
-                      : "Stall 10's team reviews it. $authorName isn't told "
+                      : "Hylite's team reviews it. $authorName isn't told "
                             'who reported.',
                   style: TextStyle(fontSize: 13, color: c.muted),
                 ),

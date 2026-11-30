@@ -100,7 +100,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'mute');
     await tester.pump();
-    expect(find.text('Search Stall 10 for “mute”'), findsOneWidget);
+    expect(find.text('Search Hylite for “mute”'), findsOneWidget);
     expect(find.text('Notification settings'), findsOneWidget);
     expect(find.text('Playbook'), findsNothing);
 

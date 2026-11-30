@@ -23,6 +23,7 @@ import 'data/services/crash_reporting.dart';
 import 'data/services/shared_preferences_service.dart';
 import 'firebase_options.dart';
 import 'routing/router.dart';
+import 'ui/intro/widgets/hylite_intro.dart';
 import 'ui/outbox/view_models/outbox_viewmodel.dart';
 import 'ui/outbox/widgets/offline_banner.dart';
 import 'ui/core/themes/theme.dart';
@@ -215,22 +216,28 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
     themeMode: context.watch<ThemeRepository>().themeMode,
     routerConfig: _router,
     scaffoldMessengerKey: _messengerKey,
-    builder: (_, child) => UpdateGate(
-      viewModel: _updateGate,
-      child: TapOutsideUnfocus(
-        child: MeetingAlerts(
-          viewModel: _meetingAlerts,
-          router: _router,
-          messengerKey: _messengerKey,
-          child: InAppNoticeBubble(
-            viewModel: _notices,
-            onOpen: _router.openFromOutside,
-            child: OfflineBanner(
-              viewModel: _outbox,
-              messengerKey: _messengerKey,
-              navigatorContext: () =>
-                  _router.routerDelegate.navigatorKey.currentContext,
-              child: child ?? const SizedBox.shrink(),
+    builder: (_, child) => HyliteIntroGate(
+      // The brand intro covers the app on every cold start; the app itself
+      // starts underneath, as before.
+      ready: _auth,
+      isReady: () => _auth.isReady,
+      child: UpdateGate(
+        viewModel: _updateGate,
+        child: TapOutsideUnfocus(
+          child: MeetingAlerts(
+            viewModel: _meetingAlerts,
+            router: _router,
+            messengerKey: _messengerKey,
+            child: InAppNoticeBubble(
+              viewModel: _notices,
+              onOpen: _router.openFromOutside,
+              child: OfflineBanner(
+                viewModel: _outbox,
+                messengerKey: _messengerKey,
+                navigatorContext: () =>
+                    _router.routerDelegate.navigatorKey.currentContext,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

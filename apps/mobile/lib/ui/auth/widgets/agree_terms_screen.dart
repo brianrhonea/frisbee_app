@@ -53,7 +53,7 @@ class _AgreeTermsScreenState extends State<AgreeTermsScreen> {
   Widget build(BuildContext context) => AuthLayout(
     title: 'Before you start',
     subtitle:
-        'Stall 10 is for players, teams and families. Everyone agrees to '
+        'Hylite is for players, teams and families. Everyone agrees to '
         'keep it that way.',
     child: ListenableBuilder(
       listenable: Listenable.merge([vm, vm.agree, vm.signOut]),

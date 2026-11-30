@@ -784,7 +784,7 @@ class SearchField extends StatelessWidget {
 
   /// The app-wide search: players, teams, groups and events. Discover's
   /// own box says the same.
-  static const hint = 'Search Stall 10';
+  static const hint = 'Search Hylite';
 
   @override
   Widget build(BuildContext context) => AppSearchField(

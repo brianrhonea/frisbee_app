@@ -286,7 +286,7 @@ class LiveKitMeetingCall extends MeetingCall {
     final ready = await FlutterBackground.initialize(
       androidConfig: const FlutterBackgroundAndroidConfig(
         notificationTitle: 'Sharing your screen',
-        notificationText: 'Stall 10 is sharing your screen with the meeting.',
+        notificationText: 'Hylite is sharing your screen with the meeting.',
         notificationImportance: AndroidNotificationImportance.normal,
         shouldRequestBatteryOptimizationsOff: false,
       ),

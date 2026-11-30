@@ -84,7 +84,7 @@ class RankingsScreen extends StatelessWidget {
           title: 'No team rankings yet',
           message:
               'Teams get ranked once they play 5 games in public '
-              'tournaments hosted on Stall 10.',
+              'tournaments hosted on Hylite.',
         ),
       ];
     }

@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 
-import '../themes/theme.dart';
+export 'hylite_mark.dart';
 
-const appName = 'Stall 10';
+const appName = 'Hylite';
 
 /// Matches `version:` in pubspec.yaml (checked by test/version_test.dart).
 /// The log of versions is in docs/CHANGELOG.md.
-const appVersion = '0.0.87';
+const appVersion = '0.0.88';
 
 /// The build number, the `+N` in pubspec.yaml (checked by
 /// test/version_test.dart). `meta/flags.minBuild` is compared with this.
-const appBuild = 87;
+const appBuild = 88;
 
-/// The app icon: a "10" whose "0" is a flying disc. Drawn, with every
-/// platform's launcher icon, by tool/brand/stall10_logo.py.
-const logoAsset = 'assets/brand/stall10_logo.png';
+/// The app icon: the white H on indigo. Drawn, with every platform's
+/// launcher icon, by tool/brand/hylite_logo.py.
+const logoAsset = 'assets/brand/hylite_logo.png';
+
+/// "HYLITE" in wide black italic, transparent: white for dark backgrounds,
+/// ink for light ones (750 x 132).
+const wordmarkWhiteAsset = 'assets/brand/hylite_wordmark_white.png';
+const wordmarkInkAsset = 'assets/brand/hylite_wordmark_ink.png';
+const wordmarkAspect = 750 / 132;
 
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 32, this.asset = logoAsset});
@@ -36,40 +42,46 @@ class AppLogo extends StatelessWidget {
   );
 }
 
-/// Logo followed by the app name, in [color] (default: the page's ink).
+/// The logo followed by the name as an image, in the page's ink (white on
+/// dark, ink on light; or whichever suits [color], the colour of what it
+/// sits on, when given). [size] is the logo's size and, as before, sets the
+/// wordmark's height.
 class AppWordmark extends StatelessWidget {
   const AppWordmark({super.key, this.size = 28, this.color, this.logo = true});
 
   final double size;
+
+  /// The text colour this sits beside (e.g. the sidebar's); decides between
+  /// the white and ink wordmark. Default: by theme brightness.
   final Color? color;
 
-  /// Whether the disc logo comes before the name; off in the phone's top
-  /// bar, which shows just "Stall 10", as the website does.
+  /// Whether the logo comes before the name; off in the phone's top bar,
+  /// which shows just the name, as the website does.
   final bool logo;
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final onDark = color != null
+        ? color!.computeLuminance() > 0.5
+        : Theme.of(context).brightness == Brightness.dark;
+    final height = size * 0.8;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (logo) ...[AppLogo(size: size), SizedBox(width: size * 0.32)],
-        // The condensed italic "STALL 10", as on the website.
+        // A label that merges into whatever tappable holds the wordmark (a
+        // bare Image's label sits on a node of its own).
         Flexible(
-          child: Text(
-            appName.toUpperCase(),
-            semanticsLabel: appName,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-            style: TextStyle(
-              fontFamily: scoreFont,
-              fontWeight: FontWeight.w800,
-              fontStyle: FontStyle.italic,
-              fontSize: size * 0.95,
-              height: 1,
-              letterSpacing: 0.2,
-              color: color ?? c.ink,
+          child: Semantics(
+            label: appName,
+            child: Image.asset(
+              onDark ? wordmarkWhiteAsset : wordmarkInkAsset,
+              height: height,
+              width: height * wordmarkAspect,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
             ),
           ),
         ),
