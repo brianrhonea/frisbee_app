@@ -1,6 +1,7 @@
 import type { NameListing, TeamKind } from "@stall10/shared";
 import { FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
-import { newTeamDocuments, type Owner } from "./documents.js";
+import { AlreadyExists } from "../store.js";
+import { creatorRoomPath, newTeamDocuments, type Owner } from "./documents.js";
 import type { CreateTeamInput } from "@stall10/shared";
 
 /** Team data access. The service holds the rules; this only reads and writes. */
@@ -11,8 +12,14 @@ export interface TeamRepository {
   leagueTakesTeams(leagueId: string): Promise<boolean>;
   /** Directory listings holding any of [keywords] (at most [limit]). */
   listingsWithKeywords(keywords: string[], limit: number): Promise<NameListing[]>;
-  /** Writes every document of a new team at once; returns its id. */
+  /**
+   * Writes every document of a new team at once; returns its id. A client
+   * `input.id` is the team's id, and one already taken throws AlreadyExists
+   * with nothing written.
+   */
   createTeam(input: CreateTeamInput, owner: Owner): Promise<string>;
+  /** Who created teams/{teamId} (its General room's createdBy), or null if it isn't there; `by` is null when unrecorded. */
+  createdBy(teamId: string): Promise<{ by: string | null } | null>;
   /**
    * Deletes teams/{id} with every subcollection under it (chat, events,
    * posts, plays, stats, videos, meetings, tournaments), its directory
@@ -69,11 +76,24 @@ export class FirestoreTeamRepository implements TeamRepository {
   }
 
   async createTeam(input: CreateTeamInput, owner: Owner): Promise<string> {
-    const ref = this.db.collection("teams").doc();
+    const ref = input.id ? this.db.collection("teams").doc(input.id) : this.db.collection("teams").doc();
     const batch = this.db.batch();
     const docs = newTeamDocuments(ref.id, input, owner, FieldValue.serverTimestamp());
     for (const [path, data] of Object.entries(docs)) batch.create(this.db.doc(path), data);
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (e) {
+      // gRPC ALREADY_EXISTS: the whole batch is refused, so nothing was written.
+      if ((e as { code?: unknown })?.code === 6) throw new AlreadyExists(String(e));
+      throw e;
+    }
     return ref.id;
+  }
+
+  async createdBy(teamId: string): Promise<{ by: string | null } | null> {
+    const [team, room] = await Promise.all([this.db.doc(`teams/${teamId}`).get(), this.db.doc(creatorRoomPath(teamId)).get()]);
+    if (!team.exists) return null;
+    const by = room.get("createdBy");
+    return { by: typeof by === "string" ? by : null };
   }
 }

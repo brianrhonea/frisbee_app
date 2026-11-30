@@ -4,6 +4,7 @@
 // steps. Points are 0–1 in both
 // axes: x across the 40-yard width, y along the 110-yard length.
 import { z } from "zod";
+import { clientIdSchema } from "./ids.js";
 
 export const playCategories = ["offense", "defense", "pull", "endzone"] as const;
 export type PlayCategory = (typeof playCategories)[number];
@@ -79,6 +80,8 @@ export type PlayStep = z.output<typeof playStepSchema>;
 /** `POST /v1/teams/:teamId/plays` and `PUT .../plays/:playId`: the whole play. */
 export const savePlayRequestSchema = z
   .strictObject({
+    /** POST only: a client-chosen id (a replay is 409). PUT accepts only its own id. */
+    id: clientIdSchema.optional(),
     name: z.string().trim().min(1, "Name the play.").max(playLimits.name),
     category: z.enum(playCategories),
     notes: z.string().max(playLimits.notes).default(""),

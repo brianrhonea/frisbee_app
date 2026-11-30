@@ -1329,3 +1329,76 @@ describe("club teams are for players 16 and over", () => {
     expect(team().memberIds).not.toContain("new");
   });
 });
+
+describe("a new team in a community takes an optional client id (duplicate prevention)", () => {
+  const url = "/v1/teams/org1/linked-teams";
+  const body = { name: "Haze JV", division: "open", level: "youth", city: "Austin", roles: ["r1"] };
+  beforeEach(() => s.store.put("teams/org1", group({ name: "St. Mary's", kind: "organization", requiresApproval: true, linkedTeams: {} })));
+  const teamsIn = () => [...s.store.docs.keys()].filter((k) => /^teams\/[^/]+$/.test(k) && s.store.doc(k)?.orgId === "org1");
+
+  it("creates the team under the id", async () => {
+    const res = await s.call("POST", url, "owner", { ...body, id: "jv1abc" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ id: "jv1abc" });
+    expect(s.store.doc("teams/jv1abc")).toMatchObject({ name: "Haze JV", ownerId: "owner", orgId: "org1" });
+    // The id names the documents; it is not a field in them.
+    expect(s.store.doc("teams/jv1abc")).not.toHaveProperty("id");
+    expect(s.store.doc("teamDirectory/jv1abc")).not.toHaveProperty("id");
+    expect(s.store.doc("teams/org1")!.linkedTeams).toHaveProperty("jv1abc");
+  });
+
+  it("answers a replay by the same person with the same id and writes nothing, even if the name now clashes with its own listing", async () => {
+    await s.call("POST", url, "owner", { ...body, id: "jv1abc" });
+    s.teams.listings.push({ id: "jv1abc", name: "Haze JV", kind: "team", division: "open", keywords: searchKeywords("Haze JV") });
+    const snapshot = new Map(s.store.docs);
+    const replay = await s.call("POST", url, "owner", { ...body, name: "Changed", id: "jv1abc" });
+    expect(replay.statusCode).toBe(201);
+    expect(replay.json()).toEqual({ id: "jv1abc" });
+    expect(s.store.docs).toEqual(snapshot);
+    expect(teamsIn()).toEqual(["teams/jv1abc"]);
+  });
+
+  it("leaves one team, and both succeed, when two with the same id race", async () => {
+    const both = await Promise.all([s.call("POST", url, "owner", { ...body, id: "race1" }), s.call("POST", url, "owner", { ...body, id: "race1" })]);
+    expect(both.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(teamsIn()).toEqual(["teams/race1"]);
+  });
+
+  it("refuses another person's replay with a plain 409, changing nothing", async () => {
+    await s.call("POST", url, "owner", { ...body, id: "jv1abc" });
+    const snapshot = new Map(s.store.docs);
+    const res = await s.call("POST", url, "owner2", { ...body, name: "Other", id: "jv1abc" });
+    // Not a manager of org1: refused before anything else (the usual 403).
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("already_exists");
+    expect(JSON.stringify(res.json())).not.toContain("Haze JV");
+    expect(s.store.docs).toEqual(snapshot);
+  });
+
+  it("does not answer success for the same person's team made in another community, or link anything", async () => {
+    s.store.put("teams/org2", group({ name: "Other Org", kind: "organization", requiresApproval: true, linkedTeams: {} }));
+    await s.call("POST", url, "owner", { ...body, id: "jv1abc" });
+    const snapshot = new Map(s.store.docs);
+    const res = await s.call("POST", "/v1/teams/org2/linked-teams", "owner", { ...body, id: "jv1abc" });
+    expect(res.statusCode).toBe(409);
+    expect(s.store.doc("teams/org2")!.linkedTeams).toEqual({});
+    expect(s.store.doc("teams/org1")!.linkedTeams).toHaveProperty("jv1abc");
+    expect(s.store.docs.get("teams/jv1abc")).toEqual(snapshot.get("teams/jv1abc"));
+  });
+
+  it("keeps a name clash a 409 and the manager check a 403", async () => {
+    s.teams.listings.push({ id: "x", name: "Haze JV", kind: "team", division: "open", keywords: searchKeywords("Haze JV") });
+    expect((await s.call("POST", url, "owner", { ...body, id: "fresh1" })).statusCode).toBe(409);
+    expect(s.store.doc("teams/fresh1")).toBeUndefined();
+    s.teams.listings.length = 0;
+    expect((await s.call("POST", url, "p1", { ...body, id: "fresh1" })).statusCode).toBe(403);
+    expect(s.store.doc("teams/fresh1")).toBeUndefined();
+  });
+
+  it("mints an id when none is given, and refuses a bad one", async () => {
+    expect((await s.call("POST", url, "owner", body)).statusCode).toBe(201);
+    for (const id of ["", "has space", "a/b", "x".repeat(41), "under_score", 12]) {
+      expect((await s.call("POST", url, "owner", { ...body, id })).statusCode, String(id)).toBe(400);
+    }
+  });
+});

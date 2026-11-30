@@ -9,6 +9,7 @@
 // object (groupEngine), with scheduleFor adapted to ISO-string dates.
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 import {
   awaitingSeeds,
   bracketSeeds,
@@ -270,6 +271,8 @@ const teamSchema = z.strictObject({
  */
 export const saveGroupTournamentRequestSchema = z
   .strictObject({
+    /** POST only: a client-chosen id (a replay is 409). PUT and schedule accepts only its own id. */
+    id: clientIdSchema.optional(),
     name: clean(z.string().trim().min(1, "Give the tournament a name.").max(groupTournamentLimits.name, "Keep the name under 100 characters.")),
     eventId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/, "Invalid event.").nullable().default(null),
     settings: settingsSchema,

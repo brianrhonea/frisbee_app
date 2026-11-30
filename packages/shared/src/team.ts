@@ -3,6 +3,7 @@
 // validGroupFields, validLocation, validLeagueRef).
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 
 export const divisions = ["mixed", "open", "women", "masters"] as const;
 export type Division = (typeof divisions)[number];
@@ -53,6 +54,8 @@ export const teamLimits = {
  */
 export const createTeamRequestSchema = z
   .strictObject({
+    /** Client-chosen id: a replay by the same person answers the same id; anyone else's is 409. */
+    id: clientIdSchema.optional(),
     name: clean(z.string().trim().min(1, "Name your team.").max(teamLimits.name)),
     /** Teams only: communities and schools/clubs have no division or level (hasDivision). */
     division: z.enum(divisions).optional(),

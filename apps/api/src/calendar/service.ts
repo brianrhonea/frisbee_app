@@ -30,7 +30,7 @@ import {
 } from "@stall10/shared";
 import type { Caller } from "../auth.js";
 import { ApiError, fromZod } from "../errors.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import { checkNotMuted, nameMax, text } from "../posts/author.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
 import type { CalendarRepository } from "./repository.js";
@@ -242,10 +242,16 @@ export class CalendarService {
     if (!r.success) throw fromZod(r.error);
     await checkNotMuted(this.store, caller.uid, this.now());
     await this.ensureDefault(caller.uid);
+    // A client-chosen id makes a replay a 409 (tx.create below), checked before the cap so a replay never counts against it.
+    // "My calendar" is calendars/{uid}, made on demand, so an id that is a person's uid is never
+    // free: otherwise someone could create it first and take that person's calendar.
+    const id = r.data.id ?? this.store.newId("calendars");
+    if (r.data.id && ((await this.store.get(p.calendar(id))) || (await this.store.get(`profiles/${id}`)))) {
+      throw new ApiError("already_exists", "That id is already taken.");
+    }
     if ((await this.repo.ownedBy(caller.uid, ownedCalendarsMax + 1)).length >= ownedCalendarsMax) {
       throw new ApiError("failed_precondition", `You can have up to ${ownedCalendarsMax} calendars.`);
     }
-    const id = this.store.newId("calendars");
     await this.store.transact(async (tx) => {
       tx.create(p.calendar(id), {
         ownerId: caller.uid,
@@ -267,6 +273,7 @@ export class CalendarService {
     const r = calendarPatchSchema.safeParse(body ?? {});
     if (!r.success) throw fromZod(r.error);
     const cal = await this.owned(caller, rawId);
+    sameIdOnly(r.data.id, cal.id, "A calendar");
     const change: Data = { updatedAt: serverTime };
     if (r.data.name !== undefined) change.name = r.data.name;
     if (r.data.color !== undefined) change.color = r.data.color;

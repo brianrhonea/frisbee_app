@@ -4,6 +4,7 @@
 // team_role.dart, checked against packages/shared/fixtures/team_roles.json.
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 import { competitionLevels, divisions, groupLocationSchema, teamLimits } from "./team.js";
 
 /** Member tiers on the team doc's `members` (TeamRole in the app). */
@@ -143,6 +144,8 @@ export const linkedTeamRolesRequestSchema = z.strictObject({ roles: linkRoles })
 
 /** `POST /v1/teams/:orgId/linked-teams`: a new team in a community. */
 export const createCommunityTeamRequestSchema = z.strictObject({
+  /** Client-chosen id: a replay by the same person answers the same id; anyone else's is 409. */
+  id: clientIdSchema.optional(),
   name: clean(z.string().trim().min(1, "Name your team.").max(teamLimits.name)),
   division: z.enum(divisions),
   level: z.enum(competitionLevels),

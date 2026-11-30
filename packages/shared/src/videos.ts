@@ -4,6 +4,7 @@
 // rules' (firebase/firestore.rules, match /videos and /videoFolders).
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 
 const MB = 1024 * 1024;
 
@@ -91,6 +92,7 @@ const descriptionField = clean(z.string().trim().max(videoLimits.description));
 
 /** `POST /v1/teams/:teamId/videos`: a YouTube video. Uploads are the app's for now. */
 export const createVideoRequestSchema = z.strictObject({
+  id: clientIdSchema.optional(),
   youtubeId: z.string().regex(youtubeIdPattern, "Paste a YouTube link."),
   folderId: folderIdField.default(""),
   title: titleField,
@@ -113,6 +115,8 @@ export const editVideoRequestSchema = z
 
 /** `POST /v1/teams/:teamId/video-folders` and `PATCH .../video-folders/:folderId`. */
 export const saveVideoFolderRequestSchema = z.strictObject({
+  /** POST only: a client-chosen id (a replay is 409). PATCH accepts only its own id. */
+  id: clientIdSchema.optional(),
   name: clean(z.string().trim().min(1, "Name the folder.").max(videoLimits.folderName)),
 });
 
@@ -181,6 +185,7 @@ const videoMs = z.number().int().min(0).max(videoCommentLimits.maxMs);
  */
 export const videoCommentRequestSchema = z
   .strictObject({
+    id: clientIdSchema.optional(),
     body: clean(
       z
         .string()

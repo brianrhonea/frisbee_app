@@ -4,6 +4,7 @@
 // the website write them through the API.
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 
 // ---- Pins ---------------------------------------------------------------------
 //
@@ -80,6 +81,7 @@ export const teamPostCommentLimits = {
 
 /** `POST /v1/teams/:teamId/posts/:postId/comments`. */
 export const teamPostCommentRequestSchema = z.strictObject({
+  id: clientIdSchema.optional(),
   body: clean(
     z
       .string()

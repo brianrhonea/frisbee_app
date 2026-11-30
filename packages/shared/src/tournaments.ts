@@ -5,6 +5,7 @@
 // division and entry logic).
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 import { type CompetitionLevel, competitionLevels, type Division, divisions } from "./team.js";
 import {
   type EngineGame,
@@ -325,6 +326,8 @@ const detailsShape = {
 
 /** POST /v1/tournaments: host a tournament or league as [hostId]. */
 export const createTournamentRequestSchema = z.strictObject({
+  /** Client-chosen id: a replay is 409 already_exists. */
+  id: clientIdSchema.optional(),
   hostId: z.string().min(1).max(128),
   kind: z.enum(hostedKinds),
   entryType: z.enum(entryTypes),

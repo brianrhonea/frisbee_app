@@ -64,7 +64,8 @@ import {
   transferOwnership,
 } from "./access.js";
 import { ClubAgeGate, clubSwitchPrefix } from "./club_age.js";
-import { newTeamDocuments } from "./documents.js";
+import type { z } from "zod";
+import { creatorRoomPath, newTeamDocuments } from "./documents.js";
 import type { TeamRepository } from "./repository.js";
 import { tooFastMessage } from "./service.js";
 import { tooFast } from "../limits/memory.js";
@@ -731,12 +732,16 @@ export class MembershipService {
    */
   async createTeamInCommunity(caller: Caller, orgId: string, body: unknown): Promise<string> {
     const input = parseBody(createCommunityTeamRequestSchema, body);
+    // A client-chosen id: a replay by whoever made the team answers the same id and writes
+    // nothing (before the name check, which would find the team's own listing); anyone
+    // else's is a 409 that says nothing about the team.
+    if (input.id && (await this.replayOfTeam(input.id, caller.uid, orgId))) return input.id;
     await this.checkNotMuted(caller.uid);
-    await this.ensureNameFree(input.name, "team", input.division);
+    await this.ensureNameFree(input.name, "team", input.division, input.id);
     // The creator is its first member.
     await this.clubAges.check({ kind: "team", level: input.level }, caller.uid);
     const label = await this.label(caller);
-    const teamId = this.store.newId("teams");
+    const teamId = input.id ?? this.store.newId("teams");
     const team: CreateTeamInput = {
       name: input.name,
       division: input.division,
@@ -748,6 +753,35 @@ export class MembershipService {
       location: null,
       leagueId: null,
     };
+    try {
+      await this.createInCommunity(caller, orgId, input, teamId, team, label);
+    } catch (e) {
+      // Two requests with the same id raced: the loser answers like a replay.
+      if (e instanceof AlreadyExists && input.id && (await this.replayOfTeam(input.id, caller.uid, orgId))) return teamId;
+      throw e;
+    }
+    return teamId;
+  }
+
+  /**
+   * True when [id] is a team [uid] made in community [orgId] (a replay); a 409 when it's
+   * anyone else's or another community's; false when it isn't there.
+   */
+  private async replayOfTeam(id: string, uid: string, orgId: string): Promise<boolean> {
+    const [team, room] = await Promise.all([this.store.get(p.team(id)), this.store.get(creatorRoomPath(id))]);
+    if (!team) return false;
+    if (room?.createdBy === uid && team.orgId === orgId) return true;
+    throw new ApiError("already_exists", "That id is already taken.");
+  }
+
+  private async createInCommunity(
+    caller: Caller,
+    orgId: string,
+    input: z.output<typeof createCommunityTeamRequestSchema>,
+    teamId: string,
+    team: CreateTeamInput,
+    label: string,
+  ): Promise<void> {
     await this.store.transact(async (tx) => {
       const org = await this.orgForLinks(tx, orgId, caller.uid);
       const links = {
@@ -762,6 +796,5 @@ export class MembershipService {
       for (const [path, data] of Object.entries(docs)) tx.create(path, data);
       tx.update(p.team(orgId), { linkedTeams: links });
     });
-    return teamId;
   }
 }

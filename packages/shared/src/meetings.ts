@@ -6,6 +6,7 @@
 // in step, and in step with the meetings rules in firestore.rules.
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import { clientIdSchema } from "./ids.js";
 import { isoDateTime } from "./dates.js";
 import { rsvpNoteSchema } from "./hub.js";
 import { audienceTier } from "./membership.js";
@@ -193,6 +194,8 @@ const isoDate = isoDateTime("Give a date and time.");
  */
 export const saveMeetingRequestSchema = z
   .strictObject({
+    /** POST only: a client-chosen id (a replay is 409). PATCH accepts only its own id. */
+    id: clientIdSchema.optional(),
     title: clean(z.string().trim().min(1, "Give it a title.").max(meetingLimits.title, "Keep the title under 100 characters.")),
     startsAt: isoDate,
     endsAt: isoDate.nullable().default(null),
@@ -232,6 +235,7 @@ export type MeetingPlaybackRequest = z.input<typeof meetingPlaybackRequestSchema
 
 /** `POST .../meetings/:meetingId/messages`: the call's chat, text only. */
 export const meetingMessageRequestSchema = z.strictObject({
+  id: clientIdSchema.optional(),
   text: clean(z.string().trim().min(1, "Write a message.").max(meetingLimits.message, "Keep messages under 4,000 characters.")),
 });
 

@@ -526,3 +526,75 @@ describe("subscription feed", () => {
     expect((await s.call("GET", new URL(made.url).pathname, undefined, null)).statusCode).toBe(429);
   });
 });
+
+describe("POST /v1/me/calendars takes an optional client id (duplicate prevention)", () => {
+  const url = "/v1/me/calendars";
+
+  it("creates the calendar under the id, and a replay is a 409 that changes nothing and doesn't count against the cap", async () => {
+    const first = await s.call("POST", url, { name: "Training", id: "cal1abc" });
+    expect(first.statusCode).toBe(201);
+    expect(first.json().id).toBe("cal1abc");
+    const stored = structuredClone(s.store.doc("calendars/cal1abc"));
+    expect(stored).toMatchObject({ name: "Training", ownerId: "me" });
+    const snapshot = new Map(s.store.docs);
+    const replay = await s.call("POST", url, { name: "Changed", id: "cal1abc" });
+    expect(replay.statusCode).toBe(409);
+    expect(replay.json().error.code).toBe("already_exists");
+    expect(s.store.doc("calendars/cal1abc")).toEqual(stored);
+    expect(s.store.docs).toEqual(snapshot);
+    // My calendar and this one: the replay used no more of the 20.
+    for (let i = 0; i < 18; i++) expect((await s.call("POST", url, { name: `C${i}` })).statusCode).toBe(201);
+    expect((await s.call("POST", url, { name: "One too many" })).statusCode).toBe(412);
+  });
+
+  it("answers a replay at the cap 409, not 412", async () => {
+    for (let i = 0; i < 18; i++) await newCalendar(`C${i}`);
+    expect((await s.call("POST", url, { name: "Last", id: "lastcal" })).statusCode).toBe(201);
+    expect((await s.call("POST", url, { name: "Last", id: "lastcal" })).statusCode).toBe(409);
+    expect((await s.call("POST", url, { name: "Over", id: "overcal" })).statusCode).toBe(412);
+  });
+
+  it("leaves one calendar when two requests with the same id race", async () => {
+    const both = await Promise.all([s.call("POST", url, { name: "Race", id: "race1" }), s.call("POST", url, { name: "Race", id: "race1" })]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect([...s.store.docs.keys()].filter((k) => /^calendars\/[^/]+$/.test(k) && s.store.doc(k)?.name === "Race")).toEqual(["calendars/race1"]);
+  });
+
+  it("mints an id when none is given, as before; two with the same name are two calendars", async () => {
+    const a = await s.call("POST", url, { name: "Same" });
+    const b = await s.call("POST", url, { name: "Same" });
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(a.json().id).not.toBe(b.json().id);
+  });
+
+  it("refuses a bad id", async () => {
+    for (const id of ["", "has space", "a/b", "x".repeat(41), "under_score", 12]) {
+      expect((await s.call("POST", url, { name: "Bad", id })).statusCode, String(id)).toBe(400);
+    }
+  });
+
+  it("refuses someone else's replay without overwriting or returning anything", async () => {
+    expect((await s.call("POST", url, { name: "Mine", id: "mine1" })).statusCode).toBe(201);
+    const snapshot = new Map(s.store.docs);
+    const res = await s.call("POST", url, { name: "Changed", id: "mine1" }, "pat");
+    expect(res.statusCode).toBe(409);
+    expect(JSON.stringify(res.json())).not.toContain("Mine");
+    expect(s.store.docs.get("calendars/mine1")).toEqual(snapshot.get("calendars/mine1"));
+    expect(s.store.doc("calendars/mine1")?.ownerId).toBe("me");
+    expect((await s.call("POST", url, { name: "x", id: "anon1" }, null)).statusCode).toBe(401);
+  });
+
+  it("never lets an id take another person's uid, which is their My calendar", async () => {
+    expect((await s.call("POST", url, { name: "Squat", id: "pat" })).statusCode).toBe(409);
+    expect(s.store.doc("calendars/pat")).toBeUndefined();
+    expect((await s.call("POST", url, { name: "Own", id: "me" })).statusCode).toBe(409);
+  });
+
+  it("lets an edit name only its own id", async () => {
+    expect((await s.call("POST", url, { name: "Training", id: "edit1" })).statusCode).toBe(201);
+    expect((await s.call("PATCH", "/v1/calendars/edit1", { name: "Renamed", id: "other1" })).statusCode).toBe(400);
+    expect(s.store.doc("calendars/edit1")?.name).toBe("Training");
+    expect((await s.call("PATCH", "/v1/calendars/edit1", { name: "Renamed", id: "edit1" })).statusCode).toBe(204);
+    expect(s.store.doc("calendars/edit1")?.name).toBe("Renamed");
+  });
+});

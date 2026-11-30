@@ -7,6 +7,16 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.56.0 - 2026-11-29
+
+Duplicate prevention (owner rule: no duplicates from a double tap, a retry after a lost response or an outbox replay). Ids only; nothing is ever deduped by content, so overlapping events and same-titled records the user saves stay allowed.
+
+- **New optional client `id`** (`^[A-Za-z0-9]{1,40}$`, `clientIdSchema` in the shared package) on these create routes: `POST /v1/tournaments`, `POST /v1/teams/:teamId/group-tournaments`, `.../meetings`, `.../meetings/:meetingId/messages`, `.../posts/:postId/comments`, `.../videos`, `.../videos/:videoId/comments`, `.../video-folders`, `.../chat-rooms`, `.../chat-folders`, `.../plays`, `.../stats-games`, `.../stats-tournaments`, `POST /v1/me/calendars`, `POST /v1/teams` and `POST /v1/teams/:orgId/linked-teams`. With an `id`, a replay is 409 `already_exists` and changes nothing (the same `tx.create` guard as team events). Without one, nothing changes. A bad id is 400.
+- **Teams and linked teams:** a replay by the person who made the team answers success with the same id (201, same body) and writes nothing; anyone else's is a plain 409 with no data. A name clash is still 409, now only for a new id. The creator is read from the team's General room (`createdBy`, which never changes).
+- **Calendars:** the replay check runs before the 20-calendar cap, so a replay never counts against it (409, not 412). An id that is a person's uid is refused (409): "My calendar" is `calendars/{uid}`.
+- **Chat rooms and folders:** a replay at the cap is 409, not 412.
+- The edit routes (PATCH or PUT on the same documents) accept the body's `id` only when it is the document's own; another is 400.
+
 ## 0.55.0 - 2026-11-28
 
 Sprint 5.
@@ -103,7 +113,7 @@ and the phase-1 write contract (17-A).
   a 400. New rate limits: `POST /v1/posts` 10 a minute and 200 a day, comments 30 a minute,
   reposts 20 a minute, `PUT /v1/follows` 30 a minute and 300 a day.
 
-## 0.52.2 — 2026-11-26
+## 0.52.2 ï¿½ 2026-11-26
 
 Hardening from the independent #3a security review (all Low).
 

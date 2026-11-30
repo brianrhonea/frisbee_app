@@ -12,7 +12,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { z } from "zod";
 import { type Caller, requireCaller } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
+import { reservedChatIds } from "../teams/documents.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { MediaStorage } from "../media/storage.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
@@ -66,9 +67,11 @@ export class ChatAdmin {
     const teamId = docIdParam(rawTeam);
     const req = parseBody(saveChatRoomRequestSchema, body);
     const team = await this.manager(teamId, caller);
+    // A client-chosen id makes a replay a 409 (tx.create below), checked first so a replay at the cap isn't a 412.
+    const id = req.id ?? this.store.newId(p.rooms(teamId));
+    if (req.id && (reservedChatIds.has(id) || (await this.store.get(p.room(teamId, id))))) throw new ApiError("already_exists", "That room already exists.");
     const existing = await this.store.list(p.rooms(teamId), chatRoomLimits.rooms + 1);
     if (existing.length >= chatRoomLimits.rooms) throw new ApiError("failed_precondition", `A team can have ${chatRoomLimits.rooms} rooms.`);
-    const id = this.store.newId(p.rooms(teamId));
     await this.store.transact(async (tx) => {
       const t = await tx.get(p.team(teamId));
       if (!t || !can(t, caller.uid, "manageChats")) throw denied();
@@ -91,6 +94,7 @@ export class ChatAdmin {
     const teamId = docIdParam(rawTeam);
     const roomId = docIdParam(rawRoom);
     const req = parseBody(saveChatRoomRequestSchema, body);
+    sameIdOnly(req.id, roomId, "A room");
     const team = await this.manager(teamId, caller);
     await this.store.transact(async (tx) => {
       const [t, room, folder] = await Promise.all([
@@ -124,10 +128,12 @@ export class ChatAdmin {
     const teamId = docIdParam(rawTeam);
     const req = parseBody(saveChatFolderRequestSchema, body);
     const team = await this.manager(teamId, caller);
+    // Short ids: rooms store theirs in folderId (40 characters at most, as a client id is).
+    // A client-chosen id makes a replay a 409 (tx.create below), checked first so a replay at the cap isn't a 412.
+    const id = req.id ?? this.store.newId(p.folders(teamId)).slice(0, chatRoomLimits.folderId);
+    if (req.id && (reservedChatIds.has(id) || (await this.store.get(p.folder(teamId, id))))) throw new ApiError("already_exists", "That folder already exists.");
     const existing = await this.store.list(p.folders(teamId), chatRoomLimits.folders + 1);
     if (existing.length >= chatRoomLimits.folders) throw new ApiError("failed_precondition", `A team can have ${chatRoomLimits.folders} folders.`);
-    // Short ids: rooms store theirs in folderId (40 characters at most).
-    const id = this.store.newId(p.folders(teamId)).slice(0, chatRoomLimits.folderId);
     await this.store.transact(async (tx) => {
       const t = await tx.get(p.team(teamId));
       if (!t || !can(t, caller.uid, "manageChats")) throw denied();
@@ -146,6 +152,7 @@ export class ChatAdmin {
     const teamId = docIdParam(rawTeam);
     const folderId = docIdParam(rawFolder);
     const req = parseBody(saveChatFolderRequestSchema, body);
+    sameIdOnly(req.id, folderId, "A folder");
     const team = await this.manager(teamId, caller);
     await this.store.transact(async (tx) => {
       const [t, folder] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.folder(teamId, folderId))]);

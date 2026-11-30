@@ -97,9 +97,15 @@ export class FakeTeamRepository implements TeamRepository {
   }
 
   async createTeam(input: CreateTeamInput, owner: Owner) {
-    const id = `team${this.created.length + 1}`;
+    const id = input.id ?? `team${this.created.length + 1}`;
+    if (this.created.some((c) => c.id === id)) throw new AlreadyExists(id);
     this.created.push({ id, input, owner });
     return id;
+  }
+
+  async createdBy(teamId: string) {
+    const c = this.created.find((x) => x.id === teamId);
+    return c ? { by: c.owner.uid } : null;
   }
 }
 

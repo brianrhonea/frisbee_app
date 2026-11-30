@@ -41,7 +41,7 @@ import { type Caller, requireCaller, type UserLookup } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import { chatRole } from "../hub/access.js";
 import { hubLimits } from "../hub/routes.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { Limit } from "../limits/model.js";
 import { authorOf, checkNotMuted } from "../posts/author.js";
@@ -142,7 +142,8 @@ export class MeetingService {
   async create(caller: Caller, rawTeam: unknown, body: unknown): Promise<SaveMeetingResult> {
     const teamId = docIdParam(rawTeam);
     const req = parseBody(saveMeetingRequestSchema, body);
-    const id = this.store.newId(p.meetings(teamId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = req.id ?? this.store.newId(p.meetings(teamId));
     await this.store.transact(async (tx) => {
       const team = await tx.get(p.team(teamId));
       if (!team) throw noTeam();
@@ -164,6 +165,7 @@ export class MeetingService {
     const teamId = docIdParam(rawTeam);
     const meetingId = docIdParam(rawMeeting);
     const req = parseBody(saveMeetingRequestSchema, body);
+    sameIdOnly(req.id, meetingId, "A meeting");
     await this.store.transact(async (tx) => {
       const [team, meeting] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.meeting(teamId, meetingId))]);
       if (!team) throw noTeam();
@@ -349,10 +351,11 @@ export class MeetingService {
   async sendMessage(caller: Caller, rawTeam: unknown, rawMeeting: unknown, body: unknown): Promise<{ id: string }> {
     const teamId = docIdParam(rawTeam);
     const meetingId = docIdParam(rawMeeting);
-    const { text } = parseBody(meetingMessageRequestSchema, body);
+    const { text, id: clientId } = parseBody(meetingMessageRequestSchema, body);
     await checkNotMuted(this.store, caller.uid, this.now());
     const authorName = await this.nameOf(caller);
-    const id = this.store.newId(p.messages(teamId, meetingId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = clientId ?? this.store.newId(p.messages(teamId, meetingId));
     await this.store.transact(async (tx) => {
       const [team, meeting, request] = await Promise.all([
         tx.get(p.team(teamId)),

@@ -16,7 +16,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { type Caller, requireCaller, type UserLookup } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import { hubLimits } from "../hub/routes.js";
-import { docIdParam } from "../ids.js";
+import { docIdParam, sameIdOnly } from "../ids.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { MediaStorage } from "../media/storage.js";
 import { authorOf } from "../posts/author.js";
@@ -97,7 +97,8 @@ export class VideoService {
     const folderId = req.folderId ? docIdParam(req.folderId) : "";
     this.check(await this.store.get(p.team(teamId)), caller);
     const me = await authorOf(this.store, this.users, caller);
-    const id = this.store.newId(p.videos(teamId));
+    // A client-chosen id makes a replay a 409 (tx.create below).
+    const id = req.id ?? this.store.newId(p.videos(teamId));
     await this.store.transact(async (tx) => {
       const [team, folder] = await Promise.all([tx.get(p.team(teamId)), folderId ? tx.get(p.folder(teamId, folderId)) : Promise.resolve(null)]);
       this.check(team, caller);
@@ -173,7 +174,8 @@ export class VideoService {
   async createFolder(caller: Caller, rawTeam: unknown, body: unknown): Promise<{ id: string }> {
     const teamId = docIdParam(rawTeam);
     const req = parseBody(saveVideoFolderRequestSchema, body);
-    const id = this.store.newId(p.folders(teamId)).slice(0, videoLimits.folderId);
+    // A client-chosen id (40 characters at most, as a folder id is) makes a replay a 409 (tx.create below).
+    const id = req.id ?? this.store.newId(p.folders(teamId)).slice(0, videoLimits.folderId);
     await this.store.transact(async (tx) => {
       this.check(await tx.get(p.team(teamId)), caller);
       // keys().hasOnly(['name', 'createdAt']), createdAt == request.time.
@@ -187,6 +189,7 @@ export class VideoService {
     const teamId = docIdParam(rawTeam);
     const folderId = docIdParam(rawFolder);
     const req = parseBody(saveVideoFolderRequestSchema, body);
+    sameIdOnly(req.id, folderId, "A folder");
     await this.store.transact(async (tx) => {
       const [team, folder] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.folder(teamId, folderId))]);
       this.check(team, caller);
