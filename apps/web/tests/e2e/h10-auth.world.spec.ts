@@ -11,8 +11,10 @@ test("Sign in: two steps, Google and Apple icons, forgot, log in, create account
   await expect(page.getByRole("button", { name: "Continue with Apple" })).toBeVisible();
   await expect(page.getByLabel("Email or username")).toBeVisible();
   await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", /\/sign-up/);
-  await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
-  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  // The card's own legal links (the site footer has the same two).
+  const card = page.locator(".auth-card");
+  await expect(card.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
+  await expect(card.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   await page.getByLabel("Email or username").fill("nobody@example.test");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Welcome back" })).toBeVisible();
