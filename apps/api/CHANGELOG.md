@@ -7,6 +7,14 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.57.2 - 2026-12-02
+
+Review M3 (owner decision): a league players sign up for plays at the League or Youth level, so the teams drafted from its signups always fit (`eventLevelProblem` in the shared package).
+
+- `POST /v1/tournaments`: a league with player sign-up at any other level is 400 `invalid_argument` "A league players sign up for plays at the League or Youth level." Team-entry leagues and tournaments take any level, as before.
+- `PATCH /v1/tournaments/:id`: the same 400, but only when the save changes a division's level to a disallowed one or opens a new division at one. A signup league made earlier at the club level saves unchanged.
+- firestore.rules (not deployed): creating a division of a signup league needs level league or youth.
+
 ## 0.57.1 - 2026-12-02
 
 Security review of 0.57.0 (M1, M2): fit couldn't be bypassed through a division's level, the event's kind or a group.
