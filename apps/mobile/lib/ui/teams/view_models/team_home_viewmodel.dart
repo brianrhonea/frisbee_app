@@ -644,7 +644,18 @@ class TeamHomeViewModel extends ChangeNotifier {
   List<TeamPost> get posts => [...pinnedPosts, ...otherPosts];
 
   ({List<TeamPost> pinned, List<TeamPost> rest}) get _feed =>
-      arrangeTeamFeed(_pinnedList, _postList);
+      // Automatic score posts belong to the tournament's News and the
+      // followers' Home feed, not the host team's own page.
+      arrangeTeamFeed(
+        [
+          for (final p in _pinnedList)
+            if (!p.isScore) p,
+        ],
+        [
+          for (final p in _postList)
+            if (!p.isScore) p,
+        ],
+      );
 
   /// Posts the team's admins pinned, newest pin first (redesign F24).
   List<TeamPost> get pinnedPosts => _feed.pinned;

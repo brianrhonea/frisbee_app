@@ -1,6 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../domain/models/score_post.dart';
+import '../../../routing/routes.dart';
+import '../../tournaments/widgets/dashboard/live_game_card.dart';
 import '../../posts/widgets/add_photos_button.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -87,6 +91,9 @@ class TeamPostCard extends StatelessWidget {
       if (post.edited) 'edited',
     ].join(' · ');
     final images = post.images;
+    if (post.score case final s?) {
+      return _ScorePostCard(score: s, now: now ?? DateTime.now());
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
@@ -798,4 +805,43 @@ class _RemovablePhoto extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// An automatic final-score post (`kind: "score"`): the game's final in a
+/// [ScorePostTile]. Tapping opens the tournament on that game.
+class _ScorePostCard extends StatelessWidget {
+  const _ScorePostCard({required this.score, required this.now});
+
+  final ScorePostScore score;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = [
+      if (score.divisionLabel.isNotEmpty) score.divisionLabel,
+      if (score.roundLabel.isNotEmpty) score.roundLabel,
+      if (score.finalAt case final at?) timeAgo(at, now),
+    ].join(' · ');
+    return Card(
+      key: const Key('score-post'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.card),
+        child: ScorePostTile(
+          teamA: score.teamAName.isEmpty ? 'Team A' : score.teamAName,
+          scoreA: score.scoreA,
+          teamB: score.teamBName.isEmpty ? 'Team B' : score.teamBName,
+          scoreB: score.scoreB,
+          meta: meta.isEmpty ? null : meta,
+          showDivider: false,
+          onTap: () => context.push(
+            Routes.tournament(
+              score.tournamentId,
+              game: score.gameId,
+              division: score.divisionId,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
