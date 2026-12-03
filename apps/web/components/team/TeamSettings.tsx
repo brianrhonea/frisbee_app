@@ -14,6 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { callApi } from "@/lib/client";
+import { divisionLabels } from "@/lib/site";
 import { useAuth } from "../AuthProvider";
 import { ClubAgeNote } from "../ClubAge";
 import { roleLabel } from "../ProfileDashboard";
@@ -29,6 +30,7 @@ import { LEAVE_CONFIRM } from "./TeamContext";
 import { optionalSectionInfo } from "./SectionGate";
 import { TeamReports } from "./TeamReports";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import "./team_details.css";
 
 /** The team doc's editable details (Team.toEditableMap in the app). */
 interface Details {
@@ -115,6 +117,7 @@ function DetailsForm() {
   const group = kind !== "team";
   // A team's level is fixed when it's created (like its division); the API refuses a change (412).
   const level = team.level ?? "club";
+  const division = team.division ?? "mixed";
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -136,13 +139,18 @@ function DetailsForm() {
       </label>
       <div className="form-row">
         {!group && (
-          <div>
-            <b id="team-level-label">Level</b>
-            <p aria-labelledby="team-level-label" data-testid="team-level">
-              {levelLabels[level] ?? level}
-            </p>
-            <small className="muted">To change the level, contact support.</small>
-          </div>
+          <dl className="team-fixed-details">
+            <dt>Division</dt>
+            <dd data-testid="team-division">{divisionLabels[division] ?? division}</dd>
+            <dd>
+              <small className="muted">To change the division, contact support.</small>
+            </dd>
+            <dt>Level</dt>
+            <dd data-testid="team-level">{levelLabels[level] ?? level}</dd>
+            <dd>
+              <small className="muted">To change the level, contact support.</small>
+            </dd>
+          </dl>
         )}
         <label>
           City

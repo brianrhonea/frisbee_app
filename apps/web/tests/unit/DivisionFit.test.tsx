@@ -13,7 +13,10 @@ vi.mock("@/lib/client", async () => {
   return { ...actual, callApi: (...a: unknown[]) => callApi(...a) };
 });
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => auth }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+const replace = vi.fn();
+let search = new URLSearchParams();
+const router = { push: vi.fn(), replace: (...a: unknown[]) => replace(...a) };
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/tournaments/ev1", useSearchParams: () => search }));
 vi.mock("@/components/tournaments/useTournament", async () => {
   const actual = await vi.importActual<typeof import("@/components/tournaments/useTournament")>("@/components/tournaments/useTournament");
   return { ...actual, useTournament: () => state };
@@ -30,7 +33,7 @@ vi.mock("@/components/tournaments/TournamentGames", () => ({
 vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }) }));
 
 import { EnterTeam } from "@/components/tournaments/EnterTeam";
-import { HostNotEnteredNote, hostNotEnteredNote, InviteTeams, NotEligible, YourTeams } from "@/components/tournaments/TournamentPage";
+import { HostNotEnteredNote, hostNotEnteredNote, InviteTeams, NotEligible, useHostNotEntered, YourTeams } from "@/components/tournaments/TournamentPage";
 
 const label = "Not able to register for this event";
 const clubMixed = { id: "d1", division: "mixed", level: "club", maxTeams: 8, name: "Club Mixed" };
@@ -77,7 +80,9 @@ describe("EnterTeam: entry fit", () => {
   it("shows the greyed not-eligible message with the reason when no team fits", () => {
     state = makeState({ teams: [team("t1", "Owls", "women", "college")] });
     render(<EnterTeam tournamentId="ev1" />);
-    expect(screen.getByText(new RegExp(`^${label}: College Women · this event has Club Mixed, Club Open`))).toBeInTheDocument();
+    // The label (bold) on line 1, the reason on its own line below: no "label: reason" joining.
+    expect(screen.getByText(label).tagName).toBe("B");
+    expect(screen.getByText("College Women · this event has Club Mixed, Club Open")).toHaveClass("not-eligible-reason");
     expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
   });
 
@@ -95,6 +100,10 @@ describe("EnterTeam: entry fit", () => {
     const hawks = screen.getByRole("radio", { name: /Hawks/ });
     expect(owls).toBeDisabled();
     expect(owls).toHaveAccessibleDescription(new RegExp(label));
+    expect(screen.getByText("College Women · this event has Club Mixed, Club Open")).toBeInTheDocument();
+    // The division group says why its buttons are locked, linked by aria-describedby.
+    const group = screen.getByRole("group", { name: "Division" });
+    expect(group).toHaveAccessibleDescription("Division and level must match your team's.");
     expect(hawks).toBeEnabled();
     expect(hawks).toBeChecked();
     const open = screen.getByRole("button", { name: /Club Open/ });
@@ -142,9 +151,19 @@ describe("Your teams: the Enter a team call to action", () => {
     expect(b).toHaveAccessibleDescription(/College Women · this event has Club Mixed, Club Open/);
   });
 
-  it("NotEligible says the label even with no reason", () => {
-    render(<NotEligible reasons={[null]} />);
-    expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  it("NotEligible says the label even with no reason, and sets no description then", () => {
+    render(<NotEligible reasons={[]} />);
+    const b = screen.getByRole("button", { name: label });
+    expect(b).toBeDisabled();
+    expect(b).not.toHaveAttribute("aria-describedby");
+    expect(b).not.toHaveClass("btn-small");
+  });
+
+  it("with several teams each reason leads with its team's name, one per line", () => {
+    state = makeState({ teams: [team("t1", "Sirens", "women", "college"), team("t5", "Owls", "masters", "club")] });
+    render(<YourTeams s={state as never} />);
+    expect(screen.getByText("Sirens: College Women · this event has Club Mixed, Club Open")).toBeInTheDocument();
+    expect(screen.getByText("Owls: Club Masters · this event has Club Mixed, Club Open")).toBeInTheDocument();
   });
 });
 
@@ -164,8 +183,39 @@ describe("Invite a team: results that don't fit the division", () => {
     fireEvent.change(screen.getByPlaceholderText("Search teams"), { target: { value: "fc" } });
     expect(await screen.findByText("Fit FC")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Invite" })).toHaveLength(1);
-    expect(screen.getByText(new RegExp(`${label}: Club Mixed is for Mixed teams; Wrong Women plays Women`, "i"))).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`${label}: Club Mixed is for Club teams; Wrong Level is College`))).toBeInTheDocument();
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(screen.getByText("Club Mixed is for Mixed teams; Wrong Women plays Women.")).toBeInTheDocument();
+    expect(screen.getByText("Club Mixed is for Club teams; Wrong Level is College.")).toBeInTheDocument();
+  });
+});
+
+function Flag() {
+  return useHostNotEntered() ? <HostNotEnteredNote /> : null;
+}
+
+describe("Host not entered flag", () => {
+  beforeEach(() => {
+    replace.mockReset();
+    search = new URLSearchParams();
+  });
+
+  it("shows the note once and removes only hostEntered from the URL", () => {
+    search = new URLSearchParams("hostEntered=0&tab=teams");
+    render(<Flag />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your team wasn't entered: no division fits it.");
+    expect(replace).toHaveBeenCalledWith("/tournaments/ev1?tab=teams");
+  });
+
+  it("replaces with the bare path when it was the only parameter", () => {
+    search = new URLSearchParams("hostEntered=0");
+    render(<Flag />);
+    expect(replace).toHaveBeenCalledWith("/tournaments/ev1");
+  });
+
+  it("shows nothing and leaves the URL alone without the flag", () => {
+    render(<Flag />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 
