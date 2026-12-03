@@ -1530,6 +1530,24 @@ describe("the live gate: firstGameAt and scoring before the game", () => {
     });
   });
 
+  it("reconcile doesn't finish the event (or release payouts) before its first game, even with every game done", async () => {
+    const t = await published(true, [["red", "cap"], ["blue", "bcap"]]);
+    const gamesPath = `tournaments/${t.id}/divisions/${t.div}/games`;
+    for (const { id } of t.games) store.put(`${gamesPath}/${id}`, { ...(store.doc(`${gamesPath}/${id}`) as object), status: "done", scoreA: 15, scoreB: 10 });
+    const url = `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`;
+    now = startOfPlay - 1;
+    const early = (await call("POST", url)).json().changed as string[];
+    expect(early).not.toContain("finished");
+    expect(early).not.toContain("live");
+    expect(t.doc().status).toBe("scheduled");
+    expect(t.doc().finishedAt).toBeUndefined();
+    now = startOfPlay;
+    // Once play has begun it catches up, in as many looks as it takes.
+    const later = [...((await call("POST", url)).json().changed as string[]), ...((await call("POST", url)).json().changed as string[])];
+    expect(later).toContain("finished");
+    expect(t.doc().status).toBe("finished");
+  });
+
   describe("scores wait for the game", () => {
     const refused = (r: Res) => {
       expect(r.status).toBe(412);

@@ -1558,7 +1558,10 @@ function reconcilePlan(r: {
     changed.push("captains");
   }
 
-  if (r.allGames && strings(d.placements).length === 0 && fills.length === 0) {
+  // Nothing is final (places, finished, payouts) before the event's first game:
+  // games found done before then are left until it starts.
+  const started = !!first && r.now >= first.getTime();
+  if (started && r.allGames && strings(d.placements).length === 0 && fills.length === 0) {
     const fmt = formatOf({ kind: t.kind as "league", season: (t.season as never) ?? null }, { settings: { format: mapOf(d.settings).format as TournamentFormat } });
     const places = placementsOf(fmt, seeds, games);
     if (places.length > 0 && gamesToPlay(games).length === 0) {
