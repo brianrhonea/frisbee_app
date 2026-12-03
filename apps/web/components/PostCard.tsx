@@ -252,8 +252,9 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
     }
   }
 
+  // An automatic score post is the system's: nobody edits, deletes, reports or blocks it (kind "score", well-formed or not).
   const menu =
-    mine && !editing ? (
+    (post as { kind?: unknown }).kind === "score" ? undefined : mine && !editing ? (
       <OwnerMenu onEdit={() => setEditing(true)} onDelete={() => void remove()} />
     ) : user && post.authorId && !mine ? (
       <OthersMenu onReport={() => setReporting(true)} block={{ uid: post.authorId, name: post.authorName || "this player" }} />

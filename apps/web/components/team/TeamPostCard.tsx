@@ -61,7 +61,7 @@ export function TeamPostCard({
           </span>
         </div>
         {showAudience && post.public !== true && <span className="post-tag">Members only</span>}
-        {actions}
+        {(post as { kind?: unknown }).kind === "score" ? null : actions}
       </header>
       {post.location && <p className="muted small post-place" style={{ margin: "4px 0 0" }}>{post.location}</p>}
       {post.body && <p className="post-body"><LinkedText text={post.body} /></p>}
