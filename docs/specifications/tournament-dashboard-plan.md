@@ -30,7 +30,7 @@ The duplicate apply buttons lower on the page are removed.
 
 **C. Automatic score posts.**
 - One post per final game, created by a Cloud Function.
-- The post is stored in `teams/{hostId}/posts/score_{divisionId}_{gameId}`.
+- The post is stored in `teams/{hostId}/posts/score_{tournamentId}_{divisionId}_{gameId}`.
 - Fields:
   - `kind: "score"`
   - a `score` map

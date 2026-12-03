@@ -56,7 +56,11 @@ void main() {
   for (final c in [for (final c in doc['ids']! as List) _m(c)]) {
     test('scorePostId: ${c['name']}', () {
       expect(
-        scorePostId(c['divisionId']! as String, c['gameId']! as String),
+        scorePostId(
+          c['tournamentId']! as String,
+          c['divisionId']! as String,
+          c['gameId']! as String,
+        ),
         c['expected'],
       );
     });

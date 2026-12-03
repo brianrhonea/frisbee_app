@@ -1,5 +1,5 @@
 // Automatic score posts: one post per final game, kept by a Cloud Function
-// in the host's posts (`teams/{hostId}/posts/score_{divisionId}_{gameId}`).
+// in the host's posts (`teams/{hostId}/posts/score_{tournamentId}_{divisionId}_{gameId}`).
 // Dart port of packages/shared/src/score_posts.ts, tested on the same
 // vectors (packages/shared/fixtures/score_post/cases.json).
 //
@@ -136,9 +136,9 @@ String _idPart(String s) => clipText(
   ScorePostLimits.idPart,
 ).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 
-/// The post's id: `score_{divisionId}_{gameId}` (one per game).
-String scorePostId(String divisionId, String gameId) =>
-    'score_${_idPart(divisionId)}_${_idPart(gameId)}';
+/// The post's id: `score_{tournamentId}_{divisionId}_{gameId}` (one per game).
+String scorePostId(String tournamentId, String divisionId, String gameId) =>
+    'score_${_idPart(tournamentId)}_${_idPart(divisionId)}_${_idPart(gameId)}';
 
 /// "Pool A · Round 2" becomes "Pool A"; other labels stay.
 String scoreRoundLabel(String? label) => clipText(
