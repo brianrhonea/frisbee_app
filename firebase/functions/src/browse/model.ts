@@ -198,7 +198,7 @@ export function isPublicTeamPost(post: Data): boolean {
   return post.public === true;
 }
 
-const teamPostFields = ["title", "body", "location", "links", "images", "authorId", "authorName", "public", "tournamentKey", "createdAt", "updatedAt", "pinnedAt"] as const;
+const teamPostFields = ["title", "body", "location", "links", "images", "authorId", "authorName", "public", "tournamentKey", "kind", "score", "createdAt", "updatedAt", "pinnedAt"] as const;
 
 /** A team's public home-page post, without who reacted. */
 export function teamPostView(post: Data): Data {

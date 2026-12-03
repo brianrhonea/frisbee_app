@@ -1,0 +1,824 @@
+{
+  "about": "Automatic score posts (buildScorePost, scorePostId, isScorePost in score_posts.ts). Generated from the TypeScript implementation; the Dart port tests against the same file. Times are UTC ISO strings. Limits: teamName 60, divisionLabel 60, roundLabel 60, tournamentName 100, body 300.",
+  "cases": [
+    {
+      "name": "public live pool game",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "bracket game: label kept",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g020",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 15,
+          "scoreB": 9,
+          "label": "Semifinal",
+          "field": null,
+          "startsAt": null
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g020",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 15,
+          "scoreB": 9,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Semifinal",
+          "field": null,
+          "startsAt": null,
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 15–9 Kestrel · Club Women · Semifinal",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "league week label",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "mixed",
+          "level": "league"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Week 3",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "League Mixed",
+          "roundLabel": "Week 3",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · League Mixed · Week 3",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "single pool round label stays",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Round 1",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Round 1",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women · Round 1",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "tie score",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 10,
+          "scoreB": 10,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 10,
+          "scoreB": 10,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 10–10 Kestrel · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "long names are clipped",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+          "b": "  Spaced   out   name  "
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN…",
+          "teamBId": "tB",
+          "teamBName": "Spaced out name",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL…",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN…",
+        "public": true,
+        "title": "Final score",
+        "body": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN… 13–11 Spaced out name · Club Women · LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL…",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "custom division label",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club",
+          "label": "Open Gold"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Open Gold",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Open Gold · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "private tournament: public false",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "inviteOnly",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": false,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "draft tournament: public false",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "draft"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": false,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "finished public tournament: public true",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "finished"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "names with punctuation",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": "Pool A · Round 2",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "O'Brien & Sons",
+          "b": "Les Étoiles 🥏"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "O'Brien & Sons",
+          "teamBId": "tB",
+          "teamBName": "Les Étoiles 🥏",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "Pool A",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "O'Brien & Sons 13–11 Les Étoiles 🥏 · Club Women · Pool A",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "no label",
+      "input": {
+        "tournament": {
+          "id": "t1",
+          "hostId": "teamHost",
+          "name": "Winter Classic",
+          "visibility": "public",
+          "status": "live"
+        },
+        "division": {
+          "id": "d1",
+          "division": "women",
+          "level": "club"
+        },
+        "game": {
+          "id": "g001",
+          "teamA": "tA",
+          "teamB": "tB",
+          "scoreA": 13,
+          "scoreB": 11,
+          "label": null,
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        "names": {
+          "a": "Sirens",
+          "b": "Kestrel"
+        },
+        "finalAt": "2026-12-12T18:05:00.000Z"
+      },
+      "expected": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t1",
+          "divisionId": "d1",
+          "gameId": "g001",
+          "teamAId": "tA",
+          "teamAName": "Sirens",
+          "teamBId": "tB",
+          "teamBName": "Kestrel",
+          "scoreA": 13,
+          "scoreB": 11,
+          "divisionLabel": "Club Women",
+          "roundLabel": "",
+          "field": 3,
+          "startsAt": "2026-12-12T17:00:00.000Z",
+          "finalAt": "2026-12-12T18:05:00.000Z"
+        },
+        "tournamentKey": "tournament_teamHost_t1",
+        "tournamentName": "Winter Classic",
+        "public": true,
+        "title": "Final score",
+        "body": "Sirens 13–11 Kestrel · Club Women",
+        "location": "",
+        "links": [],
+        "images": [],
+        "authorId": "system",
+        "authorName": "Final scores"
+      },
+      "isScorePost": true
+    }
+  ],
+  "ids": [
+    {
+      "name": "plain",
+      "divisionId": "d1",
+      "gameId": "g001",
+      "expected": "score_d1_g001"
+    },
+    {
+      "name": "unsafe characters become underscores",
+      "divisionId": "d/1 x",
+      "gameId": "g.001",
+      "expected": "score_d_1_x_g_001"
+    },
+    {
+      "name": "long parts are bounded",
+      "divisionId": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+      "gameId": "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+      "expected": "score_DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD__GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG_"
+    }
+  ],
+  "kinds": [
+    {
+      "name": "score post",
+      "post": {
+        "kind": "score",
+        "score": {
+          "tournamentId": "t",
+          "divisionId": "d",
+          "gameId": "g",
+          "scoreA": 1,
+          "scoreB": 0
+        }
+      },
+      "isScorePost": true
+    },
+    {
+      "name": "unknown kind is an ordinary post",
+      "post": {
+        "kind": "poll",
+        "score": {
+          "tournamentId": "t",
+          "divisionId": "d",
+          "gameId": "g",
+          "scoreA": 1,
+          "scoreB": 0
+        }
+      },
+      "isScorePost": false
+    },
+    {
+      "name": "no kind",
+      "post": {
+        "title": "Hello"
+      },
+      "isScorePost": false
+    },
+    {
+      "name": "score kind without a score map",
+      "post": {
+        "kind": "score"
+      },
+      "isScorePost": false
+    },
+    {
+      "name": "score kind with a bad map",
+      "post": {
+        "kind": "score",
+        "score": {
+          "scoreA": "1"
+        }
+      },
+      "isScorePost": false
+    }
+  ]
+}
