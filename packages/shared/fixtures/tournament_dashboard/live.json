@@ -1,0 +1,4928 @@
+{
+  "about": "needsYouLive, roundProgress, todayCounts, nextGameForTeam, standingsPick (tournament_dashboard.ts). Generated from the TypeScript implementation; the Dart port tests against the same file. Game times are local wall-clock ISO strings (no offset), so the results read the same in any time zone; `now` likewise.",
+  "needsYouLive": [
+    {
+      "name": "before any game is due: only the reported game whose score differs",
+      "now": "2026-12-12T09:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": [
+        {
+          "kind": "scoresDiffer",
+          "gameId": "g004",
+          "teamA": "b",
+          "teamB": "d"
+        }
+      ]
+    },
+    {
+      "name": "10:00 game, one ms short of its end (10:40) plus 20 minutes",
+      "now": "2026-12-12T10:59:59.999",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": [
+        {
+          "kind": "scoresDiffer",
+          "gameId": "g004",
+          "teamA": "b",
+          "teamB": "d"
+        }
+      ]
+    },
+    {
+      "name": "10:00 game, 20 minutes past its scheduled end: no score",
+      "now": "2026-12-12T11:00:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": [
+        {
+          "kind": "noScore",
+          "gameId": "g003",
+          "teamA": "a",
+          "teamB": "c"
+        },
+        {
+          "kind": "scoresDiffer",
+          "gameId": "g004",
+          "teamA": "b",
+          "teamB": "d"
+        }
+      ]
+    },
+    {
+      "name": "midday: three games with no score",
+      "now": "2026-12-12T12:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": [
+        {
+          "kind": "noScore",
+          "gameId": "g003",
+          "teamA": "a",
+          "teamB": "c"
+        },
+        {
+          "kind": "scoresDiffer",
+          "gameId": "g004",
+          "teamA": "b",
+          "teamB": "d"
+        },
+        {
+          "kind": "noScore",
+          "gameId": "g005",
+          "teamA": "a",
+          "teamB": "d"
+        },
+        {
+          "kind": "noScore",
+          "gameId": "g006",
+          "teamA": "b",
+          "teamB": "c"
+        }
+      ]
+    },
+    {
+      "name": "longer games push the flag out",
+      "now": "2026-12-12T10:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "gameMinutes": 60,
+      "expected": [
+        {
+          "kind": "scoresDiffer",
+          "gameId": "g004",
+          "teamA": "b",
+          "teamB": "d"
+        }
+      ]
+    },
+    {
+      "name": "a second report that differs",
+      "now": "2026-12-12T09:00:00",
+      "games": [
+        {
+          "id": "r1",
+          "order": 9,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T08:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "a"
+          },
+          "ifNeeded": false,
+          "reports": [
+            {
+              "scoreA": 11,
+              "scoreB": 9
+            },
+            {
+              "scoreA": 11,
+              "scoreB": 10
+            }
+          ]
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": [
+        {
+          "kind": "scoresDiffer",
+          "gameId": "r1",
+          "teamA": "a",
+          "teamB": "b"
+        }
+      ]
+    },
+    {
+      "name": "a report that matches the running score is fine",
+      "now": "2026-12-12T09:00:00",
+      "games": [
+        {
+          "id": "r2",
+          "order": 11,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T08:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "byTeam": "a"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T08:30:00",
+            "updatedAt": "2026-12-12T08:30:00"
+          }
+        }
+      ],
+      "gameMinutes": 40,
+      "expected": []
+    }
+  ],
+  "roundProgress": [
+    {
+      "name": "mid pool play",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "round": 2,
+        "rounds": 3,
+        "final": 2,
+        "total": 6
+      }
+    },
+    {
+      "name": "whole schedule: pool round 2 is the first unfinished",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "round": 2,
+        "rounds": 3,
+        "final": 2,
+        "total": 9
+      }
+    },
+    {
+      "name": "every game final",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "round": 1,
+        "rounds": 1,
+        "final": 2,
+        "total": 2
+      }
+    },
+    {
+      "name": "no games",
+      "games": [],
+      "expected": {
+        "round": 0,
+        "rounds": 0,
+        "final": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "an unneeded if-needed game isn't counted",
+      "games": [
+        {
+          "id": "f1",
+          "order": 0,
+          "stage": "grandFinal",
+          "round": 4,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "f2",
+          "order": 1,
+          "stage": "reset",
+          "round": 5,
+          "label": "Final (if needed)",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": true
+        }
+      ],
+      "expected": {
+        "round": 4,
+        "rounds": 4,
+        "final": 1,
+        "total": 1
+      }
+    }
+  ],
+  "todayCounts": [
+    {
+      "name": "morning: first two final, one running",
+      "now": "2026-12-12T10:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "total": 8,
+        "final": 2,
+        "live": 1,
+        "upcoming": 5
+      }
+    },
+    {
+      "name": "the next day: none",
+      "now": "2026-12-13T10:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "total": 0,
+        "final": 0,
+        "live": 0,
+        "upcoming": 0
+      }
+    },
+    {
+      "name": "the day before: none",
+      "now": "2026-12-11T10:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "total": 0,
+        "final": 0,
+        "live": 0,
+        "upcoming": 0
+      }
+    },
+    {
+      "name": "late evening still counts the day",
+      "now": "2026-12-12T23:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "total": 8,
+        "final": 2,
+        "live": 0,
+        "upcoming": 6
+      }
+    }
+  ],
+  "nextGameForTeam": [
+    {
+      "name": "team a mid-day",
+      "teamId": "a",
+      "now": "2026-12-12T10:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "gameId": "g003",
+        "opponent": "c",
+        "startsInMs": -1800000
+      }
+    },
+    {
+      "name": "team b: reported game is still to play, by time",
+      "teamId": "b",
+      "now": "2026-12-12T09:30:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "gameId": "g004",
+        "opponent": "d",
+        "startsInMs": 1800000
+      }
+    },
+    {
+      "name": "team c",
+      "teamId": "c",
+      "now": "2026-12-12T12:00:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "gameId": "g003",
+        "opponent": "a",
+        "startsInMs": -7200000
+      }
+    },
+    {
+      "name": "team with no games",
+      "teamId": "zzz",
+      "now": "2026-12-12T12:00:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "team a, later: the unfinished game is still its next",
+      "teamId": "a",
+      "now": "2026-12-12T13:00:00",
+      "games": [
+        {
+          "id": "g001",
+          "order": 0,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g002",
+          "order": 1,
+          "stage": "pool",
+          "round": 1,
+          "label": "Pool A · Round 1",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T09:00:00",
+          "teamA": "c",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "done",
+          "scoreA": 13,
+          "scoreB": 9,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g003",
+          "order": 2,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "a",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:20:00",
+            "updatedAt": "2026-12-12T10:20:00"
+          }
+        },
+        {
+          "id": "g004",
+          "order": 3,
+          "stage": "pool",
+          "round": 2,
+          "label": "Pool A · Round 2",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T10:00:00",
+          "teamA": "b",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "reported",
+          "scoreA": null,
+          "scoreB": null,
+          "report": {
+            "scoreA": 11,
+            "scoreB": 9,
+            "byTeam": "b"
+          },
+          "ifNeeded": false,
+          "live": {
+            "scoreA": 5,
+            "scoreB": 4,
+            "startedAt": "2026-12-12T10:30:00",
+            "updatedAt": "2026-12-12T10:30:00"
+          }
+        },
+        {
+          "id": "g005",
+          "order": 4,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 1,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "a",
+          "teamB": "d",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g006",
+          "order": 5,
+          "stage": "pool",
+          "round": 3,
+          "label": "Pool A · Round 3",
+          "pool": "A",
+          "field": 2,
+          "startsAt": "2026-12-12T11:00:00",
+          "teamA": "b",
+          "teamB": "c",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g007",
+          "order": 6,
+          "stage": "winners",
+          "round": 1,
+          "label": "Semifinal",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T14:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 1
+          },
+          "sourceB": {
+            "type": "pool",
+            "pool": "A",
+            "rank": 4
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g008",
+          "order": 7,
+          "stage": "winners",
+          "round": 2,
+          "label": "Final",
+          "pool": null,
+          "field": 1,
+          "startsAt": "2026-12-12T15:00:00",
+          "teamA": null,
+          "teamB": null,
+          "sourceA": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "sourceB": {
+            "type": "winner",
+            "game": "g007"
+          },
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        },
+        {
+          "id": "g009",
+          "order": 8,
+          "stage": "placement",
+          "round": 1,
+          "label": "Fifth place",
+          "pool": null,
+          "field": 1,
+          "startsAt": null,
+          "teamA": "a",
+          "teamB": "b",
+          "sourceA": null,
+          "sourceB": null,
+          "status": "scheduled",
+          "scoreA": null,
+          "scoreB": null,
+          "report": null,
+          "ifNeeded": false
+        }
+      ],
+      "expected": {
+        "gameId": "g003",
+        "opponent": "c",
+        "startsInMs": -10800000
+      }
+    }
+  ],
+  "standingsPick": [
+    {
+      "name": "viewer in the first division",
+      "divisions": [
+        {
+          "id": "d1",
+          "seeds": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "teams": null,
+          "games": [
+            {
+              "id": "g001",
+              "order": 0,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g002",
+              "order": 1,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "c",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g003",
+              "order": 2,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "a",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:20:00",
+                "updatedAt": "2026-12-12T10:20:00"
+              }
+            },
+            {
+              "id": "g004",
+              "order": 3,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "b",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "reported",
+              "scoreA": null,
+              "scoreB": null,
+              "report": {
+                "scoreA": 11,
+                "scoreB": 9,
+                "byTeam": "b"
+              },
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:30:00",
+                "updatedAt": "2026-12-12T10:30:00"
+              }
+            },
+            {
+              "id": "g005",
+              "order": 4,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "a",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g006",
+              "order": 5,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "b",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g007",
+              "order": 6,
+              "stage": "winners",
+              "round": 1,
+              "label": "Semifinal",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T14:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 1
+              },
+              "sourceB": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 4
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g008",
+              "order": 7,
+              "stage": "winners",
+              "round": 2,
+              "label": "Final",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T15:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "sourceB": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g009",
+              "order": 8,
+              "stage": "placement",
+              "round": 1,
+              "label": "Fifth place",
+              "pool": null,
+              "field": 1,
+              "startsAt": null,
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "seeds": [
+            "w1",
+            "w2"
+          ],
+          "teams": [
+            {
+              "id": "dt1"
+            }
+          ],
+          "games": [
+            {
+              "id": "p1",
+              "order": 13,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool B · Round 1",
+              "pool": "B",
+              "field": 1,
+              "startsAt": null,
+              "teamA": "w1",
+              "teamB": "w2",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [
+        "c"
+      ],
+      "expected": {
+        "divisionId": "d1",
+        "teamId": "c",
+        "pool": "A"
+      }
+    },
+    {
+      "name": "viewer in the second division, pool B",
+      "divisions": [
+        {
+          "id": "d1",
+          "seeds": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "teams": null,
+          "games": [
+            {
+              "id": "g001",
+              "order": 0,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g002",
+              "order": 1,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "c",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g003",
+              "order": 2,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "a",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:20:00",
+                "updatedAt": "2026-12-12T10:20:00"
+              }
+            },
+            {
+              "id": "g004",
+              "order": 3,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "b",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "reported",
+              "scoreA": null,
+              "scoreB": null,
+              "report": {
+                "scoreA": 11,
+                "scoreB": 9,
+                "byTeam": "b"
+              },
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:30:00",
+                "updatedAt": "2026-12-12T10:30:00"
+              }
+            },
+            {
+              "id": "g005",
+              "order": 4,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "a",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g006",
+              "order": 5,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "b",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g007",
+              "order": 6,
+              "stage": "winners",
+              "round": 1,
+              "label": "Semifinal",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T14:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 1
+              },
+              "sourceB": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 4
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g008",
+              "order": 7,
+              "stage": "winners",
+              "round": 2,
+              "label": "Final",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T15:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "sourceB": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g009",
+              "order": 8,
+              "stage": "placement",
+              "round": 1,
+              "label": "Fifth place",
+              "pool": null,
+              "field": 1,
+              "startsAt": null,
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "seeds": [
+            "w1",
+            "w2"
+          ],
+          "teams": [
+            {
+              "id": "dt1"
+            }
+          ],
+          "games": [
+            {
+              "id": "p1",
+              "order": 13,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool B · Round 1",
+              "pool": "B",
+              "field": 1,
+              "startsAt": null,
+              "teamA": "w1",
+              "teamB": "w2",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [
+        "w2"
+      ],
+      "expected": {
+        "divisionId": "d2",
+        "teamId": "w2",
+        "pool": "B"
+      }
+    },
+    {
+      "name": "viewer on a drafted team",
+      "divisions": [
+        {
+          "id": "d1",
+          "seeds": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "teams": null,
+          "games": [
+            {
+              "id": "g001",
+              "order": 0,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g002",
+              "order": 1,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "c",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g003",
+              "order": 2,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "a",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:20:00",
+                "updatedAt": "2026-12-12T10:20:00"
+              }
+            },
+            {
+              "id": "g004",
+              "order": 3,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "b",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "reported",
+              "scoreA": null,
+              "scoreB": null,
+              "report": {
+                "scoreA": 11,
+                "scoreB": 9,
+                "byTeam": "b"
+              },
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:30:00",
+                "updatedAt": "2026-12-12T10:30:00"
+              }
+            },
+            {
+              "id": "g005",
+              "order": 4,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "a",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g006",
+              "order": 5,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "b",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g007",
+              "order": 6,
+              "stage": "winners",
+              "round": 1,
+              "label": "Semifinal",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T14:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 1
+              },
+              "sourceB": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 4
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g008",
+              "order": 7,
+              "stage": "winners",
+              "round": 2,
+              "label": "Final",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T15:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "sourceB": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g009",
+              "order": 8,
+              "stage": "placement",
+              "round": 1,
+              "label": "Fifth place",
+              "pool": null,
+              "field": 1,
+              "startsAt": null,
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "seeds": [
+            "w1",
+            "w2"
+          ],
+          "teams": [
+            {
+              "id": "dt1"
+            }
+          ],
+          "games": [
+            {
+              "id": "p1",
+              "order": 13,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool B · Round 1",
+              "pool": "B",
+              "field": 1,
+              "startsAt": null,
+              "teamA": "w1",
+              "teamB": "w2",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [
+        "dt1"
+      ],
+      "expected": {
+        "divisionId": "d2",
+        "teamId": "dt1",
+        "pool": "B"
+      }
+    },
+    {
+      "name": "viewer in no division: the first",
+      "divisions": [
+        {
+          "id": "d1",
+          "seeds": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "teams": null,
+          "games": [
+            {
+              "id": "g001",
+              "order": 0,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g002",
+              "order": 1,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "c",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g003",
+              "order": 2,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "a",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:20:00",
+                "updatedAt": "2026-12-12T10:20:00"
+              }
+            },
+            {
+              "id": "g004",
+              "order": 3,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "b",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "reported",
+              "scoreA": null,
+              "scoreB": null,
+              "report": {
+                "scoreA": 11,
+                "scoreB": 9,
+                "byTeam": "b"
+              },
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:30:00",
+                "updatedAt": "2026-12-12T10:30:00"
+              }
+            },
+            {
+              "id": "g005",
+              "order": 4,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "a",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g006",
+              "order": 5,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "b",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g007",
+              "order": 6,
+              "stage": "winners",
+              "round": 1,
+              "label": "Semifinal",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T14:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 1
+              },
+              "sourceB": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 4
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g008",
+              "order": 7,
+              "stage": "winners",
+              "round": 2,
+              "label": "Final",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T15:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "sourceB": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g009",
+              "order": 8,
+              "stage": "placement",
+              "round": 1,
+              "label": "Fifth place",
+              "pool": null,
+              "field": 1,
+              "startsAt": null,
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "seeds": [
+            "w1",
+            "w2"
+          ],
+          "teams": [
+            {
+              "id": "dt1"
+            }
+          ],
+          "games": [
+            {
+              "id": "p1",
+              "order": 13,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool B · Round 1",
+              "pool": "B",
+              "field": 1,
+              "startsAt": null,
+              "teamA": "w1",
+              "teamB": "w2",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [
+        "nobody"
+      ],
+      "expected": {
+        "divisionId": "d1",
+        "teamId": null,
+        "pool": "A"
+      }
+    },
+    {
+      "name": "signed out",
+      "divisions": [
+        {
+          "id": "d1",
+          "seeds": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ],
+          "teams": null,
+          "games": [
+            {
+              "id": "g001",
+              "order": 0,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g002",
+              "order": 1,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool A · Round 1",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T09:00:00",
+              "teamA": "c",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "done",
+              "scoreA": 13,
+              "scoreB": 9,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g003",
+              "order": 2,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "a",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:20:00",
+                "updatedAt": "2026-12-12T10:20:00"
+              }
+            },
+            {
+              "id": "g004",
+              "order": 3,
+              "stage": "pool",
+              "round": 2,
+              "label": "Pool A · Round 2",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T10:00:00",
+              "teamA": "b",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "reported",
+              "scoreA": null,
+              "scoreB": null,
+              "report": {
+                "scoreA": 11,
+                "scoreB": 9,
+                "byTeam": "b"
+              },
+              "ifNeeded": false,
+              "live": {
+                "scoreA": 5,
+                "scoreB": 4,
+                "startedAt": "2026-12-12T10:30:00",
+                "updatedAt": "2026-12-12T10:30:00"
+              }
+            },
+            {
+              "id": "g005",
+              "order": 4,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 1,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "a",
+              "teamB": "d",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g006",
+              "order": 5,
+              "stage": "pool",
+              "round": 3,
+              "label": "Pool A · Round 3",
+              "pool": "A",
+              "field": 2,
+              "startsAt": "2026-12-12T11:00:00",
+              "teamA": "b",
+              "teamB": "c",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g007",
+              "order": 6,
+              "stage": "winners",
+              "round": 1,
+              "label": "Semifinal",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T14:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 1
+              },
+              "sourceB": {
+                "type": "pool",
+                "pool": "A",
+                "rank": 4
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g008",
+              "order": 7,
+              "stage": "winners",
+              "round": 2,
+              "label": "Final",
+              "pool": null,
+              "field": 1,
+              "startsAt": "2026-12-12T15:00:00",
+              "teamA": null,
+              "teamB": null,
+              "sourceA": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "sourceB": {
+                "type": "winner",
+                "game": "g007"
+              },
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            },
+            {
+              "id": "g009",
+              "order": 8,
+              "stage": "placement",
+              "round": 1,
+              "label": "Fifth place",
+              "pool": null,
+              "field": 1,
+              "startsAt": null,
+              "teamA": "a",
+              "teamB": "b",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "seeds": [
+            "w1",
+            "w2"
+          ],
+          "teams": [
+            {
+              "id": "dt1"
+            }
+          ],
+          "games": [
+            {
+              "id": "p1",
+              "order": 13,
+              "stage": "pool",
+              "round": 1,
+              "label": "Pool B · Round 1",
+              "pool": "B",
+              "field": 1,
+              "startsAt": null,
+              "teamA": "w1",
+              "teamB": "w2",
+              "sourceA": null,
+              "sourceB": null,
+              "status": "scheduled",
+              "scoreA": null,
+              "scoreB": null,
+              "report": null,
+              "ifNeeded": false
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [],
+      "expected": {
+        "divisionId": "d1",
+        "teamId": null,
+        "pool": "A"
+      }
+    },
+    {
+      "name": "no divisions",
+      "divisions": [],
+      "viewerTeamIds": [
+        "a"
+      ],
+      "expected": {
+        "divisionId": null,
+        "teamId": null,
+        "pool": null
+      }
+    },
+    {
+      "name": "division without pools",
+      "divisions": [
+        {
+          "id": "d3",
+          "seeds": [],
+          "teams": null,
+          "games": []
+        }
+      ],
+      "viewerTeamIds": [],
+      "expected": {
+        "divisionId": "d3",
+        "teamId": null,
+        "pool": null
+      }
+    }
+  ]
+}
