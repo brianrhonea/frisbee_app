@@ -60,12 +60,14 @@ function TeamEntryStrip({ s, e, replyBy }: { s: TournamentState; e: Entry; reply
   let status = teamStatusText(e.status);
   let tone = stripTone(e.status);
   if (e.status === "invited") {
-    if (inviteExpired(e, new Date())) {
+    const expired = inviteExpired(e, new Date());
+    if (expired) {
       status = "Invite expired";
       tone = "neutral";
     }
-    // The header's action answers the invite it names (no second Respond); any other invite keeps its own link.
-    if (respondTeamOf(s) !== e.id) links.push({ label: "Respond", href: enterHref(s.id, e.id) });
+    // The header's action answers the invite it names (no second Respond); any other live invite keeps its
+    // own link. An expired invite can't be answered, so it has none (parity doc; matches the app).
+    if (!expired && respondTeamOf(s) !== e.id) links.push({ label: "Respond", href: enterHref(s.id, e.id) });
   } else {
     if (t.status !== "draft" && inChats(e) && inCaptainsChannel(s)) {
       links.push({ label: "Captains chat", onClick: () => void chat.open(tournamentChatPaths.captains(encodeURIComponent(s.id))) });

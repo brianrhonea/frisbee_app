@@ -10,7 +10,7 @@ The orchestrator made these decisions overnight, working from QA's parity table,
    - Visitors get neither.
 2. **Respond.**
    - The invite that the header answers shows no second Respond button.
-   - Other invites show a strip with the status "Invited" and "Reply by …", or "Invite expired". That strip has a Respond link.
+   - Other invites show a strip with the status "Invited" and "Reply by …", with a Respond link. An expired invite shows "Invite expired" and has no Respond link.
    - On the app, invited entries no longer render `_MyEntryCard`.
 3. **Live views scope.** The viewer's live dashboard and the host's live Manage view show the **selected division**. The existing division picker shows when there is more than one division. The app changes to match. All divisions at once is a follow-up item.
 4. **Score actions on the live strip.**

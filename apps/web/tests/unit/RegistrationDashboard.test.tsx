@@ -278,8 +278,8 @@ describe("Your team", () => {
     expect(region("Your team: t3")).toBeNull();
     const strip = region("Your team: Kites")!;
     expect(within(strip).getByText("Invite expired")).toBeInTheDocument();
-    // The expired invite is not the header's to answer, so its own strip keeps a Respond link (parity doc, 2026-12-03).
-    expect(within(strip).getByRole("link", { name: "Respond" })).toHaveAttribute("href", "/tournaments/ev1/enter?team=t4");
+    // An expired invite can't be answered: no Respond link (parity doc, 2026-12-03; matches the app).
+    expect(within(strip).queryByRole("link", { name: "Respond" })).toBeNull();
   });
 
   it("an invite shows its reply-by time and the header answers it", () => {
@@ -548,16 +548,21 @@ describe("parity: strips, tiles and checklist", () => {
     expect(sub.textContent).not.toMatch(/roster/);
   });
 
-  it("a second invite keeps its own Respond link, and an expired invite gets one too", () => {
+  it("a second live invite keeps its own Respond link; an expired invite has none", () => {
     view({
-      teams: [team("t2", "Hawks"), team("t3", "Owls")],
-      entries: [entry("t2", "invited", { teamName: "Hawks", replyBy: "2099-01-01T00:00:00Z" }), entry("t3", "invited", { teamName: "Owls", replyBy: "2020-01-01T00:00:00Z" })],
+      teams: [team("t2", "Hawks"), team("t3", "Owls"), team("t5", "Larks")],
+      entries: [
+        entry("t2", "invited", { teamName: "Hawks", replyBy: "2099-01-01T00:00:00Z" }),
+        entry("t3", "invited", { teamName: "Owls", replyBy: "2020-01-01T00:00:00Z" }),
+        entry("t5", "invited", { teamName: "Larks", replyBy: "2099-01-01T00:00:00Z" }),
+      ],
     });
-    // The header answers one invite; the strip of the other has its own Respond.
-    const strips = [region("Your team: Hawks")!, region("Your team: Owls")!];
-    const withRespond = strips.filter((s) => within(s).queryByRole("link", { name: "Respond" }));
-    expect(withRespond.length).toBeGreaterThanOrEqual(1);
+    // The header answers one live invite; the other live invite's strip has its own Respond.
+    const live = [region("Your team: Hawks")!, region("Your team: Larks")!];
+    const withRespond = live.filter((s) => within(s).queryByRole("link", { name: "Respond" }));
+    expect(withRespond.length).toBe(1);
     expect(within(region("Your team: Owls")!).getByText("Invite expired")).toBeInTheDocument();
+    expect(within(region("Your team: Owls")!).queryByRole("link", { name: "Respond" })).toBeNull();
   });
 
   it("Registration closes says Closed once the date has passed, and the Roster tile says At least N players", () => {
