@@ -568,6 +568,7 @@ class HostedTournament {
     EventFormat? format,
     DateTime? Function()? entryDeadline,
     TournamentDirector? Function()? director,
+    DateTime? Function()? firstGameAt,
   }) => HostedTournament(
     id: id ?? this.id,
     hostId: hostId,
@@ -595,7 +596,7 @@ class HostedTournament {
     format: format ?? this.format,
     entryDeadline: entryDeadline != null ? entryDeadline() : this.entryDeadline,
     director: director != null ? director() : this.director,
-    firstGameAt: firstGameAt,
+    firstGameAt: firstGameAt != null ? firstGameAt() : this.firstGameAt,
     createdBy: createdBy,
     createdAt: createdAt,
   );

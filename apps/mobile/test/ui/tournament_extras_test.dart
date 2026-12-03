@@ -277,6 +277,14 @@ void main() {
       refusing.tournaments['x9'] = repo.tournaments['x9']!;
       repo = refusing;
       addBracket();
+      // The semifinal has started: before its start the live gate refuses a
+      // score on the page itself (score_gate_test), so this is the
+      // repository's refusal showing through.
+      final games = repo.games['x9/d1']!;
+      final sf = games.indexWhere((g) => g.id == 'sf1');
+      games[sf] = games[sf].copyWith(
+        startsAt: now.subtract(const Duration(minutes: 10)),
+      );
       final vm = page('cap');
       await tester.pumpWidget(
         MaterialApp(

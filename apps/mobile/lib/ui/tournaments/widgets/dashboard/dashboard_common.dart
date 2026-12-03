@@ -43,16 +43,20 @@ class DashboardActionGrid extends StatelessWidget {
     for (var i = 0; i < children.length; i += cols) {
       final slice = children.skip(i).take(cols).toList();
       rows.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var j = 0; j < cols; j++) ...[
-              if (j > 0) const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: j < slice.length ? slice[j] : const SizedBox.shrink(),
-              ),
+        // Every button in a row as tall as the tallest, so a wrapped label
+        // doesn't leave its neighbour short.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < cols; j++) ...[
+                if (j > 0) const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: j < slice.length ? slice[j] : const SizedBox.shrink(),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       );
     }

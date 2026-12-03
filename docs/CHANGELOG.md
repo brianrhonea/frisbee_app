@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.96  | 2026-12-03 | `feature/td-app-wave3`                      |                     |
 | 0.0.95  | 2026-12-03 | `feature/td-app-wave2`                      |                     |
 | 0.0.94  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.93  | 2026-12-02 | `feature/division-fit-app`                  |                     |
@@ -108,6 +109,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.96 — Tournament dashboard wave 3: scores under the live gate, score posts, registration dashboard (app)
+
+- G2, scores before a game starts: Report, Confirm and (host) Set final score are disabled with "This game hasn't started yet." until the game's start (its own time, else the event's first game), on the "your game" card and the game sheet. A refusal from the rules (permission-denied) at or just after the start reads the same instead of "You don't have permission". The first final score only moves a scheduled event to live from the first game's time. The app never writes `firstGameAt` (it is server-only); `HostedTournament.copyWith` can carry it but `toMap` still leaves it out. Direct Firestore writes are unchanged.
+- G3, score posts: a `kind: "score"` team post shows as a Final tile (`ScorePostTile`) in a tournament's News and on the Home feed; tapping opens the tournament on that game (`/tournaments/:id?division=&game=`). A malformed score is an ordinary text post. The host team's own page leaves score posts out.
+- D1, registration dashboard: the Overview tab for viewers (not organizers) before the event is live is a new `HostedTournamentOverview` (own file): "Your team" strip for a team admin with an entered team (status, Captains chat, Roster, Withdraw with confirm; no fee), key details (first game, format, registration closes, roster minimum), Divisions with fill bars, the team's checklist, key dates, the latest three host posts (no score posts) with All news, Where with Directions (maps link), and the director. Cards with no data are left out. Invites to answer, expired invites, fees still owed and a player's own signup stay on the page as before; the guide card and the organizer chats card are not on this view. The organizer's Overview and the live event's Overview are unchanged.
+- Fixes in the dashboard components: buttons in a row are as tall as the tallest (Captains chat / Roster); a section's link and the Directions link go under the text at large text sizes instead of overflowing.
 
 ## 0.0.95 — Tournament dashboard wave 2: one action on every tab, nothing live before the first game (app)
 

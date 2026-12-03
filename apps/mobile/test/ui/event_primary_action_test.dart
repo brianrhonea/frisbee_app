@@ -355,8 +355,8 @@ void main() {
       event(entry: TournamentEntryType.teams);
       teams.teams['mine'] = team('mine', 'cap');
       await show(tester, 'cap');
-      // The guide card explains but does not offer a button.
-      expect(find.text('Bring your team'), findsOneWidget);
+      // The registration overview has no guide card, and no button of its own.
+      expect(find.text('Bring your team'), findsNothing);
       expect(find.text('Apply with a team'), findsOneWidget);
       expect(find.text('Your teams'), findsNothing);
     });

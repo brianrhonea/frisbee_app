@@ -29,6 +29,7 @@ import 'dashboard/primary_action_bar.dart';
 import 'event_guide_cards.dart';
 import 'event_primary_action.dart';
 import 'event_page_header.dart';
+import 'hosted_tournament_overview.dart';
 import 'live_score_sheet.dart';
 import 'player_signups_tab.dart';
 import 'share_tournament.dart';
@@ -762,6 +763,100 @@ class _OverviewTab extends StatelessWidget {
     final c = AppColors.of(context);
     final fee = t.spotFee;
     final guide = EventGuide.of(vm, signups);
+    // Each of the user's teams that still owes its bid or spot fee.
+    final owed = <Widget>[
+      if (fee != null && fee.amountCents > 0)
+        for (final e in vm.myEntries)
+          if (vm.owesSpotFee(e.teamId) &&
+              !vm.isPaid(e.teamId) &&
+              (e.status == EntryStatus.accepted ||
+                  e.status == EntryStatus.applied ||
+                  e.status == EntryStatus.waitlisted))
+            Card(
+              margin: const EdgeInsets.only(top: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${e.teamName}: ${t.takesPlayers ? 'team fee' : 'bid fee'} '
+                      '${fee.label} to pay',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    if (fee.instructions.isNotEmpty) Text(fee.instructions),
+                    PayOnlineButton(
+                      key: ValueKey('pay-${e.teamId}'),
+                      tournamentId: vm.tournamentId,
+                      teamId: e.teamId,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    ];
+    // Viewers see the registration dashboard until the event is live.
+    final registrationView =
+        !vm.isManager &&
+        (t.status.index < HostedStatus.live.index ||
+            (t.status == HostedStatus.live && !vm.isLiveNow));
+    if (registrationView) {
+      final shown = HostedTournamentOverview.teamEntries(vm);
+      return ConstrainedContent(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+          children: [
+            HostedTournamentOverview(
+              viewModel: vm,
+              onCaptainsChat: (e) => openTournamentChat(
+                context,
+                vm,
+                vm.inCaptainsChannel ? null : e.teamId,
+              ),
+              onRoster: (e) => _apply(context, editing: e, step: 'next'),
+              onWithdraw: (e) => confirmWithdraw(context, vm, e),
+              onAllNews: () {
+                final tabs = DefaultTabController.of(context);
+                final i = eventTabs(
+                  t,
+                  hasSignups: signups != null,
+                ).indexOf(EventTab.news);
+                if (i >= 0) tabs.animateTo(i);
+              },
+              director: t.director != null
+                  ? _DirectorCard(tournament: t)
+                  : null,
+              extras: [
+                ...owed,
+                // Invites to answer and expired ones, which have no strip.
+                for (final e in vm.myEntries)
+                  if (!shown.contains(e) &&
+                      e.status != EntryStatus.withdrawn &&
+                      e.status != EntryStatus.declined)
+                    _MyEntryCard(
+                      entry: e,
+                      viewModel: vm,
+                      fee: fee,
+                      onApply: () => _apply(context, invite: e),
+                      onCaptains: () => _apply(context, editing: e),
+                      onFinish: () => _apply(context, editing: e, step: 'next'),
+                    ),
+                // Their signup, until they're on a team.
+                if (t.takesPlayers &&
+                    signups != null &&
+                    signups!.isSignedUp &&
+                    vm.myTeamIds.isEmpty)
+                  PlayerSignupCard(
+                    viewModel: vm,
+                    signups: signups!,
+                    showSignUp: false,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return ConstrainedContent(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
@@ -782,36 +877,7 @@ class _OverviewTab extends StatelessWidget {
               teamId: t.hostId,
               amountCents: (fee ?? t.entryFee)?.amountCents,
             ),
-          // Each of the user's teams that still owes its bid or spot fee.
-          if (fee != null && fee.amountCents > 0)
-            for (final e in vm.myEntries)
-              if (vm.owesSpotFee(e.teamId) &&
-                  !vm.isPaid(e.teamId) &&
-                  (e.status == EntryStatus.accepted ||
-                      e.status == EntryStatus.applied ||
-                      e.status == EntryStatus.waitlisted))
-                Card(
-                  margin: const EdgeInsets.only(top: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${e.teamName}: ${t.takesPlayers ? 'team fee' : 'bid fee'} '
-                          '${fee.label} to pay',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (fee.instructions.isNotEmpty) Text(fee.instructions),
-                        PayOnlineButton(
-                          key: ValueKey('pay-${e.teamId}'),
-                          tournamentId: vm.tournamentId,
-                          teamId: e.teamId,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+          ...owed,
           // The director (a contact) and when rosters and fees are due.
           if (t.director != null ||
               (t.takesTeams && t.status.index < HostedStatus.scheduled.index))
@@ -1073,6 +1139,28 @@ class _DirectorCard extends StatelessWidget {
   }
 }
 
+/// Asks, then withdraws (or, for an invite, declines) [e]'s team.
+Future<void> confirmWithdraw(
+  BuildContext context,
+  HostedTournamentViewModel vm,
+  TournamentEntry e,
+) async {
+  final invited = e.status == EntryStatus.invited;
+  final name = vm.tournament?.name ?? 'the tournament';
+  if (await confirmDialog(
+    context,
+    title: invited ? 'Decline the invite?' : 'Withdraw ${e.teamName}?',
+    message: invited
+        ? "${e.teamName} won't play. The host can invite you again."
+        : '${e.teamName} is taken out of $name and off your schedule. '
+              'To play after all, you would have to apply again.',
+    confirmLabel: invited ? 'Decline' : 'Withdraw',
+    destructive: true,
+  )) {
+    vm.decide.execute((entry: e, status: EntryStatus.withdrawn));
+  }
+}
+
 /// One of the user's teams entered here: where its entry stands, its fee,
 /// captains and roster, and what its admins can do.
 class _MyEntryCard extends StatelessWidget {
@@ -1233,30 +1321,7 @@ class _MyEntryCard extends StatelessWidget {
                 if (active && e.status != EntryStatus.invited)
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: c.muted),
-                    onPressed: () async {
-                      if (await confirmDialog(
-                        context,
-                        title: e.status == EntryStatus.invited
-                            ? 'Decline the invite?'
-                            : 'Withdraw ${e.teamName}?',
-                        message: e.status == EntryStatus.invited
-                            ? "${e.teamName} won't play. The host "
-                                  'can invite you again.'
-                            : '${e.teamName} is taken out of '
-                                  '${t.name} and off your schedule. '
-                                  'To play after all, you would '
-                                  'have to apply again.',
-                        confirmLabel: e.status == EntryStatus.invited
-                            ? 'Decline'
-                            : 'Withdraw',
-                        destructive: true,
-                      )) {
-                        vm.decide.execute((
-                          entry: e,
-                          status: EntryStatus.withdrawn,
-                        ));
-                      }
-                    },
+                    onPressed: () => confirmWithdraw(context, vm, e),
                     child: Text(
                       e.status == EntryStatus.invited ? 'Decline' : 'Withdraw',
                     ),
@@ -2176,10 +2241,21 @@ class _YourGameCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
+            if (vm.scoreGateReason(g) case final why?) ...[
+              Text(
+                why,
+                key: const Key('score-gate-reason'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: c.muted),
+              ),
+              const SizedBox(height: 8),
+            ],
             HighlightButton(
               label: confirm ? 'Confirm score' : 'Report score',
               icon: Icons.scoreboard_outlined,
-              onPressed: () => _openGame(context, vm, g.id),
+              onPressed: vm.scoreGateReason(g) != null
+                  ? null
+                  : () => _openGame(context, vm, g.id),
             ),
           ],
         ),
@@ -2389,8 +2465,12 @@ class _GameSheet extends StatelessWidget {
         final nameB = vm.slotLabel(g, a: false);
         final r = g.report;
         final live = vm.liveOf(g);
+        final gateReason = vm.scoreGateReason(g);
         final busy =
-            vm.report.running || vm.confirm.running || vm.setFinalScore.running;
+            vm.report.running ||
+            vm.confirm.running ||
+            vm.setFinalScore.running ||
+            gateReason != null;
         final action = vm.actionFor(g);
         final mine = vm.myTeamIn(g);
         final amber = FilledButton.styleFrom(
@@ -2550,6 +2630,8 @@ class _GameSheet extends StatelessWidget {
                   _SheetNote('Final.')
                 else if (live != null)
                   _SheetNote("Live score. It isn't final until it's reported."),
+                if (gateReason != null && g.hasTeams && !g.isDone)
+                  _SheetNote(gateReason, key: const Key('score-gate-reason')),
                 const SizedBox(height: 16),
                 if (vm.canKeepLive(g)) ...[
                   FilledButton.icon(
@@ -2646,7 +2728,7 @@ class _GameSheet extends StatelessWidget {
 }
 
 class _SheetNote extends StatelessWidget {
-  const _SheetNote(this.text);
+  const _SheetNote(this.text, {super.key});
 
   final String text;
 

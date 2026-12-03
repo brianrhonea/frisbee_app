@@ -31,21 +31,38 @@ class DashboardSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
+          // At large text the link goes under the title; beside it the title
+          // would be squeezed to a few letters per line.
+          if (dashboardLargeText(context) && trailingLabel != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
                   header: true,
                   child: Text(
                     title,
                     style: AppText.bodyStrong.copyWith(color: c.ink),
                   ),
                 ),
-              ),
-              if (trailingLabel != null)
                 DashboardLink(trailingLabel!, onTap: onTrailingTap),
-            ],
-          ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: AppText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                  ),
+                ),
+                if (trailingLabel != null)
+                  DashboardLink(trailingLabel!, onTap: onTrailingTap),
+              ],
+            ),
           const SizedBox(height: AppSpace.sm),
           child,
         ],
@@ -72,33 +89,37 @@ class DirectionsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final where = Semantics(
+      container: true,
+      label: [place, ?address].join(', '),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(place, style: AppText.bodyStrong.copyWith(color: c.ink)),
+          if (address != null)
+            Text(address!, style: AppText.secondary.copyWith(color: c.muted)),
+        ],
+      ),
+    );
     return Container(
       padding: const EdgeInsets.all(AppSpace.card),
       decoration: dashboardCardDecoration(c),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              label: [place, ?address].join(', '),
-              excludeSemantics: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(place, style: AppText.bodyStrong.copyWith(color: c.ink)),
-                  if (address != null)
-                    Text(
-                      address!,
-                      style: AppText.secondary.copyWith(color: c.muted),
-                    ),
-                ],
-              ),
+      child: dashboardLargeText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                where,
+                DashboardLink(actionLabel, onTap: onDirections),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: where),
+                const SizedBox(width: AppSpace.sm),
+                DashboardLink(actionLabel, onTap: onDirections),
+              ],
             ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          DashboardLink(actionLabel, onTap: onDirections),
-        ],
-      ),
     );
   }
 }
