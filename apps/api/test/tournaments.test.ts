@@ -1294,3 +1294,74 @@ describe("entry fit: a team's division and level match the division it enters", 
     });
   });
 });
+
+describe("a division's level can't change under the teams in it (M1), and only teams are accepted (M2)", () => {
+  const saveWith = (id: string, level: string) =>
+    call("PATCH", `/v1/tournaments/${id}`, details({ format: { settings, level, maxTeams: 8, minRoster: null } }));
+  const entryDoc = (teamId: string, divisionId: string, status: string) => ({ teamId, teamName: teamId, divisionId, status, captainIds: ["cap"] });
+  const levelOf = (id: string, div: string) => store.doc(`tournaments/${id}/divisions/${div}`)?.level;
+
+  it("an accepted team in the division: a different level is 412 and nothing is written", async () => {
+    const t = await accepted([["red", "cap"]]);
+    const before = JSON.stringify(store.doc(`tournaments/${t.id}`));
+    const res = await saveWith(t.id, "college");
+    expect(res.status).toBe(412);
+    expect(code(res)).toBe("failed_precondition");
+    expect(res.json().error.message).toMatch(/Teams have entered .*; its level can't change\./);
+    expect(levelOf(t.id, t.div)).toBe("club");
+    expect(JSON.stringify(store.doc(`tournaments/${t.id}`))).toBe(before);
+  });
+
+  it("an applied team in the division: the same", async () => {
+    const t = await open();
+    expect((await enter(t.id, t.div, "red", "cap")).status).toBe(200);
+    expect((await saveWith(t.id, "college")).status).toBe(412);
+    expect(levelOf(t.id, t.div)).toBe("club");
+  });
+
+  it("the same level still saves, with teams in the division", async () => {
+    const t = await accepted([["red", "cap"]]);
+    expect((await saveWith(t.id, "club")).status).toBe(204);
+    expect(levelOf(t.id, t.div)).toBe("club");
+  });
+
+  it("only withdrawn or declined entries, or none: the level can change", async () => {
+    const t = await open();
+    store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, "withdrawn"));
+    store.put(`tournaments/${t.id}/entries/blue`, entryDoc("blue", t.div, "declined"));
+    expect((await saveWith(t.id, "college")).status).toBe(204);
+    expect(levelOf(t.id, t.div)).toBe("college");
+    const u = await open();
+    expect((await saveWith(u.id, "college")).status).toBe(204);
+    expect(levelOf(u.id, u.div)).toBe("college");
+  });
+
+  it("a team's entry in another division doesn't lock this one", async () => {
+    const t = await open({ divisions: ["mixed", "open"] });
+    const divs = store.doc(`tournaments/${t.id}`)?.divisions as Array<{ id: string; division: string }>;
+    const open_ = divs.find((d) => d.division === "open")!.id;
+    store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", open_, "accepted"));
+    const res = await call("PATCH", `/v1/tournaments/${t.id}`, details({ divisions: ["mixed", "open"], format: { settings, level: "college", maxTeams: 8, minRoster: null } }));
+    expect(res.status).toBe(412);
+    expect(levelOf(t.id, open_)).toBe("club");
+  });
+
+  it("the event's kind can't be changed through the API", async () => {
+    const t = await open();
+    const res = await call("PATCH", `/v1/tournaments/${t.id}`, { ...details(), kind: "league" });
+    expect(res.status).toBe(400);
+    expect(store.doc(`tournaments/${t.id}`)?.kind).toBe("tournament");
+  });
+
+  it("the host can't accept or waitlist a group's entry; declining it still works", async () => {
+    const t = await open();
+    store.put(`tournaments/${t.id}/entries/host`, { ...entryDoc("host", t.div, "applied"), captainIds: [] });
+    for (const s of ["accepted", "waitlisted"]) {
+      const res = await call("PUT", `/v1/tournaments/${t.id}/entries/host/status`, { status: s });
+      expect(res.status).toBe(400);
+    }
+    expect(store.doc(`tournaments/${t.id}/divisions/${t.div}`)?.seeds).toEqual([]);
+    const dec = await call("PUT", `/v1/tournaments/${t.id}/entries/host/status`, { status: "declined" });
+    expect(dec.status).toBe(204);
+  });
+});

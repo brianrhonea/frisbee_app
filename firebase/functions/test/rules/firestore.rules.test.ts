@@ -4664,6 +4664,57 @@ describe("hosted tournaments", () => {
     });
   });
 
+  describe("groups don't enter, and divisions and kinds keep what teams fit", () => {
+    const GROUP = "grp1";
+    const group = (extra: Record<string, unknown> = {}) =>
+      env.withSecurityRulesDisabled((ctx) =>
+        setDoc(doc(ctx.firestore(), "teams", GROUP), {
+          name: "Pickup", kind: "community", ownerId: "gadmin", members: { gadmin: "owner" }, memberIds: ["gadmin"], ...extra,
+        }),
+      );
+    const groupEntry = (extra: Record<string, unknown> = {}) => entry({ captainIds: ["gadmin"], teamName: "Pickup", ...extra });
+
+    beforeEach(() => seed());
+
+    it("a group's admin can't create an entry: no division or level, or a club level", async () => {
+      await group();
+      await assertFails(setDoc(entryRef("gadmin", GROUP), groupEntry()));
+      await group({ level: "club", division: "mixed" });
+      await assertFails(setDoc(entryRef("gadmin", GROUP), groupEntry()));
+      // A real team of the same division and level is let in, so it is the kind that refused.
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry()));
+    });
+
+    it("nor can a manager invite or accept a group, and an existing group entry can't be re-applied", async () => {
+      await group({ level: "club", division: "mixed" });
+      await assertFails(setDoc(entryRef(DIRECTOR, GROUP), groupEntry({ status: "invited", captainIds: [] })));
+      await env.withSecurityRulesDisabled((ctx) =>
+        setDoc(doc(ctx.firestore(), "tournaments", T, "entries", GROUP), { teamName: "Pickup", divisionId: DIV, status: "withdrawn", captainIds: ["gadmin"], updatedAt: new Date() }),
+      );
+      await assertFails(updateDoc(entryRef("gadmin", GROUP), { status: "applied", updatedAt: serverTimestamp() }));
+    });
+
+    it("a manager can't change a division's level or division; other edits still work", async () => {
+      await assertFails(updateDoc(divRef(DIRECTOR), { level: "college" }));
+      await assertFails(updateDoc(divRef(DIRECTOR), { division: "open" }));
+      await assertSucceeds(updateDoc(divRef(DIRECTOR), { seeds: ["team2", TEAM], maxTeams: 10 }));
+      await assertSucceeds(updateDoc(divRef(DIRECTOR), { settings: { playersOnField: 5 } }));
+      await assertSucceeds(updateDoc(divRef(DIRECTOR), { level: "club", division: "mixed", maxTeams: 12 }));
+      await assertFails(updateDoc(divRef(CAPTAIN), { maxTeams: 12 }));
+    });
+
+    it("a new division can still be created at any level", async () => {
+      await assertSucceeds(setDoc(doc(db(DIRECTOR), "tournaments", T, "divisions", "d9"), division({ level: "college" })));
+    });
+
+    it("an event's kind can't change after it is made", async () => {
+      await assertFails(updateDoc(tRef(DIRECTOR), { kind: "league" }));
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { kind: "league" }));
+      await assertFails(updateDoc(tRef(DIRECTOR), { kind: "tournament" }));
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { name: "Renamed" }));
+    });
+  });
+
   it("nobody creates a team that's already official", async () => {
     await assertFails(
       setDoc(doc(db(OUTSIDER), "teams", "fake10"), {
