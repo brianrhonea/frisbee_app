@@ -1893,6 +1893,21 @@ service cloud.firestore {
               && validString(d.get('phone', ''), 40));
       }
 
+      // The live gate (tournament-dashboard B2): nothing goes live or takes
+      // a score before the event's first game. firstGameAt is the earliest
+      // game start, kept by the API (clients never write it); older events
+      // have none, so the start date stands in (the host's local midnight).
+      function firstGameOf(t) {
+        return t.get('firstGameAt', null) != null ? t.firstGameAt : t.startsOn;
+      }
+      // Going live (not already live) waits for the first game. Judged on the
+      // stored event, so one write can't move the start date back and go live.
+      function liveInTime(before, after) {
+        return after.get('status', '') != 'live'
+          || (before != null && before.get('status', '') == 'live')
+          || request.time >= firstGameOf(before != null ? before : after);
+      }
+
       function validHosted(t) {
         return t.keys().hasOnly([
                  'hostId', 'hostName', 'hostKind', 'name', 'startsOn', 'endsOn',
@@ -1900,7 +1915,7 @@ service cloud.firestore {
                  'bidFee', 'kind', 'season', 'draftMode', 'divisions',
                  'hostOfficial', 'format', 'teamEntry', 'teamFee',
                  'inviteReplyDays', 'entryDeadline', 'director',
-                 'createdBy', 'createdAt', 'finishedAt'])
+                 'createdBy', 'createdAt', 'finishedAt', 'firstGameAt'])
           // Rosters and fees due by (effectiveDeadline); the director is a contact.
           && (t.get('entryDeadline', null) == null
               || (t.entryDeadline is timestamp && t.entryDeadline <= t.startsOn))
@@ -1953,14 +1968,19 @@ service cloud.firestore {
         && request.resource.data.createdBy == uid()
         && request.resource.data.createdAt == request.time
         && !('finishedAt' in request.resource.data)
+        && !('firstGameAt' in request.resource.data)
+        && liveInTime(null, request.resource.data)
         && validHosted(request.resource.data)
         && officialHost(request.resource.data);
-      // finishedAt is the server's (it starts the payout hold for fees
+      // finishedAt and firstGameAt are the server's (it starts the payout hold for fees
       // paid online).
       allow update: if accountOk()
         && manages(resource.data)
         && request.resource.data.hostId == resource.data.hostId
         && !('createdBy' in changed()) && !('createdAt' in changed())
+        // firstGameAt is kept by the API: no client sets, changes or drops it.
+        && !('firstGameAt' in changed())
+        && liveInTime(resource.data, request.resource.data)
         // An event never turns into a league (or back): entries fit by kind.
         && request.resource.data.get('kind', 'tournament')
              == resource.data.get('kind', 'tournament')
@@ -2035,6 +2055,25 @@ service cloud.firestore {
           }
           function validScore(n) { return n is int && n >= 0 && n <= 99; }
 
+          // Scores wait for the game: from its own start, else the event's
+          // first game (firstGameOf). Judged on the stored game, so a write
+          // can't move its time and score it at once. One get (the event).
+          function started() {
+            return request.time >= (resource.data.get('startsAt', null) != null
+              ? resource.data.startsAt
+              : firstGameOf(current()));
+          }
+          // The write sets a score or moves the game on (clearing is always fine).
+          function scoresIn(d) {
+            return d.get('status', 'scheduled') != 'scheduled'
+              || d.get('scoreA', null) != null || d.get('scoreB', null) != null
+              || d.get('report', null) != null;
+          }
+          function scoringWaits() {
+            return changed().hasAny(['status', 'scoreA', 'scoreB', 'report'])
+              && scoresIn(request.resource.data) && !started();
+          }
+
           function validGame(g) {
             return g.keys().hasOnly([
                      'order', 'stage', 'round', 'label', 'pool', 'field',
@@ -2056,6 +2095,7 @@ service cloud.firestore {
             let g = resource.data;
             let r = request.resource.data.report;
             return changed().hasOnly(['report', 'status'])
+              && started()
               && g.teamA != null && g.teamB != null
               && g.status != 'done'
               && request.resource.data.status == 'reported'
@@ -2071,6 +2111,7 @@ service cloud.firestore {
             let d = request.resource.data;
             let other = g.report.byTeam == g.teamA ? g.teamB : g.teamA;
             return g.status == 'reported'
+              && started()
               && changed().hasOnly(['status', 'scoreA', 'scoreB', 'report'])
               && captainOf(other)
               && d.status == 'done'
@@ -2122,7 +2163,7 @@ service cloud.firestore {
           allow delete: if accountOk() && manages(current());
           allow update: if accountOk() && (
             (manages(current()) && validGame(request.resource.data)
-              && liveKept())
+              && liveKept() && !scoringWaits())
             || report() || confirm() || advance()
           );
         }
