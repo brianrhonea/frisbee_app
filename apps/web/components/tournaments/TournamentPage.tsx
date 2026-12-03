@@ -23,7 +23,7 @@ import {
   type HostedStatus,
 } from "@stall10/shared";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { FollowButton } from "@/components/FollowButton";
 import { LocalTime } from "@/components/LocalTime";
@@ -45,7 +45,7 @@ import { type TournamentState, divisionPath, tournamentPath, useAction, useTourn
 import "./tournaments.css";
 import { StatusPill } from "../ui/StatusPill";
 import { entryTone } from "./tones";
-import { teamFitProblem } from "./EnterTeam";
+import { NotEligibleLines, notEligibleReasons, teamFitProblem } from "./EnterTeam";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -62,17 +62,17 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
     if (fallback) router.replace(fallback);
   }, [fallback, router]);
   useReconcile(s);
+  // After creating an event whose host team fit no division: show the note once, then drop the flag so a reload doesn't show it again.
+  const hostNote = useHostNotEntered();
+  const params = useSearchParams();
   // ?game= (with ?division=) opens on that game, as Report score on a
   // tournament-day card does; ?tab= picks the tab.
-  const params = useSearchParams();
   const open = { tab: params.get("tab") ?? undefined, game: params.get("game") ?? undefined, division: params.get("division") ?? undefined };
   if (!s.loaded || fallback) return <p className="muted" aria-busy="true">Loading…</p>;
   if (!s.t) return <p className="empty">This event isn&apos;t here: it may have been removed, or it hasn&apos;t been published yet.</p>;
   return (
     <>
-      {params.get("hostEntered") === "0" && s.manager && (
-        <HostNotEnteredNote />
-      )}
+      {hostNote && s.manager && <HostNotEnteredNote />}
       <TournamentView s={s} open={open} />
     </>
   );
@@ -715,7 +715,7 @@ export function YourTeams({ s }: { s: TournamentState }) {
                 Enter a team
               </Link>
             ) : (
-              <NotEligible reasons={s.teamsToEnter.map((m) => teamFitProblem(s, m))} />
+              <NotEligible reasons={notEligibleReasons(s, s.teamsToEnter)} />
             )}
           </div>
         )}
@@ -727,17 +727,20 @@ export function YourTeams({ s }: { s: TournamentState }) {
   );
 }
 
-/** Greyed in place of "Enter a team" when none of the viewer's teams fits a division (the reasons, in text). */
-export function NotEligible({ reasons }: { reasons: Array<string | null> }) {
-  const why = [...new Set(reasons.filter((r): r is string => !!r))].join("; ");
+/** In place of "Enter a team" when none of the viewer's teams fits a division: a blocked button, then each reason on its own line. */
+export function NotEligible({ reasons }: { reasons: string[] }) {
   return (
     <div className="stack">
-      <button type="button" className="btn btn-small not-eligible" disabled aria-describedby="not-eligible-why">
+      <button type="button" className="btn not-eligible" disabled aria-describedby={reasons.length ? "not-eligible-why" : undefined}>
         {notEligibleLabel}
       </button>
-      {why && (
+      {reasons.length > 0 && (
         <small id="not-eligible-why" className="muted">
-          {why}
+          {reasons.map((r) => (
+            <span key={r} className="not-eligible-reason">
+              {r}
+            </span>
+          ))}
         </small>
       )}
     </div>
@@ -746,6 +749,22 @@ export function NotEligible({ reasons }: { reasons: Array<string | null> }) {
 
 /** The note after creating an event whose host team fit no division (POST /v1/tournaments hostEntered false). */
 export const hostNotEnteredNote = "Your team wasn't entered: no division fits it.";
+
+/** True when the page opened with ?hostEntered=0; the flag leaves the URL at once so a reload doesn't show the note again. */
+export function useHostNotEntered(): boolean {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [flagged] = useState(() => params.get("hostEntered") === "0");
+  useEffect(() => {
+    if (!flagged || params.get("hostEntered") !== "0") return;
+    const rest = new URLSearchParams(params.toString());
+    rest.delete("hostEntered");
+    const q = rest.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname);
+  }, [flagged, params, pathname, router]);
+  return flagged;
+}
 
 export function HostNotEnteredNote() {
   return (
@@ -1054,17 +1073,14 @@ export function InviteTeams({ s, divisionId }: { s: TournamentState; divisionId:
           // A team that doesn't fit the division can't be invited to it (division and level must match).
           const unfit = taken ? null : entryFitProblem({ name: x.name ?? "", division: x.division, level: x.level }, division ?? null, s.t?.kind ?? "tournament");
           return (
-            <div key={x.id} className={`row-card${unfit ? " not-eligible" : ""}`}>
+            <div key={x.id} className={`row-card${unfit ? " not-eligible-row" : ""}`}>
               <span>
                 {x.name}
                 {x.city ? <small className="muted"> · {x.city}</small> : null}
                 {unfit && (
-                  <>
-                    <br />
-                    <small className="muted" id={`unfit-${x.id}`}>
-                      {notEligibleLabel}: {unfit}
-                    </small>
-                  </>
+                  <small className="muted">
+                    <NotEligibleLines reasons={[unfit]} />
+                  </small>
                 )}
               </span>
               {taken ? (

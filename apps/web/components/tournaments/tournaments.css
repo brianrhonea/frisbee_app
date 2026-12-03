@@ -264,11 +264,19 @@ dialog.dialog:has(.live-dialog) { width: min(100% - 32px, 480px); }
 .enter-team-option.on { border: 2px solid var(--accent); background: var(--accent-soft); }
 .enter-team-option > span { display: grid; min-width: 0; }
 .enter-team-option input[type="radio"] { accent-color: var(--accent); }
-/* A team that can't register: greyed, and says why in text (not colour alone). */
-.enter-team-option.disabled { opacity: 0.65; cursor: not-allowed; }
-.enter-team-unfit { color: var(--muted); }
-.not-eligible { opacity: 0.65; cursor: not-allowed; }
-.segmented button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* A team that can't register: its name, mark and radio dim, but the reason stays at full contrast
+   (var(--muted) on the card is above 4.5:1 in light and dark) and says why in text, not colour alone. */
+.enter-team-option.disabled { cursor: not-allowed; border-style: dashed; }
+.enter-team-option.disabled > b, .enter-team-option.disabled > span > b, .enter-team-option.disabled > :not(span) { opacity: 0.6; }
+.not-eligible-lines { display: grid; gap: 2px; }
+.not-eligible-lines > b { color: var(--ink); }
+.not-eligible-reason { display: block; color: var(--muted); font-size: 0.85rem; }
+small > .not-eligible-reason { font-size: inherit; }
+/* The blocked call to action: full-contrast label, a dashed border instead of fading. */
+.btn.not-eligible:disabled { opacity: 1; cursor: not-allowed; background: var(--card); color: var(--ink-soft); border: 1px dashed var(--line-2); }
+.not-eligible-row { border-style: dashed; }
+/* A division the team doesn't fit: readable (not faded), dashed and struck out. */
+.segmented button:disabled { opacity: 1; cursor: not-allowed; color: var(--muted); border-style: dashed; text-decoration: line-through; }
 
 /* The event form a step at a time: "Step 2 of 6 · When & where" over a
    indigo bar of the steps, then Back / Next (Save draft / Publish). */

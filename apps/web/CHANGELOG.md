@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.83.2 — 2026-12-02
+
+Review fixes for division fit (the app applies the same, with the same strings).
+
+- Not able to register: every place (team option, Enter a team gate, Your teams button, invite search rows) shows "Not able to register for this event" in bold, then each reason on its own line (with several teams, each reason starts with the team's name). The text is no longer faded (it was about 3.3:1): only the team's name, mark and radio dim; the blocked button has a dashed border at full contrast instead of opacity, and is the normal button size.
+- Under the division buttons, when any is disabled: "Division and level must match your team's." (linked to the group; disabled buttons are readable, dashed and struck out).
+- The blocked button only points at a reason when there is one.
+- Team settings shows Division and Level read-only (as a term and its value) with "To change the division, contact support." and "To change the level, contact support."
+- After creating an event whose team wasn't entered, the note shows once and `hostEntered=0` is removed from the URL, so a reload doesn't show it again.
+
 ## 0.83.1 — 2026-12-02
 
 A league players sign up for plays at the League or Youth level (owner decision; the app has the same). The rule is `@stall10/shared`'s `eventLevels` and `eventLevelProblem`.

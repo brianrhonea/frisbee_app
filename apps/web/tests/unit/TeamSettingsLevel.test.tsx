@@ -35,7 +35,7 @@ vi.mock("@/components/team/TeamContext", () => ({
       tier: "coach",
       uid: "u1",
       can: (p: string) => p === "manageTeam",
-      team: { name: "Hawks", level: "college", city: "Austin", leagueId: "x", memberIds: ["u1"] },
+      team: { name: "Hawks", level: "college", division: "women", city: "Austin", leagueId: "x", memberIds: ["u1"] },
     },
   }),
 }));
@@ -53,6 +53,18 @@ describe("Team settings: the level is fixed after creation", () => {
     expect(screen.queryByRole("combobox", { name: /Level/ })).toBeNull();
     expect(screen.getByTestId("team-level")).toHaveTextContent("College");
     expect(screen.getByText("To change the level, contact support.")).toBeInTheDocument();
+  });
+
+  it("shows the division read-only too, as a term and its value, with how to change it", () => {
+    render(<TeamSettings />);
+    expect(screen.queryByRole("combobox", { name: /Division/ })).toBeNull();
+    const dt = screen.getByText("Division", { selector: "dt" });
+    expect(dt.tagName).toBe("DT");
+    expect(screen.getByTestId("team-division")).toHaveTextContent("Women");
+    expect(screen.getByTestId("team-division").tagName).toBe("DD");
+    expect(screen.getByText("Level", { selector: "dt" })).toBeInTheDocument();
+    expect(screen.getByTestId("team-level").tagName).toBe("DD");
+    expect(screen.getByText("To change the division, contact support.")).toBeInTheDocument();
   });
 
   it("saves the other details without sending a level", async () => {

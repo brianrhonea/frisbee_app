@@ -50,11 +50,26 @@ export const fitOf = (m: MyTeam) => ({ name: m.name ?? "", division: m.division,
 /** Why [m] can't register for the event, or null when it can (the shared entry fit). */
 export const teamFitProblem = (s: TournamentState, m: MyTeam): string | null => eventFitProblem(fitOf(m), s.divisions, s.t?.kind ?? "tournament");
 
-/** The greyed message: the label with why (the reasons of the teams that can't, once each). */
-const notEligibleWhy = (reasons: Array<string | null>): string => {
-  const why = [...new Set(reasons.filter((r): r is string => !!r))].join("; ");
-  return why ? `${notEligibleLabel}: ${why}` : notEligibleLabel;
-};
+/** The reasons teams can't register, one per line; with several teams each leads with its team's name. */
+export const notEligibleReasons = (s: TournamentState, teams: MyTeam[]): string[] =>
+  teams.flatMap((m) => {
+    const r = teamFitProblem(s, m);
+    return r ? [teams.length > 1 ? `${m.name ?? ""}: ${r}` : r] : [];
+  });
+
+/** "Not able to register for this event" (bold), then each reason on its own line (readable text, not colour alone). */
+export function NotEligibleLines({ reasons, id }: { reasons: string[]; id?: string }) {
+  return (
+    <span className="not-eligible-lines" id={id}>
+      <b>{notEligibleLabel}</b>
+      {reasons.map((r) => (
+        <span key={r} className="not-eligible-reason">
+          {r}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 type Mode = "apply" | "invite" | "entered";
 type Step = "respond" | "roster" | "pay" | "done" | "declined";
@@ -88,13 +103,13 @@ function EnterTeamLoaded({ s, teamId, step }: { s: TournamentState; teamId?: str
         </small>
         <h1>{mode === "invite" ? "Respond to the invite" : mode === "entered" ? "Your entry" : "Enter a team"}</h1>
       </header>
-      {why ? <p className="empty">{why}</p> : <EntryFlow s={s} mode={mode} entry={opened.entry} liveEntry={entry} team={team} preselect={teamId} back={back} startAt={step} />}
+      {why ? Array.isArray(why) ? <p className="empty"><NotEligibleLines reasons={why} /></p> : <p className="empty">{why}</p> : <EntryFlow s={s} mode={mode} entry={opened.entry} liveEntry={entry} team={team} preselect={teamId} back={back} startAt={step} />}
     </div>
   );
 }
 
 /** What the page is for, and why the viewer can't (null when they can), from the state it opened with. */
-function gateOf(s: TournamentState, teamId: string | undefined): { mode: Mode; why: string | null; entry: Doc<EntryDoc> | null } {
+function gateOf(s: TournamentState, teamId: string | undefined): { mode: Mode; why: string | string[] | null; entry: Doc<EntryDoc> | null } {
   const entry = teamId ? s.entryOf(teamId) : null;
   const team = teamId ? s.myAdminTeams.find((m) => m.id === teamId) : undefined;
   const mode: Mode = entry?.status === "invited" ? "invite" : entry && !["withdrawn", "declined"].includes(entry.status) ? "entered" : "apply";
@@ -112,7 +127,7 @@ function gateOf(s: TournamentState, teamId: string | undefined): { mode: Mode; w
               : s.teamsToEnter.length === 0
                 ? "None of the teams you run can enter: you need to be an owner or admin of a team that hasn't entered."
                 : (teamId ? s.teamsToEnter.filter((m) => m.id === teamId) : s.teamsToEnter).every((m) => teamFitProblem(s, m) != null)
-                  ? notEligibleWhy((teamId ? s.teamsToEnter.filter((m) => m.id === teamId) : s.teamsToEnter).map((m) => teamFitProblem(s, m)))
+                  ? notEligibleReasons(s, teamId ? s.teamsToEnter.filter((m) => m.id === teamId) : s.teamsToEnter)
                   : null
       : !team && !(entry && s.uid && entry.captainIds.includes(s.uid))
         ? "Only the team's admins and captains can change its entry."
@@ -276,6 +291,7 @@ function RespondStep({
   const [div, setDiv] = useState(entry?.divisionId ?? matching(team));
   const [captains, setCaptains] = useState<string[]>(entry && mode === "entered" ? entry.captainIds : s.uid ? [s.uid] : []);
   const { busy, error, run } = useAction();
+  const divisionLocked = mode === "apply" && !!team && s.divisions.some((d) => entryFitProblem(fitOf(team), d, t.kind ?? "tournament") != null);
   const names = Object.entries(team?.memberNames ?? {}).sort((a, b) => a[1].localeCompare(b[1]));
   const entryPath = team ? `${tournamentPath(s.id)}/entries/${encodeURIComponent(team.id)}` : "";
 
@@ -377,9 +393,7 @@ function RespondStep({
                     {Object.keys(m.memberNames ?? {}).length} {Object.keys(m.memberNames ?? {}).length === 1 ? "member" : "members"}
                   </small>
                   {unfit && (
-                    <small id={`unfit-${m.id}`} className="enter-team-unfit">
-                      {notEligibleWhy([unfit])}
-                    </small>
+                    <NotEligibleLines id={`unfit-${m.id}`} reasons={[unfit]} />
                   )}
                 </span>
               </label>
@@ -391,7 +405,7 @@ function RespondStep({
       {mode === "apply" && (
         <section className="card settings-form">
           <h2 className="card-title">Division</h2>
-          <div className="segmented hosted-divisions" role="group" aria-label="Division">
+          <div className="segmented hosted-divisions" role="group" aria-label="Division" aria-describedby={divisionLocked ? "division-match" : undefined}>
             {s.divisions.map((d) => {
               const full = s.entriesIn(d.id, "accepted").length >= d.maxTeams;
               // Division and level must match the team's own: the others are locked.
@@ -404,6 +418,11 @@ function RespondStep({
               );
             })}
           </div>
+          {divisionLocked && (
+            <p id="division-match" className="muted small">
+              Division and level must match your team&apos;s.
+            </p>
+          )}
         </section>
       )}
       <section className="card settings-form">
