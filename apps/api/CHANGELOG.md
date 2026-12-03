@@ -7,6 +7,14 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.57.1 - 2026-12-02
+
+Security review of 0.57.0 (M1, M2): fit couldn't be bypassed through a division's level, the event's kind or a group.
+
+- `PATCH /v1/tournaments/:id` (save): a division's level can't change while it has an entry that isn't withdrawn or declined, or any seed: 412 `failed_precondition`, "Teams have entered <Division>; its level can't change." Nothing is written. The same level saves as before; a division with no active entries (or only withdrawn or declined ones) can still change level. The event's kind is not editable through the API (unchanged).
+- `PUT /v1/tournaments/:id/entries/:teamId/status`: accepting or waitlisting an entry whose doc isn't a team is 400 `invalid_argument` ("Only teams enter tournaments."). Declining or withdrawing it still works, so a stray entry can be cleaned up.
+- firestore.rules (not deployed): a division's `division` and `level` can't change on update (create is unchanged; the API edits the format); a tournament's `kind` can't change on update; `entryFits` requires the entering doc to be a team (kind 'team' or unset). The flag-off app fallback that rewrites a division's level directly (hosted_tournament_repository_firebase.dart ~602) loses that edit, as agreed.
+
 ## 0.57.0 - 2026-12-02
 
 Division fit (owner decision): a team enters only a division of its own division and level, on every path.

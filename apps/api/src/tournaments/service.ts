@@ -404,6 +404,11 @@ export class TournamentService {
       ...entries.filter((e) => !["withdrawn", "declined"].includes(e.data.status as string)).map((e) => String(e.data.divisionId)),
       ...signups.filter((s) => !["withdrawn", "declined"].includes(s.data.status as string)).map((s) => String(s.data.divisionId)),
     ]);
+    // Teams in a division fit its level (entryFitProblem), so a level with
+    // teams in it can't change (read again from the stored entries below).
+    const withEntries = new Set<string>(
+      entries.filter((e) => !["withdrawn", "declined"].includes(e.data.status as string)).map((e) => String(e.data.divisionId)),
+    );
     // Closing an empty division also clears any games it had: drained a
     // page at a time first (a transaction holds 500 writes), once the
     // request is known to be valid, each page re-checking that the caller
@@ -463,6 +468,12 @@ export class TournamentService {
         if (wanted && editable) {
           // EventFormat.restamp: teams, seeds and results stay.
           const seeds = strings(d.seeds).length;
+          if (r.format.level !== d.level && (withEntries.has(divId) || seeds > 0)) {
+            throw new ApiError(
+              "failed_precondition",
+              `Teams have entered ${divisionLabel(d as { division: Division; level: "club" })}; its level can't change.`,
+            );
+          }
           const change = {
             level: r.format.level,
             maxTeams: Math.max(r.format.maxTeams, seeds),
@@ -950,6 +961,8 @@ export class TournamentService {
       if (!entry) throw new ApiError("not_found", "That team hasn't entered.");
       const team = await tx.get(p.team(teamId));
       if (!team) throw new ApiError("not_found", "That team doesn't exist.");
+      // Only teams are entered; a group's entry is never accepted or waitlisted (declining or withdrawing still cleans it up).
+      if ((status === "accepted" || status === "waitlisted") && kindOf(team) !== "team") throw new ApiError("invalid_argument", "Only teams enter tournaments.");
       const divId = storedId(entry.divisionId);
       const division = divId ? await tx.get(p.division(id, divId)) : null;
       const fields = { teamId, teamName: String(entry.teamName ?? ""), divisionId: String(entry.divisionId ?? ""), captainIds: strings(entry.captainIds), was: entry };

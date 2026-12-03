@@ -1961,6 +1961,9 @@ service cloud.firestore {
         && manages(resource.data)
         && request.resource.data.hostId == resource.data.hostId
         && !('createdBy' in changed()) && !('createdAt' in changed())
+        // An event never turns into a league (or back): entries fit by kind.
+        && request.resource.data.get('kind', 'tournament')
+             == resource.data.get('kind', 'tournament')
         // Clients may only drop finishedAt (reopening), never set it.
         && (!('finishedAt' in changed()) || !('finishedAt' in request.resource.data))
         && (request.resource.data.get('status', '') == 'finished'
@@ -2001,8 +2004,14 @@ service cloud.firestore {
         }
 
         allow read: if signedIn() && visible(current());
-        allow create, update: if accountOk() && manages(current())
+        allow create: if accountOk() && manages(current())
           && validDivision(request.resource.data);
+        // A division's division and level never change once it exists: the
+        // teams in it fit them (entryFits). The API edits the format.
+        allow update: if accountOk() && manages(current())
+          && validDivision(request.resource.data)
+          && request.resource.data.division == resource.data.division
+          && request.resource.data.level == resource.data.level;
         allow delete: if accountOk() && manages(current());
 
         // Games (GroupGame), like group tournament games: managers write
@@ -2168,7 +2177,9 @@ service cloud.firestore {
           let team = get(teamPath(teamId)).data;
           let teamDivision = team.get('division', '') == '' ? 'mixed' : team.get('division', '');
           let teamLevel = team.get('level', '') == '' ? 'club' : team.get('level', '');
-          return exists(divPath)
+          // Only teams enter (a group has no division or level to fit).
+          return get(teamPath(teamId)).data.get('kind', 'team') == 'team'
+            && exists(divPath)
             && teamDivision == get(divPath).data.get('division', '')
             && (teamLevel == get(divPath).data.get('level', '')
                 || (t.get('kind', '') == 'league'
