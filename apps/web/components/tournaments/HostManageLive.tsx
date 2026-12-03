@@ -53,8 +53,11 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
   const messageCaptains: ActionSpec | undefined = msg.available ? { label: manageLabels.messageTeamCaptains, onClick: msg.messageAll } : undefined;
 
   /** The score button of a game's row (the existing host rule: both teams known, no later game played from it; and the score gate). */
-  function scoreAction(g: EngineGame, label: string, mode: Scoring["mode"]): ActionSpec | undefined {
-    if (!hasTeams(g) || laterGamesPlayed(g, games)) return undefined;
+  function scoreAction(g: EngineGame, label: string, mode: Scoring["mode"], locked = false): ActionSpec | undefined {
+    if (!hasTeams(g)) return undefined;
+    // Settle or Enter on a game a later game depends on: shown, disabled, with the reason (an Edit of a final one stays hidden).
+    if (locked) return { label, disabled: true, reason: manageLabels.locked };
+    if (laterGamesPlayed(g, games)) return undefined;
     const reason = scoreBlockedReason(g, t, now);
     return { label, disabled: !!reason, reason: reason ?? undefined, onClick: () => setScoring({ gameId: g.id, mode }) };
   }
@@ -86,10 +89,9 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
 
       <div className="dash-layout">
         <div className="dash-main">
-          <DashCard title={needs.length > 0 ? `${manageLabels.needsYou} · ${needs.length}` : manageLabels.needsYou} label={manageLabels.needsYou}>
-            {needs.length === 0 ? (
-              <p className="muted">{manageLabels.needsYouEmpty}</p>
-            ) : (
+          {needs.length > 0 && (
+          <DashCard title={`${manageLabels.needsYou} · ${needs.length}`} label={manageLabels.needsYou}>
+            {(
               <NeedsYouList>
                 {needs.map((n) => {
                   const g = gameOf(n.gameId);
@@ -107,7 +109,7 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
                       kind={n.kind}
                       title={`${vs(g)} · Field ${g.field}`}
                       detail={detail || undefined}
-                      primary={scoreAction(g, differs ? manageLabels.setFinal : manageLabels.enterScore, "final")}
+                      primary={scoreAction(g, differs ? manageLabels.setFinal : manageLabels.enterScore, "final", laterGamesPlayed(g, games))}
                       secondary={messageCaptains}
                     />
                   );
@@ -115,6 +117,7 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
               </NeedsYouList>
             )}
           </DashCard>
+          )}
 
           <DashCard title={manageLabels.roundGames} action={{ label: manageLabels.fullSchedule, onClick: () => onTab("schedule") }}>
             {round.length === 0 ? (
@@ -137,7 +140,8 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
                       const live = s.liveOf(g);
                       const state = roundGameState({ g, live: !!live, needs: needOf.get(g.id) ?? null });
                       const act = roundGameAction({ g, state, games });
-                      const spec = act ? scoreAction(g, act.label, act.kind === "live" ? "live" : "final") : undefined;
+                      const spec = act ? scoreAction(g, act.label, act.kind === "live" ? "live" : "final", act.locked) : undefined;
+                      const lockedId = `locked-${g.id}`;
                       const score = isDone(g) ? `${g.scoreA}–${g.scoreB}` : live ? `${live.scoreA}–${live.scoreB}` : "—";
                       return (
                         <tr key={g.id}>
@@ -147,10 +151,17 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
                           <td>{state === "live" ? <LivePill /> : <DashStatusPill tone={state === "scoresDiffer" || state === "noScore" ? "attention" : "neutral"}>{roundGameStateLabel[state]}</DashStatusPill>}</td>
                           <td>
                             {spec ? (
-                              <ActionButton action={spec} variant={state === "scoresDiffer" || state === "noScore" ? "primary" : "secondary"}>
-                                {spec.label}
-                                <span className="dash-sr"> {vs(g)}</span>
-                              </ActionButton>
+                              <>
+                                <ActionButton action={spec} variant={state === "scoresDiffer" || state === "noScore" ? "primary" : "secondary"} describedBy={spec.disabled && spec.reason ? lockedId : undefined}>
+                                  {spec.label}
+                                  <span className="dash-sr"> {vs(g)}</span>
+                                </ActionButton>
+                                {spec.disabled && spec.reason ? (
+                                  <span id={lockedId} className="dash-caption">
+                                    {spec.reason}
+                                  </span>
+                                ) : null}
+                              </>
                             ) : null}
                           </td>
                         </tr>
@@ -164,19 +175,16 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
 
           {step && d && (
             <DashCard title="Next: seed the bracket" label={manageLabels.nextStep}>
-              <p className="muted">{step.text}</p>
+              <p id="seed-bracket-reason" className="muted">
+                {manageLabels.seedBracketReason}
+              </p>
               <div className="dash-actions">
                 <ActionButton
                   action={{ label: manageLabels.seedBracket, disabled: !step.enabled || seed.busy, reason: step.reason ?? undefined, onClick: () => void seed.run(`${divisionPath(s.id, d.id)}/seed-bracket`, "POST") }}
                   variant="primary"
-                  describedBy={step.reason ? "seed-bracket-reason" : undefined}
+                  describedBy="seed-bracket-reason"
                 />
               </div>
-              {step.reason && (
-                <p id="seed-bracket-reason" className="dash-caption">
-                  {step.reason}
-                </p>
-              )}
               {seed.error && <ErrorNote>{seed.error}</ErrorNote>}
             </DashCard>
           )}
@@ -200,7 +208,7 @@ export function HostManageLive({ s, now, onTab }: { s: TournamentState; now: num
                 {lastUpdate.body}
               </p>
             ) : (
-              <p className="muted small">You haven&apos;t posted an update yet.</p>
+              <p className="muted small">{manageLabels.noUpdates}</p>
             )}
           </DashCard>
         </aside>

@@ -62,6 +62,7 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
   const counts = countsOf(s);
   const needs = registrationNeedsYou(s);
   const activity = activityOf(s.entries, 5);
+  const needsShown = 3;
   const link = tournamentUrl(s.id);
   const copy = useCopyLink(link);
   const status = (statusActions[t.status] ?? [])[0];
@@ -97,7 +98,7 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
               {status.label}
             </button>
           )}
-          {beforeStart && (
+          {beforeStart && teams && (
             <button type="button" className="btn btn-small" aria-expanded={inviting} disabled={s.divisions.length === 0} onClick={() => setInviting((v) => !v)}>
               {manageLabels.invite}
             </button>
@@ -122,10 +123,10 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
             <Loading label="Loading entries…" />
           ) : (
             <>
-              <StatTile label="Accepted" value={`${counts.accepted} / ${counts.capacity}`} />
+              <StatTile label="Accepted" value={counts.accepted} sub={`of ${counts.capacity}`} />
               <StatTile label="To review" value={counts.toReview} sub={counts.toReview > 0 ? "Waiting on you" : undefined} emphasis={counts.toReview > 0 ? "attention" : undefined} />
               <StatTile label="Waitlist" value={counts.waitlist} />
-              {!mixed && <StatTile label="Rosters ready" value={`${counts.rostersReady} / ${counts.rostersTotal}`} />}
+              {!mixed && <StatTile label="Rosters ready" value={counts.rostersReady} sub={`of ${counts.rostersTotal}`} />}
             </>
           )}
         </section>
@@ -133,13 +134,11 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
 
       <div className="dash-layout">
         <div className="dash-main">
-          {teams && s.entriesLoaded && (
-            <DashCard title={needs.length > 0 ? `${manageLabels.needsYou} · ${needs.length} ${needs.length === 1 ? "application" : "applications"}` : manageLabels.needsYou} label={manageLabels.needsYou} action={{ label: manageLabels.allEntries, onClick: () => onTab("teams") }}>
-              {needs.length === 0 ? (
-                <p className="muted">{manageLabels.needsYouEmpty}</p>
-              ) : (
+          {teams && s.entriesLoaded && needs.length > 0 && (
+            <DashCard title={`${manageLabels.needsYou} · ${needs.length} ${needs.length === 1 ? "application" : "applications"}`} label={manageLabels.needsYou} action={{ label: manageLabels.allEntries, onClick: () => onTab("teams") }}>
+              <>
                 <NeedsYouList>
-                  {needs.map((n) => (
+                  {needs.slice(0, needsShown).map((n) => (
                     <NeedsYouRow
                       key={n.teamId}
                       variant="application"
@@ -154,7 +153,12 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
                     />
                   ))}
                 </NeedsYouList>
-              )}
+                {needs.length > needsShown && (
+                  <button type="button" className="dash-link dash-tap dash-linkbtn" onClick={() => onTab("teams")}>
+                    {manageLabels.seeMore(needs.length - needsShown)}
+                  </button>
+                )}
+              </>
             </DashCard>
           )}
 
@@ -195,11 +199,11 @@ function HostManageRegistration({ s, now, onTab, slots }: { s: TournamentState; 
               <p className="muted small">{manageLabels.shareHint}</p>
               <div className="dash-actions">
                 <button type="button" className="btn btn-small" onClick={() => void copy.copy()}>
-                  {manageLabels.copyLink}
+                  {copy.message === manageLabels.copied ? manageLabels.copied : manageLabels.copyLink}
                 </button>
               </div>
               <p className="dash-caption" role="status">
-                {copy.message ?? ""}
+                {copy.message === manageLabels.copied ? "" : (copy.message ?? "")}
               </p>
             </DashCard>
           )}

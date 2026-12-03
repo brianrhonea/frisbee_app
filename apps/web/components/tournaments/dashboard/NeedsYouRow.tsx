@@ -66,9 +66,14 @@ export function NeedsYouRow(props: NeedsYouRowProps) {
         </DashStatusPill>
         <strong>{props.title}</strong>
         {props.detail ? <span className="dash-team-sub">{props.detail}</span> : null}
+        {props.primary?.disabled && props.primary.reason ? (
+          <span id={reasonId} className="dash-needs-reason">
+            {props.primary.reason}
+          </span>
+        ) : null}
       </div>
       <div className="dash-needs-actions">
-        {props.primary ? <ActionButton action={props.primary} variant="primary" /> : null}
+        {props.primary ? <ActionButton action={props.primary} variant="primary" describedBy={props.primary.disabled && props.primary.reason ? reasonId : undefined} /> : null}
         {props.secondary ? <ActionButton action={props.secondary} /> : null}
       </div>
     </li>

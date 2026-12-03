@@ -305,12 +305,12 @@ describe("the counts", () => {
     });
     const tiles = screen.getByRole("region", { name: "Registration counts" });
     const tile = (label: string) => within(tiles).getByText(label).closest(".dash-stat") as HTMLElement;
-    expect(tile("Accepted")).toHaveTextContent("2 / 6");
+    expect(tile("Accepted")).toHaveTextContent(/^Accepted2of 6$/);
     expect(tile("To review")).toHaveTextContent("2");
     expect(tile("To review")).toHaveClass("dash-stat-attention");
     expect(tile("To review")).toHaveTextContent("Waiting on you");
     expect(tile("Waitlist")).toHaveTextContent("1");
-    expect(tile("Rosters ready")).toHaveTextContent("1 / 2");
+    expect(tile("Rosters ready")).toHaveTextContent(/^Rosters ready1of 2$/);
   });
 
   it("to review is not flagged when nothing is waiting", () => {
@@ -385,10 +385,9 @@ describe("Needs you", () => {
     expect(within(row).getByRole("button", { name: "Decline Granite" })).toBeInTheDocument();
   });
 
-  it("has an empty state and All entries opens the Teams tab", () => {
+  it("is hidden when nothing is waiting on the host", () => {
     view({ entries: [entry("a", "accepted")] });
-    expect(within(needsCard()).getByText("Nothing needs you right now.")).toBeInTheDocument();
-    expect(within(needsCard()).getByRole("heading", { name: "Needs you" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 
   it("while the entries load, no counts or applications show", () => {
@@ -419,7 +418,7 @@ describe("divisions and activity", () => {
     expect(items[1]).toHaveTextContent("applied to Club Mixed · yesterday");
     unmount();
     view({ entries: [] });
-    expect(screen.getByText(/Nothing yet\. Applications and rosters/)).toBeInTheDocument();
+    expect(screen.getByText("New applications and roster changes show here as they come in.")).toBeInTheDocument();
   });
 });
 
@@ -470,5 +469,97 @@ describe("no fees", () => {
     expect(head.queryByText(/fee|\$/i)).toBeNull();
     expect(within(page).queryByText(/\$\d/)).toBeNull();
     expect(within(needsCard()).queryByText(/fee|paid/i)).toBeNull();
+  });
+});
+
+// Parity decisions (2026-12-03) and QA defects M1, m1.
+describe("the opening tab (QA M1)", () => {
+  const props = (over: Record<string, unknown>, open?: { tab?: string }) => <TournamentView s={makeState(over) as never} open={open} />;
+  const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+  it("lands on Manage when the host's team doc arrives after the tournament's, not the viewer Overview", () => {
+    const { rerender } = render(props({ manager: false }));
+    expect(screen.queryByRole("button", { name: "Manage" })).toBeNull();
+    expect(pressed("Overview")).toBe("true");
+    rerender(props({ manager: true }));
+    expect(pressed("Manage")).toBe("true");
+    expect(pressed("Overview")).toBe("false");
+    expect(screen.getByText("You're hosting")).toBeInTheDocument();
+  });
+
+  it("keeps a tab the user already chose when manager status arrives", () => {
+    const { rerender } = render(props({ manager: false }));
+    fireEvent.click(screen.getByRole("button", { name: "News" }));
+    rerender(props({ manager: true }));
+    expect(pressed("News")).toBe("true");
+    expect(pressed("Manage")).toBe("false");
+  });
+
+  it("keeps the tab a link asked for (?tab=schedule)", () => {
+    const division = { ...div("d1", "women"), teams: [] };
+    const { rerender } = render(props({ manager: false, division, myUpcoming: [] }, { tab: "schedule" }));
+    rerender(props({ manager: true, division, myUpcoming: [] }, { tab: "schedule" }));
+    expect(pressed("Schedule")).toBe("true");
+  });
+});
+
+describe("registration actions (parity)", () => {
+  it("Reopen registration is a primary button", () => {
+    view({ t: { status: "seeding" } });
+    expect(within(screen.getByRole("group", { name: "Actions" })).getByRole("button", { name: "Reopen registration" })).toHaveClass("btn-primary");
+  });
+
+  it("Invite teams only for an event that takes teams", () => {
+    const { unmount } = view({ t: { entryType: "players" } });
+    expect(screen.queryByRole("button", { name: "Invite teams" })).toBeNull();
+    unmount();
+    view();
+    expect(screen.getByRole("button", { name: "Invite teams" })).toBeInTheDocument();
+  });
+
+  it("inside Manage, Run your event has no open, close or reopen buttons: the Manage row's are the only ones (QA m1)", () => {
+    const { unmount } = view();
+    expect(screen.getAllByRole("button", { name: "Close registration" })).toHaveLength(1);
+    const run = screen.getByRole("heading", { name: "Run your event" }).closest("section") as HTMLElement;
+    expect(within(run).queryByRole("button", { name: /registration/i })).toBeNull();
+    unmount();
+    const draft = view({ t: { status: "draft" } });
+    expect(screen.getAllByRole("button", { name: "Publish and open registration" })).toHaveLength(1);
+    draft.unmount();
+    view({ t: { status: "seeding" } });
+    expect(screen.getAllByRole("button", { name: "Reopen registration" })).toHaveLength(1);
+  });
+
+  it("outside Manage (a finished event's Overview) Run your event is unchanged", () => {
+    view({ t: { status: "finished" } });
+    expect(screen.getByRole("heading", { name: "Run your event" })).toBeInTheDocument();
+  });
+});
+
+describe("Needs you (parity)", () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => entry(`T${i}`, "applied"));
+
+  it("shows the first 3 and See N more, which opens the Teams tab", () => {
+    view({ divisions: [div("d1", "women", 20)], entries: many(5) });
+    const card = needsCard();
+    expect(within(card).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(within(card).getByRole("button", { name: "See 2 more" }));
+    expect(screen.getByRole("button", { name: "Teams" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("3 or fewer have no See more", () => {
+    view({ divisions: [div("d1", "women", 20)], entries: many(3) });
+    expect(within(needsCard()).queryByRole("button", { name: /See \d+ more/ })).toBeNull();
+  });
+});
+
+describe("the link button (parity)", () => {
+  it("Copy link becomes Link copied", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(await screen.findByRole("button", { name: "Link copied" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
   });
 });

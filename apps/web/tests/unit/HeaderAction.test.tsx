@@ -187,6 +187,16 @@ describe("header action: each state", () => {
     expect(callApi.mock.calls[0][2]).toMatchObject({ method: "POST", body: { name: "Pickup Crew", division: "mixed", level: "club", leagueId: "ev1" } });
   });
 
+  it("reserve: the form shows the spot fee when the event charges one, and none when it doesn't (QA m5)", () => {
+    const { unmount } = view({ t: { entryType: "players", teamEntry: true, teamFee: { amountCents: 2500, currency: "USD", instructions: "" } } });
+    fireEvent.click(within(bar()!).getByRole("button", { name: "Reserve a spot" }));
+    expect(screen.getByText("Reserve a spot for your team · $25")).toBeInTheDocument();
+    unmount();
+    view({ t: { entryType: "players", teamEntry: true } });
+    fireEvent.click(within(bar()!).getByRole("button", { name: "Reserve a spot" }));
+    expect(screen.getByText("Reserve a spot for your team")).toBeInTheDocument();
+  });
+
   it("reserve: with a signup already made the team spot is the main action", () => {
     signup = { data: { status: "applied" }, error: null };
     view({ t: { entryType: "players", teamEntry: true } });
