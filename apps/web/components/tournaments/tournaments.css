@@ -264,6 +264,11 @@ dialog.dialog:has(.live-dialog) { width: min(100% - 32px, 480px); }
 .enter-team-option.on { border: 2px solid var(--accent); background: var(--accent-soft); }
 .enter-team-option > span { display: grid; min-width: 0; }
 .enter-team-option input[type="radio"] { accent-color: var(--accent); }
+/* A team that can't register: greyed, and says why in text (not colour alone). */
+.enter-team-option.disabled { opacity: 0.65; cursor: not-allowed; }
+.enter-team-unfit { color: var(--muted); }
+.not-eligible { opacity: 0.65; cursor: not-allowed; }
+.segmented button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* The event form a step at a time: "Step 2 of 6 · When & where" over a
    indigo bar of the steps, then Back / Next (Save draft / Publish). */

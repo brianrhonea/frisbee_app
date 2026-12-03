@@ -41,44 +41,39 @@ vi.mock("@/components/team/TeamContext", () => ({
 }));
 
 import { ApiError } from "@/lib/client";
-import { switchToClubNote, TeamSettings } from "@/components/team/TeamSettings";
-
-const message =
-  "This team can't switch to the club level: 2 people on it are under 16 or haven't added a date of birth. Club teams are for players 16 and over.";
+import { TeamSettings } from "@/components/team/TeamSettings";
 
 beforeEach(() => {
   callApi.mockReset();
 });
 
-describe("Team settings: switching to club", () => {
-  it("shows the 412 level message by the field and keeps what the user typed", async () => {
-    callApi.mockImplementation(() => Promise.reject(new ApiError("Request failed", 412, "failed_precondition", { level: message })));
+describe("Team settings: the level is fixed after creation", () => {
+  it("shows the level as read-only text with how to change it, not a select", () => {
+    render(<TeamSettings />);
+    expect(screen.queryByRole("combobox", { name: /Level/ })).toBeNull();
+    expect(screen.getByTestId("team-level")).toHaveTextContent("College");
+    expect(screen.getByText("To change the level, contact support.")).toBeInTheDocument();
+  });
+
+  it("saves the other details without sending a level", async () => {
+    callApi.mockResolvedValue(undefined);
     render(<TeamSettings />);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Hawks Reborn" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Dallas" } });
-    fireEvent.change(screen.getByLabelText(/Level/), { target: { value: "club" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(screen.getByLabelText(/Level/)).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Name")).toHaveValue("Hawks Reborn");
-    expect(screen.getByLabelText("City")).toHaveValue("Dallas");
-    expect(screen.getByLabelText(/Level/)).toHaveValue("club");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    await waitFor(() => expect(callApi).toHaveBeenCalled());
+    const [, path, init] = callApi.mock.calls[0] as [unknown, string, { method: string; body: Record<string, unknown> }];
+    expect(path).toBe("/v1/teams/t1");
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toEqual({ name: "Hawks Reborn", city: "Dallas" });
+    expect(init.body).not.toHaveProperty("level");
   });
 
-  it("falls back to the form error for a failure without a level field", async () => {
+  it("shows a failed save as the form error", async () => {
     callApi.mockImplementation(() => Promise.reject(new ApiError("Couldn't save.", 500)));
     render(<TeamSettings />);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save.");
-    expect(screen.getByLabelText(/Level/)).not.toHaveAttribute("aria-invalid");
-  });
-
-  it("explains the rule when moving a non-club team to club", () => {
-    render(<TeamSettings />);
-    fireEvent.change(screen.getByLabelText(/Level/), { target: { value: "club" } });
-    expect(screen.getByText(new RegExp(switchToClubNote.slice(0, 30)))).toBeInTheDocument();
-    expect(screen.queryByText(/stay on it/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
   });
 });

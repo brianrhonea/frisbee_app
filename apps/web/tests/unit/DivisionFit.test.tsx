@@ -1,0 +1,178 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Entry fit on the web (a team's division and level must match the event's division; a league's
+// League-level division takes any level): the greyed "Not able to register for this event" state in
+// EnterTeam, the event page's Your teams, and the invite search. The rule itself is @stall10/shared's.
+const callApi = vi.fn();
+const auth = { user: { uid: "u1" } };
+let state: Record<string, unknown> = {};
+
+vi.mock("@/lib/client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/client")>("@/lib/client");
+  return { ...actual, callApi: (...a: unknown[]) => callApi(...a) };
+});
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => auth }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/tournaments/useTournament", async () => {
+  const actual = await vi.importActual<typeof import("@/components/tournaments/useTournament")>("@/components/tournaments/useTournament");
+  return { ...actual, useTournament: () => state };
+});
+vi.mock("@/components/payments/Payments", () => ({ PayOnline: () => null, PayoutsCard: () => null, HostPaymentControls: () => null }));
+vi.mock("@/components/tournaments/TournamentGames", () => ({
+  TeamMark: () => null,
+  DivisionPicker: () => null,
+  NoDivisions: () => null,
+  planFor: () => null,
+  ResultsTab: () => null,
+  ScheduleTab: () => null,
+}));
+vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }) }));
+
+import { EnterTeam } from "@/components/tournaments/EnterTeam";
+import { HostNotEnteredNote, hostNotEnteredNote, InviteTeams, NotEligible, YourTeams } from "@/components/tournaments/TournamentPage";
+
+const label = "Not able to register for this event";
+const clubMixed = { id: "d1", division: "mixed", level: "club", maxTeams: 8, name: "Club Mixed" };
+const clubOpen = { id: "d2", division: "open", level: "club", maxTeams: 8, name: "Club Open" };
+
+const team = (id: string, name: string, division: string, level: string) => ({
+  id,
+  name,
+  division,
+  level,
+  kind: "team",
+  memberNames: { u1: "Me" },
+});
+
+function makeState(over: Record<string, unknown> = {}) {
+  const divisions = (over.divisions as unknown[]) ?? [clubMixed, clubOpen];
+  const teams = (over.teams as ReturnType<typeof team>[]) ?? [];
+  return {
+    id: "ev1",
+    uid: "u1",
+    user: auth.user,
+    loaded: true,
+    entriesLoaded: true,
+    visitor: false,
+    manager: true,
+    t: { id: "ev1", name: "Spring Open", kind: "tournament", status: "registration", visibility: "public", startsOn: "2027-03-01T10:00:00Z", hostName: "Host", hostId: "h1", divisions: divisions.map((d) => (d as { id: string }).id), ...(over.t as object) },
+    divisions,
+    entryOf: () => null,
+    entriesIn: () => [],
+    myAdminTeams: teams,
+    teamsToEnter: teams,
+    myEntries: [],
+    myActiveEntry: null,
+    ...Object.fromEntries(Object.entries(over).filter(([k]) => !["t", "teams", "divisions"].includes(k))),
+  };
+}
+
+beforeEach(() => {
+  callApi.mockReset();
+  callApi.mockResolvedValue({ status: "applied" });
+});
+
+describe("EnterTeam: entry fit", () => {
+  it("shows the greyed not-eligible message with the reason when no team fits", () => {
+    state = makeState({ teams: [team("t1", "Owls", "women", "college")] });
+    render(<EnterTeam tournamentId="ev1" />);
+    expect(screen.getByText(new RegExp(`^${label}: College Women · this event has Club Mixed, Club Open`))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+  });
+
+  it("also gates a deep link to a team that doesn't fit, even when another team does", () => {
+    state = makeState({ teams: [team("t1", "Owls", "women", "college"), team("t2", "Hawks", "mixed", "club")] });
+    render(<EnterTeam tournamentId="ev1" teamId="t1" />);
+    expect(screen.getByText(new RegExp(`^${label}`))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
+  });
+
+  it("greys the team that doesn't fit, selects the one that does, and locks the other divisions", async () => {
+    state = makeState({ teams: [team("t1", "Owls", "women", "college"), team("t2", "Hawks", "open", "club")] });
+    render(<EnterTeam tournamentId="ev1" />);
+    const owls = screen.getByRole("radio", { name: /Owls/ });
+    const hawks = screen.getByRole("radio", { name: /Hawks/ });
+    expect(owls).toBeDisabled();
+    expect(owls).toHaveAccessibleDescription(new RegExp(label));
+    expect(hawks).toBeEnabled();
+    expect(hawks).toBeChecked();
+    const open = screen.getByRole("button", { name: /Club Open/ });
+    expect(open).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Club Mixed/ })).toBeDisabled();
+    expect(open).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(callApi).toHaveBeenCalled());
+    expect(callApi.mock.calls[0][1]).toBe("/v1/tournaments/ev1/entries/t2");
+    expect(callApi.mock.calls[0][2]).toMatchObject({ method: "PUT", body: { divisionId: "d2" } });
+  });
+
+  it("treats a team with no division or level as club mixed", () => {
+    state = makeState({ teams: [{ id: "t3", name: "Old", kind: "team", memberNames: {} }] });
+    render(<EnterTeam tournamentId="ev1" />);
+    expect(screen.getByRole("button", { name: /Club Mixed/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Club Open/ })).toBeDisabled();
+  });
+
+  it("lets a league's League-level division take a team of any level", () => {
+    state = makeState({
+      t: { kind: "league" },
+      divisions: [{ id: "d9", division: "mixed", level: "league", maxTeams: 8, name: "League Mixed" }],
+      teams: [team("t4", "Pickup Crew", "mixed", "pickup")],
+    });
+    render(<EnterTeam tournamentId="ev1" />);
+    expect(screen.queryByText(new RegExp(label))).toBeNull();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+  });
+});
+
+describe("Your teams: the Enter a team call to action", () => {
+  it("links to entering when a team fits", () => {
+    state = makeState({ teams: [team("t2", "Hawks", "open", "club")] });
+    render(<YourTeams s={state as never} />);
+    expect(screen.getByRole("link", { name: "Enter a team" })).toHaveAttribute("href", "/tournaments/ev1/enter");
+  });
+
+  it("shows a disabled greyed button with the reason when none fits", () => {
+    state = makeState({ teams: [team("t1", "Owls", "women", "college")] });
+    render(<YourTeams s={state as never} />);
+    expect(screen.queryByRole("link", { name: "Enter a team" })).toBeNull();
+    const b = screen.getByRole("button", { name: label });
+    expect(b).toBeDisabled();
+    expect(b).toHaveAccessibleDescription(/College Women · this event has Club Mixed, Club Open/);
+  });
+
+  it("NotEligible says the label even with no reason", () => {
+    render(<NotEligible reasons={[null]} />);
+    expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  });
+});
+
+describe("Invite a team: results that don't fit the division", () => {
+  const results = {
+    teams: [
+      { id: "r1", name: "Fit FC", kind: "team", division: "mixed", level: "club" },
+      { id: "r2", name: "Wrong Women", kind: "team", division: "women", level: "club" },
+      { id: "r3", name: "Wrong Level", kind: "team", division: "mixed", level: "college" },
+    ],
+  };
+
+  it("keeps Invite for a team that fits and greys the rest with the reason and no button", async () => {
+    state = makeState();
+    callApi.mockResolvedValue(results);
+    render(<InviteTeams s={state as never} divisionId="d1" />);
+    fireEvent.change(screen.getByPlaceholderText("Search teams"), { target: { value: "fc" } });
+    expect(await screen.findByText("Fit FC")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Invite" })).toHaveLength(1);
+    expect(screen.getByText(new RegExp(`${label}: Club Mixed is for Mixed teams; Wrong Women plays Women`, "i"))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${label}: Club Mixed is for Club teams; Wrong Level is College`))).toBeInTheDocument();
+  });
+});
+
+describe("Host not entered note", () => {
+  it("says it in the sentence the owner approved, as a status", () => {
+    expect(hostNotEnteredNote).toBe("Your team wasn't entered: no division fits it.");
+    render(<HostNotEnteredNote />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your team wasn't entered: no division fits it.");
+  });
+});
