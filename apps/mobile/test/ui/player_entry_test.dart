@@ -1060,7 +1060,8 @@ void main() {
       expect(find.text('Hat tournament'), findsOneWidget);
       expect(find.text('Players'), findsOneWidget);
       expect(find.text('Teams'), findsNothing);
-      expect(find.textContaining(r'$20 per player'), findsOneWidget);
+      // The registration overview shows no fee (payments aren't in the beta).
+      expect(find.textContaining(r'$20 per player'), findsNothing);
       // The sign-up button is the page's primary action under the event
       // info (it was the guide's 'Sign up · $20'); the guide card keeps its
       // title. The action shows no fee.
@@ -1070,7 +1071,7 @@ void main() {
         matching: find.text('Sign up to play'),
       );
       expect(signUp, findsOneWidget);
-      expect(find.text('Sign up to play'), findsNWidgets(2));
+      expect(find.text('Sign up to play'), findsOneWidget);
       expect(find.text(r'Sign up · $20'), findsNothing);
       expect(find.text('Apply with a team'), findsNothing);
 

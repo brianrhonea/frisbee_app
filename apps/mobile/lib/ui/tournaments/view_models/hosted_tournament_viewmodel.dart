@@ -436,6 +436,32 @@ class HostedTournamentViewModel extends ChangeNotifier {
       if (myAdminTeams.any((t) => t.id == e.teamId)) e,
   ];
 
+  /// Every entry and the divisions, as the dashboard selectors read them.
+  List<DashEntry> get dashEntries => [
+    for (final e in _entries) DashEntry.of(e),
+  ];
+
+  List<DashDivision> get dashDivisions => [
+    for (final d in divisions) DashDivision.of(d),
+  ];
+
+  /// The latest posts from the host, newest first, without the automatic
+  /// score posts (those are on the News tab).
+  List<TeamPost> latestHostPosts([int limit = 3]) => [
+    for (final p in _news)
+      if (!p.isScore) p,
+  ].take(limit).toList();
+
+  /// Per division, how many games are out (1 once its schedule is
+  /// published; the count itself isn't loaded for every division).
+  List<int> get divisionGameCounts => [
+    for (final d in divisions) publishedIn(d.id) ? 1 : 0,
+  ];
+
+  /// Whether to show this event as live now (status live and the first
+  /// game's time has come).
+  bool get isLiveNow => _tournament?.isLiveAt(_now()) ?? false;
+
   /// Admin teams that haven't entered yet.
   List<Team> get teamsToEnter => [
     for (final t in myAdminTeams)

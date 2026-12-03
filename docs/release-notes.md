@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.96
+
+- **Scores wait for the game:** a game takes no score (report, confirm or host-set) before it starts; the button is greyed with "This game hasn't started yet."
+- **Final scores as posts:** each finished game posts its final score to the tournament's News and your Home feed. Tap one to open the game.
+- **New event overview:** before an event goes live, its Overview shows your team's status (with Captains chat, Roster and Withdraw), key details, how full each division is, key dates, the latest from the host, where it is and the director.
+
 ## 0.0.95
 
 - **One action on every event tab:** under the event info, the event page now shows the one thing you can do: Apply with a team, Reserve a spot, Sign up to play or Respond to invite. If none of your teams fits, it says so and why. The other apply and sign-up buttons lower on the page are gone.
