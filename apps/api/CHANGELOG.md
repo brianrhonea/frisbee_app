@@ -7,6 +7,17 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.58.0 - 2026-12-03
+
+Tournament dashboard package (owner-approved 2026-12-03; docs/specifications/tournament-dashboard-plan.md): nothing goes live before the first game, and automatic score posts.
+
+- `tournaments/{id}.firstGameAt` (Timestamp or null) is kept by the server: the earliest game `startsAt`, else the start date when no game has a time. It is recomputed after publish, publish-all, a save that moves the start date or closes a division, and removing a division. Clients never write it (rules).
+- `PUT /v1/tournaments/:id/status` to live before the first game: 412 `failed_precondition`, "The event goes live at its first game." Reconcile and settle don't flip an event live, record places, finish it or release payouts before then.
+- Report, confirm, host-set scores and running scores before a game's start (its own `startsAt`, else the event's first game): 412 `failed_precondition`, "This game hasn't started yet." Authorization is checked first (403). `liveLimits.earlyMs` is now 0 (was 2 hours).
+- Public answers: a live event shows as `scheduled` until its first game; cards and pages carry `firstGameAt`; a game's running score is null outside its window.
+- Public team page: automatic score posts (`kind: "score"`) are left out of the host team's posts. `PATCH` of a score post through the hub is 412 (delete still works).
+- `DELETE /v1/tournaments/:id` deletes the event's automatic score posts from the host's posts.
+
 ## 0.57.2 - 2026-12-02
 
 Review M3 (owner decision): a league players sign up for plays at the League or Youth level, so the teams drafted from its signups always fit (`eventLevelProblem` in the shared package).
