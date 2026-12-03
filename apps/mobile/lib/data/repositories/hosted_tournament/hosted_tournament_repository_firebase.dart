@@ -7,7 +7,7 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/live_draft.dart';
 import '../../../domain/models/model_utils.dart';
-import '../../../domain/models/team.dart' show Division;
+import '../../../domain/models/team.dart' show CompetitionLevel, Division;
 import '../../../domain/tournament_engine/progress.dart';
 import '../../../utils/result.dart';
 import '../../services/api_client.dart';
@@ -673,19 +673,57 @@ class HostedTournamentRepositoryFirebase implements HostedTournamentRepository {
       });
 
   @override
+  Future<Result<void>> inviteTeam(
+    String tournamentId,
+    String teamId,
+    String divisionId, {
+    String teamName = '',
+    DateTime? replyBy,
+  }) => guard(() async {
+    final api = _writes;
+    if (api != null) {
+      await api.post('${_entry(tournamentId, teamId)}/invite', {
+        'divisionId': divisionId,
+      });
+      return;
+    }
+    await _entries(tournamentId).doc(teamId).set({
+      ...TournamentEntry(
+        teamId: teamId,
+        teamName: teamName,
+        divisionId: divisionId,
+        status: EntryStatus.invited,
+        replyBy: replyBy,
+      ).toMap(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  });
+
+  @override
   Future<Result<void>> enterHostTeam(
     String tournamentId, {
     required String teamId,
     required String teamName,
     required Division division,
+    required CompetitionLevel level,
+    required HostedKind kind,
     required String captainId,
   }) => guard(() async {
     final divs = (await _divisions(tournamentId).get()).docs;
-    if (divs.isEmpty) return;
-    final match = divs.firstWhere(
-      (d) => d.data()['division'] == division.name,
-      orElse: () => divs.first,
-    );
+    final team = (name: teamName, division: division, level: level);
+    // The first division the team fits: never another by default.
+    final match = divs
+        .where(
+          (d) =>
+              entryFitProblem(
+                team,
+                DivisionSummary.fromMap({'id': d.id, ...d.data()}),
+                kind,
+              ) ==
+              null,
+        )
+        .firstOrNull;
+    if (match == null) return;
     final entry = TournamentEntry(
       teamId: teamId,
       teamName: teamName,

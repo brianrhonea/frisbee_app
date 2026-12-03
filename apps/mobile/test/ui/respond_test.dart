@@ -15,6 +15,7 @@ import 'package:frisbee_app/ui/tournaments/view_models/respond_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/respond_screen.dart';
 
 import '../testing/fakes.dart';
+import '../ui_harness/harness.dart';
 import '../testing/hosted_tournament_fakes.dart';
 
 void main() {
@@ -208,6 +209,155 @@ void main() {
       await vm.respond.execute();
       expect(repo.entries['x']!['t1']!.status, EntryStatus.applied);
       expect(vm.status, EntryStatus.applied);
+    });
+  });
+
+  Team sirens({String id = 't2', String name = 'Sirens'}) => Team(
+    id: id,
+    name: name,
+    division: Division.women,
+    level: CompetitionLevel.college,
+    ownerId: 'cap',
+    members: const {'cap': TeamRole.owner},
+    memberNames: const {'cap': 'Name cap'},
+  );
+
+  group('entry fit', () {
+    test('a team that fits no division is greyed; the fitting one is '
+        'picked and its division is locked', () async {
+      seed();
+      teams.teams['t2'] = sirens();
+      repo.divisions['x']!['d2'] = TournamentDivision(
+        id: 'd2',
+        division: Division.open,
+        level: CompetitionLevel.club,
+        settings: TournamentSettings(startsAt: now),
+      );
+      final vm = open(team: null);
+      await pumpEventQueue();
+      expect(vm.blocked, isNull);
+      expect(vm.teamId, 't1', reason: 'the team that fits is picked');
+      expect(vm.divisionId, 'd1');
+      expect(
+        vm.teamFits(vm.teamsToEnter.firstWhere((t) => t.id == 't2')),
+        isFalse,
+      );
+      expect(
+        vm.eventProblemFor(sirens()),
+        'College Women · this event has Club Mixed, Club Open',
+      );
+      // Other divisions can't be picked, nor the team that doesn't fit.
+      vm.selectDivision('d2');
+      expect(vm.divisionId, 'd1');
+      vm.selectTeam('t2');
+      expect(vm.teamId, 't1');
+    });
+
+    test('no admin team fits: blocked with the reason', () async {
+      seed();
+      teams.teams.remove('t1');
+      teams.teams['t2'] = sirens();
+      final vm = open(team: null);
+      await pumpEventQueue();
+      expect(vm.blocked, notEligibleLabel);
+      expect(vm.blockedDetail, 'College Women · this event has Club Mixed');
+      expect(vm.canRespond, isFalse);
+    });
+
+    test('other block reasons keep their messages', () async {
+      seed(status: HostedStatus.scheduled);
+      teams.teams.remove('t1');
+      teams.teams['t2'] = sirens();
+      final vm = open(team: null);
+      await pumpEventQueue();
+      expect(vm.blocked, "Registration isn't open.");
+    });
+
+    test('an existing mismatched entry still opens (left as-is)', () async {
+      seed(entry: EntryStatus.accepted);
+      teams.teams['t1'] = sirens(id: 't1', name: 'Northside Flyers');
+      final vm = open();
+      await pumpEventQueue();
+      expect(vm.blocked, isNull);
+      expect(vm.mode, RespondMode.entered);
+    });
+
+    testWidgets('the screen greys the team with the label and reason', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      seed();
+      teams.teams['t2'] = sirens();
+      final vm = open(team: null);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RespondScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('respond-team-t2-not-eligible')),
+        findsOneWidget,
+      );
+      expect(find.text(notEligibleLabel), findsOneWidget);
+      expect(
+        find.text('College Women · this event has Club Mixed'),
+        findsOneWidget,
+      );
+      final radio = tester.widget<RadioListTile<String>>(
+        find.byKey(const ValueKey('respond-team-t2')),
+      );
+      expect(radio.enabled, isFalse);
+      final fits = tester.widget<RadioListTile<String>>(
+        find.byKey(const ValueKey('respond-team-t1')),
+      );
+      expect(fits.enabled, isTrue);
+    });
+
+    testWidgets(
+      'golden: a team that fits none is greyed',
+      skip: goldenSkip != null,
+      (tester) async {
+        seed();
+        teams.teams['t2'] = sirens();
+        final vm = (await tester.runAsync(() async {
+          final v = open(team: null);
+          await pumpEventQueue();
+          return v;
+        }))!;
+        await expectGoldens(
+          tester,
+          RespondScreen(viewModel: vm),
+          'respond_not_eligible',
+          height: 900,
+        );
+      },
+    );
+
+    testWidgets('the screen says why when no team fits', (tester) async {
+      tester.view.physicalSize = const Size(500, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      seed();
+      teams.teams.remove('t1');
+      teams.teams['t2'] = sirens();
+      final vm = open(team: null);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RespondScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('respond-blocked')), findsOneWidget);
+      expect(find.text(notEligibleLabel), findsOneWidget);
+      expect(
+        find.text('College Women · this event has Club Mixed'),
+        findsOneWidget,
+      );
     });
   });
 

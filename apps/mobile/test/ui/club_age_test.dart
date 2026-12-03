@@ -217,7 +217,7 @@ void main() {
       expect(find.text(clubTooYoungMessage), findsNothing);
     });
 
-    testWidgets('moving a team to club says everyone on it must be 16+', (
+    testWidgets('an existing team can not move to club: its level is locked', (
       tester,
     ) async {
       await pump(
@@ -229,17 +229,15 @@ void main() {
         ),
       );
       expect(find.textContaining(clubTooYoungMessage), findsNothing);
-      await tester.tap(find.byType(DropdownButtonFormField<CompetitionLevel>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Club').last);
-      await tester.pumpAndSettle();
       expect(
-        find.text(
-          '$clubTooYoungMessage Switching an existing team to club needs '
-          'everyone on it to be 16 or over with a date of birth.',
-        ),
+        find.text('To change the level, contact support.'),
         findsOneWidget,
       );
+      final dropdown = tester.widget<DropdownButton<CompetitionLevel>>(
+        find.byType(DropdownButton<CompetitionLevel>),
+      );
+      expect(dropdown.onChanged, isNull);
+      expect(find.textContaining('Switching an existing team'), findsNothing);
     });
   });
 }

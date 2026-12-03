@@ -423,14 +423,27 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
   bool get canEnterHost =>
       isNew && (_host?.hasDivision ?? false) && !takesPlayers;
 
-  /// The division the host team would go into: its own if open, else the
-  /// first open one.
+  /// The division the host team would go into: the first open one it fits
+  /// (its division and the event's level, or any level in a league's
+  /// League-level division), else null: it isn't entered.
   Division? get hostDivision {
     final h = _host;
-    if (h == null || _wanted.isEmpty) return null;
-    if (_wanted.contains(h.division)) return h.division;
-    return EventFormat.divisionChoices.firstWhere(_wanted.contains);
+    if (h == null) return null;
+    final level = _format.level;
+    final order = [
+      if (_wanted.contains(h.division)) h.division,
+      for (final d in EventFormat.divisionChoices)
+        if (_wanted.contains(d) && d != h.division) d,
+    ];
+    for (final d in order) {
+      if (entryFitProblem(h.fit, _Candidate(d, level), _kind) == null) return d;
+    }
+    return null;
   }
+
+  /// Said when the host team would be left out: no open division fits it.
+  static const hostNotEnteredMessage =
+      "Your team wasn't entered: no division fits it.";
 
   void setEnterHost(bool on) {
     enterHost = on;
@@ -713,12 +726,15 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     }
     // The host team in its own event, once, when it's made.
     if (_existing == null && !_hostEntered && canEnterHost && enterHost) {
+      // No fit, no entry: never the first division by default.
       if (hostDivision case final d?) {
         final r = await _repo.enterHostTeam(
           id,
           teamId: host.id,
           teamName: host.name,
           division: d,
+          level: _format.level,
+          kind: _kind,
           captainId: user.uid,
         );
         if (r case Error(:final error)) return Result.error(error);
@@ -750,4 +766,13 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     _signupsSub?.cancel();
     super.dispose();
   }
+}
+
+/// A division the form would open, for the entry fit check.
+class _Candidate implements FitDivision {
+  const _Candidate(this.division, this.level);
+  @override
+  final Division division;
+  @override
+  final CompetitionLevel level;
 }

@@ -426,12 +426,38 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     return const Result.ok(null);
   }
 
+  /// Invites sent through [inviteTeam]: (team id, division id).
+  final List<(String, String)> invited = [];
+
+  @override
+  Future<Result<void>> inviteTeam(
+    String tournamentId,
+    String teamId,
+    String divisionId, {
+    String teamName = '',
+    DateTime? replyBy,
+  }) async {
+    log.add('invite $teamId $divisionId');
+    invited.add((teamId, divisionId));
+    entries.putIfAbsent(tournamentId, () => {})[teamId] = TournamentEntry(
+      teamId: teamId,
+      teamName: teamName,
+      divisionId: divisionId,
+      status: EntryStatus.invited,
+      replyBy: replyBy,
+    );
+    _changed();
+    return const Result.ok(null);
+  }
+
   @override
   Future<Result<void>> enterHostTeam(
     String tournamentId, {
     required String teamId,
     required String teamName,
     required Division division,
+    required CompetitionLevel level,
+    required HostedKind kind,
     required String captainId,
   }) async {
     log.add('enter host $teamId ${division.name} $captainId');

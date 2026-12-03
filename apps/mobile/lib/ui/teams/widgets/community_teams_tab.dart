@@ -581,9 +581,10 @@ class _NewTeamDialogState extends State<_NewTeamDialog> {
       context,
       title: 'Is ${_division.label} the right division?',
       message:
-          "You won't be able to change divisions after the team is "
-          'created; that takes a request to support. Please confirm '
-          "it's correct before submitting.",
+          "You won't be able to change the division or the level "
+          '(${_level.label}) after the team is created; that takes a '
+          "request to support. Please confirm they're correct before "
+          'submitting.',
       confirmLabel: 'Yes, ${_division.label}',
     );
     if (!ok || !mounted) return;

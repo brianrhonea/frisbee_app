@@ -282,7 +282,7 @@ typedef EntryFee = BidFee;
 
 /// A division's name, copied onto the tournament so lists don't need to
 /// read every division.
-class DivisionSummary {
+class DivisionSummary implements FitDivision {
   const DivisionSummary({
     required this.id,
     required this.division,
@@ -290,7 +290,9 @@ class DivisionSummary {
   });
 
   final String id;
+  @override
   final Division division;
+  @override
   final CompetitionLevel level;
 
   /// "Club Mixed".
@@ -982,7 +984,7 @@ class EventFormat {
 /// One division of a hosted tournament, at
 /// `tournaments/{id}/divisions/{divisionId}`: its own teams, format,
 /// seeds, schedule and results.
-class TournamentDivision {
+class TournamentDivision implements FitDivision {
   const TournamentDivision({
     required this.id,
     required this.division,
@@ -1026,7 +1028,9 @@ class TournamentDivision {
       teams.isNotEmpty && teams.every((t) => t.id.startsWith(leagueTeamPrefix));
 
   final String id;
+  @override
   final Division division;
+  @override
   final CompetitionLevel level;
 
   /// Format and game rules.
@@ -1659,3 +1663,76 @@ List<EnteredTournament> sortEntered(List<EnteredTournament> list) =>
       if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
       return x.compareTo(y);
     });
+
+// ---- Entry fit (entryFitProblem in packages/shared/src/tournaments.ts) ----
+
+/// What a team that fits none of an event's divisions sees.
+const notEligibleLabel = 'Not able to register for this event';
+
+/// A team as entry fit reads it: no division reads as mixed, no level as
+/// club (teams made before those were stored).
+typedef FitTeam = ({String name, Division? division, CompetitionLevel? level});
+
+/// A division as entry fit reads it.
+abstract interface class FitDivision {
+  Division get division;
+  CompetitionLevel get level;
+}
+
+extension TeamFit on Team {
+  FitTeam get fit => (name: name, division: division, level: level);
+}
+
+extension TeamListingFit on TeamListing {
+  FitTeam get fit => (name: name, division: division, level: level);
+}
+
+/// Why [team] can't enter [d], or null. A division takes teams of its own
+/// division and level (College Women takes college women's teams). In a
+/// league, a division at the League level takes teams of any level (of
+/// its division). A team's division and level never change.
+String? entryFitProblem(FitTeam team, FitDivision? d, HostedKind kind) {
+  if (d == null) return null;
+  final division = team.division ?? Division.mixed;
+  final level = team.level ?? CompetitionLevel.club;
+  final label = '${d.level.label} ${d.division.label}';
+  if (division != d.division) {
+    return '$label is for ${d.division.label} teams; '
+        '${team.name} plays ${division.label}.';
+  }
+  if (!(kind == HostedKind.league && d.level == CompetitionLevel.league) &&
+      level != d.level) {
+    return '$label is for ${d.level.label} teams; '
+        '${team.name} is ${level.label}.';
+  }
+  return null;
+}
+
+/// The first of [divisions] [team] fits, or null.
+T? fittingDivision<T extends FitDivision>(
+  FitTeam team,
+  Iterable<T> divisions,
+  HostedKind kind,
+) {
+  for (final d in divisions) {
+    if (entryFitProblem(team, d, kind) == null) return d;
+  }
+  return null;
+}
+
+/// Why [team] can't enter the event at all, or null: it fits none of
+/// [divisions]. "College Women · this event has Club Mixed, Club Open".
+String? eventFitProblem(
+  FitTeam team,
+  Iterable<FitDivision> divisions,
+  HostedKind kind,
+) {
+  if (divisions.isEmpty || fittingDivision(team, divisions, kind) != null) {
+    return null;
+  }
+  final own =
+      '${(team.level ?? CompetitionLevel.club).label} '
+      '${(team.division ?? Division.mixed).label}';
+  final has = divisions.map((d) => '${d.level.label} ${d.division.label}');
+  return '$own · this event has ${has.join(', ')}';
+}

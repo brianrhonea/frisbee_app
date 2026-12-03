@@ -13,6 +13,7 @@ import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournament_form_vi
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournament_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournaments_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/hosted_tournament_screen.dart';
+import 'package:frisbee_app/ui/tournaments/widgets/tournament_dialogs.dart';
 import 'package:frisbee_app/utils/result.dart';
 
 import '../testing/fakes.dart';
@@ -791,6 +792,195 @@ void main() {
     expect(repo.entries[id]!['t1']!.status, EntryStatus.withdrawn);
     await tester.pumpWidget(const SizedBox());
     vm.dispose();
+  });
+  group('entry fit', () {
+    /// A College Women team no Club Mixed division takes.
+    void addSirens() {
+      teams.teams['t5'] = Team(
+        id: 't5',
+        name: 'Sirens',
+        division: Division.women,
+        level: CompetitionLevel.college,
+        ownerId: 'cap5',
+        members: const {'cap5': TeamRole.owner},
+        memberNames: const {'cap5': 'Name cap5'},
+      );
+    }
+
+    test('applying with a team that fits no division is refused', () async {
+      addSirens();
+      final id = await host();
+      final cap = await page('cap5', id);
+      expect(cap.canApply, isTrue);
+      expect(cap.cannotRegister, isTrue);
+      final r = await page('cap2', id);
+      expect(r.cannotRegister, isFalse);
+      await cap.apply.execute((
+        teamId: 't5',
+        divisionId: cap.division!.id,
+        captainIds: ['cap5'],
+      ));
+      expect(cap.apply.result, isA<Error<void>>());
+      expect(
+        '${(cap.apply.result as Error<void>).error}',
+        contains('Club Mixed is for Mixed teams; Sirens plays Women.'),
+      );
+      expect(repo.entries[id], anyOf(isNull, isEmpty));
+      cap.dispose();
+      r.dispose();
+    });
+
+    test('invites go through inviteTeam, only for a team that fits', () async {
+      addSirens();
+      final id = await host();
+      final dir = await page('director', id);
+      final div = dir.division!.id;
+      await dir.invite.execute((
+        team: TeamListing.of(teams.teams['t5']!),
+        divisionId: div,
+      ));
+      expect(dir.invite.result, isA<Error<void>>());
+      expect(repo.invited, isEmpty);
+      await dir.invite.execute((
+        team: TeamListing.of(teams.teams['t2']!),
+        divisionId: div,
+      ));
+      expect(repo.invited, [('t2', div)]);
+      expect(repo.log, isNot(contains('entry t2 invited')));
+      dir.dispose();
+    });
+
+    testWidgets('the event page greys the call to action when no team '
+        'fits', (tester) async {
+      tester.view.physicalSize = const Size(500, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addSirens();
+      final id = (await tester.runAsync(host))!;
+      Future<void> show(String uid) async {
+        final vm = (await tester.runAsync(() => page(uid, id)))!;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: HostedTournamentScreen(viewModel: vm),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show('cap5');
+      final grey = find.byKey(const Key('not-able-to-register'));
+      expect(grey, findsOneWidget);
+      expect(find.text(notEligibleLabel), findsOneWidget);
+      expect(
+        find.text('Apply with a team'),
+        findsNothing,
+        reason: 'neither the page nor the guide offers it',
+      );
+      expect(
+        tester.widget<ButtonStyleButton>(grey).onPressed,
+        isNull,
+        reason: 'the button is disabled',
+      );
+      expect(
+        find.text('College Women · this event has Club Mixed'),
+        findsOneWidget,
+      );
+
+      await show('cap2');
+      expect(find.byKey(const Key('not-able-to-register')), findsNothing);
+      expect(find.text('Apply with a team'), findsWidgets);
+    });
+
+    testWidgets('the invite dialog greys a team that does not fit', (
+      tester,
+    ) async {
+      addSirens();
+      teams.listings['t5'] = TeamListing.of(teams.teams['t5']!);
+      teams.listings['t2'] = TeamListing.of(teams.teams['t2']!);
+      final id = (await tester.runAsync(host))!;
+      final dir = (await tester.runAsync(() => page('director', id)))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showInviteDialog(
+                context,
+                viewModel: dir,
+                divisions: dir.divisions,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Team');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Sirens');
+      await tester.pumpAndSettle();
+      final bad = tester.widget<ListTile>(
+        find.byKey(const ValueKey('invite-team-t5')),
+      );
+      expect(bad.enabled, isFalse);
+      expect(
+        find.text('Club Mixed is for Mixed teams; Sirens plays Women.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), 'Team t2');
+      await tester.pumpAndSettle();
+      final ok = tester.widget<ListTile>(
+        find.byKey(const ValueKey('invite-team-t2')),
+      );
+      expect(ok.enabled, isTrue);
+      dir.dispose();
+    });
+
+    test('the host team enters only a division it fits', () async {
+      addSirens();
+      HostedTournamentFormViewModel form() => HostedTournamentFormViewModel(
+        hostId: 't5',
+        tournamentRepository: repo,
+        teamRepository: teams,
+        authRepository: as('cap5'),
+        now: () => DateTime(2027, 3, 1),
+      );
+      // Its own division and level: entered.
+      final fits = form();
+      await pumpEventQueue();
+      expect(fits.canEnterHost, isTrue);
+      expect(fits.hostDivision, Division.women);
+      fits.name = 'Sirens Open';
+      fits.location = 'City Park';
+      await fits.save.execute();
+      expect(
+        fits.save.result,
+        isA<Ok<String>>(),
+        reason: '${fits.save.result}',
+      );
+      expect(repo.log, contains('enter host t5 women cap5'));
+      fits.dispose();
+
+      // Only divisions it doesn't fit are open: it isn't entered.
+      repo.log.clear();
+      final skips = form();
+      await pumpEventQueue();
+      skips.setOpen(Division.open, true);
+      skips.setOpen(Division.women, false);
+      expect(skips.hostDivision, isNull);
+      expect(
+        HostedTournamentFormViewModel.hostNotEnteredMessage,
+        "Your team wasn't entered: no division fits it.",
+      );
+      skips.name = 'Open only';
+      skips.location = 'City Park';
+      await skips.save.execute();
+      expect(skips.save.result, isA<Ok<String>>());
+      expect(repo.log.where((l) => l.startsWith('enter host')), isEmpty);
+      skips.dispose();
+    });
   });
 }
 

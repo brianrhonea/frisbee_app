@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.92  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.91  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.90  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.89  | 2026-11-29 | `fix/idempotent-creates-app`              |                     |
@@ -104,6 +105,14 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.92 — Division and level fit (app)
+
+- A team can enter an event division only when its division and level both match (in a league, a League-level division takes any level). The rule is `entryFitProblem`, `fittingDivision` and `eventFitProblem` in `hosted_tournament.dart`, mirrored by the shared TypeScript with the vectors in `fixtures/entry_fit`.
+- Enter a team: a team that fits no division is greyed with "Not able to register for this event" and why; a fitting team's division chips are locked to divisions it fits; with no fitting team the screen says so. The event page shows a greyed "Not able to register for this event" button instead of Apply.
+- Invite a team: a team that doesn't fit the chosen division is greyed with the reason. Invites now call `POST .../entries/:teamId/invite` (hosts no longer get a 403 from the team-admin entry write).
+- The host team is entered only in a division it fits; otherwise "Your team wasn't entered: no division fits it." Existing mismatched entries are left as they are.
+- A team's level is locked once it exists (as its division was): the edit form's Level is disabled ("To change the level, contact support.") and the create confirmation says neither can be changed.
 
 ## 0.0.91 — Sign in showcase (app)
 
