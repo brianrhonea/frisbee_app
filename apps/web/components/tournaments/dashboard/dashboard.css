@@ -10,7 +10,7 @@
 .dash-link:focus-visible, .dash-action:focus-visible, .dash-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dash-action { min-height: 44px; justify-content: center; }
 .dash-action[aria-disabled="true"] { cursor: not-allowed; background: var(--card); color: var(--ink-soft); border: 1px dashed var(--line-2); box-shadow: none; }
-.dash-eyebrow { display: block; font: var(--text-caption); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.dash-eyebrow { display: block; font: var(--text-caption); color: var(--muted); }
 .dash-caption { margin: var(--space-sm) 0 0; font: var(--text-secondary); color: var(--ink-soft); }
 .dash-team-sub { font: var(--text-secondary); color: var(--ink-soft); }
 
@@ -87,6 +87,9 @@
 .dash-game-team { font: var(--text-body-strong); color: var(--ink); overflow-wrap: anywhere; }
 .dash-game-team-b { text-align: right; }
 .dash-score { font: var(--text-score); font-family: var(--font-score); color: var(--ink); white-space: nowrap; }
+.dash-game-btn { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.dash-game-btn:hover { border-color: var(--line-2); }
+.dash-bold { font-weight: 700; color: var(--ink); }
 .dash-scorepost { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); padding: var(--space-sm) 0; }
 .post-score-link { display: block; color: inherit; text-decoration: none; }
 .post-score-link:hover .dash-scorepost-line { text-decoration: underline; }

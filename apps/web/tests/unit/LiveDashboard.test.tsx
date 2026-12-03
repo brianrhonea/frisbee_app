@@ -237,9 +237,10 @@ describe("who gets the live dashboard", () => {
 describe("Live now", () => {
   it("shows a card per game in its running-score window, with the score", () => {
     view();
-    const card = screen.getByRole("article", { name: "Live: Northside 9, Driftwood 7" });
+    // The card is one tap target that opens the game.
+    const card = screen.getByRole("button", { name: /^Live: Northside 9, Driftwood 7/ });
     expect(card).toBeInTheDocument();
-    expect(within(card).getByText("Field 2 · Club Women")).toBeInTheDocument();
+    expect(within(card).getByText("Field 2 · Club Women · Pool A")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Live now · 1 game" })).toBeInTheDocument();
   });
 
@@ -292,9 +293,10 @@ describe("Up next, standings and info", () => {
   it("lists the next games without the live one, with times and fields", () => {
     view();
     const card = region("Up next")!;
-    expect(within(card).getByText("Northside vs Sirens")).toBeInTheDocument();
-    expect(within(card).getByText("Driftwood vs Kestrel")).toBeInTheDocument();
-    expect(within(card).queryByText("Northside vs Driftwood")).toBeNull();
+    const rows = within(card).getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows[0]).toContain("Northside vs Sirens");
+    expect(rows[1]).toContain("Driftwood vs Kestrel");
+    expect(card.textContent).not.toContain("Northside vs Driftwood");
     expect(within(card).getByRole("button", { name: "Schedule" })).toBeInTheDocument();
   });
 
@@ -412,6 +414,108 @@ describe("the team strip", () => {
     s.myEntries[0].status = "applied";
     render(<TournamentView s={s as never} />);
     expect(screen.queryByRole("region", { name: /Your team/ })).toBeNull();
+  });
+});
+
+// Parity decisions (2026-12-03): Message organizers on the strip, Confirm score for the other captain, Live now opens the game,
+// the standings' top 4 plus the viewer's team, Up next with "Time to come" and the viewer's team in bold.
+describe("parity: the strip", () => {
+  const reported = (byTeam: string) => games().map((g: never) => ((g as { id: string }).id === "g2" ? ({ ...(g as object), status: "reported", report: { byTeam, scoreA: 13, scoreB: 9 } } as never) : g));
+
+  it("Message organizers opens the team's private thread; Captains chat stays for the channel's captains; both show together", () => {
+    view({ admin: [northside] });
+    const strip = region("Your team: Northside")!;
+    expect(within(strip).getByRole("button", { name: "Captains chat" })).toBeInTheDocument();
+    fireEvent.click(within(strip).getByRole("button", { name: "Message organizers" }));
+    expect(openChat).toHaveBeenCalledWith("/v1/tournaments/ev1/chats/teams/n");
+  });
+
+  it("outside the captains channel, Message organizers is still there and Captains chat is not", () => {
+    inCaptains = false;
+    view({ admin: [northside] });
+    const strip = region("Your team: Northside")!;
+    expect(within(strip).queryByRole("button", { name: "Captains chat" })).toBeNull();
+    expect(within(strip).getByRole("button", { name: "Message organizers" })).toBeInTheDocument();
+  });
+
+  it("a visitor gets neither", () => {
+    view({ visitor: true, user: null, admin: [northside] });
+    expect(screen.queryByRole("button", { name: "Message organizers" })).toBeNull();
+  });
+
+  it("offers Confirm score to the other captain, and Confirm sends the existing confirm", async () => {
+    view({ admin: [northside], games: reported("d") as never });
+    const strip = region("Your team: Northside")!;
+    expect(within(strip).queryByRole("button", { name: "Report score" })).toBeNull();
+    fireEvent.click(within(strip).getByRole("button", { name: "Confirm score" }));
+    expect(await screen.findByText(/reported Northside 13, Driftwood 9/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm 13–9" }));
+    await waitFor(() => expect(callApi).toHaveBeenCalled());
+    expect(callApi.mock.calls[0][1]).toBe("/v1/tournaments/ev1/divisions/d1/games/g2/confirm");
+    expect(callApi.mock.calls[0][2]).toMatchObject({ method: "POST", body: { scoreA: 13, scoreB: 9 } });
+  });
+
+  it("That's not right opens a report of their own", async () => {
+    view({ admin: [northside], games: reported("d") as never });
+    fireEvent.click(within(region("Your team: Northside")!).getByRole("button", { name: "Confirm score" }));
+    fireEvent.click(await screen.findByRole("button", { name: "That's not right" }));
+    expect(await screen.findByLabelText("Score for Northside")).toBeInTheDocument();
+  });
+
+  it("after their own report the button is disabled with the waiting reason", () => {
+    view({ admin: [northside], games: reported("n") as never });
+    const strip = region("Your team: Northside")!;
+    const btn = within(strip).getByRole("button", { name: "Report score" });
+    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect(btn).toHaveAccessibleDescription("Waiting for the other captain to confirm.");
+    fireEvent.click(btn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a non-captain sees no score button, not even for a reported game", () => {
+    view({ admin: [northside], captainOf: new Set<string>(), games: reported("d") as never });
+    const strip = region("Your team: Northside")!;
+    expect(within(strip).queryByRole("button", { name: /Report score|Confirm score/ })).toBeNull();
+  });
+});
+
+describe("parity: Live now, standings and Up next", () => {
+  it("tapping a live game opens it on the Schedule tab", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /^Live: Northside 9, Driftwood 7/ }));
+    expect(region("Live now")).toBeNull();
+    expect(screen.getByRole("button", { name: "Schedule", pressed: true })).toBeInTheDocument();
+  });
+
+  it("a score row's link (?game= on this same page) opens the Schedule tab", () => {
+    const { rerender } = render(<TournamentView s={makeState() as never} open={{}} />);
+    expect(region("Live now")).not.toBeNull();
+    rerender(<TournamentView s={makeState() as never} open={{ game: "g1", division: "d1" }} />);
+    expect(region("Live now")).toBeNull();
+    expect(screen.getByRole("button", { name: "Schedule", pressed: true })).toBeInTheDocument();
+  });
+
+  it("standings show the top 4, plus the viewer's team below them with its real rank, titled by the pool", () => {
+    const ids = ["t1", "t2", "t3", "t4", "t5", "t6"];
+    const all: unknown[] = [];
+    let n = 0;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) all.push(game(`p${n}`, n++, ids[i], ids[j], at("16:00"), { status: "done", scoreA: 13, scoreB: 5 }));
+    view({ admin: [{ id: "t6", name: "t6" }], games: all as never, liveGames: [], liveOf: () => null });
+    const card = region("Standings")!;
+    expect(within(card).getByRole("heading", { name: "Pool A" })).toBeInTheDocument();
+    const rows = within(card).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("t1"), expect.stringContaining("t2"), expect.stringContaining("t3"), expect.stringContaining("t4"), expect.stringContaining("t6")]);
+    expect(rows[4].querySelector(".hosted-rank")?.textContent).toBe("6");
+    expect(rows[4]).toHaveClass("hosted-mine");
+    expect(within(card).queryByText("t5")).toBeNull();
+  });
+
+  it("Up next says Time to come for an untimed game and bolds the viewer's team", () => {
+    view({ admin: [northside], games: [...games(), game("g5", 4, "d", "k", null)] as never });
+    const card = region("Up next")!;
+    expect(within(card).getByText("Time to come")).toBeInTheDocument();
+    const mine = card.querySelectorAll(".dash-bold");
+    expect([...mine].map((e) => e.textContent)).toEqual(["Northside"]);
   });
 });
 
