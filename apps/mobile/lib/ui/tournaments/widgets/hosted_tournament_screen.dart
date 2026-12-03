@@ -794,20 +794,30 @@ class _OverviewTab extends StatelessWidget {
               const SizedBox(height: 8),
             ],
             if (vm.cannotRegister && vm.myActiveEntry == null) ...[
-              FilledButton.icon(
-                key: const Key('not-able-to-register'),
-                onPressed: null,
-                icon: const Icon(Icons.block),
-                label: const Text(notEligibleLabel),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  [
+              Semantics(
+                container: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.icon(
+                      key: const Key('not-able-to-register'),
+                      onPressed: null,
+                      icon: const Icon(Icons.block),
+                      label: const Text(notEligibleLabel),
+                    ),
                     for (final x in vm.teamsToEnter)
-                      eventFitProblem(x.fit, vm.divisions, t.kind),
-                  ].nonNulls.join('\n'),
-                  style: TextStyle(color: c.muted, fontSize: 12.5),
+                      if (eventFitProblem(x.fit, vm.divisions, t.kind)
+                          case final why?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            vm.teamsToEnter.length > 1
+                                ? '${x.name}: $why'
+                                : why,
+                            style: TextStyle(color: c.ink2, fontSize: 14),
+                          ),
+                        ),
+                  ],
                 ),
               ),
             ] else if (vm.canApply && vm.myActiveEntry == null) ...[

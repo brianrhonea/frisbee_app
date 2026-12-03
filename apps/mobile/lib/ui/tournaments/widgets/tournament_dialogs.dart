@@ -228,18 +228,39 @@ class _InviteDialogState extends State<_InviteDialog> {
   Widget _tile(HostedTournamentViewModel vm, TeamListing t) {
     final problem = vm.inviteFitProblem(t, divisionId);
     final entry = vm.entryOf(t.id);
+    final c = AppColors.of(context);
+    // Disabled tiles fade their text too far: set it from the tokens.
     return ListTile(
       key: ValueKey('invite-team-${t.id}'),
       leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
-      title: Text(t.name),
-      subtitle: Text(
-        problem ??
-            [
-              '${t.level.label} ${t.division.label}',
-              if (t.city.isNotEmpty) t.city,
-              if (entry != null) entry.status.label,
-            ].join(' · '),
+      title: Text(
+        t.name,
+        style: TextStyle(color: problem == null ? c.ink : c.ink2),
       ),
+      subtitle: problem == null
+          ? Text(
+              [
+                '${t.level.label} ${t.division.label}',
+                if (t.city.isNotEmpty) t.city,
+                if (entry != null) entry.status.label,
+              ].join(' · '),
+              style: TextStyle(fontSize: 14, color: c.ink2),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  notEligibleLabel,
+                  key: ValueKey('invite-team-${t.id}-not-eligible'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink2,
+                  ),
+                ),
+                Text(problem, style: TextStyle(fontSize: 14, color: c.ink2)),
+              ],
+            ),
       enabled:
           divisionId != null &&
           problem == null &&

@@ -1669,6 +1669,9 @@ List<EnteredTournament> sortEntered(List<EnteredTournament> list) =>
 /// What a team that fits none of an event's divisions sees.
 const notEligibleLabel = 'Not able to register for this event';
 
+/// Under division choices when some are disabled for the picked team.
+const divisionMatchNote = "Division and level must match your team's.";
+
 /// A team as entry fit reads it: no division reads as mixed, no level as
 /// club (teams made before those were stored).
 typedef FitTeam = ({String name, Division? division, CompetitionLevel? level});

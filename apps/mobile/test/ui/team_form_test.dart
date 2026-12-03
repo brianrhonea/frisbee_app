@@ -30,7 +30,7 @@ void main() {
   ) async {
     final submitted = await pump(tester);
     expect(
-      find.text("Can't be changed after the team is created."),
+      find.text("Division and level can't be changed later."),
       findsOneWidget,
     );
     await tester.enterText(find.byType(TextFormField).first, 'Texas BQQ');
@@ -68,10 +68,9 @@ void main() {
       find.text('To change the division, contact support.'),
       findsOneWidget,
     );
-    final dropdown = tester.widget<DropdownButton<Division>>(
-      find.byType(DropdownButton<Division>),
-    );
-    expect(dropdown.onChanged, isNull);
+    expect(find.byType(DropdownButton<Division>), findsNothing);
+    expect(find.byKey(const Key('team-division-locked')), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     // No division question when editing.
@@ -89,10 +88,9 @@ void main() {
       ),
     );
     expect(find.text('To change the level, contact support.'), findsOneWidget);
-    final dropdown = tester.widget<DropdownButton<CompetitionLevel>>(
-      find.byType(DropdownButton<CompetitionLevel>),
-    );
-    expect(dropdown.onChanged, isNull);
+    expect(find.byType(DropdownButton<CompetitionLevel>), findsNothing);
+    expect(find.byKey(const Key('team-level-locked')), findsOneWidget);
+    expect(find.text('College'), findsOneWidget);
     // No club age notice when editing, even for a club team.
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

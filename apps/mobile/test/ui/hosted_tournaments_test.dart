@@ -892,6 +892,39 @@ void main() {
       expect(find.text('Apply with a team'), findsWidgets);
     });
 
+    testWidgets('several teams: each reason names its team', (tester) async {
+      tester.view.physicalSize = const Size(500, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addSirens();
+      teams.teams['t6'] = Team(
+        id: 't6',
+        name: 'Gale',
+        division: Division.open,
+        level: CompetitionLevel.college,
+        ownerId: 'cap5',
+        members: const {'cap5': TeamRole.owner},
+        memberNames: const {'cap5': 'Name cap5'},
+      );
+      final id = (await tester.runAsync(host))!;
+      final vm = (await tester.runAsync(() => page('cap5', id)))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: HostedTournamentScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sirens: College Women · this event has Club Mixed'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Gale: College Open · this event has Club Mixed'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the invite dialog greys a team that does not fit', (
       tester,
     ) async {
@@ -925,6 +958,11 @@ void main() {
         find.byKey(const ValueKey('invite-team-t5')),
       );
       expect(bad.enabled, isFalse);
+      expect(
+        find.byKey(const ValueKey('invite-team-t5-not-eligible')),
+        findsOneWidget,
+      );
+      expect(find.text(notEligibleLabel), findsOneWidget);
       expect(
         find.text('Club Mixed is for Mixed teams; Sirens plays Women.'),
         findsOneWidget,

@@ -100,7 +100,14 @@ class EventFormatSection extends StatelessWidget {
           key: ValueKey(f.level),
           initialValue: f.level,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Level'),
+          decoration: InputDecoration(
+            labelText: 'Level',
+            helperText: vm.levelOptions.length < CompetitionLevel.values.length
+                ? 'A league players sign up for plays at the League or '
+                      'Youth level.'
+                : null,
+            helperMaxLines: 3,
+          ),
           items: [
             for (final l in {...vm.levelOptions, f.level})
               DropdownMenuItem(value: l, child: Text(l.label)),

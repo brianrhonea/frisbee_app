@@ -617,10 +617,7 @@ class _NewTeamDialogState extends State<_NewTeamDialog> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<Division>(
                     initialValue: _division,
-                    decoration: const InputDecoration(
-                      labelText: 'Division',
-                      helperText: "Can't be changed after the team is created.",
-                    ),
+                    decoration: const InputDecoration(labelText: 'Division'),
                     items: [
                       for (final d in Division.values)
                         DropdownMenuItem(value: d, child: Text(d.label)),
@@ -637,6 +634,13 @@ class _NewTeamDialogState extends State<_NewTeamDialog> {
                         DropdownMenuItem(value: l, child: Text(l.label)),
                     ],
                     onChanged: (v) => setState(() => _level = v!),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      "Division and level can't be changed later.",
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
                   if (_level == CompetitionLevel.club) ...[
                     const SizedBox(height: 8),
