@@ -3,7 +3,7 @@
 // fixtures/entry_fit (checked by
 // apps/mobile/test/shared_fixtures/entry_fit_fixtures_test.dart).
 import { describe, expect, it } from "vitest";
-import { entryFitProblem, eventFitProblem, fittingDivision, leagueFitProblem, notEligibleLabel, type CompetitionLevel, type Division, type FitTeam } from "../src/index.js";
+import { entryFitProblem, eventFitProblem, eventLevelProblem, eventLevels, fittingDivision, leagueFitProblem, notEligibleLabel, type CompetitionLevel, type Division, type FitTeam } from "../src/index.js";
 import { fixture } from "./shared_fixtures.js";
 
 type D = { division: Division; level: CompetitionLevel };
@@ -26,6 +26,20 @@ describe("entry fit matches the app (fixtures/entry_fit/cases.json)", () => {
   });
   it("labels a team that can't enter the same way", () => {
     for (const c of cases) if ("notEligibleLabel" in c) expect(notEligibleLabel).toBe(c.notEligibleLabel);
+  });
+});
+
+describe("eventLevels", () => {
+  it("keeps a player-signup league at the League or Youth level", () => {
+    expect(eventLevels("league", "players")).toEqual(["league", "youth"]);
+    expect(eventLevelProblem("league", "players", "club")).not.toBeNull();
+    expect(eventLevelProblem("league", "players", "league")).toBeNull();
+    expect(eventLevelProblem("league", "players", "youth")).toBeNull();
+  });
+  it("lets other events use any level", () => {
+    expect(eventLevelProblem("league", "teams", "club")).toBeNull();
+    expect(eventLevelProblem("tournament", "players", "college")).toBeNull();
+    expect(eventLevels("tournament", "teams")).toHaveLength(5);
   });
 });
 

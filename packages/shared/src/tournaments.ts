@@ -928,6 +928,20 @@ export function formatOf(t: Pick<TournamentDoc, "kind" | "season">, d: { setting
   return d.settings.format;
 }
 
+/**
+ * The levels an event's divisions can be at (eventLevels). A league that
+ * players sign up for makes its own teams (League level, or Youth in a
+ * youth division), so its divisions are at the League or Youth level and
+ * those teams always fit them (entryFitProblem).
+ */
+export function eventLevels(kind: string, entryType: string): readonly CompetitionLevel[] {
+  return kind === "league" && entryType === "players" ? ["league", "youth"] : competitionLevels;
+}
+
+/** Why an event can't be at [level], or null (eventLevels). */
+export const eventLevelProblem = (kind: string, entryType: string, level: string): string | null =>
+  eventLevels(kind, entryType).includes(level as CompetitionLevel) ? null : "A league players sign up for plays at the League or Youth level.";
+
 /** What a team that fits none of an event's divisions sees (entryFitProblem). */
 export const notEligibleLabel = "Not able to register for this event";
 
