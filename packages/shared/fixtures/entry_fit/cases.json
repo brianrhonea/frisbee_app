@@ -1,0 +1,2642 @@
+{
+  "about": "Entry fit: whether a team (division and level; none reads as mixed and club) can enter an event division, the first division it fits, and why it can't enter the event at all.",
+  "cases": [
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Club teams; Sirens is College."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Youth teams; Sirens is College."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for League teams; Sirens is College."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Pickup teams; Sirens is College."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for College teams; Riot is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Youth teams; Riot is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for League teams; Riot is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Pickup teams; Riot is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for College teams; Old Guard is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Youth teams; Old Guard is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for League teams; Old Guard is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Pickup teams; Old Guard is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for College teams; Legacy is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Youth teams; Legacy is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for League teams; Legacy is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Pickup teams; Legacy is Club."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Club teams; Sirens is College."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Youth teams; Sirens is College."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Pickup teams; Sirens is College."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Sirens plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for College teams; Riot is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Youth teams; Riot is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Pickup teams; Riot is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Riot plays Women."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": "Club Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": "League Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Mixed teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Women teams; Old Guard plays Masters."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for College teams; Old Guard is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Youth teams; Old Guard is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Pickup teams; Old Guard is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "college"
+      },
+      "problem": "College Mixed is for College teams; Legacy is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "youth"
+      },
+      "problem": "Youth Mixed is for Youth teams; Legacy is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "league"
+      },
+      "problem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "mixed",
+        "level": "pickup"
+      },
+      "problem": "Pickup Mixed is for Pickup teams; Legacy is Club."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "club"
+      },
+      "problem": "Club Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "college"
+      },
+      "problem": "College Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "youth"
+      },
+      "problem": "Youth Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "league"
+      },
+      "problem": "League Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "open",
+        "level": "pickup"
+      },
+      "problem": "Pickup Open is for Open teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "club"
+      },
+      "problem": "Club Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "college"
+      },
+      "problem": "College Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "youth"
+      },
+      "problem": "Youth Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "league"
+      },
+      "problem": "League Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "women",
+        "level": "pickup"
+      },
+      "problem": "Pickup Women is for Women teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "club"
+      },
+      "problem": "Club Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "college"
+      },
+      "problem": "College Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "youth"
+      },
+      "problem": "Youth Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "league"
+      },
+      "problem": "League Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisionDoc": {
+        "division": "masters",
+        "level": "pickup"
+      },
+      "problem": "Pickup Masters is for Masters teams; Legacy plays Mixed."
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "College Women · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": {
+        "division": "women",
+        "level": "college"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "College Women · this event has League Women"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Women · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Women · this event has College Women, College Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Women · this event has League Women"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has College Women, College Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has League Women"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Mixed · this event has College Women, College Open"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Mixed · this event has League Women"
+    },
+    {
+      "kind": "tournament",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "College Women · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": {
+        "division": "women",
+        "level": "college"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": {
+        "division": "women",
+        "level": "league"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Sirens",
+        "division": "women",
+        "level": "college"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Women · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Women · this event has College Women, College Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": {
+        "division": "women",
+        "level": "league"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Riot",
+        "division": "women",
+        "level": "club"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has Club Mixed, Club Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has College Women, College Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Masters · this event has League Women"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Old Guard",
+        "division": "masters",
+        "level": "club"
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "mixed",
+          "level": "club"
+        },
+        {
+          "division": "open",
+          "level": "club"
+        }
+      ],
+      "fits": {
+        "division": "mixed",
+        "level": "club"
+      },
+      "eventProblem": null
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "college"
+        },
+        {
+          "division": "open",
+          "level": "college"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Mixed · this event has College Women, College Open"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [
+        {
+          "division": "women",
+          "level": "league"
+        }
+      ],
+      "fits": null,
+      "eventProblem": "Club Mixed · this event has League Women"
+    },
+    {
+      "kind": "league",
+      "team": {
+        "name": "Legacy",
+        "division": null,
+        "level": null
+      },
+      "divisions": [],
+      "fits": null,
+      "eventProblem": null
+    },
+    {
+      "notEligibleLabel": "Not able to register for this event"
+    }
+  ]
+}

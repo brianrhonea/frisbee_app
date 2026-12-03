@@ -928,20 +928,69 @@ export function formatOf(t: Pick<TournamentDoc, "kind" | "season">, d: { setting
   return d.settings.format;
 }
 
-/** Why a team can't play in a league's division, or null (leagueFitProblem). */
-export function leagueFitProblem(
-  team: { name: string; division?: string; level?: string },
+/** What a team that fits none of an event's divisions sees (entryFitProblem). */
+export const notEligibleLabel = "Not able to register for this event";
+
+/** A team as entry fit reads it: no division reads as mixed, no level as club. */
+export interface FitTeam {
+  name: string;
+  division?: string | null;
+  level?: string | null;
+}
+
+const fitDivisionOf = (t: FitTeam) => (t.division ? t.division : "mixed");
+const fitLevelOf = (t: FitTeam) => (t.level ? t.level : "club");
+
+/**
+ * Why a team can't enter an event's division, or null (entryFitProblem).
+ * A division takes teams of its own division and level: College Women
+ * takes college women's teams. In a league, a division at the League
+ * level takes teams of any level (of its division). A team's division and
+ * level never change, so this holds for the life of its entry.
+ */
+export function entryFitProblem(
+  team: FitTeam,
   d: { division: Division; level: CompetitionLevel } | null,
+  kind: string,
 ): string | null {
   if (!d) return null;
-  if (team.division !== d.division) {
-    return `${divisionLabel(d)} is for ${divisionLabels[d.division]} teams; ${team.name} plays ${divisionLabels[(team.division as Division) ?? "mixed"] ?? team.division}.`;
+  const division = fitDivisionOf(team);
+  const level = fitLevelOf(team);
+  if (division !== d.division) {
+    return `${divisionLabel(d)} is for ${divisionLabels[d.division]} teams; ${team.name} plays ${divisionLabels[division as Division] ?? division}.`;
   }
-  if (d.level !== "league" && team.level !== d.level) {
-    return `${divisionLabel(d)} is for ${levelLabels[d.level]} teams; ${team.name} is ${levelLabels[(team.level as CompetitionLevel) ?? "club"] ?? team.level}.`;
+  if (!(kind === "league" && d.level === "league") && level !== d.level) {
+    return `${divisionLabel(d)} is for ${levelLabels[d.level]} teams; ${team.name} is ${levelLabels[level as CompetitionLevel] ?? level}.`;
   }
   return null;
 }
+
+/** The first of [divisions] [team] fits, or null (fittingDivision). */
+export function fittingDivision<D extends { division: Division; level: CompetitionLevel }>(
+  team: FitTeam,
+  divisions: readonly D[],
+  kind: string,
+): D | null {
+  return divisions.find((d) => entryFitProblem(team, d, kind) == null) ?? null;
+}
+
+/**
+ * Why [team] can't enter the event at all, or null (entryFitTeams): it
+ * fits none of [divisions]. "College Women · this event has Club Mixed, Club Open."
+ */
+export function eventFitProblem(
+  team: FitTeam,
+  divisions: readonly { division: Division; level: CompetitionLevel }[],
+  kind: string,
+): string | null {
+  if (divisions.length === 0 || fittingDivision(team, divisions, kind)) return null;
+  const own = `${levelLabels[fitLevelOf(team) as CompetitionLevel] ?? fitLevelOf(team)} ${divisionLabels[fitDivisionOf(team) as Division] ?? fitDivisionOf(team)}`;
+  return `${own} · this event has ${divisions.map(divisionLabel).join(", ")}`;
+}
+
+/** Why a team can't play in a league's division, or null (leagueFitProblem). */
+export const leagueFitProblem = (team: FitTeam, d: { division: Division; level: CompetitionLevel } | null): string | null =>
+  entryFitProblem(team, d, "league");
 
 // ---- Formats (EventFormat), in local time: for the browser -------------------
 
