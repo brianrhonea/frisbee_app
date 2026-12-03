@@ -181,6 +181,10 @@ class HostedTournamentViewModel extends ChangeNotifier {
   final _myPaymentSubs = <String, StreamSubscription<EntryPayment?>>{};
   final _publishedSubs = <String, StreamSubscription<List<GroupGame>>>{};
   final _published = <String, bool>{};
+
+  /// Every division's games as last seen (the dashboards read across
+  /// divisions; the selected division's are also in [games]).
+  final _divisionGames = <String, List<GroupGame>>{};
   bool _pickedByUser = false;
 
   HostedTournament? _tournament;
@@ -596,11 +600,12 @@ class HostedTournamentViewModel extends ChangeNotifier {
       if (!_divisions.containsKey(id)) {
         _publishedSubs.remove(id)?.cancel();
         _published.remove(id);
+        _divisionGames.remove(id);
       }
     }
     for (final id in _divisions.keys) {
       _publishedSubs[id] ??= _repo.watchGames(tournamentId, id).listen((g) {
-        if (_published[id] == g.isNotEmpty) return;
+        _divisionGames[id] = g;
         _published[id] = g.isNotEmpty;
         notifyListeners();
       }, onError: (Object _) {});
@@ -611,6 +616,15 @@ class HostedTournamentViewModel extends ChangeNotifier {
   bool publishedIn(String divisionId) => divisionId == _divisionId
       ? _games.isNotEmpty
       : _published[divisionId] ?? false;
+
+  /// [divisionId]'s games as last seen (empty until they load).
+  List<GroupGame> gamesIn(String divisionId) =>
+      _divisionGames[divisionId] ?? const [];
+
+  /// Whether every division's games have come in (the dashboards wait for
+  /// this before saying "nothing live").
+  bool get allGamesLoaded =>
+      divisions.every((d) => _divisionGames.containsKey(d.id));
 
   /// The teams the user plays on here: drafted onto (player entry), or an
   /// accepted team they're a member of (team entry).
@@ -1329,12 +1343,14 @@ class HostedTournamentViewModel extends ChangeNotifier {
   int gameNumber(GroupGame g) => g.order + 1;
 
   /// "Winner of game 5", "Pool A #1" or the team's name.
-  String slotLabel(GroupGame g, {required bool a}) {
+  ///
+  /// [among] are the games of [g]'s division when it isn't the selected one.
+  String slotLabel(GroupGame g, {required bool a, List<GroupGame>? among}) {
     final team = a ? g.teamA : g.teamB;
     if (team != null) return teamName(team);
     final source = a ? g.sourceA : g.sourceB;
     String number(String id) =>
-        switch (_games.where((x) => x.id == id).firstOrNull) {
+        switch ((among ?? _games).where((x) => x.id == id).firstOrNull) {
           final x? => '${gameNumber(x)}',
           null => '?',
         };
@@ -1374,8 +1390,10 @@ class HostedTournamentViewModel extends ChangeNotifier {
   String? get championId => placements.firstOrNull;
 
   /// Teams in the selected division whose captain this user is.
-  Set<String> get _captainOf {
-    final d = division;
+  Set<String> get _captainOf => _captainsIn(_divisionId);
+
+  Set<String> _captainsIn(String? divisionId) {
+    final d = _divisions[divisionId];
     if (d == null) return const {};
     return {
       for (final e in d.captains.entries)
@@ -1389,9 +1407,12 @@ class HostedTournamentViewModel extends ChangeNotifier {
       if (_captainOf.contains(g.teamA) || _captainOf.contains(g.teamB)) g,
   ];
 
-  HostedGameAction? actionFor(GroupGame g) {
+  HostedGameAction? actionFor(GroupGame g) => actionForIn(_divisionId, g);
+
+  /// [actionFor] for a game of [divisionId] (not just the selected one).
+  HostedGameAction? actionForIn(String? divisionId, GroupGame g) {
     if (!g.hasTeams || g.isDone) return null;
-    final mine = _captainOf;
+    final mine = _captainsIn(divisionId);
     final mineA = mine.contains(g.teamA);
     final mineB = mine.contains(g.teamB);
     if (!mineA && !mineB) return null;
@@ -1418,6 +1439,15 @@ class HostedTournamentViewModel extends ChangeNotifier {
 
   bool canSetScore(GroupGame g) =>
       isManager && g.hasTeams && !laterGamesPlayed(g, _games);
+
+  /// [canSetScore] for a game of [divisionId].
+  bool canSetScoreIn(String divisionId, GroupGame g) =>
+      isManager &&
+      g.hasTeams &&
+      !laterGamesPlayed(
+        g,
+        divisionId == _divisionId ? _games : gamesIn(divisionId),
+      );
 
   /// Why a score (reported, confirmed or host-set) can't be entered for [g]
   /// yet, or null when it can: nothing takes a score before its game starts
@@ -1484,9 +1514,17 @@ class HostedTournamentViewModel extends ChangeNotifier {
 
   /// [g]'s running score if it's being played: what the user just set,
   /// else the server's while it's fresh ([GroupGame.liveAt]).
-  LiveScore? liveOf(GroupGame g) {
+  LiveScore? liveOf(GroupGame g) => _liveOf(g, pending: true);
+
+  /// [liveOf] for a game of [divisionId]: only the selected division has
+  /// running scores the user just set (game ids repeat across divisions).
+  LiveScore? liveOfIn(String divisionId, GroupGame g) =>
+      _liveOf(g, pending: divisionId == _divisionId);
+
+  LiveScore? _liveOf(GroupGame g, {required bool pending}) {
     if (g.status != GameStatus.scheduled) return null;
-    if (_pendingLive[g.id] case final p?) {
+    final p = pending ? _pendingLive[g.id] : null;
+    if (p != null) {
       return LiveScore(
         scoreA: p.a,
         scoreB: p.b,

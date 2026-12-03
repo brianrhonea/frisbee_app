@@ -212,6 +212,8 @@ void main() {
     );
     unawaited(router.push(Routes.tournament('x9')));
     await tester.pumpAndSettle();
+    // The host team's own page opens on Manage (H1); Hosted by is on Overview.
+    await tapText(tester, 'Overview');
     await tapText(tester, 'Hosted by Northside Flyers');
     expect(find.byType(TeamHomeScreen), findsOneWidget);
     // Pushed over the tournament, not swapped for the Teams tab.

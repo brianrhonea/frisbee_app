@@ -186,7 +186,7 @@ class HostedTournamentOverview extends StatelessWidget {
           _gap,
         ],
         if (tiles.isNotEmpty) ...[
-          _TileGrid(key: const Key('overview-stats'), tiles: tiles),
+          StatTileGrid(key: const Key('overview-stats'), tiles: tiles),
           _gap,
         ],
         if (divisions.isNotEmpty) ...[
@@ -246,7 +246,7 @@ class HostedTournamentOverview extends StatelessWidget {
             onTrailingTap: onAllNews,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [for (final p in posts) _HostPost(post: p, now: now)],
+              children: [for (final p in posts) HostPostRow(post: p, now: now)],
             ),
           ),
           _gap,
@@ -321,47 +321,10 @@ class HostedTournamentOverview extends StatelessWidget {
   }
 }
 
-/// Two tiles to a row, each row as tall as its taller tile.
-class _TileGrid extends StatelessWidget {
-  const _TileGrid({super.key, required this.tiles});
-
-  final List<Widget> tiles;
-
-  @override
-  Widget build(BuildContext context) {
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.5;
-    final cols = large ? 1 : 2;
-    final rows = <Widget>[];
-    for (var i = 0; i < tiles.length; i += cols) {
-      final slice = tiles.skip(i).take(cols).toList();
-      rows.add(
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var j = 0; j < cols; j++) ...[
-                if (j > 0) const SizedBox(width: AppSpace.sm),
-                Expanded(child: j < slice.length ? slice[j] : const SizedBox()),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-    return Column(
-      children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpace.sm),
-          rows[i],
-        ],
-      ],
-    );
-  }
-}
-
-/// One of the host's latest posts: who and when, then the text.
-class _HostPost extends StatelessWidget {
-  const _HostPost({required this.post, required this.now});
+/// One of the host's latest posts: who and when, then the text. Also on
+/// the live dashboard.
+class HostPostRow extends StatelessWidget {
+  const HostPostRow({super.key, required this.post, required this.now});
 
   final TeamPost post;
   final DateTime now;

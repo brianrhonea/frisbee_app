@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.97
+
+- **Live events, a new first view:** once an event is live, its first tab ("Live") shows your team's next game, games being played now, final scores and host posts, what's up next, the standings and where to go.
+- **Host: a Manage tab:** organizers get a Manage tab first. Before the event it shows your stage, quick actions, how many teams are in, the applications waiting on you (Accept, Waitlist or Decline), the divisions, recent activity and your checklist. Once games start it shows the round's progress, scores that need you, this round's games, seeding the bracket and today's counts.
+
 ## 0.0.96
 
 - **Scores wait for the game:** a game takes no score (report, confirm or host-set) before it starts; the button is greyed with "This game hasn't started yet."
