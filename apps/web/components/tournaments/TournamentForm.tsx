@@ -281,6 +281,7 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
   const newTournamentId = useClientId();
   const [createdId, setCreatedId] = useState<string | null>(null);
   const createdNow = useRef<string | null>(null);
+  const hostNotEntered = useRef(false);
 
   // A team hosting a new event likely hosts for its own division and level
   // (hostDefaults, as the app): ticked until the user changes them.
@@ -357,7 +358,7 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
       let id = tournamentId ?? createdNow.current;
       if (isNew && !createdNow.current) {
         const made = newTournamentId.current;
-        const res = await run<{ id: string }>(
+        const res = await run<{ id: string; hostEntered?: boolean }>(
           "/v1/tournaments",
           "POST",
           {
@@ -373,6 +374,8 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
         if (!res.ok) return;
         id = res.value.id;
         createdNow.current = id;
+        // false: the host team fits no division, so it wasn't entered (absent: unknown, no note).
+        if (res.value.hostEntered === false) hostNotEntered.current = true;
         setCreatedId(id);
       } else if (id) {
         const res = await run(tournamentPath(id), "PATCH", requestOf(f));
@@ -384,7 +387,7 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
         if (!res.ok) return;
       }
       leaving = true;
-      router.push(tournamentHref(id));
+      router.push(hostNotEntered.current ? `${tournamentHref(id)}?hostEntered=0` : tournamentHref(id));
     } finally {
       if (!leaving) {
         savingNow.current = false;

@@ -3,6 +3,8 @@
 // the host's checklist, the teams entered, the schedule, results and news.
 // Reads are Firestore listeners; every change goes through the API.
 import {
+  entryFitProblem,
+  notEligibleLabel,
   type CreateTeamResponse,
   divisionLabel,
   effectiveDeadline,
@@ -43,6 +45,7 @@ import { type TournamentState, divisionPath, tournamentPath, useAction, useTourn
 import "./tournaments.css";
 import { StatusPill } from "../ui/StatusPill";
 import { entryTone } from "./tones";
+import { teamFitProblem } from "./EnterTeam";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -65,7 +68,14 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
   const open = { tab: params.get("tab") ?? undefined, game: params.get("game") ?? undefined, division: params.get("division") ?? undefined };
   if (!s.loaded || fallback) return <p className="muted" aria-busy="true">Loading…</p>;
   if (!s.t) return <p className="empty">This event isn&apos;t here: it may have been removed, or it hasn&apos;t been published yet.</p>;
-  return <TournamentView s={s} open={open} />;
+  return (
+    <>
+      {params.get("hostEntered") === "0" && s.manager && (
+        <HostNotEnteredNote />
+      )}
+      <TournamentView s={s} open={open} />
+    </>
+  );
 }
 
 /**
@@ -642,7 +652,7 @@ export function InviteAnswer({ entry, href }: { entry: { status: string; replyBy
 }
 
 /** "Your teams" (EventGuide, team side): entries of teams the viewer runs. */
-function YourTeams({ s }: { s: TournamentState }) {
+export function YourTeams({ s }: { s: TournamentState }) {
   const askConfirm = useConfirm();
   const t = s.t!;
   const { busy, error, run } = useAction();
@@ -700,9 +710,13 @@ function YourTeams({ s }: { s: TournamentState }) {
           })}
         {canApply && s.teamsToEnter.length > 0 && !s.myActiveEntry && (
           <div className="home-actions">
-            <Link className="btn btn-primary btn-small" href={enterHref(s.id)}>
-              Enter a team
-            </Link>
+            {s.teamsToEnter.some((m) => teamFitProblem(s, m) == null) ? (
+              <Link className="btn btn-primary btn-small" href={enterHref(s.id)}>
+                Enter a team
+              </Link>
+            ) : (
+              <NotEligible reasons={s.teamsToEnter.map((m) => teamFitProblem(s, m))} />
+            )}
           </div>
         )}
         {mixedEntry(t) && open && t.visibility === "public" && s.divisions.length > 0 && !s.myActiveEntry && <ReserveSpot s={s} />}
@@ -710,6 +724,34 @@ function YourTeams({ s }: { s: TournamentState }) {
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
     </section>
+  );
+}
+
+/** Greyed in place of "Enter a team" when none of the viewer's teams fits a division (the reasons, in text). */
+export function NotEligible({ reasons }: { reasons: Array<string | null> }) {
+  const why = [...new Set(reasons.filter((r): r is string => !!r))].join("; ");
+  return (
+    <div className="stack">
+      <button type="button" className="btn btn-small not-eligible" disabled aria-describedby="not-eligible-why">
+        {notEligibleLabel}
+      </button>
+      {why && (
+        <small id="not-eligible-why" className="muted">
+          {why}
+        </small>
+      )}
+    </div>
+  );
+}
+
+/** The note after creating an event whose host team fit no division (POST /v1/tournaments hostEntered false). */
+export const hostNotEnteredNote = "Your team wasn't entered: no division fits it.";
+
+export function HostNotEnteredNote() {
+  return (
+    <p className="empty" role="status">
+      {hostNotEnteredNote}
+    </p>
   );
 }
 
@@ -977,11 +1019,12 @@ function TeamsTab({ s }: { s: TournamentState }) {
   );
 }
 
-function InviteTeams({ s, divisionId }: { s: TournamentState; divisionId: string }) {
+export function InviteTeams({ s, divisionId }: { s: TournamentState; divisionId: string }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SearchPage["teams"] | null>(null);
   const { busy, error, run } = useAction();
   const { user } = s;
+  const division = s.divisions.find((x) => x.id === divisionId);
   useEffect(() => {
     const term = q.trim();
     if (!user || term.length < 2) {
@@ -1008,15 +1051,25 @@ function InviteTeams({ s, divisionId }: { s: TournamentState; divisionId: string
         {results?.map((x) => {
           const e = s.entryOf(x.id);
           const taken = !!e && e.status !== "withdrawn";
+          // A team that doesn't fit the division can't be invited to it (division and level must match).
+          const unfit = taken ? null : entryFitProblem({ name: x.name ?? "", division: x.division, level: x.level }, division ?? null, s.t?.kind ?? "tournament");
           return (
-            <div key={x.id} className="row-card">
+            <div key={x.id} className={`row-card${unfit ? " not-eligible" : ""}`}>
               <span>
                 {x.name}
                 {x.city ? <small className="muted"> · {x.city}</small> : null}
+                {unfit && (
+                  <>
+                    <br />
+                    <small className="muted" id={`unfit-${x.id}`}>
+                      {notEligibleLabel}: {unfit}
+                    </small>
+                  </>
+                )}
               </span>
               {taken ? (
                 <StatusPill tone={entryTone(e.status)}>{entryStatusLabels[e.status]}</StatusPill>
-              ) : (
+              ) : unfit ? null : (
                 <button type="button" className="btn btn-small" disabled={busy} onClick={() => void run(`${tournamentPath(s.id)}/entries/${encodeURIComponent(x.id)}/invite`, "POST", { divisionId })}>
                   Invite
                 </button>

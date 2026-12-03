@@ -18,7 +18,7 @@ const kindCopy = {
 type Kind = keyof typeof kindCopy;
 /** The chooser's names for each kind. */
 const kindLabels: Record<Kind, string> = { team: "Team", community: "Pickup community", organization: "School or club" };
-const divisionLabels: Record<string, string> = { mixed: "Mixed", open: "Open", women: "Women's", masters: "Masters" };
+const divisionLabels: Record<string, string> = { mixed: "Mixed", open: "Open", women: "Women", masters: "Masters" };
 const levelLabels: Record<string, string> = { club: "Club", college: "College", youth: "Youth", league: "League", pickup: "Pickup" };
 
 /** `POST /v1/teams`: a new team, group or community, owned by the signed-in member. */
@@ -117,6 +117,7 @@ export function CreateTeam() {
         </label>
       </div>
       )}
+      {kind === "team" && <p className="muted small">Division and level can&apos;t be changed later.</p>}
       {kind === "team" && level === "club" && <ClubAgeNote />}
       <label>
         City <small className="muted">(optional)</small>

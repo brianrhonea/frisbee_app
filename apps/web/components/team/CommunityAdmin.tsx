@@ -155,6 +155,7 @@ export function CommunityAdmin() {
               <input value={form.city} maxLength={teamLimits.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
             </label>
           </div>
+          <p className="muted small">Division and level can&apos;t be changed later.</p>
           {form.level === "club" && <ClubAgeNote />}
           <fieldset>
             <legend>Who&apos;s on it</legend>

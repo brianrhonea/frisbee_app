@@ -19,9 +19,13 @@ import {
   type EntryDoc,
   type EntryStatus,
   entryChecklist,
+  entryFitProblem,
+  eventFitProblem,
   feeLabel,
+  fittingDivision,
   inviteExpired,
   inviteExpiredMessage,
+  notEligibleLabel,
   type RosterPlayer,
   teamFee,
   type TeamRoster,
@@ -39,6 +43,18 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
 const maxCaptains = 4;
+
+/** A team as entry fit reads it (its division and level never change). */
+export const fitOf = (m: MyTeam) => ({ name: m.name ?? "", division: m.division, level: m.level });
+
+/** Why [m] can't register for the event, or null when it can (the shared entry fit). */
+export const teamFitProblem = (s: TournamentState, m: MyTeam): string | null => eventFitProblem(fitOf(m), s.divisions, s.t?.kind ?? "tournament");
+
+/** The greyed message: the label with why (the reasons of the teams that can't, once each). */
+const notEligibleWhy = (reasons: Array<string | null>): string => {
+  const why = [...new Set(reasons.filter((r): r is string => !!r))].join("; ");
+  return why ? `${notEligibleLabel}: ${why}` : notEligibleLabel;
+};
 
 type Mode = "apply" | "invite" | "entered";
 type Step = "respond" | "roster" | "pay" | "done" | "declined";
@@ -95,7 +111,9 @@ function gateOf(s: TournamentState, teamId: string | undefined): { mode: Mode; w
               ? `${s.myActiveEntry.teamName} is already entered here.`
               : s.teamsToEnter.length === 0
                 ? "None of the teams you run can enter: you need to be an owner or admin of a team that hasn't entered."
-                : null
+                : (teamId ? s.teamsToEnter.filter((m) => m.id === teamId) : s.teamsToEnter).every((m) => teamFitProblem(s, m) != null)
+                  ? notEligibleWhy((teamId ? s.teamsToEnter.filter((m) => m.id === teamId) : s.teamsToEnter).map((m) => teamFitProblem(s, m)))
+                  : null
       : !team && !(entry && s.uid && entry.captainIds.includes(s.uid))
         ? "Only the team's admins and captains can change its entry."
         : mode === "invite" && entry && inviteExpired(entry, new Date())
@@ -139,7 +157,7 @@ function EntryFlow({
 }) {
   const t = s.t!;
   const [step, setStep] = useState<Step>(() => (mode === "entered" ? firstStep(s, entry, startAt) : "respond"));
-  const [teamId, setTeamId] = useState(preselect ?? s.teamsToEnter[0]?.id ?? "");
+  const [teamId, setTeamId] = useState(preselect ?? (s.teamsToEnter.find((m) => teamFitProblem(s, m) == null) ?? s.teamsToEnter[0])?.id ?? "");
   const [answer, setAnswer] = useState<EntryStatus | null>(mode === "entered" && entry ? entry.status : null);
   // The host's own team has no fee (teamFee).
   const fee = teamFee(t, teamId);
@@ -253,8 +271,8 @@ function RespondStep({
   const t = s.t!;
   const choices = fixedTeam ? [fixedTeam] : s.teamsToEnter;
   const team = choices.find((m) => m.id === teamId);
-  // The division matching the team's own, if there is one.
-  const matching = (m: MyTeam | undefined) => s.divisions.find((d) => m && d.division === m.division && d.level === m.level)?.id ?? s.divisions[0]?.id ?? "";
+  // The division the team fits (division and level), if there is one; none means it can't apply.
+  const matching = (m: MyTeam | undefined) => (m ? fittingDivision(fitOf(m), s.divisions, t.kind ?? "tournament")?.id : undefined) ?? "";
   const [div, setDiv] = useState(entry?.divisionId ?? matching(team));
   const [captains, setCaptains] = useState<string[]>(entry && mode === "entered" ? entry.captainIds : s.uid ? [s.uid] : []);
   const { busy, error, run } = useAction();
@@ -336,11 +354,15 @@ function RespondStep({
           </div>
         ) : (
           <div className="stack" role="radiogroup" aria-label="Team">
-            {choices.map((m) => (
-              <label key={m.id} className={`enter-team-option${m.id === teamId ? " on" : ""}`}>
+            {choices.map((m) => {
+              const unfit = mode === "apply" ? teamFitProblem(s, m) : null;
+              return (
+              <label key={m.id} className={`enter-team-option${m.id === teamId ? " on" : ""}${unfit ? " disabled" : ""}`}>
                 <input
                   type="radio"
                   name="team"
+                  disabled={!!unfit}
+                  aria-describedby={unfit ? `unfit-${m.id}` : undefined}
                   checked={m.id === teamId}
                   onChange={() => {
                     setTeamId(m.id);
@@ -354,9 +376,15 @@ function RespondStep({
                   <small className="muted">
                     {Object.keys(m.memberNames ?? {}).length} {Object.keys(m.memberNames ?? {}).length === 1 ? "member" : "members"}
                   </small>
+                  {unfit && (
+                    <small id={`unfit-${m.id}`} className="enter-team-unfit">
+                      {notEligibleWhy([unfit])}
+                    </small>
+                  )}
                 </span>
               </label>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -366,8 +394,10 @@ function RespondStep({
           <div className="segmented hosted-divisions" role="group" aria-label="Division">
             {s.divisions.map((d) => {
               const full = s.entriesIn(d.id, "accepted").length >= d.maxTeams;
+              // Division and level must match the team's own: the others are locked.
+              const locked = !!team && entryFitProblem(fitOf(team), d, t.kind ?? "tournament") != null;
               return (
-                <button key={d.id} type="button" className={d.id === div ? "on" : ""} aria-pressed={d.id === div} onClick={() => setDiv(d.id)}>
+                <button key={d.id} type="button" className={d.id === div ? "on" : ""} aria-pressed={d.id === div} disabled={locked} onClick={() => setDiv(d.id)}>
                   {divisionLabel(d)}
                   {full ? " · full: waitlist" : ""}
                 </button>

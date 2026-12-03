@@ -2,7 +2,6 @@
 import { PayoutsCard } from "@/components/payments/Payments";
 import {
   allowJoinRequestsDescription,
-  competitionLevels,
   type EditTeamRequest,
   optionalTeamSections,
   publicPageDescription,
@@ -14,7 +13,7 @@ import {
 } from "@stall10/shared";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { ApiError, callApi } from "@/lib/client";
+import { callApi } from "@/lib/client";
 import { useAuth } from "../AuthProvider";
 import { ClubAgeNote } from "../ClubAge";
 import { roleLabel } from "../ProfileDashboard";
@@ -40,9 +39,6 @@ interface Details {
   description?: string;
   requiresApproval?: boolean;
 }
-
-/** Parallel to the app's team_form.dart notice. */
-export const switchToClubNote = "Switching to club needs everyone on the team to be 16 or over with a date of birth.";
 
 const levelLabels: Record<string, string> = { club: "Club", college: "College", youth: "Youth", league: "League", pickup: "Pickup" };
 
@@ -83,26 +79,23 @@ function useAct() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-  const [fields, setFields] = useState<Record<string, string>>({});
   async function act<T>(path: string, method: string, body?: unknown, done?: string): Promise<T | null> {
     if (!user) return null;
     setBusy(true);
     setError(null);
     setOk(null);
-    setFields({});
     try {
       const res = await callApi<T>(user, path, { method, body });
       if (done) setOk(done);
       return res;
     } catch (e) {
       setError((e as Error).message);
-      if (e instanceof ApiError && e.fields) setFields(e.fields);
       return null;
     } finally {
       setBusy(false);
     }
   }
-  return { act, busy, error, ok, fields };
+  return { act, busy, error, ok };
 }
 
 function Status({ error, ok }: { error: string | null; ok: string | null }) {
@@ -115,21 +108,19 @@ function DetailsForm() {
   const { teamId, kind, viewer } = useTeamHub();
   const team = (viewer.state === "member" ? viewer.team : {}) as Details;
   const [name, setName] = useState(team.name ?? "");
-  const [level, setLevel] = useState(team.level ?? "club");
   const [city, setCity] = useState(team.city ?? "");
   const [description, setDescription] = useState(team.description ?? "");
   const [approval, setApproval] = useState(team.requiresApproval === true);
-  const { act, busy, error, ok, fields } = useAct();
+  const { act, busy, error, ok } = useAct();
   const group = kind !== "team";
-  // The API refuses a switch to club (412) with the reason under fields.level; show it by the field, not twice.
-  const levelError = fields.level;
+  // A team's level is fixed when it's created (like its division); the API refuses a change (412).
+  const level = team.level ?? "club";
 
   function save(e: FormEvent) {
     e.preventDefault();
+    // The level is never sent: it can't change (groups have none, hasDivision).
     const body: EditTeamRequest = {
       name: name.trim(),
-      // Groups have no level (hasDivision).
-      ...(!group && { level: level as EditTeamRequest["level"] }),
       city: city.trim(),
       ...(group && { description: description.trim(), requiresApproval: approval }),
     };
@@ -145,34 +136,20 @@ function DetailsForm() {
       </label>
       <div className="form-row">
         {!group && (
-        <label>
-          Level
-          <select
-            value={level}
-            onChange={(e) => setLevel(e.target.value)}
-            aria-invalid={levelError ? true : undefined}
-            aria-describedby={levelError ? "team-level-error" : undefined}
-          >
-            {competitionLevels.map((l) => (
-              <option key={l} value={l}>
-                {levelLabels[l]}
-              </option>
-            ))}
-          </select>
-          {levelError && (
-            <span id="team-level-error" className="form-error" role="alert">
-              {levelError}
-            </span>
-          )}
-        </label>
+          <div>
+            <b id="team-level-label">Level</b>
+            <p aria-labelledby="team-level-label" data-testid="team-level">
+              {levelLabels[level] ?? level}
+            </p>
+            <small className="muted">To change the level, contact support.</small>
+          </div>
         )}
         <label>
           City
           <input value={city} maxLength={80} onChange={(e) => setCity(e.target.value)} />
         </label>
       </div>
-      {/* Switching to club needs everyone on the team to be 16 or over with a birth date (the API checks, 412). */}
-      {!group && level === "club" && <ClubAgeNote more={(team.level ?? "club") === "club" ? undefined : switchToClubNote} />}
+      {!group && level === "club" && <ClubAgeNote />}
       {group && (
         <>
           <label>
@@ -186,7 +163,7 @@ function DetailsForm() {
         </>
       )}
       <div className="form-actions">
-        <Status error={levelError ? null : error} ok={ok} />
+        <Status error={error} ok={ok} />
         <button type="submit" className="btn btn-primary" disabled={busy}>
           Save
         </button>

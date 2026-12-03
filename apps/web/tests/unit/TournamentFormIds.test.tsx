@@ -88,3 +88,29 @@ describe("TournamentForm: a new event is created once", () => {
     expect(push).toHaveBeenCalledWith(`/tournaments/${ids[0]}`);
   });
 });
+
+describe("TournamentForm: the host team that fit no division", () => {
+  it("hostEntered false sends the host to the event with the not-entered flag", async () => {
+    callApi.mockResolvedValueOnce({ id: "new2", hostEntered: false });
+    render(<TournamentForm hostId="t1" type="tournament" />);
+    fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/tournaments/new2?hostEntered=0"));
+  });
+
+  it("hostEntered true leaves no flag", async () => {
+    callApi.mockResolvedValueOnce({ id: "new3", hostEntered: true });
+    render(<TournamentForm hostId="t1" type="tournament" />);
+    fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/tournaments/new3"));
+  });
+
+  it("an absent hostEntered (unknown) leaves no flag", async () => {
+    callApi.mockResolvedValueOnce({ id: "new4" });
+    render(<TournamentForm hostId="t1" type="tournament" />);
+    fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/tournaments/new4"));
+  });
+});

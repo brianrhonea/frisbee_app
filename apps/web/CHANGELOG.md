@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.83.0 — 2026-12-02
+
+Division fit (owner-approved; the app has the same, built in parallel as Lane B). The rule is `@stall10/shared`'s (`entryFitProblem`, `fittingDivision`, `eventFitProblem`); the API enforces it (412).
+
+- A team enters an event's division only when its division and level match (a league's League-level division takes any level). Missing division reads as mixed, missing level as club.
+- Enter a team: a team that fits no division is greyed and disabled with "Not able to register for this event" and the reason in text. The division buttons the team doesn't fit are disabled; the one it fits is selected. When none of your teams fits, the page says so instead of the form.
+- Event page, Your teams: when none of your teams fits, "Enter a team" becomes a disabled greyed button "Not able to register for this event" with the reason.
+- Invite a team: a search result that doesn't fit the division is greyed with the reason and has no Invite button.
+- Creating an event with your team entered: if the API says the team fit no division (`hostEntered: false`), the event page shows "Your team wasn't entered: no division fits it." (an absent field shows nothing).
+- A team's level can't be changed after creation: Team settings shows it as text with "To change the level, contact support." (no level is sent; the club-switch message is gone). Create a team and Start a group/school/club say "Division and level can't be changed later."; Create a team's "Women's" is now "Women".
+
 ## 0.82.0 — 2026-11-30
 
 Log in shows what you can do (owner-approved; the app has the same, built in parallel). No sign-in logic change.
