@@ -22,7 +22,8 @@ import {
   type TournamentDoc,
   type TournamentEntryType,
   type TournamentVisibility,
-  competitionLevels,
+  eventLevelProblem,
+  eventLevels,
   engineSeason,
   engineSettings,
   formatOn,
@@ -203,6 +204,8 @@ const takesTeamsOf = (f: FormState) => f.entryType === "teams" || f.teamEntry;
 function problemOf(f: FormState): string | null {
   const players = f.entryType === "players";
   if (!f.name.trim()) return "Give it a name.";
+  const levelProblem = eventLevelProblem(f.kind, f.entryType, f.format.level);
+  if (levelProblem) return levelProblem;
   if (f.hasFee && centsOf(f.feeAmount) == null) return `Enter the ${players ? "entry fee" : "bid fee"}, e.g. 250.`;
   if (f.hasFee && players && f.teamEntry && centsOf(f.teamFeeAmount) == null) return "Enter the team spot fee, e.g. 300.";
   if (f.wanted.length === 0) return "Open at least one division.";
@@ -315,7 +318,12 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
   if (!canHost) return <p className="empty">Only members who manage events can host tournaments.</p>;
 
   const f = form;
-  const set = (patch: Partial<FormState>) => setForm({ ...f, ...patch });
+  // A player-signup league plays at the League or Youth level only (eventLevels): a change that leaves the level outside that goes to League.
+  const set = (patch: Partial<FormState>) => {
+    const next = { ...f, ...patch };
+    if (eventLevelProblem(next.kind, next.entryType, next.format.level)) next.format = { ...next.format, level: "league" };
+    setForm(next);
+  };
   const league = f.kind === "league";
   const players = f.entryType === "players";
   // The host team in its own event: a new event, hosted by a team, that teams enter.
@@ -661,12 +669,17 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
             <label>
               Level
               <select value={f.format.level} disabled={!editable} onChange={(e) => set({ format: { ...f.format, level: e.target.value as CompetitionLevel } })}>
-                {competitionLevels.map((l) => (
+                {eventLevels(f.kind, f.entryType).map((l) => (
                   <option key={l} value={l}>
                     {levelLabels[l]}
                   </option>
                 ))}
               </select>
+              {eventLevelProblem(f.kind, f.entryType, f.format.level) && (
+                <span className="form-error" role="alert">
+                  {eventLevelProblem(f.kind, f.entryType, f.format.level)}
+                </span>
+              )}
             </label>
             {number("Teams per division", f.format.maxTeams, [...tournamentLimits.teamCaps], (maxTeams) => set({ format: { ...f.format, maxTeams } }), (v) => `${v} teams`)}
             {(!players || f.teamEntry) &&

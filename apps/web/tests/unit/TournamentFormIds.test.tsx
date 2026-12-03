@@ -89,6 +89,62 @@ describe("TournamentForm: a new event is created once", () => {
   });
 });
 
+describe("TournamentForm: the level an event can be at", () => {
+  const levelSelect = () => screen.getByRole("combobox", { name: /^Level/ }) as HTMLSelectElement;
+  const optionValues = () => Array.from(levelSelect().options).map((o) => o.value);
+  const go = (n: number) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Step ${n}:`) }));
+
+  it("offers every level for a league that takes teams", () => {
+    render(<TournamentForm hostId="t1" type="league" />);
+    go(4);
+    expect(optionValues()).toEqual(["club", "college", "youth", "league", "pickup"]);
+  });
+
+  it("offers only League and Youth once players sign up, and moves a level outside those to League", () => {
+    render(<TournamentForm hostId="t1" type="league" />);
+    go(4);
+    fireEvent.change(levelSelect(), { target: { value: "club" } });
+    go(3);
+    fireEvent.click(screen.getByRole("button", { name: "Players sign up" }));
+    go(4);
+    expect(optionValues()).toEqual(["league", "youth"]);
+    expect(levelSelect().value).toBe("league");
+  });
+
+  it("keeps Youth when players sign up and shows every level again for teams", () => {
+    render(<TournamentForm hostId="t1" type="league" />);
+    go(4);
+    fireEvent.change(levelSelect(), { target: { value: "youth" } });
+    go(3);
+    fireEvent.click(screen.getByRole("button", { name: "Players sign up" }));
+    go(4);
+    expect(levelSelect().value).toBe("youth");
+    go(3);
+    fireEvent.click(screen.getByRole("button", { name: "Teams apply" }));
+    go(4);
+    expect(optionValues()).toHaveLength(5);
+  });
+
+  it("shows the API's 400 level message as a readable error", async () => {
+    const message = "A league players sign up for plays at the League or Youth level.";
+    callApi.mockRejectedValueOnce(new ApiError(message, 400, "invalid_argument"));
+    render(<TournamentForm hostId="t1" type="tournament" />);
+    fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it("shows the API's 412 when teams have entered, and keeps the form for another try", async () => {
+    const message = "Teams have entered Club Mixed; its level can't change.";
+    callApi.mockRejectedValueOnce(new ApiError(message, 412, "failed_precondition"));
+    render(<TournamentForm hostId="t1" type="tournament" />);
+    fillName();
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled());
+  });
+});
+
 describe("TournamentForm: the host team that fit no division", () => {
   it("hostEntered false sends the host to the event with the not-entered flag", async () => {
     callApi.mockResolvedValueOnce({ id: "new2", hostEntered: false });
