@@ -4,6 +4,12 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.83.1 — 2026-12-02
+
+A league players sign up for plays at the League or Youth level (owner decision; the app has the same). The rule is `@stall10/shared`'s `eventLevels` and `eventLevelProblem`.
+
+- The event form's Level select offers only League and Youth for a league where players sign up (or teams and players). Switching to that from another level moves it to League; a level outside the two also blocks Save with the message, shown by the select. The API's 400 (same message) and its 412 "Teams have entered <Division>; its level can't change." show as the form's error.
+
 ## 0.83.0 — 2026-12-02
 
 Division fit (owner-approved; the app has the same, built in parallel as Lane B). The rule is `@stall10/shared`'s (`entryFitProblem`, `fittingDivision`, `eventFitProblem`); the API enforces it (412).
