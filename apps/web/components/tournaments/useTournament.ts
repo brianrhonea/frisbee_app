@@ -9,6 +9,8 @@ import {
   type EngineGame,
   type EntryDoc,
   type EntryStatus,
+  canScoreGame,
+  effectiveFirstGameAt,
   engineGame,
   gamesToPlay,
   type GameDoc,
@@ -92,6 +94,8 @@ export function useTournament(id: string) {
   /** [g]'s running score if it's being played: what the viewer just set, else the server's while it's fresh. */
   const liveOf = (g: EngineGame): RunningScore | null => {
     if (g.status !== "scheduled") return null;
+    // Nothing is running before the game starts (its own time, else the event's first game).
+    if (t && !canScoreGame(g, t, now)) return null;
     return liveScores.pending.get(g.id) ?? serverLive(g, liveById.get(g.id), now);
   };
   const liveControls: LiveControls = liveScores;
@@ -140,7 +144,7 @@ export function useTournament(id: string) {
     liveOf,
     /** The selected division's games being played now, in schedule order. */
     liveGames: games.filter((g) => liveOf(g) !== null),
-    canKeepLive: (g: EngineGame) => canKeepLiveScore({ signedIn: !!user, status: t?.status, manager, captainOf, g, now }),
+    canKeepLive: (g: EngineGame) => canKeepLiveScore({ signedIn: !!user, status: t?.status, manager, captainOf, g, now, fallbackStart: t ? effectiveFirstGameAt(t) : null }),
     live: liveControls,
   };
 }

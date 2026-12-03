@@ -31,6 +31,8 @@ import { formatDate, startOfToday } from "@/lib/dates";
 import { dayKey, localeFor, useRenderZone } from "@/lib/renderZone";
 import { StatusPill } from "../ui/StatusPill";
 import { entryTone, hostedTone } from "./tones";
+import { shownHostedStatus } from "@/lib/tournamentDashboard";
+import { useNow } from "./useLiveScores";
 import { ErrorNote } from "@/components/StatusViews";
 
 export const tournamentHref = (id: string) => `/tournaments/${encodeURIComponent(id)}`;
@@ -52,7 +54,8 @@ export function datesLabel(startsOn: string | null | undefined, endsOn: string |
 export type CardTournament = Pick<
   Doc<TournamentDoc>,
   "id" | "name" | "hostName" | "hostOfficial" | "kind" | "entryType" | "teamEntry" | "divisions" | "visibility" | "startsOn" | "endsOn" | "location" | "status"
-> & {
+> &
+  Partial<Pick<TournamentDoc, "firstGameAt">> & {
   bidFee: { amountCents: number; currency: string } | null;
   /** A visitor's public card carries its spots left (PublicHostedCard.spots); members' come from useTournamentSpots. */
   spots?: TournamentSpots;
@@ -80,6 +83,7 @@ export function SpotsLeft({ spots }: { spots: TournamentSpots }) {
   return <small className={`spots-left${spots.left <= 0 ? " spots-full" : ""}`}>{spotsLabel(spots)}</small>;
 }
 
+/** [status] is what to show: run a live event through shownHostedStatus first (nothing is LIVE before its first game). */
 export function StatusBadge({ status }: { status: HostedStatus }) {
   return (
     <StatusPill tone={hostedTone(status)} icon={status === "live" ? "dot" : undefined}>
@@ -107,6 +111,7 @@ function DateTile({ iso, zone }: { iso: string | null | undefined; zone?: string
 /** One tournament in a list (HostedTournamentCard). */
 export function TournamentCard({ t, showHost = true }: { t: CardTournament; showHost?: boolean }) {
   const zone = useRenderZone();
+  const now = useNow();
   const fetched = useTournamentSpots();
   const spots = t.spots ?? fetched.get(t.id);
   const type = hostedType(t);
@@ -130,7 +135,7 @@ export function TournamentCard({ t, showHost = true }: { t: CardTournament; show
         {meta.length > 0 && <small>{meta.join(" · ")}</small>}
         {spots && t.status === "registration" && <SpotsLeft spots={spots} />}
       </span>
-      <StatusBadge status={t.status} />
+      <StatusBadge status={shownHostedStatus(t, now)} />
     </Link>
   );
 }
@@ -158,6 +163,9 @@ function useFiltered<T extends CardTournament>(list: T[]) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<HostedType | null>(null);
   const [status, setStatus] = useState<HostedStatus | null>(null);
+  const now = useNow();
+  // A live event before its first game is filed under Scheduled, as its badge says.
+  const statusOf = (t: CardTournament) => shownHostedStatus(t, now);
   const typeCounts = new Map<HostedType, number>();
   for (const t of list) typeCounts.set(hostedType(t), (typeCounts.get(hostedType(t)) ?? 0) + 1);
   const byType = typeCounts.size > 1 && type ? list.filter((t) => hostedType(t) === type) : list;
@@ -165,10 +173,10 @@ function useFiltered<T extends CardTournament>(list: T[]) {
   const matching = byType.filter((t) => !q || `${t.name} ${t.hostName} ${t.location} ${hostedTypeLabels[hostedType(t)]}`.toLowerCase().includes(q));
   const statusCounts = new Map<HostedStatus, number>();
   for (const s of hostedStatuses) {
-    const n = matching.filter((t) => t.status === s).length;
+    const n = matching.filter((t) => statusOf(t) === s).length;
     if (n) statusCounts.set(s, n);
   }
-  const shown = statusCounts.size > 1 && status ? matching.filter((t) => t.status === status) : matching;
+  const shown = statusCounts.size > 1 && status ? matching.filter((t) => statusOf(t) === status) : matching;
   return { query, setQuery, type, setType, typeCounts, status, setStatus, statusCounts, shown };
 }
 

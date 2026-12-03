@@ -7,6 +7,7 @@
 // stay members-only.
 import {
   type DivisionDoc,
+  canScoreGame,
   type EngineGame,
   engineGame,
   type EntryDoc,
@@ -109,7 +110,8 @@ export function usePublicTournamentState(page: PublicHostedPage, news: PublicTea
     const games: EngineGame[] = page.games.map((g) => engineGame(g.id, g));
     const liveById = new Map(page.games.map((g) => [g.id, g.live as unknown]));
     // Read-only: the server's running scores while they're fresh.
-    const liveOf = (g: EngineGame) => (g.status === "scheduled" ? serverLive(g, liveById.get(g.id), Date.now()) : null);
+    // Nothing runs before the game starts (its own time, else the event's first game).
+    const liveOf = (g: EngineGame) => (g.status === "scheduled" && canScoreGame(g, p, Date.now()) ? serverLive(g, liveById.get(g.id), Date.now()) : null);
     const entryOf = (teamId: string) => entries.find((e) => e.id === teamId) ?? null;
     return {
       id: p.id,

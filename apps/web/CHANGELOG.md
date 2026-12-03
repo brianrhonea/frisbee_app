@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.84.0 — 2026-12-02
+
+Tournament dashboard, wave 2 (owner-approved; the app mirrors it in its own design). Nothing here shows fees.
+
+- One action under the event info, on every tab, for viewers and organizers: Apply with a team, Not able to register for this event (greyed, each reason on its own line), Reserve a spot, Sign up to play, Respond to invite, or Log in to apply (signed out, returning to the event). When two options are open (a mixed event), the others show beside it. It comes from `@stall10/shared`'s `primaryAction` through `lib/tournamentDashboard.ts`.
+- The old entry points lower on the page are gone: Your teams' Enter a team and not-eligible button, the Or reserve a spot card, and the Players tab card's Sign up button. Reserve a spot opens its form under the header; Sign up to play opens the Players tab's form. Your teams keeps each entered team's status, roster and captains links, Withdraw, and a second invite's own Respond.
+- Nothing shows LIVE before the first game: tournament cards and filters, Discover's Live now (the event sits under Coming up with its date until then), the event header pill and its opening tab, and the team's tournament-day card. An older event without a first game time uses the start of its first day. A game with no time of its own takes a running score from the event's first game, and none shows before its game starts.
+
 ## 0.83.2 — 2026-12-02
 
 Review fixes for division fit (the app applies the same, with the same strings).

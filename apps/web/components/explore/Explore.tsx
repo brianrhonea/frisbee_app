@@ -39,6 +39,8 @@ import { type DivisionRanking, isShownRanking, type PlayerRanking, rankingLabel,
 import { ScheduleLink } from "../ScheduleLink";
 import { type CardTournament, datesLabel, TournamentCard, tournamentHref, useUpcomingTournaments } from "../tournaments/TournamentLists";
 import { usePublicEvents } from "../usePublicEvents";
+import { useNow } from "../tournaments/useLiveScores";
+import { eventIsLive } from "@/lib/tournamentDashboard";
 import { type ExploreFilter, eventsFor, exploreHref, hostedFor, listingsFor, matchText, matchTournaments, minQueryLength } from "./filters";
 import "./explore.css";
 import { useMyTeams } from "../useMyTeams";
@@ -474,7 +476,9 @@ function useLiveGames(initial: PublicHostedCard[] | null, anyLive: boolean): Map
 
 /** Hosted tournaments and leagues being played right now, with their live games and a link to each one's scores; hidden when none are. */
 function LiveNow({ list, initial }: { list: CardTournament[] | undefined; initial: PublicHostedCard[] | null }) {
-  const live = (list ?? []).filter((t) => t.status === "live");
+  // Live only from the first game (eventIsLive): before it the event is in Coming up, with its date.
+  const now = useNow();
+  const live = (list ?? []).filter((t) => eventIsLive(t, now));
   const games = useLiveGames(initial, live.length > 0);
   if (live.length === 0) return null;
   return (
@@ -529,12 +533,13 @@ function ComingUp({
   error: string | null;
   events: EventsPage | null | undefined;
 }) {
+  const now = useNow();
   const showHosted = only === null || only === "events" || only === "tournaments" || only === "leagues";
   const showEvents = only === null || only === "events" || only === "pickup";
   if (!showHosted && !showEvents) return null;
   // Live ones are under Live now.
   const shown = hostedFor(hosted ?? [], only)
-    .filter((t) => t.status !== "live")
+    .filter((t) => !eventIsLive(t, now))
     .slice(0, previewCount);
   const title = only === "leagues" ? "Leagues" : only === "tournaments" ? "Tournaments" : "Tournaments & leagues";
   return (
