@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.97  | 2026-12-03 | `feature/td-app-wave4`                      |                     |
 | 0.0.96  | 2026-12-03 | `feature/td-app-wave3`                      |                     |
 | 0.0.95  | 2026-12-03 | `feature/td-app-wave2`                      |                     |
 | 0.0.94  | 2026-12-02 | `feature/division-fit-app`                  |                     |
@@ -109,6 +110,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.97 — Tournament dashboard wave 4: live dashboard, host Manage tab (app)
+
+- D2, viewer live dashboard: once an event is live (status live and the first game's time has come) a viewer's first tab is "Live" (it was Overview): the user's team strip (Next game, Report score, Captains chat, Our games), Live now (cards in a row are as tall as the tallest, long names stop at two lines; "No games live right now"), Scores & posts (score posts and the host's posts, newest first, All news), Up next, Standings (the user's pool, else the first) and Fields & info (Directions, director). It reads the selected division (the division chips switch it). Before the first game the viewer still sees the registration dashboard. Report score keeps the existing rule (captains, from the game's start; "This game hasn't started yet."). The page now opens a viewer on this tab instead of Schedule when live. Fees, invites and the player's own signup still show above the cards as before.
+- H1, host Manage (registration): organizers get a first "Manage" tab (not once the event is final; they open on it): You're hosting, the stage bar, Close registration (asks first) / Publish and open registration / Reopen registration, Invite teams, Post an update, Format & divisions, counts (Accepted, To review, Waitlist, Rosters ready), Needs you with Accept / Waitlist / Decline on each application (no Accept in a full division, buttons off while a decision is pending), Divisions, Recent activity, Run your event, the captains chat card and Share registration (Copy link). It uses the existing actions only; the old Overview is still the next tab. No fees.
+- H2, host Manage (live): from the first game the Manage tab shows round progress, Post an update / Message all captains / Edit schedule, Needs you (scores that differ: Set final score; games with no score 20 minutes after their end: Enter score; each with Message captains), Games this round (Settle / Enter / Edit), Next: seed the bracket and today's counts. Score actions open the existing game sheet, so the live gate, the host check and the locked-score check all still apply.
+- View model: keeps every division's games (`gamesIn`, `allGamesLoaded`) and takes a division id for `actionForIn`, `canSetScoreIn`, `liveOfIn` and `slotLabel(among:)`; game ids repeat across divisions. The post-an-update dialog is shared (`postUpdate`) and no longer disposes its text fields while it animates out; the guide's buttons are a shared function (`guideAction`). `TeamStrip.live` gains optional Our games.
 
 ## 0.0.96 — Tournament dashboard wave 3: scores under the live gate, score posts, registration dashboard (app)
 

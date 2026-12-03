@@ -1021,6 +1021,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Organizers open on Manage (H1); the event info is on Overview.
+      await tester.tap(find.widgetWithText(Tab, 'Overview'));
+      await tester.pumpAndSettle();
       expect(find.text('League'), findsOneWidget);
       expect(find.text('Players sign up · balanced teams'), findsOneWidget);
       await tester.tap(find.text('Players'));
