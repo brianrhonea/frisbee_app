@@ -276,7 +276,7 @@ export function listingFor(t: Data): Data {
 /**
  * Admins (manageTeam) edit the details. The kind never changes and only
  * groups have group fields; nor does the division (names are unique per
- * division; changing it goes through support).
+ * division; changing it goes through support) or a team's level.
  */
 export function editDetails(t: Data, caller: string, e: EditTeamInput): Data {
   requirePermission(t, caller, "manageTeam", `You can't edit this ${nounOf(t)}.`);
@@ -284,6 +284,11 @@ export function editDetails(t: Data, caller: string, e: EditTeamInput): Data {
     throw new ApiError("failed_precondition", "A team's division can't be changed.");
   }
   if (!isGroup(t) && e.level == null) throw new ApiError("invalid_argument", "Pick a level.");
+  // Like the division, a team's level is fixed once it exists: its tournament entries
+  // fit its division and level. The same value is accepted (the edit form sends it).
+  if (!isGroup(t) && e.level != null && e.level !== str(t.level, "club")) {
+    throw new ApiError("failed_precondition", "A team's level can't be changed.");
+  }
   // Groups have no level (hasDivision); one sent by an older app is ignored.
   const update: Data = isGroup(t) ? { name: e.name, city: e.city } : { name: e.name, level: e.level, city: e.city };
   const groupFields = e.description !== undefined || e.requiresApproval !== undefined || e.location !== undefined;

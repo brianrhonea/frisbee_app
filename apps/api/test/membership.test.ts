@@ -558,7 +558,7 @@ describe("edit details (editDetails) and the listing", () => {
   const edit = (body: object, by = "owner") => s.call("PATCH", "/v1/teams/t1", by, body);
 
   it("saves the details and rewrites the listing to match", async () => {
-    s.store.put(T, seedTeam({ official: true }));
+    s.store.put(T, seedTeam({ official: true, level: "college" }));
     s.store.put("teamDirectory/t1", { name: "The Haze", division: "open" });
     expect((await edit({ name: "The Haze", level: "college", city: "Dallas", division: "open" })).statusCode).toBe(200);
     expect(team()).toMatchObject({ name: "The Haze", level: "college", city: "Dallas" });
@@ -1113,144 +1113,61 @@ describe("club teams are for players 16 and over", () => {
     expect(team().memberIds).toContain("kid");
   });
 
-  // SEC-4: level only changes through PATCH /v1/teams/:id, and a switch to
-  // club re-checks everyone on the team (the rules no longer take the write).
-  describe("changing a team's level (SEC-4)", () => {
+  // A team's level is locked once it exists (like its division): its tournament
+  // entries fit its division and level, and the SEC-4 club-switch age re-check
+  // it replaces can no longer be reached. The rules still refuse a client write.
+  describe("a team's level can't be changed", () => {
     const patch = (level: unknown, uid = "owner") =>
       s.call("PATCH", "/v1/teams/t1", uid, { name: "The Haze", level, city: "Austin" });
     const adults = () => Promise.all(["owner", "coach", "p1", "mgr", "old"].map((u) => born(u, "1990-01-01")));
-    const withKid = (extra: Record<string, unknown> = {}) => {
-      const base = seedTeam();
-      s.store.put(T, seedTeam({ level: "youth", members: { ...base.members, kid: "player" }, memberIds: [...base.memberIds, "kid"], ...extra }));
-    };
-    const refused = (res: { statusCode: number; json(): unknown }) => {
+    const locked = (res: { statusCode: number; json(): unknown }, level: string) => {
       expect(res.statusCode).toBe(412);
       expect(err(res).code).toBe("failed_precondition");
-      expect(err(res).message).toMatch(/can't switch to the club level/);
-      expect(team().level).toBe("youth");
+      expect(err(res).message).toBe("A team's level can't be changed.");
+      expect(team().level).toBe(level);
+      expect(s.store.doc("teamDirectory/t1")).toBeUndefined();
     };
 
-    it("lets a manager switch to club when everyone is 16 or over", async () => {
-      withKid();
-      await adults();
-      await born("kid", turns16Today);
-      expect((await patch("club")).statusCode).toBe(200);
-      expect(team()).toMatchObject({ level: "club" });
-      expect(s.store.doc("teamDirectory/t1")).toMatchObject({ level: "club" });
+    it("refuses a level change, whichever way, and writes nothing", async () => {
+      for (const [from, to] of [["youth", "club"], ["club", "college"], ["college", "youth"], ["league", "club"], ["pickup", "club"]]) {
+        s.store.put(T, seedTeam({ level: from }));
+        locked(await patch(to), from);
+      }
     });
 
-    it("refuses when a member is under 16; nothing is written", async () => {
-      withKid();
-      await adults();
-      await born("kid", "2012-06-01");
-      const res = await patch("club");
-      refused(res);
-      expect(err(res).message).toContain("1 person on it is under 16");
-      expect(s.store.doc("teamDirectory/t1")).toBeUndefined();
-    });
-
-    it("refuses the day before a member's 16th birthday", async () => {
-      withKid();
-      await adults();
-      await born("kid", turns16Tomorrow);
-      refused(await patch("club"));
-    });
-
-    it("refuses when a member has no date of birth", async () => {
-      withKid();
-      await adults();
-      refused(await patch("club"));
-    });
-
-    it("counts everyone who fails, without naming them", async () => {
-      withKid();
-      const res = await patch("club");
-      expect(res.statusCode).toBe(412);
-      expect(err(res).message).toContain("6 people on it are under 16");
-      expect(err(res).message).not.toContain("kid");
-    });
-
-    it("checks an account linked to a roster spot, even if they left the team", async () => {
+    it("refuses a switch to club even when everyone is 16 or over (no age check any more)", async () => {
       s.store.put(T, seedTeam({ level: "youth" }));
       await adults();
-      s.store.put("teams/t1/roster/r1", { name: "Left", position: "cutter", userId: "gone" });
-      await born("gone", "2013-01-01");
-      refused(await patch("club"));
+      locked(await patch("club"), "youth");
     });
 
-    it("ignores roster spots with no account", async () => {
-      s.store.put(T, seedTeam({ level: "youth" }));
-      await adults();
-      s.store.put("teams/t1/roster/r1", { name: "Walk-on", position: "cutter" });
+    it("reads a team with no stored level as club", async () => {
+      const { level: _level, ...noLevel } = seedTeam();
+      s.store.put(T, noLevel);
+      locked(await patch("college"), undefined as unknown as string);
       expect((await patch("club")).statusCode).toBe(200);
     });
 
-    it("refuses without the personal-details key (fails closed)", async () => {
-      const store = new FakeStore(() => now);
-      const app = buildApp({ verifier: new FakeVerifier(), users: new FakeUsers(), teams: new FakeTeamRepository(), store, now: () => now });
-      store.put(T, seedTeam({ level: "youth" }));
-      const res = await app.inject({
-        method: "PATCH",
-        url: "/v1/teams/t1",
-        headers: { authorization: "Bearer token:owner:Name owner" },
-        payload: { name: "The Haze", level: "club", city: "Austin" },
-      });
-      expect(res.statusCode).toBe(503);
-      expect(store.doc(T)!.level).toBe("youth");
+    it("accepts the same level, and the other details still change", async () => {
+      s.store.put(T, seedTeam({ level: "college" }));
+      const res = await patch("college");
+      expect(res.statusCode).toBe(200);
+      expect(team()).toMatchObject({ level: "college", name: "The Haze", city: "Austin" });
+      expect(s.store.doc("teamDirectory/t1")).toMatchObject({ level: "college" });
     });
 
-    it("refuses a non-manager, even when every age would pass", async () => {
+    it("a team already at club keeps editing its other details", async () => {
+      s.store.put(T, seedTeam({ level: "club" }));
+      expect((await patch("club")).statusCode).toBe(200);
+    });
+
+    it("refuses a non-manager first (403), not the level message", async () => {
       s.store.put(T, seedTeam({ level: "youth" }));
-      await adults();
-      for (const by of ["mgr", "p1", "old", "stranger"]) expect((await patch("club", by)).statusCode).toBe(403);
+      for (const by of ["mgr", "p1", "old", "stranger"]) {
+        expect((await patch("club", by)).statusCode).toBe(403);
+        expect((await patch("youth", by)).statusCode).toBe(403);
+      }
       expect(team().level).toBe("youth");
-    });
-
-    it("refuses when the team turned youth with an under-16 after the first read (race); level unchanged", async () => {
-      s.store.put(T, seedTeam({ level: "club" })); // not a switch when read
-      await adults();
-      await born("kid", "2012-06-01");
-      const transact = s.store.transact.bind(s.store);
-      let flipped = false;
-      s.store.transact = (async (fn: Parameters<typeof transact>[0]) => {
-        if (!flipped) {
-          flipped = true;
-          const base = seedTeam();
-          s.store.put(T, seedTeam({ level: "youth", members: { ...base.members, kid: "player" }, memberIds: [...base.memberIds, "kid"] }));
-        }
-        return transact(fn);
-      }) as typeof s.store.transact;
-      const res = await patch("club");
-      expect(res.statusCode).toBe(412);
-      expect(err(res).code).toBe("failed_precondition");
-      expect(team().level).toBe("youth");
-      expect(s.store.doc("teamDirectory/t1")).toBeUndefined();
-    });
-
-    it("refuses a roster over the cap rather than checking part of it", async () => {
-      s.store.put(T, seedTeam({ level: "youth" }));
-      await adults();
-      for (let i = 0; i < 501; i++) s.store.put(`teams/t1/roster/r${String(i).padStart(4, "0")}`, { name: `P${i}`, position: "cutter" });
-      s.store.put("teams/t1/roster/r9999", { name: "Last", position: "cutter", userId: "gone" });
-      await born("gone", "2013-01-01");
-      const res = await patch("club");
-      expect(res.statusCode).toBe(412);
-      expect(err(res).message).toMatch(/roster is too large/);
-      expect(team().level).toBe("youth");
-    });
-
-    it("refuses the 4th failed switch on one team in a day (429), without checking ages again", async () => {
-      withKid();
-      await adults();
-      for (let i = 0; i < 3; i++) refused(await patch("club"));
-      expect(s.store.doc("limits/clubswitch-t1")).toBeDefined();
-      // Everyone is now old enough, but the team has used its tries for the day.
-      await born("kid", "1995-01-01");
-      expect((await patch("club")).statusCode).toBe(429);
-      expect(team().level).toBe("youth");
-      // Another team is unaffected by this team's count.
-      s.store.put("teams/t2", seedTeam({ level: "youth" }));
-      expect((await s.call("PATCH", "/v1/teams/t2", "owner", { name: "Other", level: "club", city: "Austin" })).statusCode).toBe(200);
     });
 
     it("a 6th team-detail PATCH in a minute is refused (429)", async () => {
@@ -1267,29 +1184,20 @@ describe("club teams are for players 16 and over", () => {
       expect(team().level).toBe("youth");
     });
 
-    it("changing away from club needs no age check", async () => {
-      // Nobody has a date of birth on file.
-      s.store.put(T, seedTeam({ level: "club" }));
-      expect((await patch("college")).statusCode).toBe(200);
-      expect(team().level).toBe("college");
-    });
-
-    it("moving between other levels needs no age check", async () => {
-      withKid();
-      expect((await patch("college")).statusCode).toBe(200);
-      expect(team().level).toBe("college");
-    });
-
-    it("a team already at club keeps editing its other details", async () => {
-      withKid({ level: "club" });
-      expect((await patch("club")).statusCode).toBe(200);
-    });
-
-    it("a group's level is never set from the request", async () => {
+    it("a group's level path is unaffected: it is never set from the request", async () => {
       s.store.put(T, group());
-      const res = await s.call("PATCH", "/v1/teams/t1", "owner", { name: "Austin Pickup", level: "club", city: "Austin" });
+      for (const level of ["club", "college", "pickup"]) {
+        const res = await s.call("PATCH", "/v1/teams/t1", "owner", { name: "Austin Pickup", level, city: "Austin" });
+        expect(res.statusCode).toBe(200);
+        expect(team().level).toBe("pickup");
+      }
+    });
+
+    it("a group that stored a level can be edited without one", async () => {
+      s.store.put(T, group({ level: "club" }));
+      const res = await s.call("PATCH", "/v1/teams/t1", "owner", { name: "Austin Pickup", city: "Boston" });
       expect(res.statusCode).toBe(200);
-      expect(team().level).toBe("pickup");
+      expect(team().city).toBe("Boston");
     });
   });
 

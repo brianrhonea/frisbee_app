@@ -2159,6 +2159,32 @@ service cloud.firestore {
             && (t.visibility == 'public'
                 || (resource != null && resource.data.status == 'invited'));
         }
+        // A team fits a division when its division matches and its level
+        // matches (shared: entryFitProblem); in a league a division at the
+        // League level takes any level. No division reads as mixed, no level
+        // as club. The division must exist.
+        function entryFits(t) {
+          let divPath = /databases/$(database)/documents/tournaments/$(tournamentId)/divisions/$(request.resource.data.divisionId);
+          let team = get(teamPath(teamId)).data;
+          let teamDivision = team.get('division', '') == '' ? 'mixed' : team.get('division', '');
+          let teamLevel = team.get('level', '') == '' ? 'club' : team.get('level', '');
+          return exists(divPath)
+            && teamDivision == get(divPath).data.get('division', '')
+            && (teamLevel == get(divPath).data.get('level', '')
+                || (t.get('kind', '') == 'league'
+                    && get(divPath).data.get('level', '') == 'league'));
+        }
+        // A new entry, a move to another division, or a (re)invite or
+        // application (status changing into invited or applied, or an invite
+        // sent again with a new reply-by time) must fit. Status-only and
+        // captain-only changes to an entry that's already there don't.
+        function needsFit() {
+          return resource == null
+            || request.resource.data.divisionId != resource.data.divisionId
+            || (request.resource.data.status in ['invited', 'applied']
+                && (request.resource.data.status != resource.data.status
+                    || request.resource.data.get('replyBy', null) != resource.data.get('replyBy', null)));
+        }
         function teamEdits() {
           return teamAdmin(teamId)
             && resource.data.status == request.resource.data.status
@@ -2174,8 +2200,10 @@ service cloud.firestore {
 
         allow read: if signedIn() && visible(current());
         allow create: if accountOk() && validEntry(request.resource.data)
-          && (manages(current()) || teamApplies(current()));
+          && (manages(current()) || teamApplies(current()))
+          && entryFits(current());
         allow update: if accountOk() && validEntry(request.resource.data)
+          && (!needsFit() || entryFits(current()))
           && (manages(current()) || teamApplies(current())
               || teamEdits() || teamWithdraws());
         allow delete: if accountOk() && manages(current());
