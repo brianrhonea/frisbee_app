@@ -4484,6 +4484,9 @@ describe("hosted tournaments", () => {
       await setDoc(doc(fs, "teams", "team2"), {
         name: "Other", ownerId: "cap2", members: { cap2: "owner" }, memberIds: ["cap2"],
       });
+      // An entry fits the division and level of its team (entryFits): the
+      // fixture divisions are Club Mixed, so team1 plays that here.
+      await updateDoc(doc(fs, "teams", TEAM), { level: "club" });
     }),
   );
 
@@ -4542,12 +4545,15 @@ describe("hosted tournaments", () => {
   it("teams enter a player-signup event only when it lets them reserve spots", async () => {
     await seed({ entryType: "players" });
     await assertFails(setDoc(entryRef(CAPTAIN), entry()));
-    await env.withSecurityRulesDisabled((ctx) =>
-      updateDoc(doc(ctx.firestore(), "tournaments", T), {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      // A league whose division is at the League level (it takes any level).
+      await updateDoc(doc(ctx.firestore(), "tournaments", T), {
+        kind: "league",
         teamEntry: true,
         teamFee: { amountCents: 6000, currency: "USD", instructions: "", dueAt: null },
-      }),
-    );
+      });
+      await updateDoc(doc(ctx.firestore(), "tournaments", T, "divisions", DIV), { level: "league" });
+    });
     await assertSucceeds(setDoc(entryRef(CAPTAIN), entry()));
     // Reserving a spot with a brand-new league team, as the app does.
     await assertSucceeds(
@@ -4561,6 +4567,101 @@ describe("hosted tournaments", () => {
     // Only player-signup events take team spots this way.
     await assertFails(updateDoc(tRef(DIRECTOR), { entryType: "teams" }));
     await assertSucceeds(updateDoc(tRef(DIRECTOR), { teamEntry: false, teamFee: null }));
+  });
+
+  describe("an entry fits its team's division and level (entryFits)", () => {
+    const TEAM2 = "team2";
+    const OPEN_DIV = "d2";
+    const LEAGUE_DIV = "dl";
+    const withTeam = (teamId: string, fields: Record<string, unknown>) =>
+      env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "teams", teamId), fields));
+    const addDivision = (id: string, extra: Record<string, unknown>) =>
+      env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "tournaments", T, "divisions", id), division(extra)));
+    const legacy = (teamId: string, extra: Record<string, unknown>) =>
+      env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "tournaments", T, "entries", teamId), { teamName: "Team", divisionId: DIV, captainIds: [CAPTAIN], updatedAt: new Date(), ...extra }));
+
+    beforeEach(async () => {
+      await seed();
+      await addDivision(OPEN_DIV, { division: "open" });
+      await addDivision(LEAGUE_DIV, { division: "mixed", level: "league" });
+    });
+
+    it("a team applies to the division matching its division and level", async () => {
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry()));
+    });
+
+    it("a team with the wrong division can't apply, and neither can one with the wrong level", async () => {
+      await assertFails(setDoc(entryRef(CAPTAIN), entry({ divisionId: OPEN_DIV })));
+      await withTeam(TEAM, { level: "college" });
+      await assertFails(setDoc(entryRef(CAPTAIN), entry()));
+      await withTeam(TEAM, { level: "club", division: "open" });
+      await assertFails(setDoc(entryRef(CAPTAIN), entry()));
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry({ divisionId: OPEN_DIV })));
+    });
+
+    it("a division that doesn't exist fails, for the team and the manager", async () => {
+      await assertFails(setDoc(entryRef(CAPTAIN), entry({ divisionId: "nope" })));
+      await assertFails(setDoc(entryRef(DIRECTOR), entry({ divisionId: "nope", status: "invited", captainIds: [] })));
+    });
+
+    it("a manager can't create or invite a mismatched team; a matching one is fine", async () => {
+      await assertFails(setDoc(entryRef(DIRECTOR), entry({ divisionId: OPEN_DIV, status: "invited", captainIds: [] })));
+      await assertFails(setDoc(entryRef(DIRECTOR), entry({ divisionId: OPEN_DIV, status: "accepted" })));
+      await assertSucceeds(setDoc(entryRef(DIRECTOR), entry({ status: "invited", captainIds: [] })));
+    });
+
+    it("no stored division or level reads as mixed and club; empty strings too", async () => {
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "teams", TEAM), { division: deleteField(), level: deleteField() }));
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry()));
+      await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "tournaments", T, "entries", TEAM)));
+      await withTeam(TEAM, { division: "", level: "" });
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry()));
+    });
+
+    it("a legacy mismatched entry keeps its status and captain changes, and the host's answer", async () => {
+      await legacy(TEAM, { divisionId: OPEN_DIV, status: "applied" });
+      await assertSucceeds(updateDoc(entryRef(CAPTAIN), { captainIds: [CAPTAIN, COACH], updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(entryRef(DIRECTOR), { status: "accepted", updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(entryRef(DIRECTOR), { status: "waitlisted", updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(entryRef(DIRECTOR), { status: "declined", updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(entryRef(CAPTAIN), { status: "withdrawn", updatedAt: serverTimestamp() }));
+    });
+
+    it("but it can't be moved to another mismatched division, or invited or applied for again", async () => {
+      await legacy(TEAM, { divisionId: OPEN_DIV, status: "accepted" });
+      await assertFails(updateDoc(entryRef(DIRECTOR), { divisionId: LEAGUE_DIV, updatedAt: serverTimestamp() }));
+      await assertSucceeds(updateDoc(entryRef(DIRECTOR), { divisionId: DIV, updatedAt: serverTimestamp() }));
+      await legacy(TEAM, { divisionId: OPEN_DIV, status: "withdrawn" });
+      await assertFails(updateDoc(entryRef(DIRECTOR), { status: "invited", updatedAt: serverTimestamp() }));
+      await assertFails(updateDoc(entryRef(CAPTAIN), { status: "applied", updatedAt: serverTimestamp() }));
+      await legacy(TEAM, { divisionId: OPEN_DIV, status: "invited" });
+      await assertFails(updateDoc(entryRef(CAPTAIN), { status: "applied", updatedAt: serverTimestamp() }));
+    });
+
+    it("a matching entry can be invited again and applied for after a withdrawal", async () => {
+      await legacy(TEAM, { status: "withdrawn" });
+      await assertSucceeds(updateDoc(entryRef(CAPTAIN), { status: "applied", updatedAt: serverTimestamp() }));
+      await legacy(TEAM, { status: "withdrawn" });
+      await assertSucceeds(updateDoc(entryRef(DIRECTOR), { status: "invited", updatedAt: serverTimestamp() }));
+    });
+
+    it("an invite sent again to a mismatched team fails even when it was still invited", async () => {
+      await legacy(TEAM, { divisionId: OPEN_DIV, status: "invited", replyBy: new Date(Date.now() - 60_000) });
+      await assertFails(updateDoc(entryRef(DIRECTOR), { status: "invited", replyBy: new Date(Date.now() + 86_400_000), updatedAt: serverTimestamp() }));
+    });
+
+    it("a division at the League level takes any level in a league, and not in a tournament", async () => {
+      await withTeam(TEAM, { level: "college" });
+      // A tournament: exact level.
+      await assertFails(setDoc(entryRef(CAPTAIN), entry({ divisionId: LEAGUE_DIV })));
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { kind: "league" }));
+      await assertSucceeds(setDoc(entryRef(CAPTAIN), entry({ divisionId: LEAGUE_DIV })));
+      // The division still has to match.
+      await withTeam("team2", { division: "open" });
+      await assertFails(setDoc(entryRef("cap2", TEAM2), entry({ divisionId: LEAGUE_DIV, captainIds: ["cap2"] })));
+      // A league division at another level still takes only that level.
+      await assertFails(setDoc(entryRef(CAPTAIN), entry({ divisionId: DIV })));
+    });
   });
 
   it("nobody creates a team that's already official", async () => {
