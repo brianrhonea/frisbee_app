@@ -1074,3 +1074,223 @@ describe("the team page's Finish entry (toFinish)", () => {
     expect(await list()).toEqual([]);
   });
 });
+
+// A team enters a division of its own division and level (entryFitProblem),
+// whoever writes the entry: its own admins, the host's invite, the host's own
+// team at create. An entry made before the check stays as it is.
+describe("entry fit: a team's division and level match the division it enters", () => {
+  const season = { weeks: 8, playoffWeeks: 0, playoffTeams: 0, gamesPerNight: 1, skipDates: [] };
+  const entryDoc = (teamId: string, divisionId: string, status: string, extra: Record<string, unknown> = {}) => ({
+    teamId,
+    teamName: teamId,
+    divisionId,
+    status,
+    captainIds: status === "invited" ? [] : ["cap"],
+    ...extra,
+  });
+  const entryOf = (id: string, teamId = "red") => store.doc(`tournaments/${id}/entries/${teamId}`);
+  const mismatched = () => store.put("teams/red", { ...store.doc("teams/red"), division: "open" });
+
+  it("a team of another division can't apply; nothing is written", async () => {
+    const t = await open();
+    mismatched();
+    const res = await enter(t.id, t.div, "red", "cap");
+    expect(res.status).toBe(412);
+    expect(code(res)).toBe("failed_precondition");
+    expect(res.json().error.message).toMatch(/Club Mixed is for .*teams; Red plays /);
+    expect(entryOf(t.id)).toBeUndefined();
+  });
+
+  it("a team of another level can't apply", async () => {
+    const t = await open();
+    store.put("teams/red", { ...store.doc("teams/red"), level: "college" });
+    const res = await enter(t.id, t.div, "red", "cap");
+    expect(res.status).toBe(412);
+    expect(res.json().error.message).toMatch(/is for .*teams; Red is /);
+    expect(entryOf(t.id)).toBeUndefined();
+  });
+
+  it("an exact match applies, and a team with no stored division or level reads as mixed and club", async () => {
+    const t = await open();
+    expect((await enter(t.id, t.div, "red", "cap")).status).toBe(200);
+    const { division: _d, level: _l, ...bare } = store.doc("teams/blue")!;
+    store.put("teams/blue", bare);
+    expect((await enter(t.id, t.div, "blue", "bcap")).status).toBe(200);
+    store.put("teams/green", { ...store.doc("teams/green"), division: "", level: "" });
+    expect((await enter(t.id, t.div, "green", "gcap")).status).toBe(200);
+  });
+
+  it("the right division of several: the team applies where it fits only", async () => {
+    const t = await open({ divisions: ["mixed", "open"] });
+    const divs = store.doc(`tournaments/${t.id}`)?.divisions as Array<{ id: string; division: string }>;
+    const open_ = divs.find((d) => d.division === "open")!.id;
+    const mixed = divs.find((d) => d.division === "mixed")!.id;
+    mismatched();
+    expect(code(await enter(t.id, mixed, "red", "cap"))).toBe("failed_precondition");
+    expect((await enter(t.id, open_, "red", "cap")).status).toBe(200);
+  });
+
+  it("a League-level division of a league takes any level of its division, and a tournament's doesn't", async () => {
+    const lg = await open({ kind: "league", season, format: { settings, level: "league", maxTeams: 8, minRoster: null } });
+    store.put("teams/red", { ...store.doc("teams/red"), level: "college" });
+    expect((await enter(lg.id, lg.div, "red", "cap")).status).toBe(200);
+    // Only the level is lifted: the division still has to match.
+    store.put("teams/blue", { ...store.doc("teams/blue"), division: "open" });
+    expect(code(await enter(lg.id, lg.div, "blue", "bcap"))).toBe("failed_precondition");
+    const t = await open({ format: { settings, level: "league", maxTeams: 8, minRoster: null } });
+    expect(code(await enter(t.id, t.div, "green", "gcap"))).toBe("failed_precondition");
+  });
+
+  it("the host can't invite a team that doesn't fit; one that fits is invited", async () => {
+    const t = await open({ visibility: "inviteOnly" });
+    mismatched();
+    const res = await call("POST", `/v1/tournaments/${t.id}/entries/red/invite`, { divisionId: t.div });
+    expect(res.status).toBe(412);
+    expect(code(res)).toBe("failed_precondition");
+    expect(res.json().error.message).toMatch(/Club Mixed is for .*teams; Red plays /);
+    expect(entryOf(t.id)).toBeUndefined();
+    store.put("teams/red", { ...store.doc("teams/red"), division: "mixed", level: "college" });
+    expect((await call("POST", `/v1/tournaments/${t.id}/entries/red/invite`, { divisionId: t.div })).status).toBe(412);
+    expect((await call("POST", `/v1/tournaments/${t.id}/entries/blue/invite`, { divisionId: t.div })).status).toBe(204);
+  });
+
+  it("a withdrawn team isn't invited again when it no longer fits", async () => {
+    const t = await open({ visibility: "inviteOnly" });
+    store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, "withdrawn"));
+    mismatched();
+    expect(code(await call("POST", `/v1/tournaments/${t.id}/entries/red/invite`, { divisionId: t.div }))).toBe("failed_precondition");
+    expect(entryOf(t.id)?.status).toBe("withdrawn");
+  });
+
+  it("an old invite can't be taken up by a team that doesn't fit; the invite stays", async () => {
+    const t = await open({ visibility: "inviteOnly" });
+    store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, "invited"));
+    mismatched();
+    const res = await enter(t.id, t.div, "red", "cap");
+    expect(res.status).toBe(412);
+    expect(entryOf(t.id)?.status).toBe("invited");
+    expect(store.doc(`tournaments/${t.id}/divisions/${t.div}`)?.seeds).toEqual([]);
+  });
+
+  it("applying again after a withdrawal is checked", async () => {
+    const t = await open();
+    expect((await enter(t.id, t.div, "red", "cap")).status).toBe(200);
+    expect((await call("PUT", `/v1/tournaments/${t.id}/entries/red/status`, { status: "withdrawn" }, "cap")).status).toBe(204);
+    mismatched();
+    expect(code(await enter(t.id, t.div, "red", "cap"))).toBe("failed_precondition");
+    expect(entryOf(t.id)?.status).toBe("withdrawn");
+    store.put("teams/red", { ...store.doc("teams/red"), division: "mixed" });
+    expect((await enter(t.id, t.div, "red", "cap")).status).toBe(200);
+  });
+
+  describe("an entry made before the check stays as it is (no migration)", () => {
+    it("it can still change its captains, in any entered status", async () => {
+      const t = await open();
+      mismatched();
+      for (const status of ["applied", "accepted", "waitlisted"]) {
+        store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, status));
+        const res = await call("PUT", `/v1/tournaments/${t.id}/entries/red`, { divisionId: t.div, captainIds: ["cap2"] }, "cap");
+        expect(res.status).toBe(200);
+        expect(entryOf(t.id)).toMatchObject({ status, captainIds: ["cap2"] });
+      }
+    });
+
+    it("the host can accept it, waitlist it and decline it; the team can withdraw", async () => {
+      const t = await open();
+      mismatched();
+      store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, "applied"));
+      const status = (s: string, uid = "mgr") => call("PUT", `/v1/tournaments/${t.id}/entries/red/status`, { status: s }, uid);
+      expect((await status("accepted")).status).toBe(204);
+      expect(store.doc(`tournaments/${t.id}/divisions/${t.div}`)?.seeds).toEqual(["red"]);
+      expect((await status("waitlisted")).status).toBe(204);
+      expect((await status("declined")).status).toBe(204);
+      expect((await status("accepted")).status).toBe(204);
+      expect((await status("withdrawn", "cap")).status).toBe(204);
+      expect(entryOf(t.id)?.status).toBe("withdrawn");
+    });
+
+    it("it can still set its roster", async () => {
+      const t = await open();
+      mismatched();
+      store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", t.div, "accepted"));
+      const playerIds = ["p0", "p1", "p2", "p3", "p4", "p5", "p6"];
+      expect((await call("PUT", `/v1/tournaments/${t.id}/entries/red/roster`, { playerIds }, "cap")).status).toBe(204);
+    });
+
+    it("it still can't change division", async () => {
+      const t = await open({ divisions: ["mixed", "open"] });
+      const divs = store.doc(`tournaments/${t.id}`)?.divisions as Array<{ id: string; division: string }>;
+      const open_ = divs.find((d) => d.division === "open")!.id;
+      const mixed = divs.find((d) => d.division === "mixed")!.id;
+      mismatched();
+      store.put(`tournaments/${t.id}/entries/red`, entryDoc("red", mixed, "accepted"));
+      expect(code(await call("PUT", `/v1/tournaments/${t.id}/entries/red`, { divisionId: open_, captainIds: ["cap"] }, "cap"))).toBe("failed_precondition");
+    });
+  });
+
+  describe("the host's own team at create (enterHost)", () => {
+    const hostBody = (o: Record<string, unknown> = {}) => hosting({ hostId: "red", enterHost: true, ...o });
+    const asHost = (body: object) => call("POST", "/v1/tournaments", body, "cap2");
+    beforeEach(() => store.put("teams/red", { ...store.doc("teams/red"), memberPerms: { cap2: ["manageEvents"] } }));
+
+    it("a fitting division is entered and seeded: hostEntered is true", async () => {
+      const res = await asHost(hostBody());
+      expect(res.status).toBe(201);
+      expect(res.json().hostEntered).toBe(true);
+      const id = res.json().id as string;
+      const div = (store.doc(`tournaments/${id}`)?.divisions as Array<{ id: string }>)[0].id;
+      expect(entryOf(id)).toMatchObject({ divisionId: div, status: "accepted", captainIds: ["cap2"] });
+      expect(store.doc(`tournaments/${id}/divisions/${div}`)).toMatchObject({ seeds: ["red"], captains: { red: ["cap2"] } });
+    });
+
+    it("picks the opened division that fits, not the first one", async () => {
+      store.put("teams/red", { ...store.doc("teams/red"), division: "open" });
+      const res = await asHost(hostBody({ divisions: ["mixed", "open"] }));
+      const id = res.json().id as string;
+      const divs = store.doc(`tournaments/${id}`)?.divisions as Array<{ id: string; division: string }>;
+      expect(res.json().hostEntered).toBe(true);
+      expect(entryOf(id)?.divisionId).toBe(divs.find((d) => d.division === "open")!.id);
+    });
+
+    it("no fitting division (division): the event is made, the host isn't entered or seeded", async () => {
+      store.put("teams/red", { ...store.doc("teams/red"), division: "women" });
+      const res = await asHost(hostBody({ divisions: ["mixed", "open"] }));
+      expect(res.status).toBe(201);
+      expect(res.json().hostEntered).toBe(false);
+      const id = res.json().id as string;
+      expect(entryOf(id)).toBeUndefined();
+      const divs = store.doc(`tournaments/${id}`)?.divisions as Array<{ id: string }>;
+      for (const d of divs) expect(store.doc(`tournaments/${id}/divisions/${d.id}`)).toMatchObject({ seeds: [], captains: {} });
+    });
+
+    it("no fitting division (level): the same, with the first division no longer a fallback", async () => {
+      store.put("teams/red", { ...store.doc("teams/red"), level: "college" });
+      const res = await asHost(hostBody());
+      expect(res.status).toBe(201);
+      expect(res.json().hostEntered).toBe(false);
+      expect(entryOf(res.json().id as string)).toBeUndefined();
+    });
+
+    it("a league the host doesn't fit is made without it (it used to refuse)", async () => {
+      store.put("teams/red", { ...store.doc("teams/red"), division: "open" });
+      const res = await asHost(hostBody({ kind: "league", season }));
+      expect(res.status).toBe(201);
+      expect(res.json().hostEntered).toBe(false);
+      expect(entryOf(res.json().id as string)).toBeUndefined();
+    });
+
+    it("a league division at the League level takes the host at any level", async () => {
+      store.put("teams/red", { ...store.doc("teams/red"), level: "college" });
+      const res = await asHost(hostBody({ kind: "league", season, format: { settings, level: "league", maxTeams: 8, minRoster: null } }));
+      expect(res.status).toBe(201);
+      expect(res.json().hostEntered).toBe(true);
+      expect(entryOf(res.json().id as string)?.status).toBe("accepted");
+    });
+
+    it("hostEntered is false when the host wasn't to be entered", async () => {
+      expect((await asHost(hosting({ hostId: "red" }))).json().hostEntered).toBe(false);
+      expect((await asHost(hostBody({ entryType: "players" }))).json().hostEntered).toBe(false);
+      expect((await call("POST", "/v1/tournaments", hosting({ enterHost: true }))).json().hostEntered).toBe(false);
+    });
+  });
+});

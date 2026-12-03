@@ -7,6 +7,16 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.57.0 - 2026-12-02
+
+Division fit (owner decision): a team enters only a division of its own division and level, on every path.
+
+- `PUT /v1/tournaments/:id/entries/:teamId` (apply, apply again after a withdrawal, take up an invite) applies `entryFitProblem` for every kind of event, not only leagues: 412 `failed_precondition` with the reason ("Club Mixed is for ... teams; Red plays ..."). The captains-only branch comes first, so an entry made before this check can still change its captains, set its roster, be accepted, waitlisted or declined by the host, and withdraw. Nothing is migrated.
+- `POST /v1/tournaments/:id/entries/:teamId/invite` refuses a team that doesn't fit the chosen division (412, same reasons), including a repeat or expired-invite invite.
+- `POST /v1/tournaments` with `enterHost` enters the host in the opened division it fits (`fittingDivision`: its division, and the format's level; a League-level division of a league takes any level). The first-division fallback is gone. A host that fits none isn't entered or seeded, and the event is still created (a league used to refuse). The response is now `{ id, hostEntered }`; `hostEntered` is false whenever the host wasn't entered, for any reason (additive).
+- `PATCH /v1/teams/:id`: a team's level can't be changed (412 `failed_precondition`, "A team's level can't be changed."), like its division; the same value is accepted. Groups are unchanged. The club-switch age re-check and its failed-attempt limit are removed with it (nothing can switch to club any more).
+- firestore.rules (not deployed): entry create, division change and a move into invited or applied must fit.
+
 ## 0.56.1 - 2026-11-29
 
 Security review F1: a client calendar id could squat another person's "My calendar" (`calendars/{uid}`).

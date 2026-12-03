@@ -37,8 +37,7 @@ import {
   inviteReplyBy,
   isDone,
   laterGamesPlayed,
-  hostDefaults,
-  leagueFitProblem,
+  entryFitProblem,
   leagueTeamPrefix,
   pendingFills,
   placementsOf,
@@ -325,13 +324,14 @@ export class TournamentService {
     };
   }
 
-  async create(caller: Caller, body: unknown): Promise<{ id: string }> {
+  async create(caller: Caller, body: unknown): Promise<{ id: string; hostEntered: boolean }> {
     const r: CreateTournamentInput = parseBody(createTournamentRequestSchema, body);
     const hostId = docIdParam(r.hostId);
     this.checkHosted(r.kind, r.entryType, r);
     // A client-chosen id makes a replay a 409 (tx.create below); the divisions get their own ids.
     const id = r.id ?? this.store.newId("tournaments");
     const opened = allDivisions.filter((d) => r.divisions.includes(d));
+    let hostEntered = false;
     const ids = opened.map(() => this.store.newId(p.divisions(id)));
     await this.store.transact(async (tx) => {
       const host = await tx.get(p.team(hostId));
@@ -345,19 +345,21 @@ export class TournamentService {
         createdAt: serverTime,
       });
       // The host team in its own event (enterHost): accepted and seeded in
-      // the division matching its own (else the first), the creator its
-      // captain. Teams-entry events only; no fee (teamFee).
-      const own = r.enterHost === true && r.entryType === "teams" && (host.kind ?? "team") === "team"
-          ? hostDefaults({ kind: String(host.kind ?? "team"), division: String(host.division ?? ""), level: String(host.level ?? "") }, r.kind)
-          : null;
-      const hostIn = own ? Math.max(0, opened.indexOf(own.division)) : -1;
-      if (own && r.kind === "league") {
-        const problem = leagueFitProblem(
-          { name: String(host.name ?? "Team"), division: host.division as string, level: host.level as string },
-          { division: opened[hostIn], level: r.format.level as "club" },
-        );
-        if (problem) throw new ApiError("failed_precondition", problem);
-      }
+      // the opened division it fits (its own division and level), the
+      // creator its captain. Teams-entry events only; no fee (teamFee). A
+      // host that fits none isn't entered (no seed, no entry), and the
+      // create still succeeds: hostEntered says which.
+      const wantsHost = r.enterHost === true && r.entryType === "teams" && (host.kind ?? "team") === "team";
+      const hostIn = wantsHost
+        ? opened.findIndex(
+            (d) =>
+              entryFitProblem(
+                { name: String(host.name ?? "Team"), division: host.division as string, level: host.level as string },
+                { division: d, level: r.format.level as "club" },
+                r.kind,
+              ) == null,
+          )
+        : -1;
       opened.forEach((d, i) => {
         const doc = newDivisionDoc(r.format, d);
         const withHost = i === hostIn ? { ...doc, seeds: [hostId], captains: { [hostId]: [caller.uid] } } : doc;
@@ -376,8 +378,9 @@ export class TournamentService {
           }),
         );
       }
+      hostEntered = hostIn >= 0;
     });
-    return { id };
+    return { id, hostEntered };
   }
 
   /**
@@ -731,13 +734,14 @@ export class TournamentService {
         throw new ApiError("failed_precondition", "Players sign up one by one here; teams are drawn from them.");
       }
       if (t.visibility !== "public" && was !== "invited") throw new ApiError("permission_denied", "Invite only: the host invites the teams.");
-      if (t.kind === "league") {
-        const problem = leagueFitProblem(
-          { name: String(team.name ?? "Team"), division: team.division as string, level: team.level as string },
-          { division: division.division as Division, level: division.level as "club" },
-        );
-        if (problem) throw new ApiError("failed_precondition", problem);
-      }
+      // Exact division and level (entryFitProblem), for every kind of event. After the
+      // captains-only branch above, so an entry made before this check keeps working.
+      const problem = entryFitProblem(
+        { name: String(team.name ?? "Team"), division: team.division as string, level: team.level as string },
+        { division: division.division as Division, level: division.level as "club" },
+        t.kind as string,
+      );
+      if (problem) throw new ApiError("failed_precondition", problem);
       const fields = { teamId, teamName: String(team.name ?? "").slice(0, tournamentLimits.teamName), divisionId: divId, captainIds: r.captainIds, was: existing };
       if (was === "invited") {
         // Invited: in straight away, or on the waitlist when it's full.
@@ -805,7 +809,14 @@ export class TournamentService {
       const team = await tx.get(p.team(teamId));
       if (!team || kindOf(team) !== "team") throw new ApiError("not_found", "That team doesn't exist.");
       const existing = await tx.get(p.entry(id, teamId));
-      if (!(await tx.get(p.division(id, divId)))) throw noDivision();
+      const divDoc = await tx.get(p.division(id, divId));
+      if (!divDoc) throw noDivision();
+      const fit = entryFitProblem(
+        { name: String(team.name ?? "Team"), division: team.division as string, level: team.level as string },
+        { division: divDoc.division as Division, level: divDoc.level as "club" },
+        t.kind as string,
+      );
+      if (fit) throw new ApiError("failed_precondition", fit);
       const was = entryStatusOf(existing);
       const now = new Date(this.now());
       const expired = was === "invited" && inviteExpired({ status: was, replyBy: dateOf(existing?.replyBy) }, now);
