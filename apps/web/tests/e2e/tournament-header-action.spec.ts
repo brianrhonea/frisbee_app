@@ -54,6 +54,43 @@ const events: Record<string, unknown> = {
   "live-now": page("live-now", "live", { firstGameAt: new Date(Date.now() - 2 * hour).toISOString(), startsOn: new Date(Date.now() - 2 * hour).toISOString() }),
 };
 
+// A live event with games: one final, one being played (a running score kept a minute ago), one to come. Synthetic.
+const gameRow = (id: string, order: number, teamA: string, teamB: string, startsAt: Date, over: Record<string, unknown> = {}) => ({
+  id,
+  order,
+  stage: "pool",
+  round: 1,
+  label: "Pool A",
+  pool: "A",
+  field: order + 1,
+  startsAt: startsAt.toISOString(),
+  teamA,
+  teamB,
+  sourceA: null,
+  sourceB: null,
+  status: "scheduled",
+  scoreA: null,
+  scoreB: null,
+  report: null,
+  ifNeeded: false,
+  ...over,
+});
+const liveDash = page("live-dash", "live", {
+  firstGameAt: new Date(Date.now() - 3 * hour).toISOString(),
+  startsOn: new Date(Date.now() - 3 * hour).toISOString(),
+  directorName: "Synthetic Director",
+});
+Object.assign(liveDash, {
+  names: { s: "Sirens", k: "Kestrel", n: "Northside", d: "Driftwood" },
+  divisions: [{ id: "d1", division: "mixed", level: "club", settings, maxTeams: 8, minRoster: null, seeds: ["s", "k", "n", "d"], placements: [], teams: [] }],
+  games: [
+    gameRow("g1", 0, "s", "k", new Date(Date.now() - 2.5 * hour), { status: "done", scoreA: 13, scoreB: 11 }),
+    gameRow("g2", 1, "n", "d", new Date(Date.now() - 0.5 * hour), { live: { scoreA: 9, scoreB: 7, startedAt: new Date(Date.now() - 0.5 * hour).toISOString(), updatedAt: new Date(Date.now() - 60_000).toISOString() } }),
+    gameRow("g3", 2, "s", "n", new Date(Date.now() + 2 * hour)),
+  ],
+});
+events["live-dash"] = liveDash;
+
 let stub: Server | null = null;
 
 test.describe("event header action (signed out)", () => {
@@ -143,6 +180,41 @@ test.describe("event header action (signed out)", () => {
   test("registration dashboard: a live event keeps its page", async ({ page: p }) => {
     await open(p, "/tournaments/live-now");
     await expect(p.getByRole("region", { name: "Key details" })).toHaveCount(0);
+  });
+
+  // Tournament dashboard D2: the viewer live dashboard, for a visitor of an event that is live.
+  test("live dashboard: a visitor sees Live now with the running score, Up next, standings and Fields & info", async ({ page: p }) => {
+    const { errors } = watchErrors(p);
+    await open(p, "/tournaments/live-dash");
+    const nav = p.getByRole("navigation", { name: "Sections" });
+    await expect(nav.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true");
+    await expect(nav.getByRole("button", { name: "Overview" })).toHaveCount(0);
+    const liveNow = p.getByRole("region", { name: "Live now" });
+    await expect(liveNow.getByRole("article", { name: "Live: Northside 9, Driftwood 7" })).toBeVisible();
+    await expect(p.getByRole("region", { name: "Up next" }).getByText("Sirens vs Northside")).toBeVisible();
+    await expect(p.getByRole("region", { name: "Standings" }).getByRole("row", { name: /Sirens/ })).toBeVisible();
+    await expect(p.getByRole("heading", { name: "Fields & info" })).toBeVisible();
+    await expect(p.getByRole("link", { name: /Directions/ })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+    // A visitor has no team strip, no score controls, no Manage, and nothing about fees.
+    await expect(p.getByText("Your team", { exact: false })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: /report score|set final score|manage/i })).toHaveCount(0);
+    await expect(p.getByText(/fee/i)).toHaveCount(0);
+    // The tabs and routes stay.
+    for (const tab of ["Teams", "Schedule", "Results", "News"]) await expect(nav.getByRole("button", { name: tab })).toBeVisible();
+    expect(errors.filter((e) => !/Failed to load resource|ERR_|Firebase|auth\/|Encountered a script tag/i.test(e))).toEqual([]);
+  });
+
+  test("live dashboard: All games opens the schedule", async ({ page: p }) => {
+    await open(p, "/tournaments/live-dash");
+    await p.getByRole("region", { name: "Live now" }).getByRole("button", { name: "All games" }).click();
+    await expect(p.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Schedule" })).toHaveAttribute("aria-pressed", "true");
+    await expect(p.getByRole("region", { name: "Live now" })).toHaveCount(0);
+  });
+
+  test("live dashboard: before the first game a live event shows the registration dashboard instead", async ({ page: p }) => {
+    await open(p, "/tournaments/live-early");
+    await expect(p.getByRole("region", { name: "Key details" })).toBeVisible();
+    await expect(p.getByRole("region", { name: "Live now" })).toHaveCount(0);
   });
 
   test("live gate: from its first game the event shows LIVE", async ({ page: p }) => {

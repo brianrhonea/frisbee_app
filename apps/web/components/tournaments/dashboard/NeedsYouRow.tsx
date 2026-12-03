@@ -13,6 +13,8 @@ export interface ApplicationRow {
   onAccept?: () => void;
   onWaitlist?: () => void;
   onDecline?: () => void;
+  /** A decision is on its way: all three are disabled (aria-disabled, never fire) so a double click decides once. */
+  busy?: boolean;
 }
 export interface ScoreRow {
   variant: "score";
@@ -42,14 +44,14 @@ export function NeedsYouRow(props: NeedsYouRowProps) {
         </div>
         <div className="dash-needs-actions">
           {props.canAccept ? (
-            <ActionButton action={{ label: "Accept", onClick: props.onAccept }} variant="primary">
+            <ActionButton action={{ label: "Accept", onClick: props.onAccept, disabled: props.busy }} variant="primary">
               Accept<span className="dash-sr"> {props.team}</span>
             </ActionButton>
           ) : null}
-          <ActionButton action={{ label: "Waitlist", onClick: props.onWaitlist }} describedBy={showReason ? reasonId : undefined}>
+          <ActionButton action={{ label: "Waitlist", onClick: props.onWaitlist, disabled: props.busy }} describedBy={showReason ? reasonId : undefined}>
             Waitlist<span className="dash-sr"> {props.team}</span>
           </ActionButton>
-          <ActionButton action={{ label: "Decline", onClick: props.onDecline }}>
+          <ActionButton action={{ label: "Decline", onClick: props.onDecline, disabled: props.busy }}>
             Decline<span className="dash-sr"> {props.team}</span>
           </ActionButton>
         </div>

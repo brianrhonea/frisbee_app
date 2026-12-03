@@ -150,6 +150,7 @@ export function usePublicTournamentState(page: PublicHostedPage, news: PublicTea
       captainOf: new Set<string>(),
       myUpcoming: [],
       liveOf,
+      liveById: liveById as ReadonlyMap<string, unknown>,
       liveGames: games.filter((g) => liveOf(g) !== null),
       canKeepLive: () => false,
       live: noLiveControls,

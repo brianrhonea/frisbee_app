@@ -142,6 +142,8 @@ export function useTournament(id: string) {
     captainOf,
     myUpcoming: gamesToPlay(games).filter((g) => captainOf.has(g.teamA ?? "") || captainOf.has(g.teamB ?? "")),
     liveOf,
+    /** Each game's stored running score, by game id (what the dashboards' selectors read). */
+    liveById: liveById as ReadonlyMap<string, unknown>,
     /** The selected division's games being played now, in schedule order. */
     liveGames: games.filter((g) => liveOf(g) !== null),
     canKeepLive: (g: EngineGame) => canKeepLiveScore({ signedIn: !!user, status: t?.status, manager, captainOf, g, now, fallbackStart: t ? effectiveFirstGameAt(t) : null }),

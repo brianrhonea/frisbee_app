@@ -60,7 +60,7 @@ export function TournamentNews({ s }: { s: TournamentState }) {
 }
 
 /** "Post an update": a headline and details, public on the host's page and tagged with the event. */
-function NewsComposer({ hostId, tournamentKey, hostName }: { hostId: string; tournamentKey: string; hostName: string }) {
+export function NewsComposer({ hostId, tournamentKey, hostName, compact = false }: { hostId: string; tournamentKey: string; hostName: string; compact?: boolean }) {
   const { user } = useAuth();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -99,6 +99,14 @@ function NewsComposer({ hostId, tournamentKey, hostName }: { hostId: string; tou
     }
   }
 
+  // [compact] (the Manage tab's action row): just the button until it opens, then the form on a row of its own.
+  if (!open && compact) {
+    return (
+      <button type="button" className="btn btn-small" onClick={() => setOpen(true)}>
+        Post an update
+      </button>
+    );
+  }
   if (!open) {
     return (
       <div className="news-start">
@@ -110,7 +118,7 @@ function NewsComposer({ hostId, tournamentKey, hostName }: { hostId: string; tou
     );
   }
   return (
-    <form className="card settings-form news-composer" onSubmit={(e) => void post(e)}>
+    <form className={`card settings-form news-composer${compact ? " news-composer-wide" : ""}`} onSubmit={(e) => void post(e)}>
       <h2 className="card-title">Post an update</h2>
       <label>
         Headline

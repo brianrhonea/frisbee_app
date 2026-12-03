@@ -53,8 +53,12 @@ import { ErrorNote } from "@/components/StatusViews";
 import { DirectorCard } from "./DirectorCard";
 import { RegistrationDashboard } from "./RegistrationDashboard";
 import { showsRegistrationDashboard } from "@/lib/registrationDashboard";
+import { showsLiveDashboard } from "@/lib/liveDashboard";
+import { LiveDashboard } from "./LiveDashboard";
+import { HostManage } from "./HostManage";
+import { manageMode, statusActions } from "@/lib/hostManage";
 
-type Tab = "overview" | "players" | "teams" | "schedule" | "results" | "news";
+type Tab = "manage" | "overview" | "players" | "teams" | "schedule" | "results" | "news";
 
 /** [fallbackHostId] (a group, from ?host=) opens that group's tournament [tournamentId] when no hosted one has the id, as the app does. */
 export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId: string; fallbackHostId?: string }) {
@@ -89,9 +93,8 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
  * Follow, entering a team and signing up).
  */
 export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?: string; game?: string; division?: string } }) {
-  // A game to open or an asked-for tab first; on a live event the
-  // schedule with the viewer's games (startTab in the app).
-  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && eventIsLive(s.t, Date.now()) ? "schedule" : "overview");
+  // A game to open or an asked-for tab first; else Manage for the host's managers (before it ends), else the Overview (on a live event, for a viewer, the live dashboard).
+  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && manageMode(s.t, { manager: s.manager, now: Date.now() }) ? "manage" : "overview");
   // The header action opens the reserve form (under the bar, on any tab) or the Players tab's signup form.
   const [reserveOpen, setReserveOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
@@ -111,8 +114,13 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
   // LIVE shows only from the event's first game; before it the date shows (shownStatus).
   const shown = shownStatus(t, now);
   const league = t.kind === "league";
+  // A viewer's first view of a live event is the live dashboard (its tab says Live).
+  const liveDash = showsLiveDashboard(t, { manager: s.manager, now });
+  // The host's managers get Manage first (registration before the first game, live from it; not once it has finished).
+  const manage = manageMode(t, { manager: s.manager, now }) !== null;
   const tabs: Array<[Tab, string]> = [
-    ["overview", "Overview"],
+    ...(manage ? ([["manage", "Manage"]] as Array<[Tab, string]>) : []),
+    ["overview", liveDash ? "Live" : "Overview"],
     // Who signed up is for members (and only the host sees the list).
     ...(takesPlayers(t) && !s.visitor ? ([["players", "Players"]] as Array<[Tab, string]>) : []),
     ...(takesTeams(t) ? ([["teams", "Teams"]] as Array<[Tab, string]>) : []),
@@ -180,8 +188,15 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
           </button>
         ))}
       </nav>
+      {current === "manage" && <HostManage s={s} now={now} onTab={setTab} slots={{ runEvent: <RunEvent s={s} onTab={setTab} />, invite: (divisionId) => <InviteTeams s={s} divisionId={divisionId} /> }} />}
       {current === "overview" &&
-        (showsRegistrationDashboard(t, { manager: s.manager, now }) ? <RegistrationDashboard s={s} onTeams={() => setTab("teams")} onNews={() => setTab("news")} /> : <Overview s={s} onTab={setTab} />)}
+        (liveDash ? (
+          <LiveDashboard s={s} onSchedule={() => setTab("schedule")} onResults={() => setTab("results")} onNews={() => setTab("news")} />
+        ) : showsRegistrationDashboard(t, { manager: s.manager, now }) ? (
+          <RegistrationDashboard s={s} onTeams={() => setTab("teams")} onNews={() => setTab("news")} />
+        ) : (
+          <Overview s={s} onTab={setTab} manageTab={manage} />
+        ))}
       {current === "players" && (
         <SignupsSlot
           tournamentId={tournamentId}
@@ -289,12 +304,6 @@ function ManagerMenu({ s }: { s: TournamentState }) {
   );
 }
 
-const statusActions: Partial<Record<HostedStatus, Array<{ to: HostedStatus; label: string; quiet?: boolean }>>> = {
-  draft: [{ to: "registration", label: "Publish and open registration" }],
-  registration: [{ to: "seeding", label: "Close registration" }],
-  seeding: [{ to: "registration", label: "Reopen registration", quiet: true }],
-};
-
 type RunStep = { title: string; done: boolean; detail: React.ReactNode; action?: React.ReactNode };
 
 /** A division's schedule as the API takes it (PUT /schedule). */
@@ -338,7 +347,7 @@ function UnpublishedDivision({ tournamentId, divisionId, label, onOpen }: { tour
   );
 }
 
-function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void }) {
+export function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void }) {
   const askConfirm = useConfirm();
   const { busy, error, setError, run } = useAction();
   const payments = usePayments(s.id, s.manager).data ?? [];
@@ -394,7 +403,7 @@ function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void 
           {deadline && (
             <>
               {" "}
-              · roster and fees due <LocalTime iso={deadline.toISOString()} />
+              · {fee ? "roster and fees due" : "rosters due"} <LocalTime iso={deadline.toISOString()} />
             </>
           )}
         </>
@@ -547,7 +556,8 @@ function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void 
   );
 }
 
-function Overview({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void }) {
+// [manageTab]: the host's Run your event and chats are on the Manage tab (H1), so the Overview leaves them out.
+function Overview({ s, onTab, manageTab = false }: { s: TournamentState; onTab: (tab: Tab) => void; manageTab?: boolean }) {
   const askConfirm = useConfirm();
   const t = s.t!;
   const fee = spotFee(t);
@@ -555,13 +565,13 @@ function Overview({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void 
   const { busy, error, run } = useAction();
   return (
     <div className="stack">
-      {s.manager && <RunEvent s={s} onTab={onTab} />}
+      {s.manager && !manageTab && <RunEvent s={s} onTab={onTab} />}
       {/* The host's owner connects Stripe here (hidden for others). */}
       {s.manager && s.user && (fee || (t.entryType === "players" && t.bidFee)) && <PayoutsCard user={s.user} teamId={t.hostId} amountCents={(fee ?? t.bidFee)?.amountCents} />}
       {/* An organizer who also runs a team sees its entry and fee too. */}
       {!s.visitor && takesTeams(t) && <YourTeams s={s} />}
       {/* Captains ask the organizers; organizers answer everyone at once. */}
-      {!s.visitor && takesTeams(t) && <OrganizerChats s={s} />}
+      {!s.visitor && takesTeams(t) && !(s.manager && manageTab) && <OrganizerChats s={s} />}
       {t.description && (
         <section className="card">
           <p className="hosted-description">{t.description}</p>
