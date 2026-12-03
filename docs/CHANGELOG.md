@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.98  | 2026-12-03 | `fix/td-app-parity`                         |                     |
 | 0.0.97  | 2026-12-03 | `feature/td-app-wave4`                      |                     |
 | 0.0.96  | 2026-12-03 | `feature/td-app-wave3`                      |                     |
 | 0.0.95  | 2026-12-03 | `feature/td-app-wave2`                      |                     |
@@ -110,6 +111,17 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.98 — Tournament dashboard: QA fixes and parity decisions (app)
+
+- Respond once: an invite the header answers shows as a team strip ("Invited", "{Division} · Reply by …", or "Invite expired") with no second Respond; another open invite keeps a Respond link. Invites no longer render the old entry card on the viewer dashboards.
+- Team strip: eyebrow "Your team" with the name below; links Captains chat (only in the Captains' channel), Message organizers (the team's private thread, captains of an entered team only), Roster and Withdraw. The live strip shows Report score or Confirm score to captains only (disabled with the reasons), never to others.
+- Registration dashboard: no tags row; About says who can play (and a league's season); tiles First game ("Start time to come" when unset), Format (with "Games to N" / "Games N min, timed"), Registration closes (or Closed) and, for events that take teams, Roster ("At least N players"); divisions show "N on the waitlist" (events for players: "Up to N teams · rosters of M+"); the checklist is "{Team}'s checklist" with Roster named and Captains and one action (Name your roster / Edit roster); key dates highlight the next one; Latest from the host has loading and error states; Where, Fields & info and Director hide when empty.
+- Live dashboard: Up next shows "Time to come" for untimed games and bolds only the viewer's team; the standings card is titled with the pool; Scores & posts rows open the game; Fields & info hides when empty.
+- Host Manage: status pill "Registration open · closes Mon, Jan 4"; activity texts ("applied to {Division}", "named their roster (n players)", "accepted your invite") and an empty text; "Rosters ready" is left out for mixed events. Live: Edit on a live game row, "Full schedule", "No games yet.", the next-step card always says "Available when pools are final.", and a Scores & posts card ("Final scores post automatically.", "Your last update: …" or "No updates yet.").
+- Score posts: the host team page hides every `kind: "score"` post, even with a malformed score map; a score missing a team name reads as its plain body text; score links carry `?host=` when the tournament key matches.
+- Clock: Discover and the event page look at the live gate every minute (only while on screen), so LIVE appears at the first game's time without a rebuild. Home's day card already did.
+- View model: `newsLoaded` / `newsError`; `TeamPost.kind`, `isScoreKind`, `scoreRow`.
 
 ## 0.0.97 — Tournament dashboard wave 4: live dashboard, host Manage tab (app)
 

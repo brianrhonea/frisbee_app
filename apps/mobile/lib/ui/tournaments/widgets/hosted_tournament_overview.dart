@@ -443,7 +443,7 @@ class HostedTournamentOverview extends StatelessWidget {
           Text(d.label, style: AppText.bodyStrong),
           if ((d.maxTeams ?? 0) > 0)
             Text(
-              'Up to ${d.maxTeams} teams · rosters of '
+              'Up to ${d.maxTeams} teams, rosters of '
               '${d.effectiveMinRoster}+',
               style: AppText.caption,
             ),
