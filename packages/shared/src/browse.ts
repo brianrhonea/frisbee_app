@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ScorePostScore } from "./score_posts.js";
 
 // Responses of the API's public routes (`GET /v1/public/...`): what anyone,
 // signed in or not, may see. Built by apps/api/src/browse from the same
@@ -50,6 +51,10 @@ export interface PublicPost {
    * or hidden). Likes and reposts of a repost count toward this original.
    */
   original?: PublicPost | null;
+  /** "score" for an automatic final-score post (score_posts.ts); any other kind is an ordinary post. */
+  kind?: string;
+  /** A score post's result; present with kind "score". */
+  score?: ScorePostScore;
   tournamentKey?: string;
   tournamentName?: string;
   commentCount?: number;
@@ -165,6 +170,10 @@ export interface PublicTeamPost {
   images?: PublicImage[];
   authorId?: string;
   authorName?: string;
+  /** "score" for an automatic final-score post (score_posts.ts); any other kind is an ordinary post. */
+  kind?: string;
+  /** A score post's result; present with kind "score". */
+  score?: ScorePostScore;
   tournamentKey?: string;
   createdAt?: string;
   updatedAt?: string;

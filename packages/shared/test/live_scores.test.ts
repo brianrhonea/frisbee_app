@@ -49,12 +49,29 @@ describe("liveScoreOf", () => {
 });
 
 describe("inLiveWindow", () => {
-  it("from two hours before the start to a day after; any time without one", () => {
+  // Changed deliberately (tournament-dashboard S1): earlyMs went from 2 hours
+  // to 0, so a game takes a running score from its start, not two hours
+  // before; and a game with no time no longer takes one at any moment: it
+  // starts when the event does (the third argument), or never.
+  it("from the start of the game to a day after", () => {
     const at = new Date(now);
+    expect(liveLimits.earlyMs).toBe(0);
+    expect(inLiveWindow(at, now - 1)).toBe(false);
+    expect(inLiveWindow(at, now - 2 * hour)).toBe(false); // was true before S1
     expect(inLiveWindow(at, now - liveLimits.earlyMs)).toBe(true);
-    expect(inLiveWindow(at, now - liveLimits.earlyMs - 1)).toBe(false);
+    expect(inLiveWindow(at, now)).toBe(true);
     expect(inLiveWindow(at, now + liveLimits.lateMs)).toBe(true);
     expect(inLiveWindow(at, now + liveLimits.lateMs + 1)).toBe(false);
-    expect(inLiveWindow(null, now)).toBe(true);
+  });
+  it("a game without a time starts when the event does, and has no end of its own", () => {
+    const first = new Date(now);
+    expect(inLiveWindow(null, now)).toBe(false); // was true before S1
+    expect(inLiveWindow(null, now, null)).toBe(false);
+    expect(inLiveWindow(null, now - 1, first)).toBe(false);
+    expect(inLiveWindow(null, now, first)).toBe(true);
+    expect(inLiveWindow(null, now + 3 * liveLimits.lateMs, first)).toBe(true);
+  });
+  it("a game's own time wins over the event's", () => {
+    expect(inLiveWindow(new Date(now + hour), now, new Date(now - hour))).toBe(false);
   });
 });

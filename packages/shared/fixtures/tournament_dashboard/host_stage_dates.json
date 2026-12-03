@@ -1,0 +1,271 @@
+{
+  "about": "hostStage and keyDates (tournament_dashboard.ts). Generated from the TypeScript implementation; the Dart port tests against the same file. Times are UTC ISO strings.",
+  "hostStage": [
+    {
+      "name": "draft, first game unset, now 2026-12-01T00:00:00.000Z",
+      "tournament": {
+        "status": "draft",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-01T00:00:00.000Z",
+      "expected": {
+        "stage": "draft",
+        "label": "Draft",
+        "index": 0
+      }
+    },
+    {
+      "name": "registration, first game unset, now 2026-12-01T00:00:00.000Z",
+      "tournament": {
+        "status": "registration",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-01T00:00:00.000Z",
+      "expected": {
+        "stage": "registration",
+        "label": "Registration open",
+        "index": 1
+      }
+    },
+    {
+      "name": "seeding, first game unset, now 2026-12-01T00:00:00.000Z",
+      "tournament": {
+        "status": "seeding",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-01T00:00:00.000Z",
+      "expected": {
+        "stage": "seeding",
+        "label": "Seeding",
+        "index": 2
+      }
+    },
+    {
+      "name": "scheduled, first game 2026-12-12T15:00:00.000Z, now 2026-12-01T00:00:00.000Z",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-01T00:00:00.000Z",
+      "expected": {
+        "stage": "scheduled",
+        "label": "Scheduled",
+        "index": 3
+      }
+    },
+    {
+      "name": "live, first game 2026-12-12T15:00:00.000Z, now 2026-12-12T14:59:59.999Z",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": {
+        "stage": "scheduled",
+        "label": "Scheduled",
+        "index": 3
+      }
+    },
+    {
+      "name": "live, first game 2026-12-12T15:00:00.000Z, now 2026-12-12T15:00:00.000Z",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": {
+        "stage": "live",
+        "label": "Live",
+        "index": 4
+      }
+    },
+    {
+      "name": "live, first game unset, now 2026-12-12T07:59:59.999Z",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": {
+        "stage": "scheduled",
+        "label": "Scheduled",
+        "index": 3
+      }
+    },
+    {
+      "name": "live, first game unset, now 2026-12-12T08:00:00.000Z",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": {
+        "stage": "live",
+        "label": "Live",
+        "index": 4
+      }
+    },
+    {
+      "name": "live, first game unset, now 2026-12-12T08:00:00.000Z",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": {
+        "stage": "scheduled",
+        "label": "Scheduled",
+        "index": 3
+      }
+    },
+    {
+      "name": "finished, first game 2026-12-12T15:00:00.000Z, now 2026-12-13T00:00:00.000Z",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-13T00:00:00.000Z",
+      "expected": {
+        "stage": "finished",
+        "label": "Final",
+        "index": 5
+      }
+    },
+    {
+      "name": "bogus, first game 2026-12-12T15:00:00.000Z, now 2026-12-13T00:00:00.000Z",
+      "tournament": {
+        "status": "bogus",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-13T00:00:00.000Z",
+      "expected": {
+        "stage": "draft",
+        "label": "Draft",
+        "index": 0
+      }
+    }
+  ],
+  "keyDates": [
+    {
+      "name": "deadline set",
+      "tournament": {
+        "status": "registration",
+        "entryDeadline": "2026-12-05T20:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams"
+      },
+      "divisions": [],
+      "expected": {
+        "registrationCloses": "2026-12-05T20:00:00.000Z",
+        "schedulePosted": false,
+        "firstGame": "2026-12-12T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "no deadline: the day before it starts",
+      "tournament": {
+        "status": "registration",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams"
+      },
+      "divisions": [],
+      "expected": {
+        "registrationCloses": "2026-12-11T08:00:00.000Z",
+        "schedulePosted": false,
+        "firstGame": "2026-12-12T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "fee due date stands in for the deadline",
+      "tournament": {
+        "status": "registration",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams",
+        "bidFee": {
+          "dueAt": "2026-12-08T00:00:00.000Z"
+        }
+      },
+      "divisions": [],
+      "expected": {
+        "registrationCloses": "2026-12-08T00:00:00.000Z",
+        "schedulePosted": false,
+        "firstGame": "2026-12-12T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "schedule posted by status",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams"
+      },
+      "divisions": [],
+      "expected": {
+        "registrationCloses": "2026-12-11T08:00:00.000Z",
+        "schedulePosted": true,
+        "firstGame": "2026-12-12T15:00:00.000Z"
+      }
+    },
+    {
+      "name": "schedule posted by a division's games",
+      "tournament": {
+        "status": "seeding",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams"
+      },
+      "divisions": [
+        {
+          "gameCount": 12
+        }
+      ],
+      "expected": {
+        "registrationCloses": "2026-12-11T08:00:00.000Z",
+        "schedulePosted": true,
+        "firstGame": "2026-12-12T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "nothing posted, no first game: falls to the start of the day",
+      "tournament": {
+        "status": "registration",
+        "startsOn": "2026-12-12T08:00:00.000Z",
+        "entryType": "teams"
+      },
+      "divisions": [
+        {
+          "gameCount": 0
+        }
+      ],
+      "expected": {
+        "registrationCloses": "2026-12-11T08:00:00.000Z",
+        "schedulePosted": false,
+        "firstGame": "2026-12-12T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "no dates at all",
+      "tournament": {
+        "status": "draft",
+        "entryType": "teams"
+      },
+      "divisions": [],
+      "expected": {
+        "registrationCloses": null,
+        "schedulePosted": false,
+        "firstGame": null
+      }
+    }
+  ]
+}

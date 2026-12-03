@@ -432,9 +432,9 @@ export type LiveScoreRequest = z.infer<typeof liveScoreRequestSchema>;
 export const liveLimits = {
   /** A running score not updated for this long no longer shows as live. */
   staleAfterMs: 3 * 60 * 60 * 1000,
-  /** How early before its start time a game can go live. */
-  earlyMs: 2 * 60 * 60 * 1000,
-  /** How long after its start time a game can still go live or be updated. */
+  /** How early before its start time a game can go live: not at all (was 2 hours; see the live gate, isTournamentLive). */
+  earlyMs: 0,
+  /** How long after its start time a game can still go live or be updated (timed games only). */
   lateMs: 24 * 60 * 60 * 1000,
   /** Running-score updates per person per minute (their own bucket). */
   perMinute: 60,
@@ -477,14 +477,83 @@ export function isLiveGame(g: { status: string; live?: unknown }, now: Date | nu
   return t - live.updatedAt.getTime() <= liveLimits.staleAfterMs;
 }
 
+// ---- The live gate (tournament-dashboard S1) ---------------------------------
+//
+// Time zones, verified 2026-12-03: every time here is a real UTC instant,
+// not a floating wall-clock time.
+//  - Game `startsAt`: publishGameSchema takes z.iso.datetime({offset: true});
+//    the API's writeGames stores it as a Firestore Timestamp; the app and
+//    the website build it from the host's local clock and send the offset.
+//  - Tournament `startsOn`/`endsOn`: the same ISO-with-offset schema, stored
+//    as a Timestamp. The clients send the HOST'S LOCAL MIDNIGHT of the picked
+//    day as an instant (web `f.startsOn.toISOString()`, app `DateTime(y, m, d)`;
+//    see hasTournamentAhead in tournament_day.ts: "dates are the host's local
+//    midnight"). So "00:00 on the start date" is the startsOn instant itself;
+//    nothing here uses the server's time zone.
+// The old "time zone free" comment on inLiveWindow meant only that it
+// compares instants. A Timestamp `firstGameAt` compared with server time is
+// therefore correct. Caveat: a host whose device time zone differs from the
+// venue's gets a startsOn midnight (and game times) in the device's zone;
+// that is the host's data, which the gate can't correct.
+
+/** What the live gate reads of a tournament (a stored doc, a TournamentDoc or a public answer). */
+export interface LiveGateTournament {
+  status?: string | null;
+  /** The earliest game start the server keeps (Date or ISO); missing on older events. */
+  firstGameAt?: Date | string | null;
+  startsOn?: Date | string | null;
+}
+
 /**
- * Whether a game starting at [startsAt] can take a running score at [now]:
- * from liveLimits.earlyMs before its start to liveLimits.lateMs after
- * (time zone free, so "today" wherever it's played). Games without a time can.
+ * When the event's first game starts: its firstGameAt, else (older events,
+ * or no timed game) the start of its first day (startsOn, the host's local
+ * midnight), else null.
  */
-export function inLiveWindow(startsAt: Date | null, now: Date | number): boolean {
-  if (!startsAt) return true;
+export function effectiveFirstGameAt(t: LiveGateTournament): Date | null {
+  return dateOf(t.firstGameAt ?? null) ?? dateOf(t.startsOn ?? null);
+}
+
+/** The earliest game start of [games] (min startsAt); none timed: [startsOn]; no games: null. */
+export function firstGameAtOf(games: Array<{ startsAt?: Date | string | null }>, startsOn?: Date | string | null): Date | null {
+  if (games.length === 0) return null;
+  let min: number | null = null;
+  for (const g of games) {
+    const at = dateOf(g.startsAt ?? null)?.getTime();
+    if (at != null && (min === null || at < min)) min = at;
+  }
+  return min === null ? dateOf(startsOn ?? null) : new Date(min);
+}
+
+/** Whether to show an event as live: its status is live and its first game's time has come. */
+export function isTournamentLive(t: LiveGateTournament, now: Date | number): boolean {
+  if (t.status !== "live") return false;
+  const first = effectiveFirstGameAt(t);
+  if (!first) return false;
+  return first.getTime() <= (typeof now === "number" ? now : now.getTime());
+}
+
+/** When a game starts: its own startsAt, else the event's first game time; null if neither. */
+export function gameStartAt(g: { startsAt?: Date | string | null }, t: LiveGateTournament): Date | null {
+  return dateOf(g.startsAt ?? null) ?? effectiveFirstGameAt(t);
+}
+
+/** Whether a score (running, reported, confirmed or host-set) can be entered for a game at [now]: not before it starts. */
+export function canScoreGame(g: { startsAt?: Date | string | null }, t: LiveGateTournament, now: Date | number): boolean {
+  const at = gameStartAt(g, t);
+  if (!at) return false;
+  return (typeof now === "number" ? now : now.getTime()) >= at.getTime();
+}
+
+/**
+ * Whether a game can take a running score at [now]: from its start
+ * (liveLimits.earlyMs, now 0) to liveLimits.lateMs after. A game without a
+ * time starts when the event does ([fallbackStart], from effectiveFirstGameAt)
+ * and has no end of its own (a multi-day event's untimed games take scores on
+ * any day); with neither: no.
+ */
+export function inLiveWindow(startsAt: Date | null, now: Date | number, fallbackStart: Date | null = null): boolean {
   const t = typeof now === "number" ? now : now.getTime();
+  if (!startsAt) return fallbackStart != null && t >= fallbackStart.getTime() - liveLimits.earlyMs;
   const at = startsAt.getTime();
   return t >= at - liveLimits.earlyMs && t <= at + liveLimits.lateMs;
 }
@@ -585,6 +654,8 @@ export interface TournamentDoc {
   inviteReplyDays?: number | null;
   /** Rosters and fees due by (effectiveDeadline), or none set. */
   entryDeadline?: string | null;
+  /** The earliest game start, kept by the server (effectiveFirstGameAt); missing on older events. */
+  firstGameAt?: string | null;
   /** The tournament director. Email and phone are only sent to signed-in people. */
   director?: DirectorDoc | null;
   divisions: DivisionSummaryDoc[];
