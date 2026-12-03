@@ -9,6 +9,7 @@ import '../../../data/repositories/team/team_repository.dart';
 import '../../../domain/models/discover.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/team.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../utils/result.dart';
 
 /// A list of hosted tournaments: one host's (its Tournaments section,
@@ -21,7 +22,9 @@ class HostedTournamentsViewModel extends ChangeNotifier {
     TeamRepository? teamRepository,
     required AuthRepository authRepository,
     DiscoverRepository? discoverRepository,
+    DateTime Function()? now,
   }) : _repo = tournamentRepository,
+       _now = now ?? DateTime.now,
        _uid = authRepository.currentUser?.uid ?? '' {
     if (discoverRepository != null) _loadSpots(discoverRepository);
     final id = hostId;
@@ -40,6 +43,7 @@ class HostedTournamentsViewModel extends ChangeNotifier {
   final String? hostId;
   final HostedTournamentRepository _repo;
   final String _uid;
+  final DateTime Function() _now;
   StreamSubscription<Team?>? _hostSub;
   StreamSubscription<List<HostedTournament>>? _sub;
   StreamSubscription<List<EnteredTournament>>? _enteredSub;
@@ -132,12 +136,17 @@ class HostedTournamentsViewModel extends ChangeNotifier {
   /// The status [tournaments] is narrowed to; null for all.
   HostedStatus? get statusFilter => _status;
 
+  /// The status to show [t] with: live only from its first game (the live
+  /// gate), scheduled before.
+  HostedStatus statusOf(HostedTournament t) => t.statusAt(_now());
+
   /// How many of the [query]'s matches are in each status, in the order
   /// a tournament goes through them; only statuses some have.
   Map<HostedStatus, int> get statusCounts {
     final counts = <HostedStatus, int>{};
     for (final t in _matching) {
-      counts[t.status] = (counts[t.status] ?? 0) + 1;
+      final s = statusOf(t);
+      counts[s] = (counts[s] ?? 0) + 1;
     }
     return {for (final s in HostedStatus.values) s: ?counts[s]};
   }
@@ -152,7 +161,7 @@ class HostedTournamentsViewModel extends ChangeNotifier {
     if (status == null) return matching;
     return [
       for (final t in matching)
-        if (t.status == status) t,
+        if (statusOf(t) == status) t,
     ];
   }
 

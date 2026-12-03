@@ -659,6 +659,108 @@ void main() {
       expect(find.text('Field 3'), findsOneWidget);
     });
 
+    // The live gate: nothing shows as live before the event's first game.
+    HostedTournament liveEvent(
+      String id,
+      String name, {
+      DateTime? firstGameAt,
+      required DateTime startsOn,
+    }) => HostedTournament(
+      id: id,
+      hostId: 'h',
+      hostName: 'Austin Ultimate',
+      name: name,
+      location: 'Austin',
+      startsOn: startsOn,
+      status: HostedStatus.live,
+      firstGameAt: firstGameAt,
+    );
+
+    testWidgets(
+      'live gate: before the first game it is Coming up with its date, not Live now',
+      (tester) async {
+        final now = DateTime.now();
+        final tournaments = FakeHostedTournamentRepository()
+          ..tournaments['a'] = liveEvent(
+            'a',
+            'Early Open',
+            startsOn: DateTime(now.year, now.month, now.day),
+            firstGameAt: now.add(const Duration(hours: 3)),
+          );
+        await pumpDiscover(tester, tournaments: tournaments);
+        expect(find.text('Live now'), findsNothing);
+        expect(find.text('Coming up'), findsOneWidget);
+        expect(find.text('Early Open'), findsOneWidget);
+        // Its badge says Scheduled, not Live.
+        expect(find.text('Scheduled'), findsWidgets);
+        expect(find.text('Live'), findsNothing);
+      },
+    );
+
+    testWidgets('live gate: from the first game it is under Live now', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final tournaments = FakeHostedTournamentRepository()
+        ..tournaments['a'] = liveEvent(
+          'a',
+          'Early Open',
+          startsOn: DateTime(now.year, now.month, now.day),
+          firstGameAt: now.subtract(const Duration(minutes: 1)),
+        );
+      await pumpDiscover(tester, tournaments: tournaments);
+      expect(find.text('Live now'), findsOneWidget);
+      expect(find.text('Early Open'), findsOneWidget);
+    });
+
+    testWidgets(
+      'live gate: an older event with no firstGameAt goes live at its start date',
+      (tester) async {
+        final now = DateTime.now();
+        final tournaments = FakeHostedTournamentRepository()
+          ..tournaments['later'] = liveEvent(
+            'later',
+            'Tomorrow Open',
+            startsOn: now.add(const Duration(days: 1)),
+          )
+          ..tournaments['began'] = liveEvent(
+            'began',
+            'Today Open',
+            startsOn: DateTime(now.year, now.month, now.day),
+          );
+        await pumpDiscover(tester, tournaments: tournaments);
+        expect(find.text('Live now'), findsOneWidget);
+        // One card under Live now; the other waits under Coming up.
+        expect(find.text('Today Open'), findsOneWidget);
+        expect(find.text('Tomorrow Open'), findsOneWidget);
+        expect(find.text('Coming up'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'live gate: a running score does not show before its event goes live',
+      (tester) async {
+        final now = DateTime.now();
+        final tournaments = FakeHostedTournamentRepository();
+        seedLiveTournament(tournaments, now: now);
+        tournaments.tournaments['x9'] = HostedTournament.fromMap('x9', {
+          ...tournaments.tournaments['x9']!.toMap(),
+          'firstGameAt': now.add(const Duration(hours: 3)),
+        });
+        tournaments.games['x9/d1'] = [
+          for (final g in tournaments.games['x9/d1']!)
+            g.id == 'g3'
+                ? g.copyWith(
+                    live: () => LiveScore(scoreA: 9, scoreB: 7, updatedAt: now),
+                  )
+                : g,
+        ];
+        await pumpDiscover(tester, tournaments: tournaments);
+        expect(find.text('Live now'), findsNothing);
+        expect(find.text('9–7'), findsNothing);
+      },
+    );
+
     testWidgets('search results are grouped by kind', (tester) async {
       final tournaments = FakeHostedTournamentRepository()
         ..tournaments.addAll({

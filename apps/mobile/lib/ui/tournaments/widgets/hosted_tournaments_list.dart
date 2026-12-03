@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../domain/models/discover.dart';
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/layout.dart';
@@ -84,7 +85,7 @@ class HostedTournamentCard extends StatelessWidget {
               '${f.label} ${t.takesPlayers ? 'to play' : 'bid'}',
           ].join(' · '),
         ],
-        trailing: HostedStatusBadge(status: t.status),
+        trailing: HostedStatusBadge(status: t.statusAt(DateTime.now())),
         below: spots == null || t.status != HostedStatus.registration
             ? null
             : SpotsLeft(spots: spots!),

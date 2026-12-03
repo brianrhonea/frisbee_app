@@ -297,7 +297,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     final live = [
       for (final t in x?.upcoming ?? const <HostedTournament>[])
-        if (t.status == HostedStatus.live && _showsKind(t.type)) t,
+        if (x!.isLive(t) && _showsKind(t.type)) t,
     ];
     return [
       if (live.isNotEmpty)
@@ -572,8 +572,10 @@ class _ComingUp extends StatelessWidget {
     final vm = viewModel;
     final list = [
       for (final t in vm.tournaments)
+        // Live ones are under "Live now"; one whose first game is still
+        // ahead isn't live yet and stays here, with its date.
         if (vm.statusFilter == HostedStatus.live ||
-            t.status != HostedStatus.live)
+            vm.statusOf(t) != HostedStatus.live)
           t,
     ];
     return SectionCard(

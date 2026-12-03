@@ -1061,11 +1061,20 @@ void main() {
       expect(find.text('Players'), findsOneWidget);
       expect(find.text('Teams'), findsNothing);
       expect(find.textContaining(r'$20 per player'), findsOneWidget);
-      expect(find.text('Sign up to play'), findsOneWidget);
-      expect(find.text(r'Sign up · $20'), findsOneWidget);
+      // The sign-up button is the page's primary action under the event
+      // info (it was the guide's 'Sign up · $20'); the guide card keeps its
+      // title. The action shows no fee.
+      final action = find.byKey(const Key('event-primary-action'));
+      final signUp = find.descendant(
+        of: action,
+        matching: find.text('Sign up to play'),
+      );
+      expect(signUp, findsOneWidget);
+      expect(find.text('Sign up to play'), findsNWidgets(2));
+      expect(find.text(r'Sign up · $20'), findsNothing);
       expect(find.text('Apply with a team'), findsNothing);
 
-      await tester.tap(find.text(r'Sign up · $20'));
+      await tester.tap(signUp);
       await tester.pumpAndSettle();
       expect(find.text('Your skill: 3 of 5'), findsOneWidget);
       expect(find.text('Gender match'), findsOneWidget);
@@ -1130,8 +1139,16 @@ void main() {
       expect(find.text('Sam Lee'), findsOneWidget);
       expect(find.textContaining('2 signed up · 1 accepted'), findsOneWidget);
       expect(find.text('Draft teams'), findsOneWidget);
-      // Organisers play too.
-      expect(find.text('Play in Hat Day'), findsOneWidget);
+      // Organisers play too: the primary action under the event info
+      // offers them the signup (the Players tab's own card is gone).
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('event-primary-action')),
+          matching: find.text('Sign up to play'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Play in Hat Day'), findsNothing);
       expect(find.byType(Switch), findsNWidgets(2));
 
       await tester.tap(find.byType(Switch).first);

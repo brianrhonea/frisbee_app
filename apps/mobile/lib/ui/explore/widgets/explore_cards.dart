@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../domain/models/discover.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/ranking.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/layout.dart';
@@ -103,7 +104,7 @@ class TournamentTile extends StatelessWidget {
             SpotsLeft(spots: s),
         ],
       ),
-      trailing: HostedStatusBadge(status: t.status),
+      trailing: HostedStatusBadge(status: t.statusAt(DateTime.now())),
       onTap: () => context.push(Routes.tournament(t.id)),
     );
   }

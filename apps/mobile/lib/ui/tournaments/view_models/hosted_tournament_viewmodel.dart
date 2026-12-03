@@ -15,6 +15,8 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_post.dart';
+import '../../../domain/models/tournament_live_gate.dart';
+import '../../../domain/tournament_dashboard.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/progress.dart';
 import '../../../domain/tournament_engine/standings.dart';
@@ -488,6 +490,28 @@ class HostedTournamentViewModel extends ChangeNotifier {
                 e.status == EntryStatus.waitlisted),
       )
       .firstOrNull;
+
+  /// The one action under the event info, on every tab (primaryAction in
+  /// tournament_dashboard.dart, the Dart port of the shared selector):
+  /// apply with a team, not able to register, reserve a spot, sign up to
+  /// play, respond to an invite, or nothing. [signup] is the user's own
+  /// player signup status (the signups view model's `mine`), for events
+  /// that take players. An organizer gets what any viewer in their
+  /// position would.
+  PrimaryAction primaryActionFor({SignupStatus? signup}) {
+    final t = _tournament;
+    if (t == null) return const PrimaryNone(NoneReason.nothingToDo);
+    return primaryAction(
+      tournament: t,
+      divisions: divisions,
+      signedIn: _uid.isNotEmpty,
+      myAdminTeams: [for (final m in myAdminTeams) DashTeam.of(m)],
+      myTeamIds: [for (final m in _myTeams) m.id],
+      entries: [for (final e in _entries) DashEntry.of(e)],
+      signup: signup,
+      now: _now(),
+    );
+  }
 
   /// How many players [teamId] still needs to reach its division's roster
   /// minimum, or null if that isn't known (only its admins see it).
@@ -1394,7 +1418,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
     if (!isManager && !mine.contains(g.teamA) && !mine.contains(g.teamB)) {
       return false;
     }
-    return g.inLiveWindow(_now());
+    return g.inLiveWindow(_now(), fallbackStart: t.firstGameTime);
   }
 
   /// [g]'s running score if it's being played: what the user just set,
@@ -1409,6 +1433,10 @@ class HostedTournamentViewModel extends ChangeNotifier {
         updatedAt: _now(),
       );
     }
+    // A running score only shows from its game's start (the live gate); an
+    // older one kept in the two-hour early window stays hidden until then.
+    final t = _tournament;
+    if (t != null && !canScoreGame(g.startsAt, t.liveGate, _now())) return null;
     return g.liveAt(_now());
   }
 

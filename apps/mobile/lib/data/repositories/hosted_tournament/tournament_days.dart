@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/team.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/tournament_day.dart';
 import 'hosted_tournament_repository.dart';
 
@@ -175,7 +176,8 @@ class TournamentDays extends ChangeNotifier {
         f.games,
         f.teamId,
         now: now,
-        live: t.status == HostedStatus.live,
+        // Live only from the event's first game (the live gate).
+        live: t.isLiveAt(now),
       );
       if (day == null) continue;
       final division = f.divisions
@@ -190,9 +192,16 @@ class TournamentDays extends ChangeNotifier {
           now: now,
           names: f.names,
           isCaptain: division?.captains[f.teamId]?.contains(uid) ?? false,
-          liveGame: f.games
-              .where((g) => g.involves(f.teamId) && g.liveAt(now) != null)
-              .firstOrNull,
+          liveGame: !t.isLiveAt(now)
+              ? null
+              : f.games
+                    .where(
+                      (g) =>
+                          g.involves(f.teamId) &&
+                          g.liveAt(now) != null &&
+                          canScoreGame(g.startsAt, t.liveGate, now),
+                    )
+                    .firstOrNull,
         ),
       );
     }

@@ -28,6 +28,7 @@ class PrimaryActionBar extends StatelessWidget {
     this.reasons = const [],
     this.secondaryLabel,
     this.onSecondary,
+    this.moreSecondaries = const [],
     this.caption,
     this.loading = false,
   });
@@ -41,6 +42,10 @@ class PrimaryActionBar extends StatelessWidget {
   final List<String> reasons;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
+
+  /// Further secondary actions, below the first (an event can leave up to
+  /// two other options open).
+  final List<({String label, VoidCallback? onPressed})> moreSecondaries;
   final String? caption;
   final bool loading;
 
@@ -74,6 +79,12 @@ class PrimaryActionBar extends StatelessWidget {
           onPressed: onSecondary,
           expand: true,
         ),
+      );
+    }
+    for (final s in moreSecondaries) {
+      gap();
+      children.add(
+        AppButton.secondary(s.label, onPressed: s.onPressed, expand: true),
       );
     }
     if (caption != null && caption!.isNotEmpty) {

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../data/repositories/hosted_tournament/tournament_days.dart';
-import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/generator.dart' show ordinal;
 import '../../../domain/tournament_engine/tournament_day.dart';
 import '../../../routing/routes.dart';
@@ -47,8 +47,7 @@ class TournamentDayCard extends StatelessWidget {
 
     final when = switch (d.phase) {
       TournamentDayPhase.tomorrow => 'Tomorrow',
-      TournamentDayPhase.today
-          when t.status == HostedStatus.live || live != null =>
+      TournamentDayPhase.today when t.isLiveAt(day.now) || live != null =>
         'Live',
       TournamentDayPhase.today => 'Today',
     };

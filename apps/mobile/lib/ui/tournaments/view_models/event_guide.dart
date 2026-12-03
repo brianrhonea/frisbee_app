@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/models/live_draft.dart';
 import 'hosted_tournament_viewmodel.dart';
 import 'player_signups_viewmodel.dart';
@@ -484,19 +485,8 @@ class EventGuide {
                       'the teams.'
                 : 'Sign up on your own; the host builds balanced teams from '
                       'everyone who signs up.',
-            button: _button(
-              owes ? 'Sign up · ${fee.label}' : 'Sign up',
-              GuideAction.signUp,
-            ),
-            secondary: vm.canReserve
-                ? _button(
-                    t.spotFee == null
-                        ? 'Or reserve a spot for your team'
-                        : 'Or reserve a spot for your team · '
-                              '${t.spotFee!.label}',
-                    GuideAction.reserveTeam,
-                  )
-                : null,
+            // The sign-up (and reserve) buttons are the page's primary
+            // action, under the event info on every tab.
             needsYou: true,
           );
         case SignupStatus.applied:
@@ -545,7 +535,7 @@ class EventGuide {
           body:
               'Accept or decline, then set the roster and pay the fee (now '
               'or before the deadline).',
-          button: _button('Respond', GuideAction.acceptInvite),
+          // Respond is the page's primary action.
           needsYou: true,
         );
       }
@@ -581,7 +571,7 @@ class EventGuide {
           body:
               'Apply with a team you manage'
               '${min == null ? '' : '; it needs at least $min players on its roster'}.',
-          button: _button('Apply with a team', GuideAction.apply),
+          // Apply is the page's primary action.
           needsYou: true,
         );
       }
@@ -644,10 +634,8 @@ class EventGuide {
         body: 'Follow to hear when it\'s out.',
       ),
       HostedStatus.scheduled || HostedStatus.live => EventGuide(
-        eyebrow: t.status == HostedStatus.live ? 'Live' : 'Scheduled',
-        title: t.status == HostedStatus.live
-            ? 'Games are on'
-            : 'Schedule is out',
+        eyebrow: t.isLiveAt(vm.now()) ? 'Live' : 'Scheduled',
+        title: t.isLiveAt(vm.now()) ? 'Games are on' : 'Schedule is out',
         body: 'Scores and standings update as captains report them.',
         button: _button('See the schedule', GuideAction.schedule),
       ),

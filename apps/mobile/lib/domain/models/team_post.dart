@@ -1,5 +1,6 @@
 import 'chat.dart';
 import 'model_utils.dart';
+import 'score_post.dart';
 
 /// An announcement on a team's home page. Owners, coaches and captains
 /// post; [isPublic] posts are shown to anyone who finds the team, the rest
@@ -21,6 +22,7 @@ class TeamPost {
     this.updatedAt,
     this.pinnedAt,
     this.commentCount = 0,
+    this.score,
   });
 
   /// Limits firestore.rules enforces too; keep them in step.
@@ -60,6 +62,15 @@ class TeamPost {
   /// (missing reads as 0); nobody writes it.
   final int commentCount;
 
+  /// The final score of an automatic score post (`kind: "score"`, written
+  /// by the `scoreFinalPost` function); null for an ordinary post, which
+  /// includes any post of an unknown `kind` or with a malformed score.
+  /// Read only: editors never write it.
+  final ScorePostScore? score;
+
+  /// An automatic final-score post (see [score]).
+  bool get isScore => score != null;
+
   bool get isNew => id.isEmpty;
 
   bool get isPinned => pinnedAt != null;
@@ -96,6 +107,7 @@ class TeamPost {
     updatedAt: updatedAt,
     pinnedAt: pinnedAt,
     commentCount: commentCount,
+    score: score,
   );
 
   factory TeamPost.fromMap(String id, Map<String, dynamic> map) => TeamPost(
@@ -119,6 +131,9 @@ class TeamPost {
       final num n when n > 0 => n.toInt(),
       _ => 0,
     },
+    score: map['kind'] == scorePostKind
+        ? ScorePostScore.fromMap(map['score'])
+        : null,
   );
 
   /// Fields editors may change.

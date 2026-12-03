@@ -505,8 +505,9 @@ class LiveScore {
   static const staleAfter = Duration(hours: 3);
 
   /// How early before its start, and how long after, a game can take one
-  /// (liveLimits.earlyMs, lateMs).
-  static const earlyBy = Duration(hours: 2);
+  /// (liveLimits.earlyMs, lateMs). Not early at all: nothing is live before
+  /// its game starts (it was 2 hours; see the live gate).
+  static const earlyBy = Duration.zero;
   static const lateBy = Duration(hours: 24);
 
   static LiveScore? fromMap(Object? raw) {
@@ -594,12 +595,17 @@ class GroupGame {
     return now.difference(at) <= LiveScore.staleAfter ? l : null;
   }
 
-  /// Whether the game can take a running score at [now]: from
-  /// [LiveScore.earlyBy] before its start to [LiveScore.lateBy] after
-  /// (inLiveWindow in packages/shared); games without a time can.
-  bool inLiveWindow(DateTime now) {
+  /// Whether the game can take a running score at [now]: from its start
+  /// ([LiveScore.earlyBy], now none) to [LiveScore.lateBy] after
+  /// (inLiveWindow in packages/shared). A game without a time starts when
+  /// the event does ([fallbackStart], from effectiveFirstGameAt) and has no
+  /// end of its own; with neither, it can't.
+  bool inLiveWindow(DateTime now, {DateTime? fallbackStart}) {
     final at = startsAt;
-    if (at == null) return true;
+    if (at == null) {
+      return fallbackStart != null &&
+          !now.isBefore(fallbackStart.subtract(LiveScore.earlyBy));
+    }
     return !now.isBefore(at.subtract(LiveScore.earlyBy)) &&
         !now.isAfter(at.add(LiveScore.lateBy));
   }

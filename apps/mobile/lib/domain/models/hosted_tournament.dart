@@ -374,6 +374,7 @@ class HostedTournament {
     this.format,
     this.entryDeadline,
     this.director,
+    this.firstGameAt,
     this.createdBy,
     this.createdAt,
   });
@@ -475,6 +476,11 @@ class HostedTournament {
 
   /// The main contact for questions and logistics; not an organizer.
   final TournamentDirector? director;
+
+  /// The earliest game start, kept by the server whenever schedules are
+  /// written (`firstGameAt`); null on older events or with no games yet.
+  /// Read only: [toMap] leaves it out. See tournament_live_gate.dart.
+  final DateTime? firstGameAt;
   final String? createdBy;
   final DateTime? createdAt;
 
@@ -589,6 +595,7 @@ class HostedTournament {
     format: format ?? this.format,
     entryDeadline: entryDeadline != null ? entryDeadline() : this.entryDeadline,
     director: director != null ? director() : this.director,
+    firstGameAt: firstGameAt,
     createdBy: createdBy,
     createdAt: createdAt,
   );
@@ -639,6 +646,7 @@ class HostedTournament {
     format: EventFormat.fromMap(map['format']),
     entryDeadline: parseDate(map['entryDeadline']),
     director: TournamentDirector.fromMap(map['director']),
+    firstGameAt: parseDate(map['firstGameAt']),
     createdBy: map['createdBy'] as String?,
     createdAt: parseDate(map['createdAt']),
   );
