@@ -40,7 +40,7 @@ vi.mock("@/components/payments/Payments", () => ({ PayOnline: () => null, Payout
 vi.mock("@/components/FollowButton", () => ({ FollowButton: () => null }));
 vi.mock("@/components/ShareButton", () => ({ ShareButton: () => null, tournamentUrl: (id: string) => `https://site.test/tournaments/${id}` }));
 vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(false) }));
-vi.mock("@/components/tournaments/TournamentChats", () => ({ inChats: () => false, OrganizerChats: () => null, TeamChatButton: () => null }));
+vi.mock("@/components/tournaments/TournamentChats", () => ({ inChats: () => false, inCaptainsChannel: () => false, useOpenChat: () => ({ busy: false, error: "", open: vi.fn() }), OrganizerChats: () => null, TeamChatButton: () => null }));
 vi.mock("@/components/tournaments/TournamentNews", () => ({ TournamentNews: () => <p>news</p> }));
 vi.mock("@/components/tournaments/TournamentGames", () => ({
   TeamMark: () => null,
@@ -266,7 +266,8 @@ describe("header action: on every tab, and the only apply or enter control", () 
 
   it("the action sits in the header, under the event info", () => {
     view({ teams: [team("t2", "Hawks", "mixed", "club")] });
-    const header = screen.getByRole("banner", { hidden: true }) ?? document.querySelector("header");
+    // The page's own header (the dashboard's cards have headers too).
+    const header = document.querySelector("header.hosted-head");
     expect(header).toContainElement(bar());
   });
 

@@ -9,7 +9,7 @@ import { open, watchErrors } from "./helpers";
 // tournament-header-action.world.spec.ts, which needs the emulators.
 
 const hour = 3_600_000;
-const settings = { format: "pool_play", playersOnField: 5, poolCount: 1, gameMinutes: 40, breakMinutes: 10, scoreCap: 13, timeoutsPerHalf: 1, fields: 2, startsAt: "2030-06-01T15:00:00.000Z", idealEndsAt: null, laterDays: [], scoring: "cap" };
+const settings = { format: "poolsSingleElim", playersOnField: 5, poolCount: 1, gameMinutes: 40, breakMinutes: 10, scoreCap: 13, timeoutsPerHalf: 1, fields: 2, startsAt: "2030-06-01T15:00:00.000Z", idealEndsAt: null, laterDays: [], scoring: "cap" };
 
 function page(id: string, status: string, over: Record<string, unknown> = {}) {
   return {
@@ -121,6 +121,28 @@ test.describe("event header action (signed out)", () => {
     await expect(p.getByRole("heading", { name: "Synthetic live-early" })).toBeVisible();
     await expect(p.locator(".hosted-live-pill")).toHaveCount(0);
     await expect(p.locator("header.hosted-head").getByText("Scheduled")).toBeVisible();
+  });
+
+  // Tournament dashboard D1: the viewer registration dashboard on the Overview, for a visitor.
+  test("registration dashboard: a visitor sees the event's cards, no team strip, no captains chat, no fee", async ({ page: p }) => {
+    await open(p, "/tournaments/open-event");
+    await expect(p.getByRole("region", { name: "Key details" })).toBeVisible();
+    await expect(p.getByRole("region", { name: "Key details" }).getByText("Format")).toBeVisible();
+    await expect(p.getByRole("region", { name: "Divisions" })).toBeVisible();
+    await expect(p.getByRole("region", { name: "Divisions" }).getByRole("progressbar", { name: "Club Mixed spots" })).toBeVisible();
+    const directions = p.getByRole("link", { name: /Directions/ });
+    await expect(directions).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&destination=Synthetic%20Park/);
+    await expect(p.getByText("Your team", { exact: false })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: /captains/i })).toHaveCount(0);
+    await expect(p.getByText(/fee/i)).toHaveCount(0);
+    // The tabs and routes stay.
+    const nav = p.getByRole("navigation", { name: "Sections" });
+    for (const tab of ["Overview", "Teams", "Schedule", "Results", "News"]) await expect(nav.getByRole("button", { name: tab })).toBeVisible();
+  });
+
+  test("registration dashboard: a live event keeps its page", async ({ page: p }) => {
+    await open(p, "/tournaments/live-now");
+    await expect(p.getByRole("region", { name: "Key details" })).toHaveCount(0);
   });
 
   test("live gate: from its first game the event shows LIVE", async ({ page: p }) => {
