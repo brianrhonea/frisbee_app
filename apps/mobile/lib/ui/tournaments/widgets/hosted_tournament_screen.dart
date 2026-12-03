@@ -29,6 +29,7 @@ import 'dashboard/primary_action_bar.dart';
 import 'event_guide_cards.dart';
 import 'event_primary_action.dart';
 import 'event_page_header.dart';
+import 'hosted_live_dashboard.dart';
 import 'hosted_tournament_overview.dart';
 import 'live_score_sheet.dart';
 import 'player_signups_tab.dart';
@@ -63,18 +64,20 @@ List<EventTab> eventTabs(HostedTournament t, {required bool hasSignups}) => [
 ];
 
 /// The tab [t]'s page opens on: a game to open or an asked-for tab
-/// (`schedule` or `results`) first; on a live event, the schedule with the
-/// user's game; otherwise the first tab (null).
+/// (`schedule` or `results`) first; for an organizer of a live event, the
+/// schedule; otherwise the first tab (null): a viewer's Overview, which is
+/// the live dashboard once the first game's time has come.
 EventTab? startTab(
   HostedTournament t, {
   String? openGameId,
   String? initialTab,
+  bool manager = false,
 }) => openGameId != null
     ? EventTab.schedule
     : switch (initialTab) {
         'schedule' => EventTab.schedule,
         'results' => EventTab.results,
-        _ when t.status == HostedStatus.live => EventTab.schedule,
+        _ when t.status == HostedStatus.live && manager => EventTab.schedule,
         _ => null,
       };
 
@@ -279,6 +282,7 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
           t,
           openGameId: widget.openGameId,
           initialTab: widget.initialTab,
+          manager: vm.isManager,
         );
         final c = AppColors.of(context);
         final board = onBoard(t, DateTime.now());
@@ -353,7 +357,8 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
                     for (final tab in tabs)
                       Tab(
                         text: switch (tab) {
-                          EventTab.overview => 'Overview',
+                          EventTab.overview =>
+                            !vm.isManager && vm.isLiveNow ? 'Live' : 'Overview',
                           EventTab.players => 'Players',
                           EventTab.teams => 'Teams',
                           EventTab.schedule => 'Schedule',
@@ -795,6 +800,68 @@ class _OverviewTab extends StatelessWidget {
               ),
             ),
     ];
+    // Viewers see the live dashboard once the first game's time has come.
+    if (!vm.isManager && vm.isLiveNow) {
+      final shown = HostedLiveDashboard.teamEntries(vm);
+      void goTo(EventTab tab) {
+        final tabs = DefaultTabController.of(context);
+        final i = eventTabs(t, hasSignups: signups != null).indexOf(tab);
+        if (i >= 0) tabs.animateTo(i);
+      }
+
+      return ConstrainedContent(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+          children: [
+            HostedLiveDashboard(
+              viewModel: vm,
+              onCaptainsChat: (e) => openTournamentChat(
+                context,
+                vm,
+                vm.inCaptainsChannel ? null : e.teamId,
+              ),
+              onOpenGame: (divisionId, game) {
+                vm.selectDivision(divisionId);
+                _openGame(context, vm, game.id);
+              },
+              onSchedule: () => goTo(EventTab.schedule),
+              onStandings: () => goTo(EventTab.results),
+              onAllNews: () => goTo(EventTab.news),
+              director: t.director != null
+                  ? _DirectorCard(tournament: t)
+                  : null,
+              picker: vm.divisions.length > 1
+                  ? _DivisionPicker(viewModel: vm)
+                  : null,
+              extras: [
+                ...owed,
+                for (final e in vm.myEntries)
+                  if (!shown.contains(e) &&
+                      e.status != EntryStatus.withdrawn &&
+                      e.status != EntryStatus.declined)
+                    _MyEntryCard(
+                      entry: e,
+                      viewModel: vm,
+                      fee: fee,
+                      onApply: () => _apply(context, invite: e),
+                      onCaptains: () => _apply(context, editing: e),
+                      onFinish: () => _apply(context, editing: e, step: 'next'),
+                    ),
+                if (t.takesPlayers &&
+                    signups != null &&
+                    signups!.isSignedUp &&
+                    vm.myTeamIds.isEmpty)
+                  PlayerSignupCard(
+                    viewModel: vm,
+                    signups: signups!,
+                    showSignUp: false,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     // Viewers see the registration dashboard until the event is live.
     final registrationView =
         !vm.isManager &&

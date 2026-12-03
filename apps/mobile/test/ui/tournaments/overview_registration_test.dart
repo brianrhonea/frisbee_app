@@ -20,6 +20,7 @@ import 'package:frisbee_app/ui/tournaments/widgets/dashboard/stat_tile.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/dashboard/team_strip.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/event_guide_cards.dart'
     show EventHeader;
+import 'package:frisbee_app/ui/tournaments/widgets/hosted_live_dashboard.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/hosted_tournament_overview.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/hosted_tournament_screen.dart';
 import 'package:frisbee_app/utils/result.dart';
@@ -192,8 +193,11 @@ void main() {
     return visited;
   }
 
-  Future<void> openOverview(WidgetTester tester) async {
-    final tab = find.widgetWithText(Tab, 'Overview');
+  Future<void> openOverview(
+    WidgetTester tester, {
+    String label = 'Overview',
+  }) async {
+    final tab = find.widgetWithText(Tab, label);
     await tester.ensureVisible(tab);
     await tester.pumpAndSettle();
     await tester.tap(tab);
@@ -481,15 +485,15 @@ void main() {
       expect(find.byType(EventHeader), findsOneWidget);
     });
 
-    testWidgets('a live event keeps the live overview', (tester) async {
+    testWidgets('a live event shows the live dashboard (D2)', (tester) async {
       event(
         status: HostedStatus.live,
         firstGameAt: now.subtract(const Duration(hours: 1)),
       );
       await showPage(tester, 'viewer');
-      await openOverview(tester);
+      await openOverview(tester, label: 'Live');
       expect(find.byType(HostedTournamentOverview), findsNothing);
-      expect(find.byType(EventHeader), findsOneWidget);
+      expect(find.byType(HostedLiveDashboard), findsOneWidget);
     });
 
     testWidgets('a live event before its first game still shows it', (

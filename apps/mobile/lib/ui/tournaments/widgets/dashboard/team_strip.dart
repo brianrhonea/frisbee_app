@@ -11,8 +11,8 @@ import 'dashboard_common.dart';
 ///   Waitlisted), a subtitle and Captains chat / Roster / Withdraw. An
 ///   action whose callback is null is left out.
 /// * [TeamStrip.live]: "Next: vs X · time · field", Report score (disabled,
-///   with a reason line, when [reportDisabledReason] is set) and Captains
-///   chat.
+///   with a reason line, when [reportDisabledReason] is set), Captains chat
+///   and Our games.
 class TeamStrip extends StatelessWidget {
   const TeamStrip.registration({
     super.key,
@@ -24,6 +24,7 @@ class TeamStrip extends StatelessWidget {
     this.onRoster,
     this.onWithdraw,
   }) : nextText = null,
+       onOurGames = null,
        onReportScore = null,
        reportDisabledReason = null,
        _live = false;
@@ -35,6 +36,7 @@ class TeamStrip extends StatelessWidget {
     this.onReportScore,
     this.reportDisabledReason,
     this.onCaptainsChat,
+    this.onOurGames,
   }) : statusLabel = null,
        statusTone = PillTone.neutral,
        subtitle = null,
@@ -52,6 +54,10 @@ class TeamStrip extends StatelessWidget {
   final VoidCallback? onRoster;
   final VoidCallback? onWithdraw;
   final VoidCallback? onReportScore;
+
+  /// Live variant: opens the team's games (the schedule); left out when
+  /// null.
+  final VoidCallback? onOurGames;
 
   /// When set, Report score is disabled and this explains why.
   final String? reportDisabledReason;
@@ -81,6 +87,9 @@ class TeamStrip extends StatelessWidget {
     }
     if (!_live && onRoster != null) {
       actions.add(AppButton.secondary('Roster', onPressed: onRoster));
+    }
+    if (_live && onOurGames != null) {
+      actions.add(AppButton.secondary('Our games', onPressed: onOurGames));
     }
     return Semantics(
       container: true,
