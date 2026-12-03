@@ -2176,10 +2176,21 @@ class _YourGameCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
+            if (vm.scoreGateReason(g) case final why?) ...[
+              Text(
+                why,
+                key: const Key('score-gate-reason'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: c.muted),
+              ),
+              const SizedBox(height: 8),
+            ],
             HighlightButton(
               label: confirm ? 'Confirm score' : 'Report score',
               icon: Icons.scoreboard_outlined,
-              onPressed: () => _openGame(context, vm, g.id),
+              onPressed: vm.scoreGateReason(g) != null
+                  ? null
+                  : () => _openGame(context, vm, g.id),
             ),
           ],
         ),
@@ -2389,8 +2400,12 @@ class _GameSheet extends StatelessWidget {
         final nameB = vm.slotLabel(g, a: false);
         final r = g.report;
         final live = vm.liveOf(g);
+        final gateReason = vm.scoreGateReason(g);
         final busy =
-            vm.report.running || vm.confirm.running || vm.setFinalScore.running;
+            vm.report.running ||
+            vm.confirm.running ||
+            vm.setFinalScore.running ||
+            gateReason != null;
         final action = vm.actionFor(g);
         final mine = vm.myTeamIn(g);
         final amber = FilledButton.styleFrom(
@@ -2550,6 +2565,8 @@ class _GameSheet extends StatelessWidget {
                   _SheetNote('Final.')
                 else if (live != null)
                   _SheetNote("Live score. It isn't final until it's reported."),
+                if (gateReason != null && g.hasTeams && !g.isDone)
+                  _SheetNote(gateReason, key: const Key('score-gate-reason')),
                 const SizedBox(height: 16),
                 if (vm.canKeepLive(g)) ...[
                   FilledButton.icon(
@@ -2646,7 +2663,7 @@ class _GameSheet extends StatelessWidget {
 }
 
 class _SheetNote extends StatelessWidget {
-  const _SheetNote(this.text);
+  const _SheetNote(this.text, {super.key});
 
   final String text;
 

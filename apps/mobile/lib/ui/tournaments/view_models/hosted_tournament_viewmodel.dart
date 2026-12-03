@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/follow/follow_repository.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import '../../../data/repositories/notification/notification_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
+import '../../../data/services/api_client.dart' show ApiException;
 import '../../../data/services/pending_ids.dart';
 import '../../../data/repositories/team_post/team_post_repository.dart';
 import '../../../domain/models/chat.dart';
@@ -1391,6 +1393,39 @@ class HostedTournamentViewModel extends ChangeNotifier {
   bool canSetScore(GroupGame g) =>
       isManager && g.hasTeams && !laterGamesPlayed(g, _games);
 
+  /// Why a score (reported, confirmed or host-set) can't be entered for [g]
+  /// yet, or null when it can: nothing takes a score before its game starts
+  /// (the live gate; the rules and the API refuse it too).
+  String? scoreGateReason(GroupGame g) {
+    final t = _tournament;
+    if (t == null || canScoreGame(g.startsAt, t.liveGate, _now())) return null;
+    return gameNotStartedMessage;
+  }
+
+  /// A refused score write, in words: a permission-denied (the rules) while
+  /// [g] hasn't started reads as the gate's message; an API refusal keeps
+  /// its own message.
+  Result<void> _gateError(Result<void> r, GroupGame? g) {
+    if (r is! Error<void>) return r;
+    final e = r.error;
+    final denied = e is FirebaseException && e.code == 'permission-denied';
+    // Within five minutes of the start counts too: the server's clock may be
+    // a little behind this phone's.
+    final t = _tournament;
+    final at = g == null || t == null
+        ? null
+        : gameStartAt(g.startsAt, t.liveGate);
+    final early =
+        g != null &&
+        (scoreGateReason(g) != null ||
+            (at != null && _now().difference(at) < const Duration(minutes: 5)));
+    if (denied && early) return Result.error(Exception(gameNotStartedMessage));
+    if (e is ApiException && e.code == 'failed_precondition') {
+      return Result.error(Exception(e.message));
+    }
+    return r;
+  }
+
   // ---- Live running scores -------------------------------------------------
 
   /// Running scores the user set that the server may not have yet, by
@@ -1519,12 +1554,15 @@ class HostedTournamentViewModel extends ChangeNotifier {
     if (team == null || d == null) {
       return Result.error(Exception('Only team captains report scores.'));
     }
-    return _repo.reportScore(
+    final early = g == null ? null : scoreGateReason(g);
+    if (early != null) return Result.error(Exception(early));
+    final result = await _repo.reportScore(
       tournamentId,
       d.id,
       s.gameId,
       ScoreReport(scoreA: s.scoreA, scoreB: s.scoreB, byTeamId: team),
     );
+    return _gateError(result, g);
   }
 
   Future<Result<void>> _confirm(GroupGame g) async {
@@ -1532,6 +1570,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
     final d = division;
     if (r == null || d == null) {
       return Result.error(Exception('Nothing to confirm.'));
+    }
+    if (scoreGateReason(g) case final why?) {
+      return Result.error(Exception(why));
     }
     final done = g.copyWith(
       status: GameStatus.done,
@@ -1545,7 +1586,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
       g,
       fillsAfter(done, _games),
     );
-    return result;
+    return _gateError(result, g);
   }
 
   Future<Result<void>> _setFinalScore(HostedScore s) async {
@@ -1561,6 +1602,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
         Exception('Later games already depend on this result.'),
       );
     }
+    if (scoreGateReason(g) case final why?) {
+      return Result.error(Exception(why));
+    }
     final done = g.copyWith(
       status: GameStatus.done,
       scoreA: () => s.scoreA,
@@ -1575,10 +1619,16 @@ class HostedTournamentViewModel extends ChangeNotifier {
       scoreB: s.scoreB,
       fills: fillsAfter(done, _games, overwrite: true),
     );
-    return result;
+    return _gateError(result, g);
   }
 
   bool _goingLive = false;
+
+  /// Shown when a score is refused before its game starts.
+  static const gameNotStartedMessage = "This game hasn't started yet.";
+
+  /// Shown when the event can't go live yet.
+  static const notLiveYetMessage = 'The event goes live at its first game.';
 
   /// The first final score moves a scheduled tournament to live; only
   /// managers can, so their view does it whoever entered the score.
@@ -1588,6 +1638,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
     if (t.status != HostedStatus.scheduled || !_games.any((g) => g.isDone)) {
       return;
     }
+    // Not before the first game: the rules refuse it (the live gate).
+    final first = t.firstGameTime;
+    if (first == null || first.isAfter(_now())) return;
     _goingLive = true;
     _repo
         .setStatus(tournamentId, HostedStatus.live)

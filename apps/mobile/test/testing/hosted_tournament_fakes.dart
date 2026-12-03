@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:frisbee_app/data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/models/hosted_tournament.dart';
 import 'package:frisbee_app/domain/models/live_draft.dart';
+import 'package:frisbee_app/domain/models/tournament_live_gate.dart';
 import 'package:frisbee_app/domain/models/team.dart'
     show CompetitionLevel, Division, Team;
 import 'package:frisbee_app/domain/tournament_engine/progress.dart';
@@ -874,6 +876,22 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     return const Result.ok(null);
   }
 
+  /// When set, report, confirm and set-final writes before the game's start
+  /// (else the event's first game) fail permission-denied, as the rules do.
+  bool enforceScoreGate = false;
+
+  Result<void>? _gate(String tournamentId, String divisionId, String gameId) {
+    if (!enforceScoreGate) return null;
+    final g = games[_key(tournamentId, divisionId)]?.firstWhere(
+      (x) => x.id == gameId,
+    );
+    final at = g?.startsAt ?? tournaments[tournamentId]?.firstGameTime;
+    if (at == null || !liveClock().isBefore(at)) return null;
+    return Result.error(
+      FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+    );
+  }
+
   @override
   Future<Result<void>> reportScore(
     String tournamentId,
@@ -881,6 +899,8 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     String gameId,
     ScoreReport report,
   ) async {
+    final denied = _gate(tournamentId, divisionId, gameId);
+    if (denied != null) return denied;
     log.add('report $gameId');
     _update(
       _key(tournamentId, divisionId),
@@ -899,6 +919,8 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     GroupGame game,
     List<SlotFill> fills,
   ) async {
+    final denied = _gate(tournamentId, divisionId, game.id);
+    if (denied != null) return denied;
     log.add('confirm ${game.id}');
     final r = game.report!;
     _finish(_key(tournamentId, divisionId), game.id, r.scoreA, r.scoreB, fills);
@@ -914,6 +936,8 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     required int scoreB,
     required List<SlotFill> fills,
   }) async {
+    final denied = _gate(tournamentId, divisionId, gameId);
+    if (denied != null) return denied;
     log.add('set $gameId');
     _finish(_key(tournamentId, divisionId), gameId, scoreA, scoreB, fills);
     return const Result.ok(null);
