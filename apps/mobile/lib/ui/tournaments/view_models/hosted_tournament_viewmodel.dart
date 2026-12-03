@@ -15,6 +15,7 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_post.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/progress.dart';
 import '../../../domain/tournament_engine/standings.dart';
@@ -1394,7 +1395,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
     if (!isManager && !mine.contains(g.teamA) && !mine.contains(g.teamB)) {
       return false;
     }
-    return g.inLiveWindow(_now());
+    return g.inLiveWindow(_now(), fallbackStart: t.firstGameTime);
   }
 
   /// [g]'s running score if it's being played: what the user just set,

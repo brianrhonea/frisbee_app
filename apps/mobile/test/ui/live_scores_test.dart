@@ -134,14 +134,36 @@ void main() {
       expect(g.copyWith(status: GameStatus.done).liveAt(now), isNull);
     });
 
-    test('takes one from two hours before its start to a day after', () {
+    test('takes one from its start (not before) to a day after', () {
       final g = gameOf('g5'); // starts in two hours
-      expect(g.inLiveWindow(now), isTrue);
-      expect(g.inLiveWindow(now.subtract(const Duration(minutes: 1))), isFalse);
-      expect(g.inLiveWindow(now.add(const Duration(hours: 26))), isTrue);
+      final start = now.add(const Duration(hours: 2));
+      // The live gate: no early window any more (it was two hours).
+      expect(g.inLiveWindow(now), isFalse);
       expect(
-        g.inLiveWindow(now.add(const Duration(hours: 26, minutes: 1))),
+        g.inLiveWindow(start.subtract(const Duration(minutes: 1))),
         isFalse,
+      );
+      expect(g.inLiveWindow(start), isTrue);
+      expect(g.inLiveWindow(start.add(const Duration(hours: 24))), isTrue);
+      expect(
+        g.inLiveWindow(start.add(const Duration(hours: 24, minutes: 1))),
+        isFalse,
+      );
+    });
+
+    test('a game without a time starts with the event, not before', () {
+      final g = GroupGame.fromMap('g9', {'status': 'scheduled'});
+      final first = now.add(const Duration(hours: 1));
+      expect(g.inLiveWindow(now), isFalse); // no event start known
+      expect(g.inLiveWindow(now, fallbackStart: first), isFalse);
+      expect(g.inLiveWindow(first, fallbackStart: first), isTrue);
+      // No end of its own: a later day of the event still works.
+      expect(
+        g.inLiveWindow(
+          first.add(const Duration(days: 3)),
+          fallbackStart: first,
+        ),
+        isTrue,
       );
     });
   });
