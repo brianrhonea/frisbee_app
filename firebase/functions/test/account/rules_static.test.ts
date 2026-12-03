@@ -310,7 +310,8 @@ function check(name: string, src: string, open: Record<string, string>, ageOnly:
     });
   });
 }
-check("firestore.rules", firestoreRules, openFirestore, ageOnlyFirestore, orExemptFirestore, 139);
+// 140: divisions split create and update (division-fit M1, 317ebd10); both led by accountOk().
+check("firestore.rules", firestoreRules, openFirestore, ageOnlyFirestore, orExemptFirestore, 140);
 check("storage.rules", storageRules, openStorage, ageOnlyStorage, orExemptStorage, 12);
 
 describe("the current Terms version", () => {
