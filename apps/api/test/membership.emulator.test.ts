@@ -143,11 +143,14 @@ describe("membership on the emulators", () => {
   });
 
   it("edits details and the listing together", async () => {
-    const res = await call("PATCH", "/v1/teams/m-team", "m-owner", { name: "Emulator Haze", level: "college", city: "Dallas" });
+    // A team's level is fixed (division-fit, 2026-12-02): the same level is accepted, a new one refused.
+    const refused = await call("PATCH", "/v1/teams/m-team", "m-owner", { name: "Emulator Haze", level: "college", city: "Dallas" });
+    expect(refused.statusCode).toBe(412);
+    const res = await call("PATCH", "/v1/teams/m-team", "m-owner", { name: "Emulator Haze", level: "club", city: "Dallas" });
     expect(res.statusCode).toBe(200);
     expect((await db.doc("teams/m-team").get()).get("city")).toBe("Dallas");
     const listing = (await db.doc("teamDirectory/m-team").get()).data()!;
-    expect(listing).toMatchObject({ name: "Emulator Haze", level: "college", city: "Dallas" });
+    expect(listing).toMatchObject({ name: "Emulator Haze", level: "club", city: "Dallas" });
     expect(listing.keywords).toContain("dallas");
   });
 
