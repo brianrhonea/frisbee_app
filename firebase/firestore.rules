@@ -2004,8 +2004,13 @@ service cloud.firestore {
         }
 
         allow read: if signedIn() && visible(current());
+        // A league players sign up for plays at the League or Youth level,
+        // so the teams drafted from the signups fit (eventLevels).
         allow create: if accountOk() && manages(current())
-          && validDivision(request.resource.data);
+          && validDivision(request.resource.data)
+          && (current().get('kind', 'tournament') != 'league'
+              || current().get('entryType', 'teams') != 'players'
+              || request.resource.data.level in ['league', 'youth']);
         // A division's division and level never change once it exists: the
         // teams in it fit them (entryFits). The API edits the format.
         allow update: if accountOk() && manages(current())

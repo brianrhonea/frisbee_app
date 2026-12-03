@@ -4707,6 +4707,20 @@ describe("hosted tournaments", () => {
       await assertSucceeds(setDoc(doc(db(DIRECTOR), "tournaments", T, "divisions", "d9"), division({ level: "college" })));
     });
 
+    it("a division of a league players sign up for is created at the League or Youth level only", async () => {
+      const make = (level: string, id = "d9") => setDoc(doc(db(DIRECTOR), "tournaments", T, "divisions", id), division({ level }));
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { kind: "league", entryType: "players" }));
+      await assertFails(make("club"));
+      await assertFails(make("college"));
+      await assertSucceeds(make("league"));
+      await assertSucceeds(make("youth", "d10"));
+      // Teams-entry leagues and signup tournaments take any level.
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { entryType: "teams" }));
+      await assertSucceeds(make("club", "d11"));
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { kind: "tournament", entryType: "players" }));
+      await assertSucceeds(make("club", "d12"));
+    });
+
     it("an event's kind can't change after it is made", async () => {
       await assertFails(updateDoc(tRef(DIRECTOR), { kind: "league" }));
       await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { kind: "league" }));

@@ -1365,3 +1365,59 @@ describe("a division's level can't change under the teams in it (M1), and only t
     expect(dec.status).toBe(204);
   });
 });
+
+describe("a league players sign up for plays at the League or Youth level (M3)", () => {
+  const season = { weeks: 8, playoffWeeks: 0, playoffTeams: 0, gamesPerNight: 1, skipDates: [] };
+  const fmt = (level: string) => ({ settings, level, maxTeams: 8, minRoster: null });
+  const create = (o: Record<string, unknown>) => call("POST", "/v1/tournaments", hosting(o));
+  const signupLeague = (level: string, o: Record<string, unknown> = {}) => ({ kind: "league", season, entryType: "players", format: fmt(level), ...o });
+  const save = (id: string, level: string, o: Record<string, unknown> = {}) =>
+    call("PATCH", `/v1/tournaments/${id}`, details({ season, format: fmt(level), ...o }));
+
+  it("create: a club-level signup league is 400, nothing is written", async () => {
+    const res = await create(signupLeague("club"));
+    expect(res.status).toBe(400);
+    expect(code(res)).toBe("invalid_argument");
+    expect(res.json().error.message).toBe("A league players sign up for plays at the League or Youth level.");
+    expect(await store.list("tournaments", 10)).toHaveLength(0);
+  });
+
+  it("create: college and pickup-style levels are refused too; league and youth are fine", async () => {
+    expect((await create(signupLeague("college"))).status).toBe(400);
+    expect((await create(signupLeague("league"))).status).toBe(201);
+    expect((await create(signupLeague("youth"))).status).toBe(201);
+  });
+
+  it("create: a team-entry league and a signup tournament can be club; teamEntry signup leagues follow the rule", async () => {
+    expect((await create({ kind: "league", season, format: fmt("club") })).status).toBe(201);
+    expect((await create({ entryType: "players", format: fmt("club") })).status).toBe(201);
+    expect((await create(signupLeague("club", { teamEntry: true, teamFee: null }))).status).toBe(400);
+    expect((await create(signupLeague("league", { teamEntry: true }))).status).toBe(201);
+  });
+
+  it("save: changing a signup league's level to club is 400 and nothing changes", async () => {
+    const id = (await create(signupLeague("league"))).json().id as string;
+    const div = (store.doc(`tournaments/${id}`)?.divisions as Array<{ id: string }>)[0].id;
+    const res = await save(id, "club", { entryType: "players" });
+    expect(res.status).toBe(400);
+    expect(store.doc(`tournaments/${id}/divisions/${div}`)?.level).toBe("league");
+    expect((await save(id, "youth")).status).toBe(204);
+    expect(store.doc(`tournaments/${id}/divisions/${div}`)?.level).toBe("youth");
+  });
+
+  it("save: a legacy club-level signup league saves unchanged, but can't take a new division or a changed level", async () => {
+    const id = (await create(signupLeague("league"))).json().id as string;
+    const div = (store.doc(`tournaments/${id}`)?.divisions as Array<{ id: string }>)[0].id;
+    store.put(`tournaments/${id}/divisions/${div}`, { ...store.doc(`tournaments/${id}/divisions/${div}`), level: "club" });
+    expect((await save(id, "club", { name: "Renamed" })).status).toBe(204);
+    expect(store.doc(`tournaments/${id}/divisions/${div}`)?.level).toBe("club");
+    expect((await save(id, "club", { divisions: ["mixed", "open"] })).status).toBe(400);
+    expect((await save(id, "college")).status).toBe(400);
+    expect((await save(id, "league")).status).toBe(204);
+  });
+
+  it("save: a team-entry league or a tournament may still change to club", async () => {
+    const lg = (await create({ kind: "league", season, format: fmt("league") })).json().id as string;
+    expect((await save(lg, "club")).status).toBe(204);
+  });
+});

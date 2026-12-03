@@ -38,6 +38,7 @@ import {
   isDone,
   laterGamesPlayed,
   entryFitProblem,
+  eventLevelProblem,
   leagueTeamPrefix,
   pendingFills,
   placementsOf,
@@ -328,6 +329,9 @@ export class TournamentService {
     const r: CreateTournamentInput = parseBody(createTournamentRequestSchema, body);
     const hostId = docIdParam(r.hostId);
     this.checkHosted(r.kind, r.entryType, r);
+    // A league players sign up for plays at the League or Youth level, so its drafted teams fit.
+    const levelProblem = eventLevelProblem(r.kind, r.entryType, r.format.level);
+    if (levelProblem) throw new ApiError("invalid_argument", levelProblem);
     // A client-chosen id makes a replay a 409 (tx.create below); the divisions get their own ids.
     const id = r.id ?? this.store.newId("tournaments");
     const opened = allDivisions.filter((d) => r.divisions.includes(d));
@@ -443,6 +447,9 @@ export class TournamentService {
         if (d) stored.set(row.id, d);
       }
       const editable = statusIndex(statusOf(t)) < statusIndex("scheduled");
+      // Only a change to a disallowed level is refused: an event made before
+      // this rule (a signup league at the club level) saves unchanged.
+      const levelProblem = eventLevelProblem(kind, entryType, r.format.level);
       const summaries: Array<{ id: string; division: unknown; level: unknown }> = [];
       const order = [
         ...(Array.isArray(t.divisions) ? t.divisions.map((x) => storedId(mapOf(x).id)).filter((x): x is string => !!x) : []),
@@ -474,6 +481,7 @@ export class TournamentService {
               `Teams have entered ${divisionLabel(d as { division: Division; level: "club" })}; its level can't change.`,
             );
           }
+          if (levelProblem && r.format.level !== d.level) throw new ApiError("invalid_argument", levelProblem);
           const change = {
             level: r.format.level,
             maxTeams: Math.max(r.format.maxTeams, seeds),
@@ -489,6 +497,7 @@ export class TournamentService {
       }
       for (const g of allDivisions) {
         if (!r.divisions.includes(g) || open.has(g)) continue;
+        if (levelProblem) throw new ApiError("invalid_argument", levelProblem);
         const divId = this.store.newId(p.divisions(id));
         const doc = newDivisionDoc(r.format, g);
         checkDivision(doc);
