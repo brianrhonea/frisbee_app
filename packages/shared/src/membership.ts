@@ -117,11 +117,11 @@ export const saveRolesRequestSchema = z.strictObject({
 
 /**
  * `PATCH /v1/teams/:id`: a team's or group's details (Team.toEditableMap).
- * The kind and the division never change; group fields are for groups.
+ * The kind, the division and a team's level never change; group fields are for groups.
  */
 export const editTeamRequestSchema = z.strictObject({
   name: clean(z.string().trim().min(1, "Name your team.").max(teamLimits.name)),
-  /** Teams only (required for them); groups have none. */
+  /** Teams only (required for them) and accepted only if unchanged: a team's level is locked once created. Groups have none. */
   level: z.enum(competitionLevels).optional(),
   city: clean(z.string().trim().max(teamLimits.city).default("")),
   /** Accepted only if unchanged. */
