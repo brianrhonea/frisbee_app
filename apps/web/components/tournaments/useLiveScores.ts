@@ -48,12 +48,14 @@ export function canKeepLiveScore(o: {
   captainOf: Set<string>;
   g: EngineGame;
   now: number;
+  /** The event's first game (effectiveFirstGameAt): when a game with no time of its own starts. */
+  fallbackStart?: Date | null;
 }): boolean {
   const { g } = o;
   if (!o.signedIn || !o.status || o.status === "draft" || o.status === "finished") return false;
   if (!hasTeams(g) || g.status !== "scheduled") return false;
   if (!o.manager && !o.captainOf.has(g.teamA ?? "") && !o.captainOf.has(g.teamB ?? "")) return false;
-  return inLiveWindow(g.startsAt, o.now);
+  return inLiveWindow(g.startsAt, o.now, o.fallbackStart ?? null);
 }
 
 /**

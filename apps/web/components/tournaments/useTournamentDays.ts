@@ -12,6 +12,7 @@ import {
   engineGame,
   type GameDoc,
   type HostedStatus,
+  canScoreGame,
   isLiveGame,
   liveScoreOf,
   type TournamentDay,
@@ -21,6 +22,7 @@ import {
 import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { firestoreDb } from "@/lib/firebase";
+import { eventIsLive, shownHostedStatus } from "@/lib/tournamentDashboard";
 import { plain } from "@/lib/live";
 import type { TeamDoc } from "../team/TeamContext";
 import { useMyTeams } from "../useMyTeams";
@@ -181,18 +183,19 @@ export function useTournamentDays(uid: string | null | undefined, teamId?: strin
       const entry = f.entries?.find((e) => e.id === team);
       const t = f.t;
       if (!t || !entry || !["scheduled", "live", "finished"].includes(t.status)) continue;
-      const d = tournamentDay(f.games ?? [], team, now, t.status === "live");
+      // Live only from the event's first game (eventIsLive); before it the card is Today or Tomorrow.
+      const d = tournamentDay(f.games ?? [], team, now, eventIsLive(t, now));
       if (!d) continue;
       const division = f.divisions?.find((x) => x.id === entry.divisionId);
       const lives = f.lives ?? {};
-      const liveGame = (f.games ?? []).find((g) => (g.teamA === team || g.teamB === team) && isLiveGame({ status: g.status, live: lives[g.id] }, now)) ?? null;
+      const liveGame = (f.games ?? []).find((g) => (g.teamA === team || g.teamB === team) && canScoreGame(g, t, now) && isLiveGame({ status: g.status, live: lives[g.id] }, now)) ?? null;
       const l = liveGame ? liveScoreOf(lives[liveGame.id]) : null;
       out.push({
         teamId: team,
         teamName: teams.find((x) => x.id === team)?.name ?? entry.teamName,
         tournamentId: tid,
         tournamentName: t.name,
-        status: t.status,
+        status: shownHostedStatus(t, now),
         divisionId: entry.divisionId,
         day: d,
         names: Object.fromEntries((f.entries ?? []).map((e) => [e.id, e.teamName])),

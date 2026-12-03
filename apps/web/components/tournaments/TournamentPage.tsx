@@ -42,6 +42,8 @@ import { TournamentNews } from "./TournamentNews";
 import { JoinToTakePart, PublicNews } from "./VisitorParts";
 import { datesLabel, StatusBadge } from "./TournamentLists";
 import { type TournamentState, divisionPath, tournamentPath, useAction, useTournament } from "./useTournament";
+import { useNow } from "./useLiveScores";
+import { eventIsLive, shownStatus } from "@/lib/tournamentDashboard";
 import "./tournaments.css";
 import { StatusPill } from "../ui/StatusPill";
 import { entryTone } from "./tones";
@@ -86,7 +88,7 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
 export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?: string; game?: string; division?: string } }) {
   // A game to open or an asked-for tab first; on a live event the
   // schedule with the viewer's games (startTab in the app).
-  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t?.status === "live" ? "schedule" : "overview");
+  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && eventIsLive(s.t, Date.now()) ? "schedule" : "overview");
   // The linked division, once the divisions are in.
   const pickedDivision = useRef(false);
   const hasDivision = !!open?.division && s.divisions.some((d) => d.id === open.division);
@@ -96,9 +98,12 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
     s.selectDivision(open.division);
   }, [hasDivision, open?.division, s]);
   const zone = useRenderZone();
+  const now = useNow();
   const tournamentId = s.id;
   const t = s.t;
   if (!t) return null;
+  // LIVE shows only from the event's first game; before it the date shows (shownStatus).
+  const shown = shownStatus(t, now);
   const league = t.kind === "league";
   const tabs: Array<[Tab, string]> = [
     ["overview", "Overview"],
@@ -110,7 +115,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
     ["news", "News"],
   ];
   const current = tabs.some(([k]) => k === tab) ? tab : "overview";
-  const board = boardStatus(t, zone);
+  const board = boardStatus(t, zone, shown);
   const host = (
     <>
       {hostedTypeLabels[hostedType(t)]} · hosted by <Link href={`/teams/${encodeURIComponent(t.hostId)}`}>{t.hostName}</Link>
@@ -123,7 +128,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
         <div className="hosted-head-main">
           {board ? (
             <div className="hosted-head-tags">
-              {t.status === "live" ? (
+              {shown === "live" ? (
                 <span className="hosted-live-pill">
                   <i aria-hidden />
                   {board}
@@ -135,7 +140,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
             </div>
           ) : (
             <div className="hosted-head-tags">
-              <StatusBadge status={t.status} />
+              <StatusBadge status={shown} />
               <small className="muted">{host}</small>
             </div>
           )}
@@ -198,13 +203,13 @@ function LiveHeadline({ s }: { s: TournamentState }) {
  * with "· Week 3 of 8" in a league's season. Days are in [zone]
  * (useRenderZone), so the server's HTML and the first render agree.
  */
-function boardStatus(t: NonNullable<TournamentState["t"]>, zone: string | undefined): string | null {
-  if (!t.startsOn || (t.status !== "live" && t.status !== "scheduled")) return t.status === "live" ? "Live" : null;
+function boardStatus(t: NonNullable<TournamentState["t"]>, zone: string | undefined, status: HostedStatus = t.status): string | null {
+  if (!t.startsOn || (status !== "live" && status !== "scheduled")) return status === "live" ? "Live" : null;
   const today = dayKey(new Date(), zone);
   const start = dayKey(new Date(t.startsOn), zone);
   const end = dayKey(new Date(t.endsOn ?? t.startsOn), zone);
-  if (t.status !== "live" && (today < start || today > end)) return null;
-  const label = t.status === "live" ? "Live" : "Today";
+  if (status !== "live" && (today < start || today > end)) return null;
+  const label = status === "live" ? "Live" : "Today";
   const weeks = t.kind === "league" ? t.season?.weeks : undefined;
   if (!weeks) return label;
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000);
