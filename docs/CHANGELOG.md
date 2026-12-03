@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.94  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.93  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.92  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.91  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
@@ -106,6 +107,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.94 — Entry fit: readable and announced (app)
+
+- "Not able to register for this event" is the bold first line, with each reason on its own line below, on the team choice, the blocked page, the event page's greyed button and the invite results. Text on greyed tiles uses the ink tokens at 14 px or more so it stays readable in light and dark; the disabled radio ring is darker. Several teams: each reason starts with the team's name. The greyed button and its reasons are one screen-reader group.
+- Under the division chips, when some are disabled: "Division and level must match your team's."
+- Team edit shows the division and level as read-only fields (with the contact-support lines) instead of faded dropdowns; the create forms say once, under the fields, "Division and level can't be changed later."
+- "Your team wasn't entered" stays 10 seconds with a close button. A league players sign up for shows its League or Youth limit as helper text under Level.
 
 ## 0.0.93 — Events save through the API; player-signup league levels (app)
 

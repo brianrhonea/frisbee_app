@@ -78,14 +78,20 @@ class RespondScreen extends StatelessWidget {
             Text(
               why,
               key: const Key('respond-blocked'),
-              style: TextStyle(color: c.ink2, fontSize: 15),
+              style: TextStyle(
+                color: c.ink2,
+                fontSize: 15,
+                fontWeight: why == notEligibleLabel
+                    ? FontWeight.w700
+                    : FontWeight.w400,
+              ),
             ),
             if (vm.blockedDetail case final more? when more.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 more,
                 key: const Key('respond-blocked-reason'),
-                style: TextStyle(color: c.muted, fontSize: 13),
+                style: TextStyle(color: c.ink2, fontSize: 14),
               ),
             ],
           ],
@@ -208,19 +214,36 @@ class RespondScreen extends StatelessWidget {
         const SizedBox(height: 12),
         SectionCard(
           title: 'Division',
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final d in vm.divisions)
-                ChoiceChip(
-                  label: Text(
-                    d.isFull ? '${d.label} · full: waitlist' : d.label,
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final d in vm.divisions)
+                    Semantics(
+                      hint: vm.divisionOpen(d) ? null : divisionMatchNote,
+                      child: ChoiceChip(
+                        label: Text(
+                          d.isFull ? '${d.label} · full: waitlist' : d.label,
+                        ),
+                        selected: d.id == vm.divisionId,
+                        onSelected: vm.divisionOpen(d)
+                            ? (_) => vm.selectDivision(d.id)
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+              if (vm.divisions.any((d) => !vm.divisionOpen(d)))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    divisionMatchNote,
+                    key: const Key('respond-division-note'),
+                    style: TextStyle(fontSize: 14, color: c.ink2),
                   ),
-                  selected: d.id == vm.divisionId,
-                  onSelected: vm.divisionOpen(d)
-                      ? (_) => vm.selectDivision(d.id)
-                      : null,
                 ),
             ],
           ),
@@ -319,24 +342,37 @@ class RespondScreen extends StatelessWidget {
     final members =
         '${x.members.length} '
         '${x.members.length == 1 ? 'member' : 'members'}';
+    final fits = problem == null;
+    // Disabled tiles fade their text too far: set it from the tokens.
     return RadioListTile<String>(
       key: ValueKey('respond-team-${x.id}'),
       contentPadding: EdgeInsets.zero,
       value: x.id,
-      enabled: problem == null,
-      title: Text(x.name),
-      subtitle: problem == null
+      enabled: fits,
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled)
+            ? c.muted
+            : s.contains(WidgetState.selected)
+            ? c.accent
+            : c.ink2,
+      ),
+      title: Text(x.name, style: TextStyle(color: fits ? c.ink : c.ink2)),
+      subtitle: fits
           ? Text(members)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(members),
+                Text(members, style: TextStyle(fontSize: 14, color: c.ink2)),
                 Text(
                   notEligibleLabel,
                   key: ValueKey('respond-team-${x.id}-not-eligible'),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: c.muted),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: c.ink2,
+                  ),
                 ),
-                Text(problem),
+                Text(problem, style: TextStyle(fontSize: 14, color: c.ink2)),
               ],
             ),
     );

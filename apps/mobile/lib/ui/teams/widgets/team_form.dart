@@ -140,41 +140,64 @@ class _TeamFormState extends State<TeamForm> {
             ),
             const SizedBox(height: 8),
           ] else ...[
-            DropdownButtonFormField<Division>(
-              initialValue: _division,
-              decoration: InputDecoration(
-                labelText: 'Division',
-                helperText: _editing
-                    ? 'To change the division, contact support.'
-                    : "Can't be changed after the team is created.",
-                helperMaxLines: 2,
+            if (_editing) ...[
+              // Fixed once the team exists: read-only values stay readable
+              // (a disabled dropdown fades below the contrast minimum).
+              TextFormField(
+                key: const Key('team-division-locked'),
+                initialValue: _division.label,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Division',
+                  helperText: 'To change the division, contact support.',
+                  helperMaxLines: 2,
+                  suffixIcon: Icon(Icons.lock_outline),
+                ),
               ),
-              items: [
-                for (final d in Division.values)
-                  DropdownMenuItem(value: d, child: Text(d.label)),
-              ],
-              // Fixed once the team exists (firestore.rules).
-              onChanged: _editing
-                  ? null
-                  : (v) => setState(() => _division = v!),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<CompetitionLevel>(
-              initialValue: _level,
-              decoration: InputDecoration(
-                labelText: 'Level',
-                helperText: _editing
-                    ? 'To change the level, contact support.'
-                    : _clubNotice,
-                helperMaxLines: 2,
+              const SizedBox(height: 16),
+              TextFormField(
+                key: const Key('team-level-locked'),
+                initialValue: _level.label,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Level',
+                  helperText: 'To change the level, contact support.',
+                  helperMaxLines: 2,
+                  suffixIcon: Icon(Icons.lock_outline),
+                ),
               ),
-              items: [
-                for (final l in CompetitionLevel.values)
-                  DropdownMenuItem(value: l, child: Text(l.label)),
-              ],
-              // Fixed once the team exists.
-              onChanged: _editing ? null : (v) => setState(() => _level = v!),
-            ),
+            ] else ...[
+              DropdownButtonFormField<Division>(
+                initialValue: _division,
+                decoration: const InputDecoration(labelText: 'Division'),
+                items: [
+                  for (final d in Division.values)
+                    DropdownMenuItem(value: d, child: Text(d.label)),
+                ],
+                onChanged: (v) => setState(() => _division = v!),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<CompetitionLevel>(
+                initialValue: _level,
+                decoration: InputDecoration(
+                  labelText: 'Level',
+                  helperText: _clubNotice,
+                  helperMaxLines: 2,
+                ),
+                items: [
+                  for (final l in CompetitionLevel.values)
+                    DropdownMenuItem(value: l, child: Text(l.label)),
+                ],
+                onChanged: (v) => setState(() => _level = v!),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  "Division and level can't be changed later.",
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
           ],
           TextFormField(

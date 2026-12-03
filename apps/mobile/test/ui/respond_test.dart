@@ -311,6 +311,22 @@ void main() {
         find.byKey(const ValueKey('respond-team-t2')),
       );
       expect(radio.enabled, isFalse);
+      // Readable: the not-eligible lines use the ink tokens, not the
+      // faded disabled style, at 14 px or more.
+      final c = AppColors.of(tester.element(find.byType(RespondScreen)));
+      for (final t in [
+        tester.widget<Text>(
+          find.byKey(const ValueKey('respond-team-t2-not-eligible')),
+        ),
+        tester.widget<Text>(
+          find.text('College Women · this event has Club Mixed'),
+        ),
+      ]) {
+        expect(t.style!.color, c.ink2);
+        expect(t.style!.fontSize, greaterThanOrEqualTo(14));
+      }
+      // The picked team fits the only division: no note.
+      expect(find.byKey(const Key('respond-division-note')), findsNothing);
       final fits = tester.widget<RadioListTile<String>>(
         find.byKey(const ValueKey('respond-team-t1')),
       );
@@ -336,6 +352,29 @@ void main() {
         );
       },
     );
+
+    testWidgets('a disabled division chip is explained', (tester) async {
+      tester.view.physicalSize = const Size(500, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      seed();
+      repo.divisions['x']!['d2'] = TournamentDivision(
+        id: 'd2',
+        division: Division.open,
+        level: CompetitionLevel.club,
+        settings: TournamentSettings(startsAt: now),
+      );
+      final vm = open(team: null);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RespondScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(divisionMatchNote), findsOneWidget);
+      expect(divisionMatchNote, "Division and level must match your team's.");
+    });
 
     testWidgets('the screen says why when no team fits', (tester) async {
       tester.view.physicalSize = const Size(500, 1400);

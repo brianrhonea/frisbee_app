@@ -233,10 +233,14 @@ void main() {
         find.text('To change the level, contact support.'),
         findsOneWidget,
       );
-      final dropdown = tester.widget<DropdownButton<CompetitionLevel>>(
-        find.byType(DropdownButton<CompetitionLevel>),
+      expect(find.byType(DropdownButton<CompetitionLevel>), findsNothing);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const Key('team-level-locked')))
+            .enabled,
+        isTrue,
       );
-      expect(dropdown.onChanged, isNull);
+      expect(find.text('Youth'), findsOneWidget);
       expect(find.textContaining('Switching an existing team'), findsNothing);
     });
   });

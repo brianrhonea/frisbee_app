@@ -75,9 +75,15 @@ class _HostedTournamentFormScreenState
     if (r is Ok<String>) {
       vm.save.clearResult();
       if (vm.hostNotEntered) {
+        // Long enough to read, with a way to dismiss it.
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(HostedTournamentFormViewModel.hostNotEnteredMessage),
+          SnackBar(
+            key: const Key('host-not-entered'),
+            content: const Text(
+              HostedTournamentFormViewModel.hostNotEnteredMessage,
+            ),
+            duration: const Duration(seconds: 10),
+            showCloseIcon: true,
           ),
         );
       }
@@ -97,9 +103,15 @@ class _HostedTournamentFormScreenState
     if (r is Ok<String>) {
       vm.publish.clearResult();
       if (vm.hostNotEntered) {
+        // Long enough to read, with a way to dismiss it.
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(HostedTournamentFormViewModel.hostNotEnteredMessage),
+          SnackBar(
+            key: const Key('host-not-entered'),
+            content: const Text(
+              HostedTournamentFormViewModel.hostNotEnteredMessage,
+            ),
+            duration: const Duration(seconds: 10),
+            showCloseIcon: true,
           ),
         );
       }
