@@ -1,6 +1,6 @@
 // Automatic score posts (tournament-dashboard S2): one post per final game,
 // kept by a Cloud Function (B4) in the host's posts,
-// teams/{hostId}/posts/score_{divisionId}_{gameId}. A corrected score
+// teams/{hostId}/posts/score_{tournamentId}_{divisionId}_{gameId}. A corrected score
 // updates it; undoing the final or deleting the game deletes it.
 //
 // It is an ordinary team post with two extra fields, so every reader that
@@ -103,9 +103,14 @@ export function clipText(s: unknown, max: number): string {
 
 const idPart = (s: string) => clipText(s, scorePostLimits.idPart).replace(/[^A-Za-z0-9_-]/g, "_");
 
-/** The post's id: `score_{divisionId}_{gameId}` (a valid, bounded document id; one per game). */
-export function scorePostId(divisionId: string, gameId: string): string {
-  return `score_${idPart(divisionId)}_${idPart(gameId)}`;
+/**
+ * The post's id: `score_{tournamentId}_{divisionId}_{gameId}` (a valid,
+ * bounded document id; one per game). The tournament is in it because
+ * division and game ids are only unique within an event, and one host's
+ * events share one posts collection.
+ */
+export function scorePostId(tournamentId: string, divisionId: string, gameId: string): string {
+  return `score_${idPart(tournamentId)}_${idPart(divisionId)}_${idPart(gameId)}`;
 }
 
 const isoOf = (v: Date | string | null | undefined): string | null => {

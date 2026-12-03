@@ -68,6 +68,7 @@ import {
   effectiveDeadline,
   entryChecklist,
   teamFee,
+  tournamentFollowKey,
   type TeamEntryToFinish,
 
   type PublishGameInput,
@@ -89,6 +90,8 @@ const p = {
   entries: (id: string) => `tournaments/${id}/entries`,
   entry: (id: string, team: string) => `tournaments/${id}/entries/${team}`,
   team: (id: string) => `teams/${id}`,
+  posts: (hostId: string) => `teams/${hostId}/posts`,
+  post: (hostId: string, id: string) => `teams/${hostId}/posts/${id}`,
 };
 
 /** Writes per transaction when a change is too big for one (Firestore takes 500). */
@@ -575,7 +578,7 @@ export class TournamentService {
   async remove(caller: Caller, rawId: unknown): Promise<void> {
     const id = docIdParam(rawId);
     const check = (tx: Tx) => this.managed(tx, id, caller.uid);
-    await this.store.transact(async (tx) => void (await check(tx)));
+    const hostId = storedId((await this.store.transact(async (tx) => check(tx))).hostId);
     // Fees Stall 10 holds for it go back to the payers first (the Teams tab's Refund).
     const held = (await this.payouts?.heldFor(id)) ?? 0;
     if (held > 0) {
@@ -604,11 +607,35 @@ export class TournamentService {
     await this.drain(p.divisions(id), check, (d) => this.drain(p.games(id, d), check));
     for (const sub of ["entries", "payments", "signups"]) await this.drain(`tournaments/${id}/${sub}`, check);
     await this.drain(`tournaments/${id}/drafts`, check, (d) => this.drain(`tournaments/${id}/drafts/${d}/details`, check));
+    if (hostId) await this.removeScorePosts(hostId, id, check);
     await this.store.transact(async (tx) => {
       if (!(await tx.get(p.tournament(id)))) return;
       await this.managed(tx, id, caller.uid);
       tx.delete(p.tournament(id));
     });
+  }
+
+  /**
+   * The automatic score posts (kind "score") the event left in its host's
+   * posts. The scoreFinalPost function deletes one when its game goes, but
+   * it leaves a deleted event's posts alone (no tournament to read), so they
+   * go here. An equality query on tournamentKey (no composite index); kind
+   * and the event are checked on what comes back. Ordinary posts tagged with
+   * the event stay.
+   */
+  private async removeScorePosts(hostId: string, id: string, check: (tx: Tx) => Promise<unknown>) {
+    const key = tournamentFollowKey(hostId, id);
+    for (;;) {
+      const rows = await this.queries.fields(p.posts(hostId), ["kind", "score"], chunk, { tournamentKey: key });
+      const ours = rows.filter((r) => r.data.kind === "score" && mapOf(r.data.score).tournamentId === id);
+      if (ours.length === 0) return;
+      await this.inChunks(
+        ours.map((r) => (tx: Tx) => tx.delete(p.post(hostId, r.id))),
+        check,
+      );
+      // A page of other posts under the same key (ordinary posts) can't be all there is.
+      if (rows.length < chunk) return;
+    }
   }
 
   // ---- Divisions -----------------------------------------------------------
@@ -1558,7 +1585,10 @@ function reconcilePlan(r: {
     changed.push("captains");
   }
 
-  if (r.allGames && strings(d.placements).length === 0 && fills.length === 0) {
+  // Nothing is final (places, finished, payouts) before the event's first game:
+  // games found done before then are left until it starts.
+  const started = !!first && r.now >= first.getTime();
+  if (started && r.allGames && strings(d.placements).length === 0 && fills.length === 0) {
     const fmt = formatOf({ kind: t.kind as "league", season: (t.season as never) ?? null }, { settings: { format: mapOf(d.settings).format as TournamentFormat } });
     const places = placementsOf(fmt, seeds, games);
     if (places.length > 0 && gamesToPlay(games).length === 0) {

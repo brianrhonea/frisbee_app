@@ -90,6 +90,11 @@ function without(m: unknown, uid: string): Data {
  * firestore.rules, so each method checks what its rule checks (comments
  * name the rule), inside a transaction where it reads what it decides on.
  */
+/** The automatic score posts (kind "score") are the Cloud Function's: they can be deleted, not rewritten. */
+const refuseScorePost = (post: Data) => {
+  if (post.kind === "score") throw new ApiError("failed_precondition", "Final score posts are automatic and can't be edited. Delete it, or fix the game's score.");
+};
+
 export class HubService {
   constructor(
     private readonly store: DocStore,
@@ -153,6 +158,7 @@ export class HubService {
     if (!can(team, caller.uid, "manageTeam")) throw denied("Only the team's admins edit its posts.");
     const current = await this.store.get(p.post(teamId, id));
     if (!current) throw new ApiError("not_found", "This post was deleted.");
+    refuseScorePost(current);
     const before = filesOf(current.images);
     const keep = req.keepImages ? before.filter((i) => req.keepImages!.includes(i.path)) : before;
     const added = await uploadedFiles(this.store, caller, req.uploadIds, {
@@ -169,6 +175,7 @@ export class HubService {
       const [t, post] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.post(teamId, id))]);
       if (!t || !can(t, caller.uid, "manageTeam")) throw denied("Only the team's admins edit its posts.");
       if (!post) throw new ApiError("not_found", "This post was deleted.");
+      refuseScorePost(post);
       tx.update(p.post(teamId, id), {
         title: req.title,
         body: words,

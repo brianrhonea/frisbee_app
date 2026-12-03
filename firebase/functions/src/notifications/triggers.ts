@@ -625,7 +625,17 @@ export const postRemoved = onDocumentDeleted("posts/{postId}", async (event) => 
 export const teamPost = onDocumentCreated("teams/{teamId}/posts/{postId}", async (event) => {
   const post = event.data?.data();
   if (!post) return;
-  const { teamId } = event.params;
+  await notifyTeamPost(event.params.teamId, post);
+});
+
+/**
+ * The body of [teamPost]; exported for test/server. The automatic score
+ * posts (kind "score", made by scoreFinalPost) never notify: the captains'
+ * final-score notice is the separate tournamentFinal trigger, and a followed
+ * event's feed would otherwise get one push per game.
+ */
+export async function notifyTeamPost(teamId: string, post: Data): Promise<void> {
+  if (post.kind === "score") return;
   const team = await liveTeam(teamId);
   if (!team) return;
   const followers = await notifyingFollowers(followKeys({ teamId, post }));
@@ -639,7 +649,7 @@ export const teamPost = onDocumentCreated("teams/{teamId}/posts/{postId}", async
     ),
     teamPostNotice({ teamId, teamName: teamName(team), post }),
   );
-});
+}
 
 /**
  * Hourly: reminds people of team and personal events starting 23–24 hours

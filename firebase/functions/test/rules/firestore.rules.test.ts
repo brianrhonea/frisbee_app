@@ -3897,6 +3897,29 @@ describe("user posts", () => {
     await assertFails(getDoc(doc(db(OUTSIDER), "teams", TEAM, "posts", "score_d1_g2")));
     await assertFails(setDoc(doc(db(COACH), "teams", TEAM, "posts", "score_x"), { ...score(true), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), authorId: COACH }));
   });
+
+  it("score posts: a manager can delete one but not edit it (not its score, body or visibility); an ordinary post still edits", async () => {
+    const key = `tournament_${TEAM}_t1`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "teams", TEAM, "posts", "score_edit"), {
+        kind: "score",
+        score: { tournamentId: "t1", divisionId: "d1", gameId: "g1", scoreA: 13, scoreB: 11 },
+        tournamentKey: key, public: true, title: "Final score", body: "A 13–11 B", location: "", links: [], images: [],
+        authorId: "system", authorName: "Final scores", createdAt: new Date(), updatedAt: new Date(),
+      });
+      await setDoc(doc(ctx.firestore(), "teams", TEAM, "posts", "plain_edit"), {
+        title: "", body: "Practice", location: "", links: [], images: [], public: true,
+        authorId: COACH, authorName: "C", createdAt: new Date(), updatedAt: new Date(),
+      });
+    });
+    const score = doc(db(COACH), "teams", TEAM, "posts", "score_edit");
+    await assertFails(updateDoc(score, { body: "A 15–0 B", updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(score, { public: false, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db(OWNER), "teams", TEAM, "posts", "score_edit"), { title: "x", updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db(COACH), "teams", TEAM, "posts", "plain_edit"), { body: "Practice moved", updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(db(PLAYER), "teams", TEAM, "posts", "score_edit")));
+    await assertSucceeds(deleteDoc(score));
+  });
 });
 
 // Redesign F24: pinned team posts and comments on them are the API's.
@@ -5229,6 +5252,44 @@ describe("hosted tournaments", () => {
       await seed({ status: "live", startsOn: ahead(1) });
       await putGame("g3");
       await assertFails(updateDoc(gameRef(CAPTAIN, "g3"), { report: { scoreA: 15, scoreB: 10, byTeam: TEAM }, status: "reported" }));
+    });
+
+    describe("a game is created unplayed", () => {
+      const done = { status: "done", scoreA: 15, scoreB: 10 };
+      const reported = { status: "reported", report: { scoreA: 15, scoreB: 10, byTeam: TEAM } };
+      const make = (uid: string, id: string, extra: Record<string, unknown> = {}) => setDoc(gameRef(uid, id), game(extra));
+
+      it("a manager can't create a game already done or reported, before or after the event starts", async () => {
+        for (const start of [{ startsOn: ahead(48), firstGameAt: ahead(48) }, { startsOn: ago(48), firstGameAt: ago(48) }]) {
+          await seed({ status: "scheduled", ...start });
+          await assertFails(make(DIRECTOR, "n1", { ...done, startsAt: ago(1) }));
+          await assertFails(make(DIRECTOR, "n2", { ...reported, startsAt: ago(1) }));
+          await assertFails(make(DIRECTOR, "n3", { scoreA: 15, scoreB: 10 }));
+          await assertFails(make(DIRECTOR, "n4", { scoreA: 15 }));
+          await assertFails(make(DIRECTOR, "n5", { report: { scoreA: 15, scoreB: 10, byTeam: TEAM } }));
+          await assertFails(make(DIRECTOR, "n6", { status: "done", scoreA: 15, scoreB: 10, report: null, startsAt: null }));
+        }
+      });
+
+      it("scheduled games, with or without a placement, are still created", async () => {
+        await seed({ status: "scheduled", startsOn: ago(48), firstGameAt: ago(48) });
+        await assertSucceeds(make(DIRECTOR, "s1"));
+        await assertSucceeds(make(DIRECTOR, "s2", { startsAt: ahead(2), stage: "placement", place: 3 }));
+        await assertSucceeds(make(DIRECTOR, "s3", { scoreA: null, scoreB: null, report: null, teamA: null, teamB: null }));
+      });
+
+      it("delete and recreate as done is denied; recreating unplayed is fine", async () => {
+        await seed({ status: "scheduled", startsOn: ahead(48), firstGameAt: ahead(48) });
+        await putGame("g1", { startsAt: ahead(1) });
+        await assertSucceeds(deleteDoc(gameRef(DIRECTOR, "g1")));
+        await assertFails(make(DIRECTOR, "g1", { ...done, startsAt: ahead(1) }));
+        await assertSucceeds(make(DIRECTOR, "g1", { startsAt: ahead(1) }));
+      });
+
+      it("non-managers still can't create", async () => {
+        await seed({ status: "scheduled" });
+        for (const uid of [CAPTAIN, HOST_MEMBER, OUTSIDER]) await assertFails(make(uid, "x1"));
+      });
     });
 
     it("a game in an event already under way scores as before", async () => {

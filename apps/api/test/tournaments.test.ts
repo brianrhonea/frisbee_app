@@ -379,6 +379,29 @@ describe("status and delete", () => {
     expect([...store.docs.keys()].filter((k) => k.startsWith(`tournaments/${t.id}`))).toEqual([]);
   });
 
+  it("delete takes the event's automatic score posts with it, and no one else's posts", async () => {
+    const t = await accepted([["red", "cap"], ["blue", "bcap"]]);
+    const other = await accepted([["red", "cap"], ["blue", "bcap"]]);
+    const host = store.doc(`tournaments/${t.id}`)?.hostId as string;
+    const key = `tournament_${host}_${t.id}`;
+    const score = (tid: string, k: string) => ({ kind: "score", score: { tournamentId: tid, divisionId: "d", gameId: "g" }, tournamentKey: k, body: "A 1–0 B" });
+    store.put(`teams/${host}/posts/score_${t.id}_d_g1`, score(t.id, key));
+    store.put(`teams/${host}/posts/score_${t.id}_d_g2`, score(t.id, key));
+    // An ordinary post about the event, another event's score post, a post of another host.
+    store.put(`teams/${host}/posts/plain`, { body: "See you there", tournamentKey: key });
+    store.put(`teams/${host}/posts/score_${other.id}_d_g1`, score(other.id, `tournament_${host}_${other.id}`));
+    store.put(`teams/elsewhere/posts/score_${t.id}_d_g1`, score(t.id, key));
+    // A post claiming this key but for another event isn't ours to delete.
+    store.put(`teams/${host}/posts/odd`, score("someone-else", key));
+    expect((await call("DELETE", `/v1/tournaments/${t.id}`)).status).toBe(204);
+    expect(store.doc(`teams/${host}/posts/score_${t.id}_d_g1`)).toBeUndefined();
+    expect(store.doc(`teams/${host}/posts/score_${t.id}_d_g2`)).toBeUndefined();
+    expect(store.doc(`teams/${host}/posts/plain`)).toBeDefined();
+    expect(store.doc(`teams/${host}/posts/odd`)).toBeDefined();
+    expect(store.doc(`teams/${host}/posts/score_${other.id}_d_g1`)).toBeDefined();
+    expect(store.doc(`teams/elsewhere/posts/score_${t.id}_d_g1`)).toBeDefined();
+  });
+
   it("a division with accepted teams can't be removed; an empty one goes with its games and its place in the list", async () => {
     const t = await accepted([["red", "cap"]]);
     expect(code(await call("DELETE", `/v1/tournaments/${t.id}/divisions/${t.div}`))).toBe("failed_precondition");
@@ -1528,6 +1551,25 @@ describe("the live gate: firstGameAt and scoring before the game", () => {
       expect((await call("POST", `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`)).json().changed).toContain("live");
       expect(t.doc().status).toBe("live");
     });
+  });
+
+  it("reconcile doesn't finish the event (or release payouts) before its first game, even with every game done", async () => {
+    const t = await published(true, [["red", "cap"], ["blue", "bcap"]]);
+    const gamesPath = `tournaments/${t.id}/divisions/${t.div}/games`;
+    for (const { id } of t.games) store.put(`${gamesPath}/${id}`, { ...(store.doc(`${gamesPath}/${id}`) as object), status: "done", scoreA: 15, scoreB: 10 });
+    const url = `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`;
+    now = startOfPlay - 1;
+    const early = (await call("POST", url)).json().changed as string[];
+    expect(early).not.toContain("finished");
+    expect(early).not.toContain("live");
+    expect(t.doc().status).toBe("scheduled");
+    expect(t.doc().finishedAt).toBeUndefined();
+    expect(store.doc(`tournaments/${t.id}/divisions/${t.div}`)?.placements ?? []).toEqual([]);
+    now = startOfPlay;
+    // Once play has begun it catches up, in as many looks as it takes.
+    const later = [...((await call("POST", url)).json().changed as string[]), ...((await call("POST", url)).json().changed as string[])];
+    expect(later).toContain("finished");
+    expect(t.doc().status).toBe("finished");
   });
 
   describe("scores wait for the game", () => {

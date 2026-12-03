@@ -23,8 +23,8 @@ export function clipText(s: unknown, max: number): string {
 
 const idPart = (s: string) => clipText(s, scorePostLimits.idPart).replace(/[^A-Za-z0-9_-]/g, "_");
 
-/** The post's id: one per game. */
-export const scorePostId = (divisionId: string, gameId: string) => `score_${idPart(divisionId)}_${idPart(gameId)}`;
+/** The post's id: `score_{tournamentId}_{divisionId}_{gameId}`, one per game (division and game ids repeat across a host's events). */
+export const scorePostId = (tournamentId: string, divisionId: string, gameId: string) => `score_${idPart(tournamentId)}_${idPart(divisionId)}_${idPart(gameId)}`;
 
 const isoOf = (v: unknown): string | null => {
   if (v == null) return null;

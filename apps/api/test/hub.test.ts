@@ -90,6 +90,18 @@ describe("team posts", () => {
     expect((await s.call("DELETE", "/v1/teams/t1/posts/p1")).statusCode).toBe(204);
     expect(s.store.doc("teams/t1/posts/p1")).toBeUndefined();
   });
+
+  it("refuses to edit an automatic score post but still deletes it", async () => {
+    const score = { kind: "score", score: { tournamentId: "x", divisionId: "d", gameId: "g", scoreA: 13, scoreB: 11 }, title: "Final score", body: "A 13–11 B", images: [], authorId: "system" };
+    s.store.put("teams/t1/posts/score_x_d_g", score);
+    const res = await s.call("PATCH", "/v1/teams/t1/posts/score_x_d_g", { body: "A 15–0 B" });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).not.toBe(403);
+    expect(s.store.doc("teams/t1/posts/score_x_d_g")).toMatchObject({ body: "A 13–11 B" });
+    // An ordinary post still edits; a score post still goes.
+    expect((await s.call("DELETE", "/v1/teams/t1/posts/score_x_d_g")).statusCode).toBe(204);
+    expect(s.store.doc("teams/t1/posts/score_x_d_g")).toBeUndefined();
+  });
 });
 
 const event = { title: "Practice", type: "practice", startsAt: "2026-11-20T18:00:00Z", location: "Field 3" };

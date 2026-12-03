@@ -1396,7 +1396,10 @@ service cloud.firestore {
           && validString(request.resource.data.authorName, 80)
           && request.resource.data.createdAt == request.time
           && validPost(request.resource.data);
+        // The automatic score posts (kind 'score', the Cloud Function's) are
+        // not edited: a manager can delete one but not rewrite a score.
         allow update: if accountOk() && can(team(), 'manageTeam')
+          && resource.data.get('kind', null) != 'score'
           && changed().hasOnly([
                'title', 'body', 'location', 'links', 'images', 'public',
                'tournamentKey', 'updatedAt'])
@@ -2157,8 +2160,20 @@ service cloud.firestore {
           }
 
           allow read: if signedIn() && visible(current());
+          // A game is created unplayed: no status past scheduled, no score or
+          // report. Otherwise a manager could delete a game and write it back
+          // done, skipping the start gate (scoringWaits) on update. Every
+          // client creator (the app's direct publish, GroupGame.toMap) writes
+          // scheduled games with null scores; results come by update.
+          function createdUnplayed(d) {
+            return d.get('status', 'scheduled') == 'scheduled'
+              && d.get('scoreA', null) == null
+              && d.get('scoreB', null) == null
+              && d.get('report', null) == null;
+          }
           allow create: if accountOk() && manages(current())
             && validGame(request.resource.data)
+            && createdUnplayed(request.resource.data)
             && !('live' in request.resource.data);
           allow delete: if accountOk() && manages(current());
           allow update: if accountOk() && (
