@@ -292,12 +292,13 @@ describe("live display gating: the event header", () => {
     expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("at first game the header shows the LIVE pill and opens on the schedule", () => {
+  it("at first game the header shows the LIVE pill and a viewer opens on the live dashboard (its tab says Live; it used to open on the schedule)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(first));
     const { container } = view({ t: live });
     expect(container.querySelector(".hosted-live-pill")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Schedule" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Overview" })).toBeNull();
   });
 
   it("a legacy event without firstGameAt is live from startsOn", () => {

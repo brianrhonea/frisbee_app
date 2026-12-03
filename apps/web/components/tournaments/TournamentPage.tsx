@@ -53,6 +53,8 @@ import { ErrorNote } from "@/components/StatusViews";
 import { DirectorCard } from "./DirectorCard";
 import { RegistrationDashboard } from "./RegistrationDashboard";
 import { showsRegistrationDashboard } from "@/lib/registrationDashboard";
+import { showsLiveDashboard } from "@/lib/liveDashboard";
+import { LiveDashboard } from "./LiveDashboard";
 
 type Tab = "overview" | "players" | "teams" | "schedule" | "results" | "news";
 
@@ -89,9 +91,8 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
  * Follow, entering a team and signing up).
  */
 export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?: string; game?: string; division?: string } }) {
-  // A game to open or an asked-for tab first; on a live event the
-  // schedule with the viewer's games (startTab in the app).
-  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && eventIsLive(s.t, Date.now()) ? "schedule" : "overview");
+  // A game to open or an asked-for tab first; else the Overview (on a live event, for a viewer, the live dashboard).
+  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && s.manager && eventIsLive(s.t, Date.now()) ? "schedule" : "overview");
   // The header action opens the reserve form (under the bar, on any tab) or the Players tab's signup form.
   const [reserveOpen, setReserveOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
@@ -111,8 +112,10 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
   // LIVE shows only from the event's first game; before it the date shows (shownStatus).
   const shown = shownStatus(t, now);
   const league = t.kind === "league";
+  // A viewer's first view of a live event is the live dashboard (its tab says Live).
+  const liveDash = showsLiveDashboard(t, { manager: s.manager, now });
   const tabs: Array<[Tab, string]> = [
-    ["overview", "Overview"],
+    ["overview", liveDash ? "Live" : "Overview"],
     // Who signed up is for members (and only the host sees the list).
     ...(takesPlayers(t) && !s.visitor ? ([["players", "Players"]] as Array<[Tab, string]>) : []),
     ...(takesTeams(t) ? ([["teams", "Teams"]] as Array<[Tab, string]>) : []),
@@ -181,7 +184,13 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
         ))}
       </nav>
       {current === "overview" &&
-        (showsRegistrationDashboard(t, { manager: s.manager, now }) ? <RegistrationDashboard s={s} onTeams={() => setTab("teams")} onNews={() => setTab("news")} /> : <Overview s={s} onTab={setTab} />)}
+        (liveDash ? (
+          <LiveDashboard s={s} onSchedule={() => setTab("schedule")} onResults={() => setTab("results")} onNews={() => setTab("news")} />
+        ) : showsRegistrationDashboard(t, { manager: s.manager, now }) ? (
+          <RegistrationDashboard s={s} onTeams={() => setTab("teams")} onNews={() => setTab("news")} />
+        ) : (
+          <Overview s={s} onTab={setTab} />
+        ))}
       {current === "players" && (
         <SignupsSlot
           tournamentId={tournamentId}

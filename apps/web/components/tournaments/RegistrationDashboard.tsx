@@ -8,7 +8,6 @@
 // that does charge keeps its existing Pay button under the team's strip). The app mirrors the labels, the order
 // and the conditions (lib/registrationDashboard.ts).
 import { divisionLabel, effectiveMinRoster, inviteExpired, mixedEntry, spotFee, takesPlayers, takesTeams, tournamentChatPaths } from "@stall10/shared";
-import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { LocalTime } from "@/components/LocalTime";
 import { PayOnline } from "@/components/payments/Payments";
@@ -20,6 +19,7 @@ import { checklistOf, fillOf, firstGameOf, keyDatesOf } from "@/lib/tournamentDa
 import { localeFor, useRenderZone } from "@/lib/renderZone";
 import { ActionButton } from "./dashboard/ActionButton";
 import { ChecklistCard } from "./dashboard/ChecklistCard";
+import { DashCard } from "./dashboard/DashCard";
 import { DirectionsRow } from "./dashboard/DashboardSection";
 import { FillBar } from "./dashboard/FillBar";
 import { KeyDatesTimeline } from "./dashboard/KeyDatesTimeline";
@@ -46,22 +46,7 @@ function stripEntries(s: TournamentState): Entry[] {
 
 const isActive = (e: Entry) => e.status === "applied" || e.status === "accepted" || e.status === "waitlisted";
 
-/** A card with a title and a trailing link-button (the tabs are page state, not routes). */
-function Card({ title, label, action, children }: { title: string; label?: string; action?: { label: string; onClick: () => void }; children: ReactNode }) {
-  return (
-    <section className="dash-card" aria-label={label ?? title}>
-      <header className="dash-card-head">
-        <h2 className="dash-card-title">{title}</h2>
-        {action ? (
-          <button type="button" className="dash-link dash-linkbtn dash-tap" onClick={action.onClick}>
-            {action.label}
-          </button>
-        ) : null}
-      </header>
-      {children}
-    </section>
-  );
-}
+const Card = DashCard;
 
 /** One entered team: its status and the three things a captain does here. */
 function TeamEntryStrip({ s, e, replyBy }: { s: TournamentState; e: Entry; replyBy: (iso: string) => string }) {

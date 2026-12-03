@@ -106,7 +106,7 @@ export function TeamMark({ name }: { name: string }) {
 }
 
 type Action = "report" | "confirm" | "awaiting" | null;
-function actionFor(s: TournamentState, g: EngineGame): Action {
+export function actionFor(s: TournamentState, g: EngineGame): Action {
   if (!hasTeams(g) || isDone(g)) return null;
   const mineA = s.captainOf.has(g.teamA ?? "");
   const mineB = s.captainOf.has(g.teamB ?? "");
@@ -152,7 +152,7 @@ export function ScoreStepper({ name, value, onChange }: { name: string; value: s
 }
 
 /** [g]'s score form; it starts from the game's score, its report, else its running score. [onSent] (else [onDone]) once it's sent. */
-function ScoreForm({ s, g, mode, onDone, onSent }: { s: TournamentState; g: EngineGame; mode: "report" | "final"; onDone: () => void; onSent?: () => void }) {
+export function ScoreForm({ s, g, mode, onDone, onSent }: { s: TournamentState; g: EngineGame; mode: "report" | "final"; onDone: () => void; onSent?: () => void }) {
   const running = s.liveOf(g);
   const [a, setA] = useState(String(g.scoreA ?? g.report?.scoreA ?? running?.scoreA ?? ""));
   const [b, setB] = useState(String(g.scoreB ?? g.report?.scoreB ?? running?.scoreB ?? ""));
@@ -321,7 +321,7 @@ export function LivePill() {
  * the final: Report final score (a captain) or Set final score (the host)
  * opens the score form, filled in from it.
  */
-function LiveScoreDialog({ s, g: initial, onClose }: { s: TournamentState; g: EngineGame; onClose: () => void }) {
+export function LiveScoreDialog({ s, g: initial, onClose }: { s: TournamentState; g: EngineGame; onClose: () => void }) {
   const askConfirm = useConfirm();
   // The game as the page has it now (its listener keeps it current).
   const g = s.games.find((x) => x.id === initial.id) ?? initial;
