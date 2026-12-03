@@ -17,6 +17,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { invitees, type MeetingDoc, meetingChange, type MeetingTeam, startedRecipients } from "../meetings/model";
 import { trustedProfilePhoto } from "../media/photo_url";
 import { isLeagueGameEvent } from "../tournaments/model";
+import { teamNameResolver } from "../tournaments/team_names";
 import { deliver, removeEntry, retract } from "./deliver";
 import { draftDeliveries, signupDecisionNotice } from "./league";
 import { can as teamCan } from "../tournaments/chat_members";
@@ -799,13 +800,7 @@ export const tournamentFinal = onDocumentUpdated(
     const teamA = String(after.teamA ?? "");
     const teamB = String(after.teamB ?? "");
     const captains = (d.get("captains") ?? {}) as Record<string, unknown>;
-    const drafted = Array.isArray(d.get("teams")) ? (d.get("teams") as Data[]) : [];
-    const nameOf = async (id: string) => {
-      const mine = drafted.find((x) => x.id === id);
-      if (mine?.name) return String(mine.name);
-      const e = await db.doc(`tournaments/${tournamentId}/entries/${id}`).get();
-      return String(e.get("teamName") ?? "Team");
-    };
+    const nameOf = teamNameResolver(db, tournamentId, d.data() as Data);
     const [nameA, nameB] = await Promise.all([nameOf(teamA), nameOf(teamB)]);
     const to = [...new Set([...strs(captains[teamA]), ...strs(captains[teamB])])];
     if (to.length === 0) return;

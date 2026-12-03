@@ -31,6 +31,8 @@ import {
 import type { BrowseRepository, Data, Doc } from "./repository.js";
 import { draftedLeagueTeamName, isDraftedLeagueTeam, isPrivateHost, isYouthHost, pinnedImageUrl } from "./visibility.js";
 import { nextCursor, originalsOf, withOriginal } from "./reposts.js";
+/** An automatic score post (kind "score"): in News and followers' feeds, never on the host team's own page. */
+const isScorePostDoc = (post: Data): boolean => post.kind === "score";
 
 /** A group tournament's directory listing as anyone sees it (the fields firestore.rules lets organizers write). */
 const tournamentFields = ["groupId", "tournamentId", "name", "startsAt", "endsOn", "status", "format"] as const;
@@ -204,7 +206,7 @@ export class BrowseService {
     // Pinned posts first (F24), then the newest.
     const { pinned, rest } = arrangeTeamFeed(
       [],
-      posts.filter((d) => isPublicTeamPost(d.data)).map((d) => ({ ...d, pinnedAt: isoOf(d.data.pinnedAt), createdAt: isoOf(d.data.createdAt) })),
+      posts.filter((d) => isPublicTeamPost(d.data) && !isScorePostDoc(d.data)).map((d) => ({ ...d, pinnedAt: isoOf(d.data.pinnedAt), createdAt: isoOf(d.data.createdAt) })),
     );
     const shown = [...pinned, ...rest];
     const authorOf = (d: Doc) => (typeof d.data.authorId === "string" && d.data.authorId ? d.data.authorId : null);
