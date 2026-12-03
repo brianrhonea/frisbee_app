@@ -30,10 +30,11 @@ vi.mock("@/components/tournaments/TournamentGames", () => ({
   ResultsTab: () => null,
   ScheduleTab: () => null,
 }));
-vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }) }));
+vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }), useLiveDoc: () => ({ data: undefined, error: null }) }));
 
 import { EnterTeam } from "@/components/tournaments/EnterTeam";
-import { HostNotEnteredNote, hostNotEnteredNote, InviteTeams, NotEligible, useHostNotEntered, YourTeams } from "@/components/tournaments/TournamentPage";
+import { HostNotEnteredNote, hostNotEnteredNote, InviteTeams, useHostNotEntered } from "@/components/tournaments/TournamentPage";
+import { HeaderAction } from "@/components/tournaments/HeaderAction";
 
 const label = "Not able to register for this event";
 const clubMixed = { id: "d1", division: "mixed", level: "club", maxTeams: 8, name: "Club Mixed" };
@@ -59,11 +60,13 @@ function makeState(over: Record<string, unknown> = {}) {
     entriesLoaded: true,
     visitor: false,
     manager: true,
-    t: { id: "ev1", name: "Spring Open", kind: "tournament", status: "registration", visibility: "public", startsOn: "2027-03-01T10:00:00Z", hostName: "Host", hostId: "h1", divisions: divisions.map((d) => (d as { id: string }).id), ...(over.t as object) },
+    t: { id: "ev1", name: "Spring Open", kind: "tournament", entryType: "teams", status: "registration", visibility: "public", startsOn: "2027-03-01T10:00:00Z", hostName: "Host", hostId: "h1", divisions: divisions.map((d) => (d as { id: string }).id), ...(over.t as object) },
     divisions,
     entryOf: () => null,
     entriesIn: () => [],
     myAdminTeams: teams,
+    myTeams: teams,
+    entries: [],
     teamsToEnter: teams,
     myEntries: [],
     myActiveEntry: null,
@@ -135,33 +138,30 @@ describe("EnterTeam: entry fit", () => {
   });
 });
 
-describe("Your teams: the Enter a team call to action", () => {
+// Moved from "Your teams: the Enter a team call to action": the event page's one action is now the header's
+// (HeaderAction, shared primaryAction), so these assertions run on it. The old Your teams button is gone.
+describe("Header action: Apply with a team and Not able to register", () => {
+  const header = () => render(<HeaderAction s={state as never} onReserve={vi.fn()} onSignUp={vi.fn()} />);
+
   it("links to entering when a team fits", () => {
     state = makeState({ teams: [team("t2", "Hawks", "open", "club")] });
-    render(<YourTeams s={state as never} />);
-    expect(screen.getByRole("link", { name: "Enter a team" })).toHaveAttribute("href", "/tournaments/ev1/enter");
+    header();
+    expect(screen.getByRole("link", { name: "Apply with a team" })).toHaveAttribute("href", "/tournaments/ev1/enter");
   });
 
   it("shows a disabled greyed button with the reason when none fits", () => {
     state = makeState({ teams: [team("t1", "Owls", "women", "college")] });
-    render(<YourTeams s={state as never} />);
-    expect(screen.queryByRole("link", { name: "Enter a team" })).toBeNull();
-    const b = screen.getByRole("button", { name: label });
-    expect(b).toBeDisabled();
+    header();
+    expect(screen.queryByRole("link", { name: "Apply with a team" })).toBeNull();
+    expect(screen.getByText(label)).toBeInTheDocument();
+    const b = screen.getByRole("button", { name: "Apply with a team" });
+    expect(b).toHaveAttribute("aria-disabled", "true");
     expect(b).toHaveAccessibleDescription(/College Women · this event has Club Mixed, Club Open/);
-  });
-
-  it("NotEligible says the label even with no reason, and sets no description then", () => {
-    render(<NotEligible reasons={[]} />);
-    const b = screen.getByRole("button", { name: label });
-    expect(b).toBeDisabled();
-    expect(b).not.toHaveAttribute("aria-describedby");
-    expect(b).not.toHaveClass("btn-small");
   });
 
   it("with several teams each reason leads with its team's name, one per line", () => {
     state = makeState({ teams: [team("t1", "Sirens", "women", "college"), team("t5", "Owls", "masters", "club")] });
-    render(<YourTeams s={state as never} />);
+    header();
     expect(screen.getByText("Sirens: College Women · this event has Club Mixed, Club Open")).toBeInTheDocument();
     expect(screen.getByText("Owls: Club Masters · this event has Club Mixed, Club Open")).toBeInTheDocument();
   });

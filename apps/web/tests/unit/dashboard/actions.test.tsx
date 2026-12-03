@@ -46,6 +46,17 @@ describe("PrimaryActionBar", () => {
     expect(screen.getByRole("link", { name: "Share" })).toBeInTheDocument();
   });
 
+  it("shows several secondary actions (secondaries) after the primary, in order", () => {
+    render(<PrimaryActionBar state="signUp" action={{ label: "Sign up to play", href: "/a" }} secondaries={[{ label: "Reserve a spot", href: "/r" }, { label: "Apply with a team", href: "/p" }]} />);
+    const links = screen.getAllByRole("link").map((l) => l.textContent);
+    expect(links).toEqual(["Sign up to play", "Reserve a spot", "Apply with a team"]);
+  });
+
+  it("none with only secondaries still shows them", () => {
+    render(<PrimaryActionBar state="none" secondaries={[{ label: "Reserve a spot", href: "/r" }]} />);
+    expect(screen.getByRole("link", { name: "Reserve a spot" })).toBeInTheDocument();
+  });
+
   it("shows an optional secondary action next to the primary", () => {
     render(<PrimaryActionBar state="signUp" action={{ label: "Sign up to play", href: "/a" }} secondary={{ label: "Follow", href: "/f" }} />);
     expect(screen.getByRole("link", { name: "Sign up to play" })).toBeInTheDocument();

@@ -74,8 +74,8 @@ export function dashEntries(entries: ReadonlyArray<WithId<EntryDoc>>): DashEntry
 }
 
 /** A team the viewer manages, for entry fit (a team with no division or level is club mixed, as the shared fit rule reads it). */
-export function dashTeams(teams: ReadonlyArray<WithId<{ name: string; division?: string | null; level?: string | null }>>): DashTeam[] {
-  return teams.map((m) => ({ id: m.id, name: m.name, division: m.division ?? null, level: m.level ?? null }));
+export function dashTeams(teams: ReadonlyArray<WithId<{ name?: string; division?: string | null; level?: string | null }>>): DashTeam[] {
+  return teams.map((m) => ({ id: m.id, name: m.name ?? "", division: m.division ?? null, level: m.level ?? null }));
 }
 
 /** What the page's state (useTournament) holds that the primary action reads. */
@@ -84,7 +84,7 @@ export interface PrimaryActionState {
   divisions: ReadonlyArray<WithId<{ division: DashDivision["division"]; level: DashDivision["level"]; maxTeams?: number; minRoster?: number | null }>>;
   entries: ReadonlyArray<WithId<EntryDoc>>;
   /** Teams the viewer manages (the state's myAdminTeams). */
-  myAdminTeams: ReadonlyArray<WithId<{ name: string; division?: string | null; level?: string | null }>>;
+  myAdminTeams: ReadonlyArray<WithId<{ name?: string; division?: string | null; level?: string | null }>>;
   /** Every team the viewer is on, in any role (the state's myTeams). */
   myTeams: ReadonlyArray<{ id: string }>;
 }

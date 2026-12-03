@@ -13,7 +13,7 @@ import {
 } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { Doc } from "@/lib/live";
 import { useAuth } from "../AuthProvider";
 import { HostPaymentControls, isPaidOnline, PayOnline } from "../payments/Payments";
@@ -55,7 +55,20 @@ const overdue = (fee: Fee | null | undefined, paid: boolean) =>
  * signup (accept, waitlist, decline, mark paid), the drafted teams and the
  * way to draft them. Everyone else sees the teams once the schedule is out.
  */
-export function PlayerSignups({ tournamentId, divisionId: initial }: { tournamentId: string; divisionId?: string }) {
+export function PlayerSignups({
+  tournamentId,
+  divisionId: initial,
+  headerSignup = false,
+  openSignup = false,
+  onSignupOpened,
+}: {
+  tournamentId: string;
+  divisionId?: string;
+  /** On the event page, the header's Sign up to play opens the form; the card has no Sign up button of its own. */
+  headerSignup?: boolean;
+  openSignup?: boolean;
+  onSignupOpened?: () => void;
+}) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const { tournament, divisions, manager } = useTournamentBase(tournamentId, uid);
@@ -77,7 +90,7 @@ export function PlayerSignups({ tournamentId, divisionId: initial }: { tournamen
       {list.length === 0 && (
         <p className="muted">{manager ? "Add a division so players can sign up." : "The host is still setting up divisions."}</p>
       )}
-      <MySignup user={user} tournamentId={tournamentId} tournament={t} divisions={list} />
+      <MySignup user={user} tournamentId={tournamentId} tournament={t} divisions={list} headerSignup={headerSignup} openSignup={openSignup} onSignupOpened={onSignupOpened} />
       {d && (manager || isScheduled(t)) && <DraftedTeams user={user} tournamentId={tournamentId} tournament={t} division={d} manager={manager} />}
       {d && manager && <SignupList user={user} tournamentId={tournamentId} tournament={t} division={d} />}
     </div>
@@ -86,7 +99,23 @@ export function PlayerSignups({ tournamentId, divisionId: initial }: { tournamen
 
 // ---- The player's own signup (PlayerSignupCard) ---------------------------------------
 
-function MySignup({ user, tournamentId, tournament: t, divisions }: { user: User; tournamentId: string; tournament: TournamentDoc; divisions: Doc<DivisionDoc>[] }) {
+function MySignup({
+  user,
+  tournamentId,
+  tournament: t,
+  divisions,
+  headerSignup,
+  openSignup,
+  onSignupOpened,
+}: {
+  user: User;
+  tournamentId: string;
+  tournament: TournamentDoc;
+  divisions: Doc<DivisionDoc>[];
+  headerSignup: boolean;
+  openSignup: boolean;
+  onSignupOpened?: () => void;
+}) {
   const askConfirm = useConfirm();
   const mine = useMySignup(tournamentId, user.uid).data;
   const payment = useMyPayment(tournamentId, user.uid).data;
@@ -100,6 +129,12 @@ function MySignup({ user, tournamentId, tournament: t, divisions }: { user: User
   const fee = t.bidFee ?? null;
   const isIn = !!mine && mine.status !== "withdrawn";
   const open = t.status === "registration" && t.visibility === "public" && divisions.length > 0;
+  // The event page's header action asked for the form: open it once, then say so.
+  useEffect(() => {
+    if (!openSignup || mine === undefined) return;
+    if (!isIn && open) setEditing(true);
+    onSignupOpened?.();
+  }, [openSignup, mine, isIn, open, onSignupOpened]);
 
   if (mine === undefined) return null;
   if (!isIn && !open) {
@@ -150,11 +185,15 @@ function MySignup({ user, tournamentId, tournament: t, divisions }: { user: User
             ? "Sign up on your own; captains chosen by the host draft the teams."
             : "Sign up on your own; the host builds balanced teams from everyone who signs up."}
         </p>
-        <div className="home-actions">
-          <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing(true)}>
-            {fee ? `Sign up · ${feeLabel(fee)}` : "Sign up"}
-          </button>
-        </div>
+        {headerSignup ? (
+          <p className="muted small">Use Sign up to play at the top of the page.</p>
+        ) : (
+          <div className="home-actions">
+            <button type="button" className="btn btn-primary btn-small" onClick={() => setEditing(true)}>
+              {fee ? `Sign up · ${feeLabel(fee)}` : "Sign up"}
+            </button>
+          </div>
+        )}
       </section>
     );
   }

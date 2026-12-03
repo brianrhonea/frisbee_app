@@ -18,13 +18,16 @@ interface SignupsSlotProps {
   divisionId: string | null;
   /** The viewer manages events for the host. */
   manager: boolean;
+  /** The header's Sign up to play was pressed: open the signup form (then call onSignupOpened). */
+  openSignup?: boolean;
+  onSignupOpened?: () => void;
 }
 
-export function SignupsSlot({ tournamentId, tournament, divisions, divisionId, manager }: SignupsSlotProps) {
+export function SignupsSlot({ tournamentId, tournament, divisions, divisionId, manager, openSignup, onSignupOpened }: SignupsSlotProps) {
   const captains = tournament.draftMode === "captains";
   return (
     <div className="stack" data-slot="tournament-signups">
-      <PlayerSignups key={divisionId ?? ""} tournamentId={tournamentId} divisionId={divisionId ?? undefined} />
+      <PlayerSignups key={divisionId ?? ""} tournamentId={tournamentId} divisionId={divisionId ?? undefined} headerSignup openSignup={openSignup} onSignupOpened={onSignupOpened} />
       {divisions.length > 0 && (manager || captains) && (
         <div className="card">
           <h2 className="card-title">Teams</h2>

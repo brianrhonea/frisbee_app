@@ -4,7 +4,6 @@
 // Reads are Firestore listeners; every change goes through the API.
 import {
   entryFitProblem,
-  notEligibleLabel,
   type CreateTeamResponse,
   divisionLabel,
   effectiveDeadline,
@@ -47,7 +46,8 @@ import { eventIsLive, shownStatus } from "@/lib/tournamentDashboard";
 import "./tournaments.css";
 import { StatusPill } from "../ui/StatusPill";
 import { entryTone } from "./tones";
-import { NotEligibleLines, notEligibleReasons, teamFitProblem } from "./EnterTeam";
+import { NotEligibleLines } from "./EnterTeam";
+import { enterHref, HeaderAction, respondTeamOf } from "./HeaderAction";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -89,6 +89,9 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
   // A game to open or an asked-for tab first; on a live event the
   // schedule with the viewer's games (startTab in the app).
   const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && eventIsLive(s.t, Date.now()) ? "schedule" : "overview");
+  // The header action opens the reserve form (under the bar, on any tab) or the Players tab's signup form.
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [signupOpen, setSignupOpen] = useState(false);
   // The linked division, once the divisions are in.
   const pickedDivision = useRef(false);
   const hasDivision = !!open?.division && s.divisions.some((d) => d.id === open.division);
@@ -154,6 +157,17 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
           {t.status !== "draft" && <ShareButton url={tournamentUrl(tournamentId)} title={`${t.name} on Hylite`} className="btn btn-small btn-quiet" />}
           {s.manager && <ManagerMenu s={s} />}
         </div>
+        <div className="hosted-head-action">
+          <HeaderAction
+            s={s}
+            onReserve={() => setReserveOpen(true)}
+            onSignUp={() => {
+              setTab("players");
+              setSignupOpen(true);
+            }}
+          />
+          {reserveOpen && !s.myActiveEntry && <ReserveSpot s={s} onClose={() => setReserveOpen(false)} />}
+        </div>
       </header>
       {s.visitor && <JoinToTakePart next={s.visitorNext ?? `/tournaments/${encodeURIComponent(tournamentId)}`} />}
       <nav className="hosted-tabs" aria-label="Sections">
@@ -165,7 +179,15 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
       </nav>
       {current === "overview" && <Overview s={s} onTab={setTab} />}
       {current === "players" && (
-        <SignupsSlot tournamentId={tournamentId} tournament={t} divisions={s.divisions} divisionId={s.divisionId} manager={s.manager} />
+        <SignupsSlot
+          tournamentId={tournamentId}
+          tournament={t}
+          divisions={s.divisions}
+          divisionId={s.divisionId}
+          manager={s.manager}
+          openSignup={signupOpen}
+          onSignupOpened={() => setSignupOpen(false)}
+        />
       )}
       {current === "teams" && <TeamsTab s={s} />}
       {current === "schedule" && <ScheduleTab s={s} focusGame={open?.game} />}
@@ -622,16 +644,14 @@ function Overview({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void 
   );
 }
 
-/** Entering a team, accepting an invite or changing captains ([teamId]) happens on its own page (EnterTeam). */
-const enterHref = (tournamentId: string, teamId?: string) =>
-  `/tournaments/${encodeURIComponent(tournamentId)}/enter${teamId ? `?team=${encodeURIComponent(teamId)}` : ""}`;
+// Entering a team, accepting an invite or changing captains happens on its own page (EnterTeam): enterHref.
 
 /**
  * An invite's answer: its reply-by time and Respond (the respond flow:
  * accept or decline, then roster and payment), or Expired once that time
  * has passed.
  */
-export function InviteAnswer({ entry, href }: { entry: { status: string; replyBy?: string | null }; href: string }) {
+export function InviteAnswer({ entry, href, hideRespond }: { entry: { status: string; replyBy?: string | null }; href: string; hideRespond?: boolean }) {
   if (inviteExpired(entry, new Date())) {
     return (
       <div className="stack">
@@ -647,11 +667,14 @@ export function InviteAnswer({ entry, href }: { entry: { status: string; replyBy
           Reply by <LocalTime iso={entry.replyBy} />
         </small>
       )}
-      <div className="home-actions">
-        <Link className="btn btn-primary btn-small" href={href}>
-          Respond
-        </Link>
-      </div>
+      {/* The header's action answers the invite it names; a second invite keeps its own button. */}
+      {!hideRespond && (
+        <div className="home-actions">
+          <Link className="btn btn-primary btn-small" href={href}>
+            Respond
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
@@ -662,9 +685,10 @@ export function YourTeams({ s }: { s: TournamentState }) {
   const t = s.t!;
   const { busy, error, run } = useAction();
   const open = t.status === "registration";
-  const canApply = open && t.visibility === "public" && s.divisions.length > 0;
   const fee = spotFee(t);
-  if (!s.myEntries.length && !s.myAdminTeams.length && !(mixedEntry(t) && open)) return null;
+  // Entering, reserving and answering an invite are the header's action (HeaderAction); this lists the entries.
+  const answeredAbove = respondTeamOf(s);
+  if (!s.myEntries.length && !s.myAdminTeams.length) return null;
   return (
     <section className="card">
       <h2 className="card-title">Your teams</h2>
@@ -687,7 +711,7 @@ export function YourTeams({ s }: { s: TournamentState }) {
                   )}
                 </div>
                 {e.status === "invited" ? (
-                  <InviteAnswer entry={e} href={enterHref(s.id, e.id)} />
+                  <InviteAnswer entry={e} href={enterHref(s.id, e.id)} hideRespond={e.id === answeredAbove} />
                 ) : (
                   e.status !== "declined" && (
                     <div className="home-actions">
@@ -713,42 +737,10 @@ export function YourTeams({ s }: { s: TournamentState }) {
               </div>
             );
           })}
-        {canApply && s.teamsToEnter.length > 0 && !s.myActiveEntry && (
-          <div className="home-actions">
-            {s.teamsToEnter.some((m) => teamFitProblem(s, m) == null) ? (
-              <Link className="btn btn-primary btn-small" href={enterHref(s.id)}>
-                Enter a team
-              </Link>
-            ) : (
-              <NotEligible reasons={notEligibleReasons(s, s.teamsToEnter)} />
-            )}
-          </div>
-        )}
-        {mixedEntry(t) && open && t.visibility === "public" && s.divisions.length > 0 && !s.myActiveEntry && <ReserveSpot s={s} />}
         {!open && !s.myEntries.length && <p className="muted">Registration isn&apos;t open.</p>}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
     </section>
-  );
-}
-
-/** In place of "Enter a team" when none of the viewer's teams fits a division: a blocked button, then each reason on its own line. */
-export function NotEligible({ reasons }: { reasons: string[] }) {
-  return (
-    <div className="stack">
-      <button type="button" className="btn not-eligible" disabled aria-describedby={reasons.length ? "not-eligible-why" : undefined}>
-        {notEligibleLabel}
-      </button>
-      {reasons.length > 0 && (
-        <small id="not-eligible-why" className="muted">
-          {reasons.map((r) => (
-            <span key={r} className="not-eligible-reason">
-              {r}
-            </span>
-          ))}
-        </small>
-      )}
-    </div>
   );
 }
 
@@ -779,8 +771,8 @@ export function HostNotEnteredNote() {
   );
 }
 
-/** Start a team for this event and reserve it a spot (canReserve). */
-function ReserveSpot({ s }: { s: TournamentState }) {
+/** Start a team for this event and reserve it a spot (canReserve). Opened by the header's Reserve a spot. */
+function ReserveSpot({ s, onClose }: { s: TournamentState; onClose: () => void }) {
   const [name, setName] = useState("");
   const [div, setDiv] = useState(s.divisions[0]?.id ?? "");
   const { busy: actionBusy, error, setError, run } = useAction();
@@ -791,7 +783,6 @@ function ReserveSpot({ s }: { s: TournamentState }) {
   const submitting = useRef(false);
   const [working, setWorking] = useState(false);
   const busy = actionBusy || working;
-  const fee = s.t ? spotFee(s.t) : null;
   return (
     <form
       className="settings-form"
@@ -806,18 +797,19 @@ function ReserveSpot({ s }: { s: TournamentState }) {
         try {
           const made = await run<CreateTeamResponse>("/v1/teams", "POST", { name: name.trim(), division: d.division, level: d.level, leagueId: s.id, id: newTeamId.current });
           if (!made.ok) return;
-          await run(`${tournamentPath(s.id)}/entries/${encodeURIComponent(made.value.id)}`, "PUT", { divisionId: d.id, captainIds: [s.uid] });
+          const entered = await run(`${tournamentPath(s.id)}/entries/${encodeURIComponent(made.value.id)}`, "PUT", { divisionId: d.id, captainIds: [s.uid] });
+          if (entered.ok) onClose();
         } finally {
           submitting.current = false;
           setWorking(false);
         }
       }}
     >
-      <b>Or reserve a spot for your team{fee ? ` · ${feeLabel(fee)}` : ""}</b>
+      <b>Reserve a spot for your team</b>
       <div className="form-grid">
         <label>
           Team name
-          <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <input value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
         </label>
         {s.divisions.length > 1 && (
           <label>
@@ -836,6 +828,9 @@ function ReserveSpot({ s }: { s: TournamentState }) {
       <div className="home-actions">
         <button className="btn btn-primary btn-small" disabled={busy}>
           Start a team and reserve a spot
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={onClose}>
+          Cancel
         </button>
       </div>
     </form>

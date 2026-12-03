@@ -11,13 +11,16 @@ export interface PrimaryActionBarProps {
   /** notEligible: one reason per line, shown at full contrast. */
   reasons?: string[];
   secondary?: ActionSpec;
+  /** More than one other option (a mixed event offers both Sign up and Reserve): each as a secondary button, after `secondary`. */
+  secondaries?: ActionSpec[];
   caption?: string;
 }
 
 /** The single primary action under the event info, on every tab. */
-export function PrimaryActionBar({ state, action, reasons = [], secondary, caption }: PrimaryActionBarProps) {
+export function PrimaryActionBar({ state, action, reasons = [], secondary, secondaries = [], caption }: PrimaryActionBarProps) {
   const id = useId();
-  if (state === "none" && !caption && !secondary) return null;
+  const more = [...(secondary ? [secondary] : []), ...secondaries];
+  if (state === "none" && !caption && more.length === 0) return null;
   const captionId = `${id}-caption`;
   const reasonsId = `${id}-reasons`;
   const hasAction = state !== "none" && state !== "notEligible" && !!action;
@@ -46,7 +49,9 @@ export function PrimaryActionBar({ state, action, reasons = [], secondary, capti
         ) : hasAction ? (
           <ActionButton action={action} variant="primary" className="dash-action-main" describedBy={caption ? captionId : undefined} />
         ) : null}
-        {secondary ? <ActionButton action={secondary} variant="secondary" className="dash-action-secondary" /> : null}
+        {more.map((a) => (
+          <ActionButton key={a.label} action={a} variant="secondary" className="dash-action-secondary" />
+        ))}
       </div>
       {caption ? (
         <p id={captionId} className="dash-caption">
