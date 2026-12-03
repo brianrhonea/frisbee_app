@@ -251,6 +251,7 @@ describe("visitors' tournament pages", () => {
         hostOfficial: false,
         name: "Fall Classic",
         startsOn: iso(now + 5 * day),
+        firstGameAt: null,
         endsOn: iso(now + 6 * day),
         location: "Zilker Park",
         visibility: "inviteOnly",
@@ -267,13 +268,13 @@ describe("visitors' tournament pages", () => {
     });
 
     it("gives live events' games being played now (Live now), with public names and no uids", async () => {
-      t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now) }));
+      t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now - 3600_000) }));
       t.repo.tournaments.set("soon", tournament({ status: "scheduled", startsOn: iso(now + day) }));
       t.repo.divisionDocs.set("fall", [{ id: "open", data: division() }]);
       t.repo.entryDocs.set("fall", [entry("haze", "Haze", "accepted"), entry("doublewide", "Doublewide", "accepted")]);
       const live = (scoreA: number, scoreB: number, at: number) => ({ scoreA, scoreB, startedAt: iso(at - 600_000), updatedAt: iso(at), by: "capUid1" });
       t.repo.gameDocs.set("fall/open", [
-        gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, field: 3, live: live(7, 5, now - 60_000) }),
+        gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, field: 3, startsAt: iso(now - 1800_000), live: live(7, 5, now - 60_000) }),
         // Stale (not updated for hours), already reported, or not live at all.
         gameDoc("g2", { status: "scheduled", scoreA: null, scoreB: null, live: live(3, 3, now - 4 * 3600_000) }),
         gameDoc("g3", { status: "reported", scoreA: null, scoreB: null, report: { scoreA: 15, scoreB: 3, byTeam: "haze" }, live: live(14, 3, now) }),
@@ -337,7 +338,8 @@ describe("visitors' tournament pages", () => {
 
   describe("GET /v1/public/tournaments/:id", () => {
     beforeEach(() => {
-      t.repo.tournaments.set("fall", tournament({ status: "live" }));
+      // Under way: its first game was a day ago (the live gate).
+      t.repo.tournaments.set("fall", tournament({ status: "live", firstGameAt: iso(now - day) }));
       t.repo.divisionDocs.set("fall", [
         { id: "mixed", data: division({ division: "mixed", level: "youth", seeds: ["kids"], captains: { kids: ["kidCaptain"] } }) },
         { id: "open", data: division({ placements: ["haze", "doublewide"] }) },
@@ -362,7 +364,7 @@ describe("visitors' tournament pages", () => {
 
     it("gives a game's running score without who kept it", async () => {
       t.repo.gameDocs.set("fall/open", [
-        gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, live: { scoreA: 7, scoreB: 5, startedAt: iso(now - 600_000), updatedAt: iso(now), by: "capUid1" } }),
+        gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, startsAt: iso(now - 1800_000), live: { scoreA: 7, scoreB: 5, startedAt: iso(now - 600_000), updatedAt: iso(now), by: "capUid1" } }),
       ]);
       const page = (await t.get("/v1/public/tournaments/fall")).json();
       expect(page.games[0]).toMatchObject({ status: "scheduled", scoreA: null, scoreB: null, live: { scoreA: 7, scoreB: 5, startedAt: iso(now - 600_000), updatedAt: iso(now) } });
@@ -423,7 +425,7 @@ describe("visitors' tournament pages", () => {
       expect(t.repo.tournamentsAsked).toEqual(["fall", "none"]);
       // Then it's read again.
       t.clock.now += publicCacheMs;
-      t.repo.tournaments.set("fall", tournament({ status: "live", name: "Renamed" }));
+      t.repo.tournaments.set("fall", tournament({ status: "live", name: "Renamed", firstGameAt: iso(now - day) }));
       expect((await t.get("/v1/public/tournaments/fall")).json().tournament.name).toBe("Renamed");
       expect(t.repo.gamesAsked).toEqual(["fall/open", "fall/mixed", "fall/open"]);
     });
@@ -472,6 +474,7 @@ describe("visitors' tournament pages", () => {
           "hostOfficial",
           "name",
           "startsOn",
+          "firstGameAt",
           "endsOn",
           "location",
           "visibility",
@@ -665,5 +668,86 @@ describe("publicDraftedName", () => {
     expect(publicDraftedName(0)).toBe("Team 1");
     expect(publicDraftedName(3, new Set(["Haze"]))).toBe("Team 4");
     expect(publicDraftedName(1, new Set([" team 2 "]))).toBe("Team 2 (drafted)");
+  });
+});
+
+// The live gate (tournament-dashboard B3): visitors see an event as live only
+// from its first game, and a running score only from its game's start.
+describe("visitors see live only once the first game has started", () => {
+  let t: ReturnType<typeof setup>;
+  const hour = 3600_000;
+  beforeEach(() => {
+    t = setup();
+    t.repo.listed("club", { name: "Austin Ultimate", kind: "organization", requiresApproval: false });
+    t.repo.divisionDocs.set("fall", [{ id: "open", data: division() }]);
+    t.repo.entryDocs.set("fall", [entry("haze", "Haze", "accepted"), entry("doublewide", "Doublewide", "accepted")]);
+  });
+  const status = async () => (await t.get("/v1/public/tournaments")).json().tournaments.find((c: { id: string }) => c.id === "fall")?.status;
+  const pageStatus = async () => (await t.get("/v1/public/tournaments/fall")).json().tournament.status;
+  const running = (at: number) => ({ scoreA: 7, scoreB: 5, startedAt: iso(at - 600_000), updatedAt: iso(at), by: "capUid1" });
+
+  it("a live status before firstGameAt shows as scheduled, from it as live (list and page)", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now + hour) }));
+    expect(await status()).toBe("scheduled");
+    expect(await pageStatus()).toBe("scheduled");
+    t.clock.now += hour + publicCacheMs;
+    expect(await status()).toBe("live");
+    expect(await pageStatus()).toBe("live");
+  });
+
+  it("the boundary is the first game's instant", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now + publicCacheMs) }));
+    expect(await status()).toBe("scheduled");
+    t.clock.now += publicCacheMs;
+    expect(await status()).toBe("live");
+  });
+
+  it("an older event without firstGameAt falls back on its start date", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now + hour) }));
+    expect(await status()).toBe("scheduled");
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - hour) }));
+    t.clock.now += publicCacheMs;
+    expect(await status()).toBe("live");
+  });
+
+  it("other statuses are as stored, and the card says when the first game is", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "scheduled", firstGameAt: iso(now + hour) }));
+    const card = (await t.get("/v1/public/tournaments")).json().tournaments[0];
+    expect(card).toMatchObject({ status: "scheduled", firstGameAt: iso(now + hour) });
+  });
+
+  it("an event not live yet has no Live now games, even with a stored running score", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now + hour) }));
+    t.repo.gameDocs.set("fall/open", [gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, startsAt: iso(now + hour), live: running(now - 60_000) })]);
+    const card = (await t.get("/v1/public/tournaments")).json().tournaments[0];
+    expect(card.status).toBe("scheduled");
+    expect(card.liveGames).toBeUndefined();
+    expect(t.repo.liveAsked).toEqual([]);
+  });
+
+  it("a running score is shown only from its game's start; a later game's isn't", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now - hour) }));
+    t.repo.gameDocs.set("fall/open", [
+      gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, startsAt: iso(now - 1800_000), live: running(now - 60_000) }),
+      gameDoc("g2", { order: 1, status: "scheduled", scoreA: null, scoreB: null, startsAt: iso(now + hour), live: running(now - 60_000) }),
+    ]);
+    const cards = (await t.get("/v1/public/tournaments")).json().tournaments;
+    expect(cards[0].liveGames.map((g: { gameId: string }) => g.gameId)).toEqual(["g1"]);
+    const page = (await t.get("/v1/public/tournaments/fall")).json();
+    expect(page.games[0].live).toMatchObject({ scoreA: 7, scoreB: 5 });
+    expect(page.games[1].live).toBeNull();
+    expect(JSON.stringify(page)).not.toContain("capUid1");
+  });
+
+  it("an untimed game's running score shows from the event's first game", async () => {
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(now - hour) }));
+    t.repo.gameDocs.set("fall/open", [gameDoc("g1", { status: "scheduled", scoreA: null, scoreB: null, startsAt: null, live: running(now - 60_000) })]);
+    expect((await t.get("/v1/public/tournaments")).json().tournaments[0].liveGames).toHaveLength(1);
+    t.clock.now += publicCacheMs;
+    t.repo.tournaments.set("fall", tournament({ status: "live", startsOn: iso(now - day), firstGameAt: iso(t.clock.now + hour) }));
+    t.clock.now += publicCacheMs;
+    const page = (await t.get("/v1/public/tournaments/fall")).json();
+    expect(page.tournament.status).toBe("scheduled");
+    expect(page.games[0].live).toBeNull();
   });
 });

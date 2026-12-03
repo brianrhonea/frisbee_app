@@ -28,7 +28,11 @@ import {
   gamesToPlay,
   hostedStatuses,
   type HostedStatus,
+  canScoreGame,
+  effectiveFirstGameAt,
+  firstGameAtOf,
   inLiveWindow,
+  type LiveGateTournament,
   liveScoreOf,
   liveScoreRequestSchema,
   inviteRequestSchema,
@@ -96,6 +100,12 @@ const dateOf = (v: unknown): Date | null => {
   const d = v instanceof Date ? v : typeof v === "string" ? new Date(v) : null;
   return d && !Number.isNaN(d.getTime()) ? d : null;
 };
+
+/** The live gate (tournament-dashboard B1): nothing is scored or goes live before its time. */
+const gameNotStarted = () => new ApiError("failed_precondition", "This game hasn't started yet.");
+const eventNotLive = () => new ApiError("failed_precondition", "The event goes live at its first game.");
+/** Whether [game] (stored) can take a score at [now]: from its own start, else the event's first game (canScoreGame). */
+const canScore = (t: Data, g: Data, now: number) => canScoreGame({ startsAt: dateOf(g.startsAt) }, t as LiveGateTournament, now);
 
 const notFound = () => new ApiError("not_found", "That tournament doesn't exist.");
 const noDivision = () => new ApiError("not_found", "That division doesn't exist.");
@@ -433,6 +443,7 @@ export class TournamentService {
     // Any game added since (a few at most) goes with the division.
     const gamesOf = new Map<string, string[]>();
     for (const divId of closing) gamesOf.set(divId, await this.queries.ids(p.games(id, divId), 100));
+    let moved = false;
     await this.store.transact(async (tx) => {
       const t = await this.managed(tx, id, caller.uid);
       const hostId = storedId(t.hostId) as string;
@@ -517,7 +528,10 @@ export class TournamentService {
       // hostId, createdBy and createdAt stay as they are.
       tx.update(p.tournament(id), this.hostedFields(host, hostId, kind, entryType, statusOf(t), r, summaries));
       for (const w of writes) w();
+      moved = newStart?.getTime() !== dateOf(t.startsOn)?.getTime() || closing.length > 0;
     });
+    // Games gone with a closed division, or a new start date (the fallback of untimed games), move firstGameAt.
+    if (moved) await this.syncFirstGameAt(id);
   }
 
   async setStatus(caller: Caller, rawId: unknown, body: unknown): Promise<void> {
@@ -539,6 +553,11 @@ export class TournamentService {
       if (status === "registration") {
         const problem = registrationWindowProblem(dateOf(t.startsOn), this.now());
         if (problem) throw new ApiError("failed_precondition", problem);
+      }
+      // Nothing goes live before its first game (firstGameAt, else the start date).
+      if (status === "live" && from !== "live") {
+        const first = effectiveFirstGameAt(t as LiveGateTournament);
+        if (!first || this.now() < first.getTime()) throw eventNotLive();
       }
       // finishedAt starts the payout hold (payments/service.ts releasable).
       // Reopened: a later finish starts a new hold.
@@ -617,6 +636,7 @@ export class TournamentService {
         divisions: (Array.isArray(t.divisions) ? t.divisions : []).filter((d) => mapOf(d).id !== divId),
       });
     });
+    await this.syncFirstGameAt(id);
   }
 
   /** The host reorders a division's accepted teams, until its schedule is out. */
@@ -1028,6 +1048,7 @@ export class TournamentService {
       return this.checkGames(t, d, games);
     });
     await this.writeGames(caller, id, divId, games, format);
+    await this.syncFirstGameAt(id);
   }
 
   /**
@@ -1054,6 +1075,7 @@ export class TournamentService {
       return out;
     });
     for (const [i, divId] of divIds.entries()) await this.writeGames(caller, id, divId, divisions[i].games, formats[i]);
+    await this.syncFirstGameAt(id);
   }
 
   /** A schedule's games checked against the division (validGame); answers the format it plays. */
@@ -1134,6 +1156,29 @@ export class TournamentService {
 
   // ---- Games ---------------------------------------------------------------
 
+  /**
+   * Keeps tournaments/{id}.firstGameAt (the live gate's start, server-only:
+   * the rules refuse clients writing it) equal to firstGameAtOf every
+   * division's games and the start date: a Timestamp, or null with no games.
+   * Recomputed from what is stored (so a repeat or a race converges), after
+   * the writes that changed the games: games are written in chunks of
+   * several transactions, so it can't ride in the same one. Until it
+   * catches up, readers fall back on startsOn (effectiveFirstGameAt).
+   */
+  private async syncFirstGameAt(id: string): Promise<void> {
+    const games: Array<{ startsAt: Date | null }> = [];
+    for (const divId of await this.queries.ids(p.divisions(id), 100)) {
+      for (const g of await this.queries.fields(p.games(id, divId), ["startsAt"], listMax)) games.push({ startsAt: dateOf(g.data.startsAt) });
+    }
+    await this.store.transact(async (tx) => {
+      const t = await tx.get(p.tournament(id));
+      if (!t) return;
+      const first = firstGameAtOf(games, dateOf(t.startsOn));
+      if ((dateOf(t.firstGameAt)?.getTime() ?? null) === (first?.getTime() ?? null) && "firstGameAt" in t) return;
+      tx.update(p.tournament(id), { firstGameAt: first });
+    });
+  }
+
   /** The division's captains map. */
   private captainOf(d: Data, teamRef: string | null, uid: string): boolean {
     return teamRef != null && strings(mapOf(d.captains)[teamRef]).includes(uid);
@@ -1174,7 +1219,7 @@ export class TournamentService {
     const gameId = docIdParam(rawGame);
     const s = parseBody(scoreRequestSchema, body);
     await this.store.transact(async (tx) => {
-      await this.visible(tx, id, caller.uid);
+      const { t } = await this.visible(tx, id, caller.uid);
       const d = await tx.get(p.division(id, divId));
       const g = await tx.get(p.game(id, divId, gameId));
       if (!d || !g) throw new ApiError("not_found", "That game doesn't exist.");
@@ -1186,6 +1231,7 @@ export class TournamentService {
           ? (g.teamB as string)
           : null;
       if (!byTeam) throw new ApiError("permission_denied", "Only team captains report scores.");
+      if (!canScore(t, g, this.now())) throw gameNotStarted();
       tx.update(p.game(id, divId, gameId), { report: { scoreA: s.scoreA, scoreB: s.scoreB, byTeam }, status: "reported" });
     });
   }
@@ -1206,12 +1252,13 @@ export class TournamentService {
     this.confirmable(division, engineGame(gameId, game), caller.uid, s);
     const ids = await this.gameIds(id, divId);
     await this.store.transact(async (tx) => {
-      await this.visible(tx, id, caller.uid);
+      const { t } = await this.visible(tx, id, caller.uid);
       const d = await tx.get(p.division(id, divId));
       const games = await this.gamesIn(tx, id, divId, ids);
       const g = games.find((x) => x.id === gameId);
       if (!d || !g) throw new ApiError("not_found", "That game doesn't exist.");
       const r = this.confirmable(d, g, caller.uid, s);
+      if (!canScoreGame(g, t as LiveGateTournament, this.now())) throw gameNotStarted();
       const done: EngineGame = { ...g, status: "done", scoreA: r.scoreA, scoreB: r.scoreB, report: null };
       tx.update(p.game(id, divId, gameId), { status: "done", scoreA: r.scoreA, scoreB: r.scoreB, report: null });
       for (const f of fillsAfter(done, games)) tx.update(p.game(id, divId, f.gameId), fillUpdate(f));
@@ -1228,11 +1275,12 @@ export class TournamentService {
     await this.managed(this.store, id, caller.uid);
     const ids = await this.gameIds(id, divId);
     await this.store.transact(async (tx) => {
-      await this.managed(tx, id, caller.uid);
+      const t = await this.managed(tx, id, caller.uid);
       const games = await this.gamesIn(tx, id, divId, ids);
       const g = games.find((x) => x.id === gameId);
       if (!g) throw new ApiError("not_found", "That game doesn't exist.");
       if (g.teamA == null || g.teamB == null) throw new ApiError("failed_precondition", "Teams are decided by earlier games.");
+      if (!canScoreGame(g, t as LiveGateTournament, this.now())) throw gameNotStarted();
       if (laterGamesPlayed(g, games)) throw new ApiError("failed_precondition", "Later games already depend on this result.");
       const done: EngineGame = { ...g, status: "done", scoreA: s.scoreA, scoreB: s.scoreB, report: null };
       tx.update(p.game(id, divId, gameId), { status: "done", scoreA: s.scoreA, scoreB: s.scoreB, report: null });
@@ -1282,14 +1330,18 @@ export class TournamentService {
       const g = await tx.get(p.game(id, divId, gameId));
       this.liveCheck(t, manager, d, g, caller.uid);
       const startsAt = engineGame(gameId, g).startsAt;
-      if (!inLiveWindow(startsAt, this.now())) {
+      const first = effectiveFirstGameAt(t as LiveGateTournament);
+      // Not before the game's own start (liveLimits.earlyMs is 0; an untimed game starts with the event).
+      if (startsAt ? this.now() < startsAt.getTime() : !first || this.now() < first.getTime()) throw gameNotStarted();
+      if (!inLiveWindow(startsAt, this.now(), first)) {
         throw new ApiError("failed_precondition", "Live scores are kept on the day the game is played.");
       }
       const was = liveScoreOf(g!.live);
       tx.update(p.game(id, divId, gameId), {
         live: { scoreA: s.scoreA, scoreB: s.scoreB, startedAt: was?.startedAt ?? serverTime, updatedAt: serverTime, by: caller.uid },
       });
-      if (statusOf(t) === "scheduled") tx.update(p.tournament(id), { status: "live" });
+      // (Always true here: the game has started, and no game starts before the event's first.)
+      if (statusOf(t) === "scheduled" && first && this.now() >= first.getTime()) tx.update(p.tournament(id), { status: "live" });
     });
   }
 
@@ -1385,6 +1437,7 @@ export class TournamentService {
       allGames: true,
       entries,
       others: null,
+      now: this.now(),
     });
     if (seen.changed.length === 0) return { changed: [] };
     const placing = seen.changed.includes("placements");
@@ -1422,7 +1475,7 @@ export class TournamentService {
         if (e) entries.set(teamId, e);
       }
       const games = await this.gamesIn(tx, id, divId, reread);
-      const plan = reconcilePlan({ t, d, divId, games, allGames: full, entries, others });
+      const plan = reconcilePlan({ t, d, divId, games, allGames: full, entries, others, now: this.now() });
       for (const f of plan.fills) tx.update(p.game(id, divId, f.gameId), fillUpdate(f));
       if (Object.keys(plan.change).length) {
         checkDivision(divisionDoc(d, plan.change));
@@ -1464,6 +1517,8 @@ function reconcilePlan(r: {
   allGames: boolean;
   entries: Map<string, Data>;
   others: Data[] | null;
+  /** The time (ms): an event doesn't go live before its first game. */
+  now: number;
 }): { fills: ReturnType<typeof pendingFills>; status: HostedStatus; change: Data; changed: string[]; games: EngineGame[] } {
   const { t, d, divId, games, entries } = r;
   const changed: string[] = [];
@@ -1471,7 +1526,8 @@ function reconcilePlan(r: {
   if (fills.length) changed.push("fills");
 
   let status = statusOf(t);
-  if (status === "scheduled" && games.some(isDone)) {
+  const first = effectiveFirstGameAt(t as LiveGateTournament);
+  if (status === "scheduled" && games.some(isDone) && first && r.now >= first.getTime()) {
     status = "live";
     changed.push("live");
   }

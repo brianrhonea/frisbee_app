@@ -6,7 +6,10 @@ import { buildApp } from "../src/app.js";
 import { type DocQueries, listDocQueries } from "../src/queries.js";
 import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
-const now = Date.UTC(2026, 10, 14, 12);
+const registrationDay = Date.UTC(2026, 10, 14, 12);
+/** The event day, after its first game (9:00): the gate refuses scores and going live before. */
+const eventDay = Date.UTC(2026, 11, 5, 12);
+let now = registrationDay;
 let store: FakeStore;
 /** Collections the service queried, to check callers are authorized before any list. */
 let queried: string[];
@@ -59,6 +62,7 @@ const team = (name: string, captain: string, o: Record<string, unknown> = {}) =>
 });
 
 beforeEach(() => {
+  now = registrationDay;
   store = new FakeStore(() => now);
   queried = [];
   const list = listDocQueries(store);
@@ -716,6 +720,7 @@ describe("scores (report, confirm, advance, managers)", () => {
   async function bracket() {
     const t = await accepted([["red", "cap"], ["blue", "bcap"], ["green", "gcap"]]);
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: plan(["red", "blue", "green"], "singleElim") });
+    now = eventDay;
     // 3 teams: red has a bye; g001 is blue v green, g002 red v its winner.
     const g = (id: string) => store.doc(`tournaments/${t.id}/divisions/${t.div}/games/${id}`) as Record<string, unknown>;
     return { ...t, g, url: (id: string, what: string) => `/v1/tournaments/${t.id}/divisions/${t.div}/games/${id}/${what}` };
@@ -771,6 +776,7 @@ describe("scores (report, confirm, advance, managers)", () => {
     const seeds = ["red", "blue", "green", "gold"];
     const games = plan(seeds, "poolsSingleElim");
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games });
+    now = eventDay;
     const url = `/v1/tournaments/${t.id}/divisions/${t.div}/seed-bracket`;
     expect(code(await call("POST", url))).toBe("failed_precondition");
     for (const g of games.filter((x) => x.stage === "pool")) {
@@ -788,6 +794,7 @@ describe("live running scores (setLive, clearLive)", () => {
     const t = await accepted([["red", "cap"], ["blue", "bcap"], ["green", "gcap"]]);
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: plan(["red", "blue", "green"], "singleElim") });
     expect((await call("PUT", `/v1/tournaments/${t.id}/status`, { status: "scheduled" })).status).toBe(204);
+    now = eventDay;
     const path = (id: string) => `tournaments/${t.id}/divisions/${t.div}/games/${id}`;
     const g = (id: string) => store.doc(path(id)) as Record<string, unknown>;
     // Played today: g001 (blue v green) starts now.
@@ -883,6 +890,7 @@ describe("the host's view keeps things in step (reconcile)", () => {
   it("goes live with the first result, records places when the division is done, then final", async () => {
     const t = await accepted([["red", "cap"], ["blue", "bcap"]]);
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: plan(["red", "blue"]) });
+    now = eventDay;
     const url = `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`;
     expect((await call("POST", url, undefined, "cap")).status).toBe(403);
     expect((await call("POST", url)).json().changed).toEqual([]);
@@ -897,6 +905,7 @@ describe("the host's view keeps things in step (reconcile)", () => {
   it("reads only what it may change: no transaction when nothing changes; a fill re-reads just its games", async () => {
     const t = await accepted([["red", "cap"], ["blue", "bcap"], ["green", "gcap"]]);
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: plan(["red", "blue", "green"], "singleElim") });
+    now = eventDay;
     const games = `tournaments/${t.id}/divisions/${t.div}/games`;
     // A game the fill doesn't touch, and another division's entry.
     store.put(`${games}/x900`, { order: 900, stage: "consolation", teamA: "red", teamB: "green", status: "scheduled" });
@@ -1042,6 +1051,7 @@ describe("finishing without the host on the page", () => {
   it("the last confirmed final records places and makes the event final; an earlier one only makes it live", async () => {
     const t = await accepted([["red", "cap"], ["blue", "bcap"], ["green", "gcap"]]);
     await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: plan(["red", "blue", "green"]) });
+    now = eventDay;
     const games = [...store.docs.keys()].filter((k) => k.startsWith(`tournaments/${t.id}/divisions/${t.div}/games/`)).sort();
     const play = async (path: string, i: number) => {
       const g = store.doc(path)!;
@@ -1419,5 +1429,184 @@ describe("a league players sign up for plays at the League or Youth level (M3)",
   it("save: a team-entry league or a tournament may still change to club", async () => {
     const lg = (await create({ kind: "league", season, format: fmt("league") })).json().id as string;
     expect((await save(lg, "club")).status).toBe(204);
+  });
+});
+
+// The live gate (tournament-dashboard B1): firstGameAt is kept by the server;
+// nothing goes live and no score is taken before its time.
+describe("the live gate: firstGameAt and scoring before the game", () => {
+  const startOfPlay = Date.UTC(2026, 11, 5, 9);
+  const startsOn = Date.UTC(2026, 11, 5);
+  const at = (ms: number) => new Date(ms).toISOString();
+  async function published(timed = true, seeds: Array<[string, string]> = [["red", "cap"], ["blue", "bcap"], ["green", "gcap"]]) {
+    const t = await accepted(seeds);
+    const games = plan(seeds.map(([s]) => s), "singleElim").map((g) => (timed ? g : { ...g, startsAt: null }));
+    expect((await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games })).status).toBe(204);
+    const url = (g: string, what: string) => `/v1/tournaments/${t.id}/divisions/${t.div}/games/${g}/${what}`;
+    return { ...t, games, url, doc: () => store.doc(`tournaments/${t.id}`) as Record<string, unknown> };
+  }
+
+  describe("firstGameAt is maintained", () => {
+    it("publishing sets it to the earliest game; republishing and a new start date move it", async () => {
+      const t = await published();
+      expect(t.doc().firstGameAt).toEqual(new Date(startOfPlay));
+      const later = t.games.map((g) => ({ ...g, startsAt: g.startsAt ? at(Date.parse(g.startsAt) + 2 * 3600_000) : null }));
+      expect((await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: later })).status).toBe(204);
+      expect(t.doc().firstGameAt).toEqual(new Date(startOfPlay + 2 * 3600_000));
+      // No game timed: the event's first day.
+      const untimed = t.games.map((g) => ({ ...g, startsAt: null }));
+      await call("PUT", `/v1/tournaments/${t.id}/divisions/${t.div}/schedule`, { games: untimed });
+      expect(t.doc().firstGameAt).toEqual(new Date(startsOn));
+      // A new start date moves the fallback.
+      expect((await call("PATCH", `/v1/tournaments/${t.id}`, details({ startsOn: iso(2026, 11, 6) }))).status).toBe(204);
+      expect(t.doc().firstGameAt).toEqual(new Date(Date.UTC(2026, 11, 6)));
+    });
+
+    it("is the earliest across divisions; removing a division moves it; no games left: null", async () => {
+      const t = await host({ divisions: ["mixed", "women"] });
+      const divs = store.doc(`tournaments/${t.id}`)?.divisions as Array<{ id: string; division: string }>;
+      const put = (div: string, h: number) => store.put(`tournaments/${t.id}/divisions/${div}/games/x${h}`, { order: 0, startsAt: new Date(Date.UTC(2026, 11, 5, h)), status: "scheduled" });
+      put(divs[0].id, 14);
+      put(divs[1].id, 8);
+      // Removing the empty-of-teams women's division runs the sync.
+      expect((await call("DELETE", `/v1/tournaments/${t.id}/divisions/${divs[1].id}`)).status).toBe(204);
+      expect((store.doc(`tournaments/${t.id}`) as Record<string, unknown>).firstGameAt).toEqual(new Date(Date.UTC(2026, 11, 5, 14)));
+      expect((await call("DELETE", `/v1/tournaments/${t.id}/divisions/${divs[0].id}`)).status).toBe(204);
+      expect((store.doc(`tournaments/${t.id}`) as Record<string, unknown>).firstGameAt).toBeNull();
+    });
+
+    it("closing a division in a save moves it", async () => {
+      const t = await host({ divisions: ["mixed", "women"] });
+      const divs = store.doc(`tournaments/${t.id}`)?.divisions as Array<{ id: string; division: string }>;
+      const women = divs.find((d) => d.division === "women")!.id;
+      store.put(`tournaments/${t.id}/divisions/${women}/games/x1`, { order: 0, startsAt: new Date(Date.UTC(2026, 11, 5, 8)), status: "scheduled" });
+      store.put(`tournaments/${t.id}`, { ...store.doc(`tournaments/${t.id}`), firstGameAt: new Date(Date.UTC(2026, 11, 5, 8)) });
+      expect((await call("PATCH", `/v1/tournaments/${t.id}`, details({ divisions: ["mixed"] }))).status).toBe(204);
+      expect((store.doc(`tournaments/${t.id}`) as Record<string, unknown>).firstGameAt).toBeNull();
+    });
+
+    it("clients can't set it through a save", async () => {
+      const t = await host();
+      expect((await call("PATCH", `/v1/tournaments/${t.id}`, { ...details(), firstGameAt: iso(2026, 0, 1) })).status).toBe(400);
+    });
+  });
+
+  describe("the event goes live at its first game", () => {
+    it("PUT status live: refused before, allowed at the first game; managers only (403 before 412)", async () => {
+      const t = await published();
+      const put = (uid = "mgr") => call("PUT", `/v1/tournaments/${t.id}/status`, { status: "live" }, uid);
+      now = startOfPlay - 1;
+      expect((await put("fan")).status).toBe(403);
+      const early = await put();
+      expect(early.status).toBe(412);
+      expect(early.json().error.message).toBe("The event goes live at its first game.");
+      expect(t.doc().status).toBe("scheduled");
+      now = startOfPlay;
+      expect((await put()).status).toBe(204);
+      expect(t.doc().status).toBe("live");
+    });
+
+    it("an older event without firstGameAt falls back on its start date", async () => {
+      const t = await published(false);
+      const { firstGameAt: _gone, ...legacy } = t.doc();
+      store.put(`tournaments/${t.id}`, legacy);
+      now = startsOn - 1;
+      expect((await call("PUT", `/v1/tournaments/${t.id}/status`, { status: "live" })).status).toBe(412);
+      now = startsOn;
+      expect((await call("PUT", `/v1/tournaments/${t.id}/status`, { status: "live" })).status).toBe(204);
+    });
+
+    it("a result recorded before the first game doesn't flip the event live (settle, reconcile)", async () => {
+      const t = await published();
+      const g = `tournaments/${t.id}/divisions/${t.div}/games/g001`;
+      store.put(g, { ...(store.doc(g) as object), status: "done", scoreA: 15, scoreB: 10 });
+      now = startOfPlay - 1;
+      const res = await call("POST", `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`);
+      expect(res.json().changed).not.toContain("live");
+      expect(t.doc().status).toBe("scheduled");
+      now = startOfPlay;
+      expect((await call("POST", `/v1/tournaments/${t.id}/divisions/${t.div}/reconcile`)).json().changed).toContain("live");
+      expect(t.doc().status).toBe("live");
+    });
+  });
+
+  describe("scores wait for the game", () => {
+    const refused = (r: Res) => {
+      expect(r.status).toBe(412);
+      expect(r.json().error.message).toBe("This game hasn't started yet.");
+    };
+
+    it("report, confirm, host-set score and running score: refused before the start, allowed at it", async () => {
+      const t = await published();
+      const score = { scoreA: 15, scoreB: 10 };
+      const path = `tournaments/${t.id}/divisions/${t.div}/games/g001`;
+      now = startOfPlay - 1;
+      refused(await call("POST", t.url("g001", "report"), score, "bcap"));
+      refused(await call("PUT", t.url("g001", "score"), score));
+      refused(await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap"));
+      refused(await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "mgr"));
+      expect(store.doc(path)).toMatchObject({ status: "scheduled", report: null });
+      expect(t.doc().status).toBe("scheduled");
+      // A reported score waiting (older data): confirming it before the start is refused too.
+      store.put(path, { ...(store.doc(path) as object), status: "reported", report: { ...score, byTeam: "blue" } });
+      refused(await call("POST", t.url("g001", "confirm"), score, "gcap"));
+      store.put(path, { ...(store.doc(path) as object), status: "scheduled", report: null });
+      now = startOfPlay;
+      expect((await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap")).status).toBe(204);
+      expect(t.doc().status).toBe("live");
+    });
+
+    it("report, confirm and the host's score are accepted from the start", async () => {
+      const t = await published();
+      const score = { scoreA: 15, scoreB: 10 };
+      now = startOfPlay;
+      expect((await call("POST", t.url("g001", "report"), score, "bcap")).status).toBe(204);
+      expect((await call("POST", t.url("g001", "confirm"), score, "gcap")).status).toBe(204);
+      now = startOfPlay + 3600_000;
+      expect((await call("PUT", t.url("g001", "score"), { scoreA: 15, scoreB: 11 })).status).toBe(204);
+    });
+
+    it("authorization comes first: an outsider gets 403, not 412, before the game starts", async () => {
+      const t = await published();
+      const score = { scoreA: 15, scoreB: 10 };
+      const path = `tournaments/${t.id}/divisions/${t.div}/games/g001`;
+      now = startOfPlay - 3600_000;
+      expect((await call("POST", t.url("g001", "report"), score, "cap")).status).toBe(403);
+      expect((await call("POST", t.url("g001", "report"), score, "stranger")).status).toBe(403);
+      expect((await call("PUT", t.url("g001", "score"), score, "bcap")).status).toBe(403);
+      expect((await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "cap")).status).toBe(403);
+      store.put(path, { ...(store.doc(path) as object), status: "reported", report: { ...score, byTeam: "blue" } });
+      expect((await call("POST", t.url("g001", "confirm"), score, "bcap")).status).toBe(403);
+    });
+
+    it("a game keeps its own time: a later game isn't open because the first has started", async () => {
+      const t = await published();
+      const path = `tournaments/${t.id}/divisions/${t.div}/games/g001`;
+      store.put(path, { ...(store.doc(path) as object), startsAt: new Date(startOfPlay + 5 * 3600_000) });
+      now = startOfPlay + 3600_000;
+      refused(await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap"));
+      refused(await call("PUT", t.url("g001", "score"), { scoreA: 15, scoreB: 1 }));
+      now = startOfPlay + 5 * 3600_000;
+      expect((await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap")).status).toBe(204);
+    });
+
+    it("untimed games open with the event: the first game's time, else its start date", async () => {
+      const t = await published(false);
+      const score = { scoreA: 15, scoreB: 10 };
+      now = startsOn - 1;
+      refused(await call("PUT", t.url("g001", "score"), score));
+      refused(await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap"));
+      now = startsOn;
+      expect((await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap")).status).toBe(204);
+      expect((await call("PUT", t.url("g001", "score"), score)).status).toBe(204);
+    });
+
+    it("the running score still ends a day after the game", async () => {
+      const t = await published();
+      now = startOfPlay + 25 * 3600_000;
+      const r = await call("POST", t.url("g001", "live"), { scoreA: 0, scoreB: 0 }, "bcap");
+      expect(r.status).toBe(412);
+      expect(r.json().error.message).toBe("Live scores are kept on the day the game is played.");
+    });
   });
 });

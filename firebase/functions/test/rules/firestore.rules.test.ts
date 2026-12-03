@@ -5030,7 +5030,8 @@ describe("hosted tournaments", () => {
   });
 
   it("captains report and confirm; others can't; managers override", async () => {
-    await seed();
+    // The event has started (scores wait for the first game: see the live gate).
+    await seed({ startsOn: new Date(Date.now() - 60 * 60 * 1000) });
     await env.withSecurityRulesDisabled((ctx) =>
       setDoc(doc(ctx.firestore(), "tournaments", T, "divisions", DIV, "games", "g1"), game()),
     );
@@ -5045,7 +5046,7 @@ describe("hosted tournaments", () => {
   });
 
   it("the running score (live) is the API's: clients can't set or change it, managers may drop it", async () => {
-    await seed();
+    await seed({ startsOn: new Date(Date.now() - 60 * 60 * 1000) });
     const live = { scoreA: 7, scoreB: 5, startedAt: new Date(), updatedAt: new Date(), by: CAPTAIN };
     await env.withSecurityRulesDisabled((ctx) =>
       setDoc(doc(ctx.firestore(), "tournaments", T, "divisions", DIV, "games", "g1"), game({ live })),
@@ -5065,6 +5066,145 @@ describe("hosted tournaments", () => {
     // Managers may drop it (a rewritten schedule replaces the game).
     await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { live: deleteField() }));
     await assertSucceeds(setDoc(gameRef(DIRECTOR, "g1"), game()));
+  });
+
+  // The live gate (tournament-dashboard B2): nothing goes live and no score is
+  // taken before the first game. firstGameAt is the API's field.
+  describe("the live gate", () => {
+    const HOUR = 60 * 60 * 1000;
+    const ago = (h: number) => new Date(Date.now() - h * HOUR);
+    const ahead = (h: number) => new Date(Date.now() + h * HOUR);
+    const putGame = (id: string, extra: Record<string, unknown> = {}) =>
+      env.withSecurityRulesDisabled((ctx) =>
+        setDoc(doc(ctx.firestore(), "tournaments", T, "divisions", DIV, "games", id), game(extra)),
+      );
+    const fresh = (extra: Record<string, unknown> = {}) => ({
+      ...tournament({ status: "draft", startsOn: ahead(30 * 24), ...extra }),
+      createdAt: serverTimestamp(),
+    });
+
+    it("clients never write firstGameAt: not on create, not on update, not to drop it", async () => {
+      await assertFails(setDoc(tRef(DIRECTOR), fresh({ firstGameAt: ahead(1) })));
+      await assertFails(setDoc(tRef(DIRECTOR), fresh({ firstGameAt: null })));
+      await assertSucceeds(setDoc(tRef(DIRECTOR), fresh()));
+      await assertFails(updateDoc(tRef(DIRECTOR), { firstGameAt: ahead(1) }));
+      await assertFails(updateDoc(tRef(DIRECTOR), { firstGameAt: null }));
+      // The server's value is there: other edits still pass, changing or dropping it doesn't.
+      await seed({ status: "scheduled", firstGameAt: ahead(48) });
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { name: "Renamed" }));
+      await assertFails(updateDoc(tRef(DIRECTOR), { firstGameAt: ago(1) }));
+      await assertFails(updateDoc(tRef(DIRECTOR), { firstGameAt: deleteField() }));
+      await assertFails(updateDoc(tRef(HOST_MEMBER), { firstGameAt: ago(1) }));
+    });
+
+    it("status live waits for the first game (firstGameAt), exact either side of it", async () => {
+      await seed({ status: "scheduled", firstGameAt: ahead(1) });
+      await assertFails(updateDoc(tRef(DIRECTOR), { status: "live" }));
+      await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "tournaments", T), { firstGameAt: ago(1) }));
+      await assertFails(updateDoc(tRef(HOST_MEMBER), { status: "live" }));
+      await assertFails(updateDoc(tRef(OUTSIDER), { status: "live" }));
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { status: "live" }));
+    });
+
+    it("an older event with no firstGameAt (or null) goes live from its start date", async () => {
+      await seed({ status: "scheduled", startsOn: ahead(1) });
+      await assertFails(updateDoc(tRef(DIRECTOR), { status: "live" }));
+      await seed({ status: "scheduled", startsOn: ahead(1), firstGameAt: null });
+      await assertFails(updateDoc(tRef(DIRECTOR), { status: "live" }));
+      await seed({ status: "scheduled", startsOn: ago(1) });
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { status: "live" }));
+      await seed({ status: "scheduled", startsOn: ago(1), firstGameAt: null });
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { status: "live" }));
+    });
+
+    it("the start date can't be moved back in the same write to go live", async () => {
+      await seed({ status: "scheduled", startsOn: ahead(24) });
+      await assertFails(updateDoc(tRef(DIRECTOR), { status: "live", startsOn: ago(1) }));
+      // A server-kept firstGameAt in the future holds whatever the start date says.
+      await seed({ status: "scheduled", startsOn: ago(24), firstGameAt: ahead(2) });
+      await assertFails(updateDoc(tRef(DIRECTOR), { status: "live" }));
+    });
+
+    it("a live event keeps accepting edits, and finishing and reopening are unaffected", async () => {
+      await seed({ status: "live", startsOn: ahead(24), firstGameAt: ahead(24) });
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { name: "Live edit" }));
+      await seed({ status: "live", startsOn: ago(24), firstGameAt: ago(24) });
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { name: "Live edit" }));
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { status: "finished" }));
+      await assertSucceeds(updateDoc(tRef(DIRECTOR), { status: "live" }));
+    });
+
+    it("an event can't be created live before it starts", async () => {
+      await assertFails(setDoc(tRef(DIRECTOR), fresh({ status: "live" })));
+      await assertSucceeds(setDoc(tRef(DIRECTOR), fresh({ status: "live", startsOn: ago(1) })));
+    });
+
+    it("captains report and confirm only from the game's start; boundary an hour either side", async () => {
+      await seed({ status: "live", firstGameAt: ago(5) });
+      const report = { report: { scoreA: 15, scoreB: 10, byTeam: TEAM }, status: "reported" };
+      await putGame("g1", { startsAt: ahead(1) });
+      await assertFails(updateDoc(gameRef(CAPTAIN, "g1"), report));
+      await putGame("g1", { startsAt: ago(1) });
+      await assertSucceeds(updateDoc(gameRef(CAPTAIN, "g1"), report));
+      // Confirming a report: the same.
+      await putGame("g2", { startsAt: ahead(1), status: "reported", report: { scoreA: 15, scoreB: 10, byTeam: TEAM } });
+      await assertFails(updateDoc(gameRef("cap2", "g2"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+      await putGame("g2", { startsAt: ago(1), status: "reported", report: { scoreA: 15, scoreB: 10, byTeam: TEAM } });
+      await assertFails(updateDoc(gameRef(CAPTAIN, "g2"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+      await assertSucceeds(updateDoc(gameRef("cap2", "g2"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+    });
+
+    it("managers set scores only from the game's start; clearing and other edits are always fine", async () => {
+      await seed({ status: "live", firstGameAt: ago(5) });
+      await putGame("g1", { startsAt: ahead(1) });
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), { status: "reported", report: { scoreA: 15, scoreB: 10, byTeam: TEAM } }));
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), { scoreA: 3 }));
+      // Not by moving the time and scoring in one write, either.
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), { startsAt: ago(1), status: "done", scoreA: 15, scoreB: 10, report: null }));
+      // Editing the game, rescheduling it, or writing it unscored is not scoring.
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { field: 2, label: "Moved" }));
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { startsAt: ahead(2) }));
+      await assertSucceeds(setDoc(gameRef(DIRECTOR, "g1"), game({ startsAt: ahead(3) })));
+      await putGame("g1", { startsAt: ago(1) });
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), { scoreA: 12, scoreB: 12 }));
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { scoreA: 15, scoreB: 12 }));
+      // A correction that clears the result is fine at any time.
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), { status: "scheduled", scoreA: null, scoreB: null }));
+      await assertFails(updateDoc(gameRef(OUTSIDER, "g1"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+      await assertFails(updateDoc(gameRef(HOST_MEMBER, "g1"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+    });
+
+    it("an untimed game starts with the event: firstGameAt, else the start date", async () => {
+      const done = { status: "done", scoreA: 15, scoreB: 10, report: null };
+      await seed({ status: "live", startsOn: ago(24), firstGameAt: ahead(1) });
+      await putGame("g1");
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), done));
+      await seed({ status: "live", startsOn: ahead(24), firstGameAt: ago(1) });
+      await putGame("g1");
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), done));
+      // No firstGameAt: the start date.
+      await seed({ status: "live", startsOn: ahead(1) });
+      await putGame("g1");
+      await assertFails(updateDoc(gameRef(DIRECTOR, "g1"), done));
+      await seed({ status: "live", startsOn: ago(1) });
+      await putGame("g1");
+      await assertSucceeds(updateDoc(gameRef(DIRECTOR, "g1"), done));
+      // Untimed games report too once the event has started.
+      await putGame("g2");
+      await assertSucceeds(updateDoc(gameRef(CAPTAIN, "g2"), { report: { scoreA: 15, scoreB: 10, byTeam: TEAM }, status: "reported" }));
+      await seed({ status: "live", startsOn: ahead(1) });
+      await putGame("g3");
+      await assertFails(updateDoc(gameRef(CAPTAIN, "g3"), { report: { scoreA: 15, scoreB: 10, byTeam: TEAM }, status: "reported" }));
+    });
+
+    it("a game in an event already under way scores as before", async () => {
+      await seed({ status: "live", startsOn: ago(72) });
+      await putGame("g1", { startsAt: ago(70) });
+      await assertSucceeds(updateDoc(gameRef(CAPTAIN, "g1"), { report: { scoreA: 15, scoreB: 10, byTeam: TEAM }, status: "reported" }));
+      await assertSucceeds(updateDoc(gameRef("cap2", "g1"), { status: "done", scoreA: 15, scoreB: 10, report: null }));
+    });
   });
 
   it("a captain of a finished game moves its winner on", async () => {
