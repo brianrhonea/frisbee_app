@@ -123,3 +123,11 @@
 .dash-post-who { display: block; font: var(--text-secondary); }
 .dash-post-title { display: block; font: var(--text-body-strong); color: var(--ink); }
 .dash-post-body { margin: var(--space-xs) 0 0; font: var(--text-body); color: var(--ink); overflow-wrap: anywhere; }
+
+/* Host Manage tab (H1, H2): a row of actions; the post form takes a row of its own. */
+.manage { gap: var(--space-lg); }
+.manage-head { display: grid; gap: var(--space-md); }
+.dash-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.dash-actions .btn { min-height: 44px; }
+.dash-actions .news-composer-wide { flex: 1 1 100%; }
+.dash-round-table td .btn, .dash-round-table td .dash-linkbtn { min-height: 44px; }
