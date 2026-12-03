@@ -508,12 +508,14 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
       _endsOn = _startsOn.add(const Duration(days: 1));
     }
     _format = EventFormat.usual(_draft);
+    _fitLevel();
     notifyListeners();
   }
 
   void setEntryType(TournamentEntryType t) {
     if (!isNew) return;
     _entryType = t;
+    _fitLevel();
     notifyListeners();
   }
 
@@ -525,6 +527,7 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     if (!isNew) return;
     _entryType = c.entryType;
     _teamEntry = c.teamEntry;
+    _fitLevel();
     notifyListeners();
   }
 
@@ -586,8 +589,26 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     return (v * 100).round();
   }
 
+  /// The levels this event's divisions can be at (a league players sign up
+  /// for: League or Youth).
+  List<CompetitionLevel> get levelOptions => eventLevels(_kind, _entryType);
+
+  /// Moves the level to one the kind and entry allow (League, for a league
+  /// players sign up for) when it was set to another.
+  void _fitLevel() {
+    if (!isNew || levelOptions.contains(_format.level)) return;
+    _format = _format.copyWith(level: CompetitionLevel.league);
+  }
+
+  /// Set when the API created the event but the host team fit no division
+  /// (hostEntered false): the form says "Your team wasn't entered".
+  bool hostNotEntered = false;
+
   String? get problem {
     if (name.trim().isEmpty) return 'Give it a name.';
+    if (eventLevelProblem(_kind, _entryType, _format.level) case final p?) {
+      return p;
+    }
     if (_hasFee && feeCents == null) {
       return 'Enter the ${feeName.toLowerCase()}, e.g. 250.';
     }
@@ -691,6 +712,32 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     );
     final format = _format.on(t);
     t = t.copyWith(format: format);
+    if (_repo.savesEventsWithApi) {
+      // The website's requests: the API opens and updates the divisions
+      // and enters the host team (its answer's hostEntered).
+      final wantsHost =
+          _existing == null && created == null && canEnterHost && enterHost;
+      final r = await _repo.saveEvent(
+        t,
+        id: _createId.value,
+        divisions: [
+          for (final d in EventFormat.divisionChoices)
+            if (_wanted.contains(d)) d,
+        ],
+        enterHost: wantsHost,
+      );
+      switch (r) {
+        case Error(:final error):
+          return Result.error(error);
+        case Ok(:final value):
+          if (_existing == null) {
+            _created = t.copyWith(id: value.id, format: format);
+          }
+          if (wantsHost && value.hostEntered == false) hostNotEntered = true;
+          if (wantsHost) _hostEntered = true;
+          return Result.ok(value.id);
+      }
+    }
     final saved = await _repo.saveTournament(t, user, id: _createId.value);
     if (saved case Error(:final error)) return Result.error(error);
     final id = (saved as Ok<String>).value;
@@ -727,6 +774,7 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
     // The host team in its own event, once, when it's made.
     if (_existing == null && !_hostEntered && canEnterHost && enterHost) {
       // No fit, no entry: never the first division by default.
+      if (hostDivision == null) hostNotEntered = true;
       if (hostDivision case final d?) {
         final r = await _repo.enterHostTeam(
           id,

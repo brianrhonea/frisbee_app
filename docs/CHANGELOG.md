@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.93  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.92  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.91  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
 | 0.0.90  | 2026-11-30 | `feature/minimal-auth-app`                  |                     |
@@ -105,6 +106,12 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.93 — Events save through the API; player-signup league levels (app)
+
+- Creating and editing an event now sends the website's requests (POST /v1/tournaments, PATCH /v1/tournaments/:id) when the API flag is on, so the server opens the divisions, enters the host team and refuses a level change once teams have entered ("Teams have entered <Division>; its level can't change."), which shows in the form. The direct document writes stay as the flag-off fallback. The create answer's `hostEntered: false` shows "Your team wasn't entered: no division fits it."
+- A league that players sign up for is at the League or Youth level (`eventLevels`, `eventLevelProblem`): the Level choices are limited, and switching an event to it moves the level to League.
+- Per-division saves from the event page (seeds, captains, placements, settings) keep their division and level, so the direct writes still pass the rules.
 
 ## 0.0.92 — Division and level fit (app)
 

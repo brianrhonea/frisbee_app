@@ -561,6 +561,89 @@ class HostedTournamentRepositoryFirebase implements HostedTournamentRepository {
   });
 
   @override
+  bool get savesEventsWithApi => _writes != null;
+
+  /// Plain JSON for the API: dates as ISO strings with an offset.
+  static Object? _json(Object? v) => switch (v) {
+    DateTime d => d.toUtc().toIso8601String(),
+    Timestamp t => t.toDate().toUtc().toIso8601String(),
+    Map m => {for (final e in m.entries) '${e.key}': _json(e.value)},
+    Iterable l => [for (final x in l) _json(x)],
+    _ => v,
+  };
+
+  /// The details the create and save requests take (detailsShape in
+  /// packages/shared), as the website's requestOf sends them.
+  static Map<String, Object?> eventBody(
+    HostedTournament t,
+    List<Division> divisions,
+  ) {
+    final m = t.toMap();
+    return {
+      for (final k in const [
+        'name',
+        'description',
+        'location',
+        'startsOn',
+        'endsOn',
+        'visibility',
+        'bidFee',
+        'teamEntry',
+        'teamFee',
+        'season',
+        'draftMode',
+        'inviteReplyDays',
+        'format',
+        'entryDeadline',
+        'director',
+      ])
+        k: _json(m[k]),
+      'divisions': [
+        for (final d in Division.values)
+          if (divisions.contains(d)) d.name,
+      ],
+    };
+  }
+
+  @override
+  Future<Result<({String id, bool? hostEntered})>> saveEvent(
+    HostedTournament tournament, {
+    String? id,
+    required List<Division> divisions,
+    bool enterHost = false,
+  }) => guard(() async {
+    final api = _writes;
+    if (api == null) throw StateError('Events are saved through the API.');
+    final body = eventBody(tournament, divisions);
+    if (!tournament.isNew) {
+      await api.patch(_t(tournament.id), body);
+      return (id: tournament.id, hostEntered: null);
+    }
+    try {
+      final json = await api.post('/v1/tournaments', {
+        'hostId': tournament.hostId,
+        'kind': tournament.kind.name,
+        'entryType': tournament.entryType.name,
+        if (enterHost) 'enterHost': true,
+        ...body,
+        'id': ?id,
+      });
+      return (
+        id: '${json['id'] ?? id}',
+        hostEntered: json['hostEntered'] is bool
+            ? json['hostEntered'] as bool
+            : null,
+      );
+    } on ApiException catch (e) {
+      // A replay of this create (a retry, a second tap): it was made.
+      if (e.code == 'already_exists' && id != null) {
+        return (id: id, hostEntered: null);
+      }
+      rethrow;
+    }
+  });
+
+  @override
   Future<Result<String>> saveDivision(
     HostedTournament tournament,
     TournamentDivision division,

@@ -74,6 +74,13 @@ class _HostedTournamentFormScreenState
     final r = vm.save.result;
     if (r is Ok<String>) {
       vm.save.clearResult();
+      if (vm.hostNotEntered) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(HostedTournamentFormViewModel.hostNotEnteredMessage),
+          ),
+        );
+      }
       if (vm.isNew) {
         context.pushReplacement(Routes.tournament(r.value));
       } else {
@@ -89,6 +96,13 @@ class _HostedTournamentFormScreenState
     final r = vm.publish.result;
     if (r is Ok<String>) {
       vm.publish.clearResult();
+      if (vm.hostNotEntered) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(HostedTournamentFormViewModel.hostNotEnteredMessage),
+          ),
+        );
+      }
       if (vm.isNew) {
         context.pushReplacement(Routes.tournament(r.value));
       } else {
