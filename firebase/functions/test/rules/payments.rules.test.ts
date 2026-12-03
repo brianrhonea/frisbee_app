@@ -124,7 +124,7 @@ describe("events holding fees", () => {
 
   it("reopening a finished event drops its finish", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await updateDoc(doc(ctx.firestore(), "tournaments", "t1"), { status: "finished", finishedAt: new Date() });
+      await updateDoc(doc(ctx.firestore(), "tournaments", "t1"), { status: "finished", finishedAt: new Date(), startsOn: new Date(Date.now() - 24 * 60 * 60 * 1000) });
     });
     await assertFails(updateDoc(doc(db(HOST), "tournaments", "t1"), { status: "live" }));
     await assertSucceeds(updateDoc(doc(db(HOST), "tournaments", "t1"), { status: "live", finishedAt: deleteField() }));
