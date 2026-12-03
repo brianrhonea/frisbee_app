@@ -15,6 +15,7 @@ Firebase project; App Store builds come from `main` and use production.
 - **One Respond, clearer team strip:** an invite shows once (as a strip with "Reply by …"), your team strip has Captains chat and Message organizers, and captains see Report or Confirm score on a live game.
 - **Overview and Manage polish:** a tidier registration overview (who can play, key details, waitlists, your team's checklist, the next key date), and the host's Manage tab gets clearer activity, a Scores & posts card and "Full schedule".
 - **Live appears on time:** Discover and the event page switch to Live at the first game's time without reopening.
+- **Notification taps keep a way back:** opening a calendar invite (or a film, follow requests) from a notification now lands inside the app, and Back returns to Schedule (or Home) with the tab bar, instead of a page with no way out.
 
 ## 0.0.97
 
