@@ -50,7 +50,7 @@ extension OpenFromOutside on GoRouter {
   /// on their own (a post, a team's event or meeting, a tournament) are
   /// pushed over the tab they belong to ([pushParent]).
   void openFromOutside(String location) {
-    final parent = pushParent(location);
+    final parent = pushParent(location) ?? _homeIfNothingBeneath(location);
     if (parent == null) {
       go(location);
       return;
@@ -60,6 +60,22 @@ extension OpenFromOutside on GoRouter {
       location,
       base: configuration.findMatch(Uri.parse(parent)),
     );
+  }
+}
+
+extension on GoRouter {
+  /// Home, for a page that `go` would build with nothing but other full-screen
+  /// pages beneath it (Settings > Calendars, Notifications > Follow
+  /// requests): back would end on a page with no way back and no tab bar,
+  /// stranding the user. Null when the tabs sit beneath it (the page is in
+  /// a tab, or opens over one).
+  String? _homeIfNothingBeneath(String location) {
+    final matches = configuration.findMatch(Uri.parse(location)).matches;
+    if (matches.isEmpty || matches.first is ShellRouteMatch) return null;
+    // Only where there are tabs to push over.
+    final home = configuration.findMatch(Uri.parse(Routes.home)).matches;
+    if (home.isEmpty || home.first is! ShellRouteMatch) return null;
+    return Routes.home;
   }
 }
 
@@ -85,8 +101,8 @@ final _overList = RegExp(
 );
 
 final _overTabs = RegExp(
-  r'^/(posts|team-events|team-meetings|my-events|tournaments|group-tournaments)'
-  r'(?:/([^/?#]+))?',
+  r'^/(posts|team-events|team-meetings|team-videos|my-events|tournaments|'
+  r'group-tournaments|settings/calendar)(?:/([^/?#]+))?',
 );
 
 /// The page a notification's page opened over the tabs belongs under, or
@@ -98,6 +114,9 @@ String? pushParent(String location) {
   return switch (m.group(1)) {
     'posts' => Routes.home,
     'team-events' || 'team-meetings' when id != null => Routes.teamEvents(id),
+    'team-videos' when id != null => Routes.teamVideos(id),
+    // A calendar invite (and its page) belongs under the calendar.
+    'settings/calendar' => Routes.schedule,
     'group-tournaments' when id != null => Routes.team(id),
     'my-events' => Routes.schedule,
     'tournaments' => Routes.explorePath,

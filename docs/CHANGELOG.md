@@ -122,6 +122,7 @@ Plain-language notes for testers are in
 - Score posts: the host team page hides every `kind: "score"` post, even with a malformed score map; a score missing a team name reads as its plain body text; score links carry `?host=` when the tournament key matches.
 - Clock: Discover and the event page look at the live gate every minute (only while on screen), so LIVE appears at the first game's time without a rebuild. Home's day card already did.
 - View model: `newsLoaded` / `newsError`; `TeamPost.kind`, `isScoreKind`, `scoreRow`.
+- Notification taps: a tapped calendar invite (`/settings/calendar`) used to be built by `go` as Settings > Calendars, two full-screen pages with no tab bar beneath, so back ended on Settings with nowhere to go. `openFromOutside` now pushes it over Schedule, and any link whose `go` stack has no tab beneath it (`/settings/follow-requests`, `/guidelines`) over Home; a film (`/team-videos/:team/:id`) over the team's videos. Tests in `test/routing/notification_navigation_test.dart`.
 
 ## 0.0.97 — Tournament dashboard wave 4: live dashboard, host Manage tab (app)
 
