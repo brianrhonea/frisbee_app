@@ -1,6 +1,9 @@
-import { type DocumentData, type Firestore, type Query, Timestamp } from "firebase-admin/firestore";
+import { type DocumentData, type Firestore, type Query, type QueryDocumentSnapshot, Timestamp } from "firebase-admin/firestore";
 import { teamPostPinsMax } from "@stall10/shared";
 import { pageSize, eventLimit } from "./model.js";
+
+/** Most pages of a team's posts read to fill its page past score posts. */
+const scorePostScanPages = 5;
 import { hostFields } from "./visibility.js";
 import { searchLimit } from "../limits/model.js";
 
@@ -96,7 +99,7 @@ export class FirestoreBrowseRepository implements BrowseRepository {
     const posts = this.db.collection(`teams/${teamId}/posts`).where("public", "==", true);
     // public + pinnedAt has a composite index (firestore.indexes.json).
     const [recent, pinned] = await Promise.all([
-      posts.orderBy("createdAt", "desc").limit(pageSize).get(),
+      this.recentOrdinaryPosts(posts),
       // Without the index (not yet built), the page still shows, unpinned.
       posts
         .orderBy("pinnedAt", "desc")
@@ -105,8 +108,27 @@ export class FirestoreBrowseRepository implements BrowseRepository {
         .catch(() => ({ docs: [] })),
     ]);
     const byId = new Map<string, Doc>();
-    for (const d of [...pinned.docs, ...recent.docs]) byId.set(d.id, doc(d));
+    for (const d of [...pinned.docs, ...recent]) if (d.get("kind") !== "score") byId.set(d.id, doc(d));
     return [...byId.values()];
+  }
+
+  /**
+   * The newest [pageSize] posts that aren't automatic score posts (kind
+   * "score": one per final game, kept out of the host's page). Filtered here
+   * because excluding them in the query would need a new composite index; a
+   * big event can bury a page in score posts, so it reads further pages,
+   * up to [scorePostScanPages] pages, until a page of ordinary posts is found.
+   */
+  private async recentOrdinaryPosts(posts: Query): Promise<QueryDocumentSnapshot[]> {
+    const out: QueryDocumentSnapshot[] = [];
+    let q = posts.orderBy("createdAt", "desc").limit(pageSize);
+    for (let page = 0; page < scorePostScanPages && out.length < pageSize; page++) {
+      const snap = await q.get();
+      for (const d of snap.docs) if (d.get("kind") !== "score" && out.length < pageSize) out.push(d);
+      if (snap.docs.length < pageSize) break;
+      q = posts.orderBy("createdAt", "desc").startAfter(snap.docs[snap.docs.length - 1]).limit(pageSize);
+    }
+    return out;
   }
 
   async upcomingTeamEvents(teamId: string, now: number): Promise<Doc[]> {

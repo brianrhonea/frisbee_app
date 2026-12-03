@@ -3865,6 +3865,38 @@ describe("user posts", () => {
     await assertSucceeds(setDoc(doc(db(COACH), "teams", TEAM, "posts", "a"), teamPost(`tournament_${TEAM}_t1`)));
     await assertFails(setDoc(doc(db(COACH), "teams", TEAM, "posts", "b"), teamPost("tournament_other_t1")));
   });
+
+  // Automatic score posts (scoreFinalPost, Admin SDK) sit with the host's posts.
+  it("score posts: the News query (public + tournamentKey) reaches the public ones; private ones are members-only; no client writes one", async () => {
+    const key = `tournament_${TEAM}_t1`;
+    const score = (isPublic: boolean) => ({
+      kind: "score",
+      score: { tournamentId: "t1", divisionId: "d1", gameId: "g1", scoreA: 13, scoreB: 11 },
+      tournamentKey: key,
+      public: isPublic,
+      title: "Final score",
+      body: "A 13–11 B",
+      location: "",
+      links: [],
+      images: [],
+      authorId: "system",
+      authorName: "Final scores",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "teams", TEAM, "posts", "score_d1_g1"), score(true));
+      await setDoc(doc(ctx.firestore(), "teams", TEAM, "posts", "score_d1_g2"), score(false));
+    });
+    const news = (uid: string) => query(collection(db(uid), "teams", TEAM, "posts"), where("public", "==", true), where("tournamentKey", "==", key));
+    for (const uid of [OUTSIDER, PLAYER]) {
+      const snap = await assertSucceeds(getDocs(news(uid)));
+      expect(snap.docs.map((d) => d.id)).toEqual(["score_d1_g1"]);
+    }
+    await assertSucceeds(getDoc(doc(db(PLAYER), "teams", TEAM, "posts", "score_d1_g2")));
+    await assertFails(getDoc(doc(db(OUTSIDER), "teams", TEAM, "posts", "score_d1_g2")));
+    await assertFails(setDoc(doc(db(COACH), "teams", TEAM, "posts", "score_x"), { ...score(true), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), authorId: COACH }));
+  });
 });
 
 // Redesign F24: pinned team posts and comments on them are the API's.

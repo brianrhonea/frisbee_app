@@ -225,6 +225,25 @@ describe("public reads", () => {
     expect(events).toEqual({ events: [], tournaments: [] });
   });
 
+  it("keeps automatic score posts (kind score) off the host team's page, pinned or not", async () => {
+    t.repo.listed("host", { name: "Host Club", level: "club", keywords: ["host"] });
+    const score = { kind: "score", score: { tournamentId: "t1", divisionId: "d1", gameId: "g1", scoreA: 13, scoreB: 11 }, public: true, tournamentKey: "tournament_host_t1" };
+    t.repo.teamPosts.set("host", [
+      { id: "score_d1_g1", data: { ...score, title: "Final score", body: "A 13-11 B" } },
+      { id: "score_d1_g2", data: { ...score, title: "Final score", body: "C 5-3 D", pinnedAt: new Date(1) } },
+      { id: "news", data: { title: "Semis at 2", body: "Field 3", public: true, tournamentKey: "tournament_host_t1" } },
+      { id: "other-kind", data: { title: "Hi", body: "x", public: true, kind: "announcement" } },
+    ]);
+    const body = (await t.get("/v1/public/teams/host")).json();
+    expect(body.posts.map((p: { id: string }) => p.id).sort()).toEqual(["news", "other-kind"]);
+  });
+
+  it("never shows a private tournament's score post (public false) to visitors", async () => {
+    t.repo.listed("host", { name: "Host Club", level: "club", keywords: ["host"] });
+    t.repo.teamPosts.set("host", [{ id: "score_d1_g1", data: { kind: "score", score: { tournamentId: "t1" }, public: false, title: "Final score", body: "A 1-0 B" } }]);
+    expect((await t.get("/v1/public/teams/host")).json().posts).toEqual([]);
+  });
+
   it("shows a team whose public page is off as its card only, by either document", async () => {
     t.repo.listed("off", { name: "Off", level: "club", publicPage: false, keywords: ["off"] });
     // The listing is stale: the team doc says off.
