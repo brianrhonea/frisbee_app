@@ -912,8 +912,9 @@ void main() {
       }
 
       await show('cap5');
-      final grey = find.byKey(const Key('not-able-to-register'));
-      expect(grey, findsOneWidget);
+      // The primary action under the event info (moved from the overview's
+      // old 'not-able-to-register' button): a greyed block, not a button.
+      expect(find.byKey(const Key('event-primary-action')), findsOneWidget);
       expect(find.text(notEligibleLabel), findsOneWidget);
       expect(
         find.text('Apply with a team'),
@@ -921,9 +922,12 @@ void main() {
         reason: 'neither the page nor the guide offers it',
       );
       expect(
-        tester.widget<ButtonStyleButton>(grey).onPressed,
-        isNull,
-        reason: 'the button is disabled',
+        find.descendant(
+          of: find.byKey(const Key('event-primary-action')),
+          matching: find.byType(ButtonStyleButton),
+        ),
+        findsNothing,
+        reason: 'nothing to press',
       );
       expect(
         find.text('College Women · this event has Club Mixed'),
@@ -931,8 +935,10 @@ void main() {
       );
 
       await show('cap2');
-      expect(find.byKey(const Key('not-able-to-register')), findsNothing);
-      expect(find.text('Apply with a team'), findsWidgets);
+      expect(find.text(notEligibleLabel), findsNothing);
+      // One Apply button on the page: the primary action, not the
+      // overview's and not the guide's.
+      expect(find.text('Apply with a team'), findsOneWidget);
     });
 
     testWidgets('several teams: each reason names its team', (tester) async {

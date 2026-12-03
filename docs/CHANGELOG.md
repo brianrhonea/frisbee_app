@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.95  | 2026-12-03 | `feature/td-app-wave2`                      |                     |
 | 0.0.94  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.93  | 2026-12-02 | `feature/division-fit-app`                  |                     |
 | 0.0.92  | 2026-12-02 | `feature/division-fit-app`                  |                     |
@@ -107,6 +108,12 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.95 — Tournament dashboard wave 2: one action on every tab, nothing live before the first game (app)
+
+- Dart ports of the shared contracts, tested on the same JSON vectors as the TypeScript side: the live gate (`effectiveFirstGameAt`, `isTournamentLive`, `gameStartAt`, `canScoreGame`, `firstGameAtOf`, `GroupGame.inLiveWindow` with `fallbackStart` and no early window), score posts (`isScorePost`, `ScorePostScore`, `TeamPost.score`), and the dashboard selectors (`primaryAction`, `hostStage`, `keyDates`, `divisionFill`, `teamChecklist`, `hostCounts`, `needsYouRegistration`, `needsYouLive`, `roundProgress`, `todayCounts`, `recentActivity`, `nextGameForTeam`, `standingsPick`). `HostedTournament` reads the optional server-kept `firstGameAt`.
+- Live gate on screen: Home day cards, Discover (Live now, Coming up, badges, status filter), tournament lists, the event page header and guide, and running-score rows show Live only when the status is live and the first game's time has come (`firstGameAt`, else the start date). Before that the event shows as Scheduled with its date.
+- Event page: the F1 `PrimaryActionBar` sits under the event info on every tab, driven by `primaryAction`: Apply with a team, Not able to register (greyed, with the reasons), Reserve a spot, Sign up to play or Respond to invite, with the other open options as secondary buttons. No fee text. The guide card's Apply / Sign up / Respond buttons, the overview's "Your teams" Apply / Reserve / Not-able buttons and the Players tab's Sign up card are removed.
 
 ## 0.0.94 — Entry fit: readable and announced (app)
 

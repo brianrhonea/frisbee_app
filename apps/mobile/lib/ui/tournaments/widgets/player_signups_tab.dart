@@ -304,10 +304,13 @@ class _PlayersTabState extends State<PlayersTab> {
                       : 'The host is still setting up divisions.',
                   style: TextStyle(fontSize: 13.5, color: c.ink2),
                 ),
+              // Signing up is the page's primary action, under the event
+              // info: the card only shows an existing signup.
               PlayerSignupCard(
                 viewModel: vm,
                 signups: signups,
                 now: widget.now,
+                showSignUp: false,
               ),
               if (d != null && (vm.isManager || published))
                 ..._teams(context, d, published),

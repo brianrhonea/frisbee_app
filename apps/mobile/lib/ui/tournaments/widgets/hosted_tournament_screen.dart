@@ -25,7 +25,9 @@ import '../view_models/event_guide.dart';
 import '../view_models/hosted_tournament_viewmodel.dart';
 import '../view_models/player_signups_viewmodel.dart';
 import '../../payments/widgets/payment_widgets.dart';
+import 'dashboard/primary_action_bar.dart';
 import 'event_guide_cards.dart';
+import 'event_primary_action.dart';
 import 'event_page_header.dart';
 import 'live_score_sheet.dart';
 import 'player_signups_tab.dart';
@@ -363,28 +365,36 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
                 ),
               ),
             ),
-            body: TabBarView(
+            body: Column(
               children: [
-                for (final tab in tabs)
-                  switch (tab) {
-                    // Redrawn as signups load too: the guide counts them.
-                    EventTab.overview => switch (signups) {
-                      final s? => ListenableBuilder(
-                        listenable: s,
-                        builder: (_, _) =>
-                            _OverviewTab(viewModel: vm, signups: signups),
-                      ),
-                      null => _OverviewTab(viewModel: vm),
-                    },
-                    EventTab.players => PlayersTab(
-                      viewModel: vm,
-                      signups: signups!,
-                    ),
-                    EventTab.teams => _TeamsTab(viewModel: vm),
-                    EventTab.schedule => _ScheduleTab(viewModel: vm),
-                    EventTab.results => _ResultsTab(viewModel: vm),
-                    EventTab.news => _NewsTab(viewModel: vm),
-                  },
+                // The one primary action, under the event info on every tab.
+                _EventAction(viewModel: vm, signups: signups),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      for (final tab in tabs)
+                        switch (tab) {
+                          // Redrawn as signups load too: the guide counts them.
+                          EventTab.overview => switch (signups) {
+                            final s? => ListenableBuilder(
+                              listenable: s,
+                              builder: (_, _) =>
+                                  _OverviewTab(viewModel: vm, signups: signups),
+                            ),
+                            null => _OverviewTab(viewModel: vm),
+                          },
+                          EventTab.players => PlayersTab(
+                            viewModel: vm,
+                            signups: signups!,
+                          ),
+                          EventTab.teams => _TeamsTab(viewModel: vm),
+                          EventTab.schedule => _ScheduleTab(viewModel: vm),
+                          EventTab.results => _ResultsTab(viewModel: vm),
+                          EventTab.news => _NewsTab(viewModel: vm),
+                        },
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -498,6 +508,140 @@ Widget _noDivisions(HostedTournamentViewModel vm) => EmptyState(
       : 'The host is still setting up divisions.',
 );
 
+// ---- Flows the primary action and the overview both start -------------------
+
+/// Starts a team and reserves it a spot, then offers to invite players.
+Future<void> _reserveTeamSpot(
+  BuildContext context,
+  HostedTournamentViewModel vm,
+  PlayerSignupsViewModel? signups,
+) async {
+  if (signups?.isSignedUp ?? false) {
+    showErrorSnackBar(
+      context,
+      Result<void>.error(
+        Exception(
+          "You're signed up on your own. Withdraw first to bring a team.",
+        ),
+      ),
+    );
+    return;
+  }
+  final t = vm.tournament!;
+  final r = await showReserveSpotDialog(
+    context,
+    divisions: vm.divisions,
+    fee: t.spotFee,
+    minRoster: t.formatOr(vm.divisions.firstOrNull).effectiveMinRoster,
+  );
+  if (r == null || !context.mounted) return;
+  await vm.reserveSpot.execute(r);
+  if (!context.mounted) return;
+  final result = vm.reserveSpot.result;
+  vm.reserveSpot.clearResult();
+  if (result case Ok(:final value)) {
+    if (await confirmDialog(
+      context,
+      title: 'Spot reserved',
+      message:
+          '${r.name} is in, waiting for the host to accept it. Invite '
+          'your players now: they join the team with its link.',
+      confirmLabel: 'Invite players',
+    )) {
+      if (context.mounted) pushTeamRoute(context, Routes.teamMembers(value));
+    }
+  } else {
+    showErrorSnackBar(context, result);
+  }
+}
+
+/// The respond screen: an invite's Accept or Decline, applying, or an
+/// entered team's roster, fee or captains, a step at a time.
+Future<void> _openRespond(
+  BuildContext context,
+  HostedTournamentViewModel vm, {
+  TournamentEntry? invite,
+  TournamentEntry? editing,
+  String? step,
+}) async {
+  await context.push(
+    Routes.tournamentRespond(
+      vm.tournamentId,
+      teamId: (invite ?? editing)?.teamId,
+      step: step ?? (editing != null ? 'captains' : null),
+    ),
+  );
+}
+
+/// Signs up to play on your own, unless a team of yours is entered.
+Future<void> _signUpToPlay(
+  BuildContext context,
+  HostedTournamentViewModel vm,
+  PlayerSignupsViewModel? signups,
+) async {
+  if (signups == null) return;
+  if (vm.myActiveEntry case final e?) {
+    showErrorSnackBar(
+      context,
+      Result<void>.error(
+        Exception(
+          "You're on ${e.teamName}, which is entered here, so you "
+          "don't sign up on your own.",
+        ),
+      ),
+    );
+    return;
+  }
+  await signUpWithNextSteps(context, event: vm, signups: signups);
+}
+
+/// The one action under the event info, on every tab: apply with a team,
+/// not able to register, reserve a spot, sign up to play, or respond to an
+/// invite (see [HostedTournamentViewModel.primaryActionFor]).
+class _EventAction extends StatelessWidget {
+  const _EventAction({required this.viewModel, this.signups});
+
+  final HostedTournamentViewModel viewModel;
+  final PlayerSignupsViewModel? signups;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = viewModel;
+    final s = signups;
+    return ListenableBuilder(
+      listenable: Listenable.merge([vm, ?s, vm.reserveSpot, ?s?.signUp]),
+      builder: (context, _) {
+        final t = vm.tournament;
+        if (t == null) return const SizedBox.shrink();
+        final action = vm.primaryActionFor(signup: s?.mine?.status);
+        return ConstrainedContent(
+          child: EventPrimaryAction(
+            action: action,
+            rosterNote: _rosterNote(vm.divisions),
+            loadingKind: vm.reserveSpot.running
+                ? PrimaryActionKind.reserve
+                : (s?.signUp.running ?? false)
+                ? PrimaryActionKind.signUp
+                : null,
+            onApply: () => _openRespond(context, vm),
+            onReserve: () => _reserveTeamSpot(context, vm, s),
+            onSignUp: () => _signUpToPlay(context, vm, s),
+            onRespond: (teamId) {
+              final invite = vm.myEntries
+                  .where(
+                    (e) =>
+                        e.teamId == teamId && e.status == EntryStatus.invited,
+                  )
+                  .firstOrNull;
+              if (invite != null) _openRespond(context, vm, invite: invite);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
 // ---- Overview --------------------------------------------------------------
 
 class _OverviewTab extends StatelessWidget {
@@ -510,47 +654,8 @@ class _OverviewTab extends StatelessWidget {
   void _editFormat(BuildContext context) =>
       context.push(Routes.editTournament(viewModel.tournamentId));
 
-  /// Starts a team and reserves it a spot, then offers to invite players.
-  Future<void> _reserve(BuildContext context) async {
-    final vm = viewModel;
-    if (signups?.isSignedUp ?? false) {
-      showErrorSnackBar(
-        context,
-        Result<void>.error(
-          Exception(
-            "You're signed up on your own. Withdraw first to bring a team.",
-          ),
-        ),
-      );
-      return;
-    }
-    final t = vm.tournament!;
-    final r = await showReserveSpotDialog(
-      context,
-      divisions: vm.divisions,
-      fee: t.spotFee,
-      minRoster: t.formatOr(vm.divisions.firstOrNull).effectiveMinRoster,
-    );
-    if (r == null || !context.mounted) return;
-    await vm.reserveSpot.execute(r);
-    if (!context.mounted) return;
-    final result = vm.reserveSpot.result;
-    vm.reserveSpot.clearResult();
-    if (result case Ok(:final value)) {
-      if (await confirmDialog(
-        context,
-        title: 'Spot reserved',
-        message:
-            '${r.name} is in, waiting for the host to accept it. Invite '
-            'your players now: they join the team with its link.',
-        confirmLabel: 'Invite players',
-      )) {
-        if (context.mounted) pushTeamRoute(context, Routes.teamMembers(value));
-      }
-    } else {
-      showErrorSnackBar(context, result);
-    }
-  }
+  Future<void> _reserve(BuildContext context) =>
+      _reserveTeamSpot(context, viewModel, signups);
 
   /// The respond flow (as on the website): an invite's Accept or
   /// Decline, applying, or an entered team's roster, fee or ([editing])
@@ -560,15 +665,13 @@ class _OverviewTab extends StatelessWidget {
     TournamentEntry? invite,
     TournamentEntry? editing,
     String? step,
-  }) async {
-    await context.push(
-      Routes.tournamentRespond(
-        viewModel.tournamentId,
-        teamId: (invite ?? editing)?.teamId,
-        step: step ?? (editing != null ? 'captains' : null),
-      ),
-    );
-  }
+  }) => _openRespond(
+    context,
+    viewModel,
+    invite: invite,
+    editing: editing,
+    step: step,
+  );
 
   /// Does what a guide button says: a dialog, a status change, a tab or
   /// a screen.
@@ -641,21 +744,7 @@ class _OverviewTab extends StatelessWidget {
       case GuideAction.reserveTeam:
         await _reserve(context);
       case GuideAction.signUp:
-        final sign = signups;
-        if (sign == null) return;
-        if (vm.myActiveEntry case final e?) {
-          showErrorSnackBar(
-            context,
-            Result<void>.error(
-              Exception(
-                "You're on ${e.teamName}, which is entered here, so you "
-                "don't sign up on your own.",
-              ),
-            ),
-          );
-          return;
-        }
-        await signUpWithNextSteps(context, event: vm, signups: sign);
+        await _signUpToPlay(context, vm, signups);
       case GuideAction.apply:
         await _apply(context);
       case GuideAction.acceptInvite:
@@ -770,8 +859,7 @@ class _OverviewTab extends StatelessWidget {
                   ),
               ],
             ),
-          if (t.takesTeams &&
-              (vm.myEntries.isNotEmpty || vm.canApply || vm.canReserve)) ...[
+          if (t.takesTeams && vm.myEntries.isNotEmpty) ...[
             const _Section('Your teams'),
             for (final e in vm.myEntries)
               Padding(
@@ -785,63 +873,6 @@ class _OverviewTab extends StatelessWidget {
                   onFinish: () => _apply(context, editing: e, step: 'next'),
                 ),
               ),
-            if (vm.canReserve && vm.myActiveEntry == null) ...[
-              FilledButton.icon(
-                onPressed: () => _reserve(context),
-                icon: const Icon(Icons.group_add_outlined),
-                label: Text(
-                  t.spotFee == null
-                      ? 'Reserve a team spot'
-                      : 'Reserve a team spot · ${t.spotFee!.label}',
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            if (vm.cannotRegister && vm.myActiveEntry == null) ...[
-              Semantics(
-                container: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton.icon(
-                      key: const Key('not-able-to-register'),
-                      onPressed: null,
-                      icon: const Icon(Icons.block),
-                      label: const Text(notEligibleLabel),
-                    ),
-                    for (final x in vm.teamsToEnter)
-                      if (eventFitProblem(x.fit, vm.divisions, t.kind)
-                          case final why?)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            vm.teamsToEnter.length > 1
-                                ? '${x.name}: $why'
-                                : why,
-                            style: TextStyle(color: c.ink2, fontSize: 14),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ] else if (vm.canApply && vm.myActiveEntry == null) ...[
-              (t.mixedEntry ? OutlinedButton.icon : FilledButton.icon)(
-                onPressed: () => _apply(context),
-                icon: const Icon(Icons.how_to_reg_outlined),
-                label: Text(
-                  t.mixedEntry
-                      ? 'Use a team you already run'
-                      : 'Apply with a team',
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _rosterNote(vm.divisions),
-                  style: TextStyle(color: c.muted, fontSize: 12.5),
-                ),
-              ),
-            ],
           ] else if (!t.takesPlayers &&
               t.status.acceptsEntries &&
               t.visibility == TournamentVisibility.inviteOnly &&

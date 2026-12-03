@@ -485,19 +485,8 @@ class EventGuide {
                       'the teams.'
                 : 'Sign up on your own; the host builds balanced teams from '
                       'everyone who signs up.',
-            button: _button(
-              owes ? 'Sign up · ${fee.label}' : 'Sign up',
-              GuideAction.signUp,
-            ),
-            secondary: vm.canReserve
-                ? _button(
-                    t.spotFee == null
-                        ? 'Or reserve a spot for your team'
-                        : 'Or reserve a spot for your team · '
-                              '${t.spotFee!.label}',
-                    GuideAction.reserveTeam,
-                  )
-                : null,
+            // The sign-up (and reserve) buttons are the page's primary
+            // action, under the event info on every tab.
             needsYou: true,
           );
         case SignupStatus.applied:
@@ -546,7 +535,7 @@ class EventGuide {
           body:
               'Accept or decline, then set the roster and pay the fee (now '
               'or before the deadline).',
-          button: _button('Respond', GuideAction.acceptInvite),
+          // Respond is the page's primary action.
           needsYou: true,
         );
       }
@@ -582,7 +571,7 @@ class EventGuide {
           body:
               'Apply with a team you manage'
               '${min == null ? '' : '; it needs at least $min players on its roster'}.',
-          button: _button('Apply with a team', GuideAction.apply),
+          // Apply is the page's primary action.
           needsYou: true,
         );
       }

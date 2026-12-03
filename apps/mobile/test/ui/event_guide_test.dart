@@ -258,7 +258,9 @@ void main() {
       event();
       final g = await guideFor('pat');
       expect(g.title, 'Sign up to play');
-      expect(g.button?.label, r'Sign up · $20');
+      // The sign-up button moved to the page's primary action (under the
+      // event info, on every tab): the guide only says what it is.
+      expect(g.button, isNull);
       expect(g.needsYou, isTrue);
     });
 
@@ -351,8 +353,9 @@ void main() {
       event(teamEntry: true, kind: HostedKind.league);
       final g = await guideFor('pat');
       expect(g.title, 'Sign up to play');
-      expect(g.secondary?.action, GuideAction.reserveTeam);
-      expect(g.secondary?.label, contains(r'$60'));
+      // Reserve a spot is a secondary option of the primary action now.
+      expect(g.button, isNull);
+      expect(g.secondary, isNull);
     });
 
     test(
@@ -407,7 +410,8 @@ void main() {
       teams.teams['mine'] = team('mine', 'cap');
       final g = await guideFor('cap');
       expect(g.title, 'Bring your team');
-      expect(g.button?.action, GuideAction.apply);
+      // Apply moved to the page's primary action.
+      expect(g.button, isNull);
     });
   });
 

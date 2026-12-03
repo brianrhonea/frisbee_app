@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:frisbee_app/data/repositories/hosted_tournament/tournament_days.dart';
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
@@ -377,13 +378,38 @@ void main() {
       seedTeams();
       seedRegistration();
       final vm = page('r1', 'cap');
-      await pump(tester, HostedTournamentScreen(viewModel: vm), dark: dark);
+      // A router, so the primary action under the event info can open the
+      // respond screen (a stand-in page here).
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => HostedTournamentScreen(viewModel: vm),
+          ),
+          GoRoute(
+            path: '/tournaments/:id/respond',
+            builder: (_, _) =>
+                const Scaffold(body: Center(child: Text('Enter a team'))),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shot,
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: dark ? AppTheme.dark : AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
       await capture(tester, '04-registration', dark);
       await tester.drag(find.byType(ListView).first, const Offset(0, -600));
       await capture(tester, '04-registration-scrolled', dark);
-      final apply = find.text('Apply with a team').last;
+      // The one Apply button is the primary action under the event info.
+      final apply = find.text('Apply with a team');
       if (apply.evaluate().isNotEmpty) {
-        await tester.ensureVisible(apply);
         await tester.tap(apply);
         await capture(tester, '05-enter-team', dark);
       }

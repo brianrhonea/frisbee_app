@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.95
+
+- **One action on every event tab:** under the event info, the event page now shows the one thing you can do: Apply with a team, Reserve a spot, Sign up to play or Respond to invite. If none of your teams fits, it says so and why. The other apply and sign-up buttons lower on the page are gone.
+- **Nothing is live before the first game:** an event shows its date until its first game starts. Home, Discover, lists and the event page show Live only from then on.
+
 ## 0.0.91
 
 - **Sign in:** big rotating lines show what you can do in Hylite (your community, team, events and pickup games). Tap the bars to jump between them.
