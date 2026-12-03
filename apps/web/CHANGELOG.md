@@ -4,6 +4,15 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.85.0 — 2026-12-03
+
+Tournament dashboard, wave 3 (owner-approved; the app mirrors it in its own design). Nothing here shows fees.
+
+- Score posts (G3): an automatic final-score post (kind "score") shows as a score row (Final, "Sirens 13–11 Kestrel", division and round) in the tournament's News tab, the Home feed and a post page. It opens the event on that game (`?division=` and `?game=`). A score post with a malformed score map shows its text body. The host team's own page leaves score posts out (members' live list, pinned list and the public list), as the app does.
+- Viewer registration dashboard (D1): the Overview of an event before its first game (registration, seeding, scheduled, or a "live" event whose first game is still ahead) is a dashboard for everyone but the host's managers (who keep the Overview and Run your event until the host wave). The header, Follow, Share and the one primary action stay. New: a Your team strip for each team the viewer manages that is in (status, Captains chat, Roster, Withdraw with its confirm; an invite shows Respond or Invite expired); key details (First game, Format, Registration closes, Roster); About; Divisions with spots filled and the waitlist; Latest from the host (the newest three posts, no score posts, All news); and beside them each team's checklist (roster named, captains), Key dates, Where (location text and a Google Maps Directions link, no map) and the Tournament director. Each card hides without data. Visitors have no team strip, checklist or Captains chat; youth rosters stay private. The tabs and routes are unchanged.
+- Gates before the first game: Report score, Confirm and Set final score are disabled before a game starts (its own time, else the event's first game) with "This game hasn't started yet." beside them, and the live-score dialog says the same. The API's 412s ("This game hasn't started yet.", "The event goes live at its first game.") show as the form's error.
+- The event director card moved to its own file (no change to how it looks).
+
 ## 0.84.0 — 2026-12-02
 
 Tournament dashboard, wave 2 (owner-approved; the app mirrors it in its own design). Nothing here shows fees.

@@ -4,6 +4,8 @@ import { type ReactNode, useState } from "react";
 import { LocalTime } from "../LocalTime";
 import { MemberImage } from "../MemberImage";
 import { LinkedText } from "../LinkedText";
+import { ScorePostCard } from "../tournaments/ScorePostCard";
+import { scoreViewOf } from "@/lib/scorePosts";
 
 /** A team post as the browser reads it: the public shape, plus the member-only flag. */
 export type TeamPostView = PublicTeamPost & {
@@ -40,6 +42,9 @@ export function TeamPostCard({
   const images = post.images ?? [];
   const links = (post.links ?? []).filter(isWebLink);
   const [open, setOpen] = useState(false);
+  // An automatic final-score post is a score row that opens the game; one with a malformed score is plain text below.
+  const score = scoreViewOf(post);
+  if (score) return <ScorePostCard view={score} tournamentName={(post as { tournamentName?: string }).tournamentName} createdAt={post.createdAt} />;
   return (
     <article className={`post${pinned ? " post-pinned" : ""}`}>
       {pinned && (

@@ -27,6 +27,7 @@ import {
   type TodayCounts,
   type TournamentDoc,
   type ActivityRow,
+  canScoreGame,
   divisionFill,
   effectiveFirstGameAt,
   hostCounts,
@@ -178,6 +179,17 @@ export function shownStatus<S extends string>(t: GateTournament & { status: S },
 
 /** shownStatus for the HostedStatus a list card carries. */
 export const shownHostedStatus = (t: GateTournament & { status: HostedStatus }, now: Date | number): HostedStatus => shownStatus(t, now);
+
+/** What the API says (412) when a score comes before its game, or the event goes live before its first game. */
+export const gameNotStartedMessage = "This game hasn't started yet.";
+export const eventNotLiveMessage = "The event goes live at its first game.";
+
+/**
+ * Why a score (running, reported, confirmed or host-set) can't be entered for [g] yet, or null: it can't come before
+ * the game starts (its own time, else the event's first game). The API refuses it too; this disables the control first.
+ */
+export const scoreBlockedReason = (g: { startsAt: Date | null }, t: GateTournament | null | undefined, now: Date | number): string | null =>
+  t && !canScoreGame(g, t, now) ? gameNotStartedMessage : null;
 
 /** Whether a game can show a running score or take one now: from its own start, or the event's first game when it has no time. */
 export const gameInLiveWindow = (g: { startsAt: Date | null }, t: GateTournament, now: Date | number): boolean => inLiveWindow(g.startsAt, now, effectiveFirstGameAt(t));

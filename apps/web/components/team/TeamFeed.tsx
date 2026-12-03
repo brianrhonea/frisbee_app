@@ -31,6 +31,7 @@ import { ReportButton } from "../Report";
 import { TeamShare } from "./TeamShare";
 import { TournamentInvites } from "./TournamentInvites";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { withoutScorePosts } from "@/lib/scorePosts";
 
 const postLimit = 30;
 const leads = new Set(["owner", "coach", "captain"]);
@@ -60,9 +61,10 @@ export function TeamFeed({ publicPosts, publicEvents }: { publicPosts: PublicTea
   const events = useTeamEvents(teamId, viewer);
   const { user } = useAuth();
   const tournamentDay = useTournamentDays(member ? user?.uid : null, teamId)[0];
-  const loaded: TeamPostView[] = member ? (live.data ?? []) : outsiderYouth ? (outsider.posts.data ?? []) : publicPosts;
+  // Automatic score posts show in the tournament's News and followers' Home, not on the host team's own page.
+  const loaded: TeamPostView[] = withoutScorePosts(member ? (live.data ?? []) : outsiderYouth ? (outsider.posts.data ?? []) : publicPosts);
   // Pinned first: members' from their own query; others' among those loaded (the API sends visitors theirs).
-  const feed = arrangeTeamFeed(member ? (pins.data ?? []) : [], loaded);
+  const feed = arrangeTeamFeed(member ? withoutScorePosts(pins.data ?? []) : [], loaded);
   const posts: TeamPostView[] = [...feed.pinned, ...feed.rest];
   const ahead = member ? (events.data ?? []) : outsiderYouth ? (outsider.events.data ?? []) : publicEvents;
   const hidden = !member && (privateGroup || privatePage);

@@ -15,6 +15,8 @@ import { BlockButton, ReportDialog } from "./Report";
 import "./member.css";
 import { LinkedText } from "./LinkedText";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { ScorePostCard } from "./tournaments/ScorePostCard";
+import { scoreViewOf } from "@/lib/scorePosts";
 
 function workoutLine(w: NonNullable<PublicPost["workout"]>): string {
   const parts: string[] = [];
@@ -299,6 +301,9 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
     </>
   );
 
+  // An automatic final-score post (it can reach this feed as a followed tournament's post) is a score row; a malformed one is plain text.
+  const score = !post.repostOf && !editing ? scoreViewOf(post) : null;
+  if (score) return <ScorePostCard view={score} tournamentName={post.tournamentName} createdAt={post.createdAt} />;
   if (!post.repostOf) {
     return (
       <article className="post">

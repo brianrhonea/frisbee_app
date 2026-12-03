@@ -31,7 +31,8 @@ export function inCaptainsChannel(s: TournamentState): boolean {
   return s.manager || myChatEntries(s).some((e) => e.captainIds.includes(uid) && s.myTeams.some((m) => m.id === e.id));
 }
 
-function useOpenChat(user: User | null) {
+/** Opens a tournament chat (POST the path, then go to it in Messages). */
+export function useOpenChat(user: User | null) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

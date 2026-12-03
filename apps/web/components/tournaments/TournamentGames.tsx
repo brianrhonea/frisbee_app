@@ -41,6 +41,8 @@ import Link from "next/link";
 import { Dialog } from "@/components/Dialog";
 import { dayKey, useRenderZone } from "@/lib/renderZone";
 import { type TournamentState, divisionPath, useAction } from "./useTournament";
+import { useNow } from "./useLiveScores";
+import { scoreBlockedReason } from "@/lib/tournamentDashboard";
 import { StatusPill } from "../ui/StatusPill";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
@@ -155,9 +157,12 @@ function ScoreForm({ s, g, mode, onDone, onSent }: { s: TournamentState; g: Engi
   const [a, setA] = useState(String(g.scoreA ?? g.report?.scoreA ?? running?.scoreA ?? ""));
   const [b, setB] = useState(String(g.scoreB ?? g.report?.scoreB ?? running?.scoreB ?? ""));
   const { busy, error, setError, run } = useAction();
+  // No score comes before its game: disabled with the reason (the API refuses it too, with the same words).
+  const blocked = scoreBlockedReason(g, s.t, useNow());
   const url = `${divisionPath(s.id, s.divisionId ?? "")}/games/${encodeURIComponent(g.id)}`;
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (blocked) return setError(blocked);
     const scoreA = a === "" ? null : Number(a);
     const scoreB = b === "" ? null : Number(b);
     const why = scoreError(scoreA, scoreB);
@@ -172,9 +177,14 @@ function ScoreForm({ s, g, mode, onDone, onSent }: { s: TournamentState; g: Engi
         <ScoreStepper name={slotLabel(s, g, false)} value={b} onChange={setB} />
       </div>
       <small className="muted">{mode === "report" ? "The other captain confirms it before it counts." : "As the host, this is final right away."}</small>
+      {blocked && (
+        <small id={`score-blocked-${g.id}`} className="muted" role="status">
+          {blocked}
+        </small>
+      )}
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="home-actions">
-        <button className={`btn btn-small ${mode === "report" ? "hosted-btn-due" : "btn-primary"}`} disabled={busy}>
+        <button className={`btn btn-small ${mode === "report" ? "hosted-btn-due" : "btn-primary"}`} disabled={busy || !!blocked} aria-describedby={blocked ? `score-blocked-${g.id}` : undefined}>
           {mode === "report" ? "Report score" : isDone(g) ? "Correct the score" : "Set final score"}
         </button>
         <button type="button" className="text-btn" onClick={onDone}>
@@ -198,14 +208,17 @@ export function GameCard({ s, g, focus = false }: { s: TournamentState; g: Engin
   const action = actionFor(s, g);
   const live = s.liveOf(g);
   const canKeep = action !== "confirm" && s.canKeepLive(g);
+  // Reporting or setting a score waits for the game's start (blocked: the reason, shown beside the disabled buttons).
+  const blocked = scoreBlockedReason(g, s.t, useNow());
+  const blockedId = `score-blocked-${g.id}`;
   const ref = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
   useEffect(() => {
     if (!focus || focused.current || !action) return;
     focused.current = true;
-    if (action === "report") setOpen("report");
+    if (action === "report" && !blocked) setOpen("report");
     ref.current?.scrollIntoView({ block: "center" });
-  }, [focus, action]);
+  }, [focus, action, blocked]);
   const skipped = skippedGame(g, s.games);
   const canSet = s.manager && hasTeams(g) && !laterGamesPlayed(g, s.games);
   const winner = isDone(g) ? ((g.scoreA ?? 0) > (g.scoreB ?? 0) ? "a" : "b") : null;
@@ -258,7 +271,7 @@ export function GameCard({ s, g, focus = false }: { s: TournamentState; g: Engin
               </button>
             )}
             {action === "report" && (
-              <button type="button" className="btn btn-small hosted-btn-due" onClick={() => setOpen("report")}>
+              <button type="button" className="btn btn-small hosted-btn-due" disabled={!!blocked} aria-describedby={blocked ? blockedId : undefined} onClick={() => setOpen("report")}>
                 Report score
               </button>
             )}
@@ -273,9 +286,14 @@ export function GameCard({ s, g, focus = false }: { s: TournamentState; g: Engin
               </>
             )}
             {canSet && (
-              <button type="button" className="text-btn" onClick={() => setOpen("final")}>
+              <button type="button" className="text-btn" disabled={!!blocked} aria-describedby={blocked ? blockedId : undefined} onClick={() => setOpen("final")}>
                 {isDone(g) ? "Correct the score" : "Set final score"}
               </button>
+            )}
+            {blocked && (action === "report" || canSet) && (
+              <small id={blockedId} className="muted">
+                {blocked}
+              </small>
             )}
           </div>
         )
@@ -310,6 +328,7 @@ function LiveScoreDialog({ s, g: initial, onClose }: { s: TournamentState; g: En
   const [finalMode, setFinalMode] = useState<"report" | "final" | null>(null);
   const live = s.liveOf(g);
   const canKeep = s.canKeepLive(g);
+  const blocked = scoreBlockedReason(g, s.t, useNow());
   const action = actionFor(s, g);
   const captain = action === "report";
   const host = !captain && s.manager && hasTeams(g) && !laterGamesPlayed(g, s.games);
@@ -331,7 +350,7 @@ function LiveScoreDialog({ s, g: initial, onClose }: { s: TournamentState; g: En
     ? "Teams are decided by earlier games."
     : s.t?.status === "finished"
       ? "This event is over."
-      : "Live scores are kept on the day the game is played.";
+      : (blocked ?? "Live scores are kept on the day the game is played.");
   const stepper = (a: boolean) => {
     const name = a ? nameA : nameB;
     const score = live ? (a ? live.scoreA : live.scoreB) : null;
@@ -373,7 +392,7 @@ function LiveScoreDialog({ s, g: initial, onClose }: { s: TournamentState; g: En
           <p className="muted small live-note">{!canKeep && !live ? whyNot : "Everyone following sees this score. It isn't final until the score is reported and confirmed."}</p>
           {error && <ErrorNote>{error}</ErrorNote>}
           {(captain || host) && (
-            <button type="button" className="btn hosted-btn-due" disabled={stopping} onClick={() => setFinalMode(captain ? "report" : "final")}>
+            <button type="button" className="btn hosted-btn-due" disabled={stopping || !!blocked} onClick={() => setFinalMode(captain ? "report" : "final")}>
               {captain ? "Report final score" : "Set final score"}
             </button>
           )}
