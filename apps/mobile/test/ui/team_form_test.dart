@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/personal_details.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/teams/widgets/team_form.dart';
@@ -37,7 +38,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Is Mixed the right division?'), findsOneWidget);
     expect(
-      find.textContaining("You won't be able to change divisions"),
+      find.textContaining(
+        "You won't be able to change the division or the level (Club)",
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Cancel'));
@@ -74,5 +77,40 @@ void main() {
     // No division question when editing.
     expect(find.textContaining('right division'), findsNothing);
     expect(submitted.single.division, Division.open);
+  });
+
+  testWidgets("an existing team's level is locked", (tester) async {
+    final submitted = await pump(
+      tester,
+      initial: const NewTeam(
+        name: 'Texas BQQ',
+        division: Division.open,
+        level: CompetitionLevel.college,
+      ),
+    );
+    expect(find.text('To change the level, contact support.'), findsOneWidget);
+    final dropdown = tester.widget<DropdownButton<CompetitionLevel>>(
+      find.byType(DropdownButton<CompetitionLevel>),
+    );
+    expect(dropdown.onChanged, isNull);
+    // No club age notice when editing, even for a club team.
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(submitted.single.level, CompetitionLevel.college);
+  });
+
+  testWidgets('an existing club team gets no club-switch notice', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      initial: const NewTeam(
+        name: 'Texas BQQ',
+        division: Division.open,
+        level: CompetitionLevel.club,
+      ),
+    );
+    expect(find.textContaining(clubTooYoungMessage), findsNothing);
+    expect(find.textContaining('Switching an existing team'), findsNothing);
   });
 }

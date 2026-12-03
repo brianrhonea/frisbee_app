@@ -793,7 +793,24 @@ class _OverviewTab extends StatelessWidget {
               ),
               const SizedBox(height: 8),
             ],
-            if (vm.canApply && vm.myActiveEntry == null) ...[
+            if (vm.cannotRegister && vm.myActiveEntry == null) ...[
+              FilledButton.icon(
+                key: const Key('not-able-to-register'),
+                onPressed: null,
+                icon: const Icon(Icons.block),
+                label: const Text(notEligibleLabel),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  [
+                    for (final x in vm.teamsToEnter)
+                      eventFitProblem(x.fit, vm.divisions, t.kind),
+                  ].nonNulls.join('\n'),
+                  style: TextStyle(color: c.muted, fontSize: 12.5),
+                ),
+              ),
+            ] else if (vm.canApply && vm.myActiveEntry == null) ...[
               (t.mixedEntry ? OutlinedButton.icon : FilledButton.icon)(
                 onPressed: () => _apply(context),
                 icon: const Icon(Icons.how_to_reg_outlined),

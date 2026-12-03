@@ -47,17 +47,12 @@ class _TeamFormState extends State<TeamForm> {
 
   bool get _isGroup => _kind.isGroupLike;
 
-  /// The club age rule, under Level while club is picked. Moving a team to
-  /// club needs everyone on it to be 16 or over with a birth date (the
-  /// server checks).
-  String? get _clubNotice {
-    if (_isGroup || _level != CompetitionLevel.club) return null;
-    final wasClub = widget.initial?.level == CompetitionLevel.club;
-    return _editing && !wasClub
-        ? '$clubTooYoungMessage Switching an existing team to club needs everyone '
-              'on it to be 16 or over with a date of birth.'
-        : clubTooYoungMessage;
-  }
+  /// The club age rule, under Level while club is picked (creating; a
+  /// team's level is fixed once it exists).
+  String? get _clubNotice =>
+      _isGroup || _editing || _level != CompetitionLevel.club
+      ? null
+      : clubTooYoungMessage;
 
   bool get _isOrg => _kind == TeamKind.organization;
 
@@ -74,20 +69,21 @@ class _TeamFormState extends State<TeamForm> {
     if (picked != null) setState(() => _location = picked);
   }
 
-  /// Editing an existing team: its division is fixed.
+  /// Editing an existing team: its division and level are fixed.
   bool get _editing => widget.initial != null;
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    // A team's division can't be changed once it's made.
+    // A team's division and level can't be changed once it's made.
     if (!_editing && !_isGroup) {
       final ok = await confirmDialog(
         context,
         title: 'Is ${_division.label} the right division?',
         message:
-            "You won't be able to change divisions after the team is "
-            'created; that takes a request to support. Please confirm '
-            "it's correct before submitting.",
+            "You won't be able to change the division or the level "
+            '(${_level.label}) after the team is created; that takes a '
+            "request to support. Please confirm they're correct before "
+            'submitting.',
         confirmLabel: 'Create in ${_division.label}',
       );
       if (!ok || !mounted) return;
@@ -167,14 +163,17 @@ class _TeamFormState extends State<TeamForm> {
               initialValue: _level,
               decoration: InputDecoration(
                 labelText: 'Level',
-                helperText: _clubNotice,
+                helperText: _editing
+                    ? 'To change the level, contact support.'
+                    : _clubNotice,
                 helperMaxLines: 2,
               ),
               items: [
                 for (final l in CompetitionLevel.values)
                   DropdownMenuItem(value: l, child: Text(l.label)),
               ],
-              onChanged: (v) => setState(() => _level = v!),
+              // Fixed once the team exists.
+              onChanged: _editing ? null : (v) => setState(() => _level = v!),
             ),
             const SizedBox(height: 16),
           ],

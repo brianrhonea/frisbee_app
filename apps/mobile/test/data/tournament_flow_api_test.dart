@@ -8,6 +8,7 @@ import 'package:frisbee_app/data/services/api_client.dart';
 import 'package:frisbee_app/data/services/feature_flags.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/models/hosted_tournament.dart';
+import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/utils/result.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -154,4 +155,88 @@ void main() {
       expect(sent, isEmpty);
     },
   );
+
+  test('the host invites a team through POST .../invite', () async {
+    final r = repo();
+    expect(await r.inviteTeam('x', 't9', 'd1'), isA<Ok<void>>());
+    expect(sent, [
+      {
+        'method': 'POST',
+        'path': '/v1/tournaments/x/entries/t9/invite',
+        'body': {'divisionId': 'd1'},
+      },
+    ]);
+  });
+
+  test('with the API off, an invite is written directly', () async {
+    final r = repo(api: false, flag: false);
+    expect(
+      await r.inviteTeam('x', 't9', 'd1', teamName: 'Nine'),
+      isA<Ok<void>>(),
+    );
+    final e = (await db.doc('tournaments/x/entries/t9').get()).data()!;
+    expect(e['status'], 'invited');
+    expect(e['divisionId'], 'd1');
+    expect(e['teamName'], 'Nine');
+    expect(sent, isEmpty);
+  });
+
+  group('the host team enters the division it fits', () {
+    Future<void> open(Map<String, (String, String)> divs) async {
+      for (final d in divs.entries) {
+        await db.doc('tournaments/x/divisions/${d.key}').set({
+          'division': d.value.$1,
+          'level': d.value.$2,
+          'seeds': <String>[],
+        });
+      }
+    }
+
+    test('division and level, not the first division', () async {
+      await open({
+        'd1': ('mixed', 'club'),
+        'd2': ('women', 'club'),
+        'd3': ('women', 'college'),
+      });
+      final r = repo(api: false, flag: false);
+      final result = await r.enterHostTeam(
+        'x',
+        teamId: 't2',
+        teamName: 'Sirens',
+        division: Division.women,
+        level: CompetitionLevel.college,
+        kind: HostedKind.tournament,
+        captainId: 'cap',
+      );
+      expect(result, isA<Ok<void>>());
+      final e = (await db.doc('tournaments/x/entries/t2').get()).data()!;
+      expect(e['divisionId'], 'd3');
+      expect(e['status'], 'accepted');
+      expect(
+        (await db.doc('tournaments/x/divisions/d3').get()).data()!['seeds'],
+        ['t2'],
+      );
+    });
+
+    test('nothing fits: the team is not entered, not put in the first '
+        'division', () async {
+      await open({'d1': ('mixed', 'club'), 'd2': ('open', 'club')});
+      final r = repo(api: false, flag: false);
+      final result = await r.enterHostTeam(
+        'x',
+        teamId: 't2',
+        teamName: 'Sirens',
+        division: Division.women,
+        level: CompetitionLevel.college,
+        kind: HostedKind.tournament,
+        captainId: 'cap',
+      );
+      expect(result, isA<Ok<void>>());
+      expect((await db.doc('tournaments/x/entries/t2').get()).exists, isFalse);
+      expect(
+        (await db.doc('tournaments/x/divisions/d1').get()).data()!['seeds'],
+        isEmpty,
+      );
+    });
+  });
 }

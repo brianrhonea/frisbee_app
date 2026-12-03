@@ -571,7 +571,7 @@ class EventGuide {
           needsYou: short > 0,
         );
       }
-      if (vm.canApply) {
+      if (vm.canApply && !vm.cannotRegister) {
         final min = vm.divisions
             .map((d) => d.effectiveMinRoster)
             .fold<int?>(null, (a, b) => a == null || b < a ? b : a);

@@ -292,7 +292,9 @@ class EventFormatSection extends StatelessWidget {
           title: Text('Enter ${vm.host?.name ?? 'your team'} in this event'),
           subtitle: Text(
             vm.hostDivision == null
-                ? 'Open a division first.'
+                ? (vm.divisions.isEmpty
+                      ? 'Open a division first.'
+                      : HostedTournamentFormViewModel.hostNotEnteredMessage)
                 : 'Your team goes into ${f.level.label} '
                       '${vm.hostDivision!.label}. No fee for the host.',
           ),

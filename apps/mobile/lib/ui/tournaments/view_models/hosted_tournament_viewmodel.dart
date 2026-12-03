@@ -406,23 +406,22 @@ class HostedTournamentViewModel extends ChangeNotifier {
       if (t.kind == TeamKind.team && t.has(_uid, TeamPermission.manageTeam)) t,
   ];
 
-  /// Why [team] can't play in a league's [division], or null. A league
-  /// division is for teams of its gender division and level (a College
-  /// Women division takes college women's teams); a division at the League
-  /// level takes teams of any level.
-  static String? leagueFitProblem(Team team, TournamentDivision? division) {
-    if (division == null) return null;
-    if (team.division != division.division) {
-      return '${division.label} is for ${division.division.label} teams; '
-          '${team.name} plays ${team.division.label}.';
-    }
-    if (division.level != CompetitionLevel.league &&
-        team.level != division.level) {
-      return '${division.label} is for ${division.level.label} teams; '
-          '${team.name} is ${team.level.label}.';
-    }
-    return null;
-  }
+  /// Why [team] can't enter [division] of this event, or null (the shared
+  /// entryFitProblem).
+  String? fitProblem(Team team, TournamentDivision? division) =>
+      entryFitProblem(
+        team.fit,
+        division,
+        _tournament?.kind ?? HostedKind.tournament,
+      );
+
+  /// Why a searched [team] can't be invited into [divisionId], or null.
+  String? inviteFitProblem(TeamListing team, String? divisionId) =>
+      entryFitProblem(
+        team.fit,
+        _divisions[divisionId],
+        _tournament?.kind ?? HostedKind.tournament,
+      );
 
   Team? myTeam(String teamId) =>
       _myTeams.where((t) => t.id == teamId).firstOrNull;
@@ -453,6 +452,19 @@ class HostedTournamentViewModel extends ChangeNotifier {
         teamsToEnter.isNotEmpty &&
         divisions.isNotEmpty;
   }
+
+  /// Whether [t] fits some division of this event.
+  bool teamFits(Team t) =>
+      eventFitProblem(
+        t.fit,
+        _divisions.values,
+        _tournament?.kind ?? HostedKind.tournament,
+      ) ==
+      null;
+
+  /// Whether the user could apply, but none of the teams they run fits
+  /// any division (they see "Not able to register for this event").
+  bool get cannotRegister => canApply && !teamsToEnter.any(teamFits);
 
   /// Whether the user can start a team here and reserve it a spot: events
   /// that take both players and teams, while registration is open.
@@ -724,10 +736,8 @@ class HostedTournamentViewModel extends ChangeNotifier {
         Exception('Pick up to ${TournamentEntry.maxCaptains} captains.'),
       );
     }
-    if (t.isLeague) {
-      final problem = leagueFitProblem(team, _divisions[a.divisionId]);
-      if (problem != null) return Result.error(Exception(problem));
-    }
+    final problem = fitProblem(team, _divisions[a.divisionId]);
+    if (problem != null) return Result.error(Exception(problem));
     // Past its reply-by time an invite can't be taken up.
     if (entryOf(team.id)?.isExpired(_now()) ?? false) {
       return Result.error(Exception(TournamentEntry.expiredMessage));
@@ -821,15 +831,14 @@ class HostedTournamentViewModel extends ChangeNotifier {
         ),
       );
     }
-    return _repo.saveEntry(
+    final problem = inviteFitProblem(i.team, i.divisionId);
+    if (problem != null) return Future.value(Result.error(Exception(problem)));
+    return _repo.inviteTeam(
       tournamentId,
-      TournamentEntry(
-        teamId: i.team.id,
-        teamName: i.team.name,
-        divisionId: i.divisionId,
-        status: EntryStatus.invited,
-        replyBy: _tournament?.inviteReplyBy(_now()),
-      ),
+      i.team.id,
+      i.divisionId,
+      teamName: i.team.name,
+      replyBy: _tournament?.inviteReplyBy(_now()),
     );
   }
 
@@ -839,15 +848,12 @@ class HostedTournamentViewModel extends ChangeNotifier {
         Result.error(Exception('${e.teamName} is already invited.')),
       );
     }
-    return _repo.saveEntry(
+    return _repo.inviteTeam(
       tournamentId,
-      TournamentEntry(
-        teamId: e.teamId,
-        teamName: e.teamName,
-        divisionId: e.divisionId,
-        status: EntryStatus.invited,
-        replyBy: _tournament?.inviteReplyBy(_now()),
-      ),
+      e.teamId,
+      e.divisionId,
+      teamName: e.teamName,
+      replyBy: _tournament?.inviteReplyBy(_now()),
     );
   }
 

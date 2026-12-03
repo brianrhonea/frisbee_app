@@ -119,6 +119,7 @@ class RespondViewModel extends ChangeNotifier {
   bool _settled = false;
   RespondMode _mode = RespondMode.apply;
   String? _blocked;
+  String? _blockedDetail;
 
   RespondStep _step = RespondStep.respond;
   String? _teamId;
@@ -141,6 +142,9 @@ class RespondViewModel extends ChangeNotifier {
 
   /// Why the user can't go on, or null.
   String? get blocked => _blocked;
+
+  /// More on [blocked]: why each team can't enter (when none fits).
+  String? get blockedDetail => _blockedDetail;
   RespondStep get step => _step;
   String? get teamId => _teamId;
   String? get divisionId => _divisionId;
@@ -174,6 +178,29 @@ class RespondViewModel extends ChangeNotifier {
       ))
         t,
   ];
+
+  HostedKind get _kind => _tournament?.kind ?? HostedKind.tournament;
+
+  /// Why [t] can't enter any division of this event, or null (the shared
+  /// eventFitProblem).
+  String? eventProblemFor(Team t) => eventFitProblem(t.fit, _divisions, _kind);
+
+  /// Why [t] can't enter [d], or null (the shared entryFitProblem).
+  String? divisionProblemFor(Team t, TournamentDivision d) =>
+      entryFitProblem(t.fit, d, _kind);
+
+  /// Whether [t] fits some division (a team of a made-before-divisions
+  /// event, with none, fits).
+  bool teamFits(Team t) => eventProblemFor(t) == null;
+
+  /// Whether the picked team may enter [d]: a new entry only goes in a
+  /// division it fits (an existing entry keeps its own).
+  bool divisionOpen(TournamentDivision d) {
+    final t = team;
+    return mode != RespondMode.apply ||
+        t == null ||
+        divisionProblemFor(t, d) == null;
+  }
 
   /// The team a new entry can't be picked from once it's fixed (an
   /// invite, or an entered team).
@@ -277,7 +304,17 @@ class RespondViewModel extends ChangeNotifier {
           : teamsToEnter.isEmpty
           ? "None of the teams you run can enter: you need to be an owner "
                 "or admin of a team that hasn't entered."
+          : !teamsToEnter.any(teamFits)
+          ? notEligibleLabel
+          : asked != null && admin != null && !teamFits(admin)
+          ? notEligibleLabel
           : null;
+      if (_blocked == notEligibleLabel) {
+        final shown = asked != null && admin != null ? [admin] : teamsToEnter;
+        _blockedDetail = [
+          for (final x in shown) eventProblemFor(x),
+        ].nonNulls.join('\n');
+      }
     } else if (admin == null && !(e?.captainIds.contains(_uid) ?? false)) {
       _blocked = "Only the team's admins and captains can change its entry.";
     } else if (_mode == RespondMode.invite && e!.isExpired(_now())) {
@@ -285,7 +322,10 @@ class RespondViewModel extends ChangeNotifier {
     }
     if (_blocked != null) return;
 
-    final first = asked ?? teamsToEnter.firstOrNull?.id;
+    final first =
+        asked ??
+        (teamsToEnter.where(teamFits).firstOrNull ?? teamsToEnter.firstOrNull)
+            ?.id;
     _pickTeam(first, mine: e);
     _step = _mode == RespondMode.entered ? _firstStep(e!) : RespondStep.respond;
   }
@@ -308,16 +348,10 @@ class RespondViewModel extends ChangeNotifier {
   void _pickTeam(String? id, {TournamentEntry? mine}) {
     _teamId = id;
     final t = team;
+    // A new entry goes in the division the team fits: never another.
     _divisionId =
         mine?.divisionId ??
-        _divisions
-            .where(
-              (d) =>
-                  t != null && d.division == t.division && d.level == t.level,
-            )
-            .firstOrNull
-            ?.id ??
-        _divisions.firstOrNull?.id;
+        (t == null ? null : fittingDivision(t.fit, _divisions, _kind)?.id);
     _captains = mine != null && _mode == RespondMode.entered
         ? {...mine.captainIds}
         : {if (_uid.isNotEmpty) _uid};
@@ -367,11 +401,15 @@ class RespondViewModel extends ChangeNotifier {
 
   void selectTeam(String id) {
     if (teamFixed || id == _teamId) return;
+    final t = _myTeams.where((x) => x.id == id).firstOrNull;
+    if (t == null || !teamFits(t)) return;
     _pickTeam(id);
     notifyListeners();
   }
 
   void selectDivision(String id) {
+    final d = _divisions.where((x) => x.id == id).firstOrNull;
+    if (d == null || !divisionOpen(d)) return;
     _divisionId = id;
     notifyListeners();
   }

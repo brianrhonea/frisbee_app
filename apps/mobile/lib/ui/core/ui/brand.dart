@@ -6,11 +6,11 @@ const appName = 'Hylite';
 
 /// Matches `version:` in pubspec.yaml (checked by test/version_test.dart).
 /// The log of versions is in docs/CHANGELOG.md.
-const appVersion = '0.0.91';
+const appVersion = '0.0.92';
 
 /// The build number, the `+N` in pubspec.yaml (checked by
 /// test/version_test.dart). `meta/flags.minBuild` is compared with this.
-const appBuild = 91;
+const appBuild = 92;
 
 /// The app icon: the white H on indigo. Drawn, with every platform's
 /// launcher icon, by tool/brand/hylite_logo.py.

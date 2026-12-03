@@ -2,7 +2,7 @@ import '../../../domain/models/app_user.dart';
 import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/live_draft.dart';
-import '../../../domain/models/team.dart' show Division;
+import '../../../domain/models/team.dart' show CompetitionLevel, Division;
 import '../../../domain/tournament_engine/progress.dart';
 import '../../../utils/result.dart';
 
@@ -140,9 +140,22 @@ abstract class HostedTournamentRepository {
   /// The host invites a team, or a team admin applies.
   Future<Result<void>> saveEntry(String tournamentId, TournamentEntry entry);
 
+  /// The host invites [teamId] into [divisionId] (POST .../invite: the
+  /// host needn't admin the team; the server checks the team fits and
+  /// sets the reply-by time). With the API off, the invite is written
+  /// directly, from [teamName] and [replyBy].
+  Future<Result<void>> inviteTeam(
+    String tournamentId,
+    String teamId,
+    String divisionId, {
+    String teamName = '',
+    DateTime? replyBy,
+  });
+
   /// A new event's host team enters it (the form's "Enter [team] in this
-  /// event"): accepted and seeded in the division matching [division]
-  /// (else the first), with [captainId] its captain. Its fee is waived
+  /// event"): accepted and seeded in the first division the team fits
+  /// ([division] and [level], entryFitProblem), with [captainId] its
+  /// captain. When no division fits it isn't entered. Its fee is waived
   /// (HostedTournament.feeFor). Written with the host's own rights, so it
   /// works while the event is still a draft.
   Future<Result<void>> enterHostTeam(
@@ -150,6 +163,8 @@ abstract class HostedTournamentRepository {
     required String teamId,
     required String teamName,
     required Division division,
+    required CompetitionLevel level,
+    required HostedKind kind,
     required String captainId,
   });
 

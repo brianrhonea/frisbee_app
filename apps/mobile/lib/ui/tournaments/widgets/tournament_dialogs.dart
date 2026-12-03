@@ -209,31 +209,7 @@ class _InviteDialogState extends State<_InviteDialog> {
               ),
             Expanded(
               child: ListView(
-                children: [
-                  for (final t in results)
-                    ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.shield_outlined),
-                      ),
-                      title: Text(t.name),
-                      subtitle: Text(
-                        [
-                          '${t.level.label} ${t.division.label}',
-                          if (t.city.isNotEmpty) t.city,
-                          if (vm.entryOf(t.id) case final e?) e.status.label,
-                        ].join(' · '),
-                      ),
-                      enabled:
-                          divisionId != null &&
-                          (vm.entryOf(t.id) == null ||
-                              vm.entryOf(t.id)!.status ==
-                                  EntryStatus.withdrawn),
-                      onTap: () => Navigator.pop(context, (
-                        team: t,
-                        divisionId: divisionId!,
-                      )),
-                    ),
-                ],
+                children: [for (final t in results) _tile(vm, t)],
               ),
             ),
           ],
@@ -245,6 +221,30 @@ class _InviteDialogState extends State<_InviteDialog> {
           child: const Text('Cancel'),
         ),
       ],
+    );
+  }
+
+  /// A team to invite; greyed with why when it doesn't fit the division.
+  Widget _tile(HostedTournamentViewModel vm, TeamListing t) {
+    final problem = vm.inviteFitProblem(t, divisionId);
+    final entry = vm.entryOf(t.id);
+    return ListTile(
+      key: ValueKey('invite-team-${t.id}'),
+      leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
+      title: Text(t.name),
+      subtitle: Text(
+        problem ??
+            [
+              '${t.level.label} ${t.division.label}',
+              if (t.city.isNotEmpty) t.city,
+              if (entry != null) entry.status.label,
+            ].join(' · '),
+      ),
+      enabled:
+          divisionId != null &&
+          problem == null &&
+          (entry == null || entry.status == EntryStatus.withdrawn),
+      onTap: () => Navigator.pop(context, (team: t, divisionId: divisionId!)),
     );
   }
 }

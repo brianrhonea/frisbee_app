@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/team.dart';
 import '../../../routing/open_link.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
@@ -71,7 +72,24 @@ class RespondScreen extends StatelessWidget {
     if (vm.blocked case final why?) {
       return Padding(
         padding: const EdgeInsets.all(AppSpace.xl),
-        child: Text(why, style: TextStyle(color: c.ink2, fontSize: 15)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              why,
+              key: const Key('respond-blocked'),
+              style: TextStyle(color: c.ink2, fontSize: 15),
+            ),
+            if (vm.blockedDetail case final more? when more.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                more,
+                key: const Key('respond-blocked-reason'),
+                style: TextStyle(color: c.muted, fontSize: 13),
+              ),
+            ],
+          ],
+        ),
       );
     }
     return switch (vm.step) {
@@ -181,17 +199,7 @@ class RespondScreen extends StatelessWidget {
                 },
                 child: Column(
                   children: [
-                    for (final x in vm.teamsToEnter)
-                      RadioListTile<String>(
-                        key: ValueKey('respond-team-${x.id}'),
-                        contentPadding: EdgeInsets.zero,
-                        value: x.id,
-                        title: Text(x.name),
-                        subtitle: Text(
-                          '${x.members.length} '
-                          '${x.members.length == 1 ? 'member' : 'members'}',
-                        ),
-                      ),
+                    for (final x in vm.teamsToEnter) _teamTile(c, vm, x),
                   ],
                 ),
               ),
@@ -210,7 +218,9 @@ class RespondScreen extends StatelessWidget {
                     d.isFull ? '${d.label} · full: waitlist' : d.label,
                   ),
                   selected: d.id == vm.divisionId,
-                  onSelected: (_) => vm.selectDivision(d.id),
+                  onSelected: vm.divisionOpen(d)
+                      ? (_) => vm.selectDivision(d.id)
+                      : null,
                 ),
             ],
           ),
@@ -301,6 +311,35 @@ class RespondScreen extends StatelessWidget {
         },
       ),
     ];
+  }
+
+  /// A team to pick; greyed with why when it fits no division.
+  Widget _teamTile(AppColors c, RespondViewModel vm, Team x) {
+    final problem = vm.eventProblemFor(x);
+    final members =
+        '${x.members.length} '
+        '${x.members.length == 1 ? 'member' : 'members'}';
+    return RadioListTile<String>(
+      key: ValueKey('respond-team-${x.id}'),
+      contentPadding: EdgeInsets.zero,
+      value: x.id,
+      enabled: problem == null,
+      title: Text(x.name),
+      subtitle: problem == null
+          ? Text(members)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(members),
+                Text(
+                  notEligibleLabel,
+                  key: ValueKey('respond-team-${x.id}-not-eligible'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: c.muted),
+                ),
+                Text(problem),
+              ],
+            ),
+    );
   }
 
   // ---- Step 2: Roster ------------------------------------------------------

@@ -7,7 +7,6 @@ import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/host_event_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournament_form_viewmodel.dart';
-import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournament_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournaments_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/host_event_screen.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/hosted_tournament_form_screen.dart';
@@ -382,7 +381,7 @@ void main() {
     });
   });
 
-  test('league divisions take teams of their division and level', () {
+  test('divisions take teams of their division and level', () {
     TournamentDivision division(Division d, CompetitionLevel l) =>
         TournamentDivision(
           id: 'd',
@@ -390,21 +389,34 @@ void main() {
           level: l,
           settings: TournamentSettings(startsAt: DateTime(2027)),
         );
-    final squad = team('s', TeamKind.team, 'me');
-    final fit = HostedTournamentViewModel.leagueFitProblem;
-    expect(fit(squad, division(Division.mixed, CompetitionLevel.club)), isNull);
+    final squad = team('s', TeamKind.team, 'me').fit;
+    String? fit(TournamentDivision d, [HostedKind k = HostedKind.league]) =>
+        entryFitProblem(squad, d, k);
+    expect(fit(division(Division.mixed, CompetitionLevel.club)), isNull);
     expect(
-      fit(squad, division(Division.women, CompetitionLevel.club)),
+      fit(division(Division.women, CompetitionLevel.club)),
       contains('Women'),
     );
     expect(
-      fit(squad, division(Division.mixed, CompetitionLevel.college)),
+      fit(division(Division.mixed, CompetitionLevel.college)),
       contains('College'),
     );
-    // A League-level division takes any level.
+    // A League-level division takes any level, in a league only.
+    expect(fit(division(Division.mixed, CompetitionLevel.league)), isNull);
     expect(
-      fit(squad, division(Division.mixed, CompetitionLevel.league)),
-      isNull,
+      fit(
+        division(Division.mixed, CompetitionLevel.league),
+        HostedKind.tournament,
+      ),
+      contains('League'),
+    );
+    // Tournaments check the level too.
+    expect(
+      fit(
+        division(Division.mixed, CompetitionLevel.college),
+        HostedKind.tournament,
+      ),
+      contains('College'),
     );
   });
 }
