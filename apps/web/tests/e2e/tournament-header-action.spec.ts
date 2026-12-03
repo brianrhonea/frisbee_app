@@ -190,7 +190,7 @@ test.describe("event header action (signed out)", () => {
     await expect(nav.getByRole("button", { name: "Live" })).toHaveAttribute("aria-pressed", "true");
     await expect(nav.getByRole("button", { name: "Overview" })).toHaveCount(0);
     const liveNow = p.getByRole("region", { name: "Live now" });
-    await expect(liveNow.getByRole("article", { name: "Live: Northside 9, Driftwood 7" })).toBeVisible();
+    await expect(liveNow.getByRole("button", { name: /^Live: Northside 9, Driftwood 7/ })).toBeVisible();
     await expect(p.getByRole("region", { name: "Up next" }).getByText("Sirens vs Northside")).toBeVisible();
     await expect(p.getByRole("region", { name: "Standings" }).getByRole("row", { name: /Sirens/ })).toBeVisible();
     await expect(p.getByRole("heading", { name: "Fields & info" })).toBeVisible();

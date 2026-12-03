@@ -42,7 +42,7 @@ export function formatTile(t: Pick<TournamentDoc, "kind" | "season">, divisions:
 export function rosterTile(divisions: ReadonlyArray<{ minRoster?: number | null }>, closes: Date | null, fmt: (d: Date) => string): Tile | null {
   if (divisions.length === 0) return null;
   const min = Math.min(...divisions.map((d) => effectiveMinRoster(d)));
-  return { label: "Roster", value: `${min}+ players`, sub: closes ? `Named by ${fmt(closes)}` : undefined };
+  return { label: "Roster", value: `At least ${min} players`, sub: closes ? `Named by ${fmt(closes)}` : undefined };
 }
 
 export interface KeyDateRow {

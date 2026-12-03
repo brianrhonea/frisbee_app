@@ -6,7 +6,7 @@
 // beside them Up next, a Standings snapshot and Fields & info. Everything is the selected division's (the page's
 // state holds one division's games; the division picker changes it). No fee shows. The app mirrors the labels,
 // the order and the conditions (lib/liveDashboard.ts).
-import { divisionLabel, poolTeams, pointDiff, standings, tournamentChatPaths } from "@stall10/shared";
+import { type EngineGame, divisionLabel, poolTeams, pointDiff, standings, tournamentChatPaths } from "@stall10/shared";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Dialog } from "@/components/Dialog";
@@ -30,7 +30,8 @@ import { inCaptainsChannel, inChats, useOpenChat } from "./TournamentChats";
 import { useEventNews } from "./useEventNews";
 import { useNow } from "./useLiveScores";
 import { nextGameOf } from "@/lib/tournamentDashboard";
-import type { TournamentState } from "./useTournament";
+import { divisionPath, useAction, type TournamentState } from "./useTournament";
+import type { ActionSpec } from "./dashboard/ActionButton";
 
 /** [text] cut to [max] characters on a word, with an ellipsis. */
 function excerpt(text: string, max: number): string {
@@ -39,7 +40,53 @@ function excerpt(text: string, max: number): string {
   return `${t.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
-export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: TournamentState; onSchedule: () => void; onResults: () => void; onNews: () => void }) {
+/** A captain's Confirm score: the other team's report, with Confirm (the existing confirm route) and "That's not right" (a report of their own). */
+function ConfirmScore({ s, g, onClose }: { s: TournamentState; g: EngineGame; onClose: () => void }) {
+  const { busy, error, run } = useAction();
+  const [correcting, setCorrecting] = useState(false);
+  const r = g.report;
+  if (!r) return null;
+  const a = s.teamName(g.teamA);
+  const b = s.teamName(g.teamB);
+  return (
+    <Dialog label="Confirm score" onClose={onClose} className="card live-dialog" dismissOnBackdrop>
+      <h2 className="card-title">Confirm score</h2>
+      <small className="muted">
+        {s.teamName(r.byTeam)} reported {a} {r.scoreA}, {b} {r.scoreB}.
+      </small>
+      {correcting ? (
+        <ScoreForm s={s} g={g} mode="report" onDone={onClose} />
+      ) : (
+        <>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <div className="home-actions">
+            <button
+              type="button"
+              className="btn btn-small hosted-btn-due"
+              disabled={busy}
+              onClick={() =>
+                void (async () => {
+                  const done = await run(`${divisionPath(s.id, s.divisionId ?? "")}/games/${encodeURIComponent(g.id)}/confirm`, "POST", { scoreA: r.scoreA, scoreB: r.scoreB });
+                  if (done.ok) onClose();
+                })()
+              }
+            >
+              Confirm {r.scoreA}–{r.scoreB}
+            </button>
+            <button type="button" className="btn btn-small" onClick={() => setCorrecting(true)}>
+              That&apos;s not right
+            </button>
+            <button type="button" className="text-btn" onClick={onClose}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+export function LiveDashboard({ s, onGame, onSchedule, onResults, onNews }: { s: TournamentState; onGame: (gameId: string) => void; onSchedule: () => void; onResults: () => void; onNews: () => void }) {
   const t = s.t!;
   const zone = useRenderZone();
   const now = useNow();
@@ -47,6 +94,7 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
   const chat = useOpenChat(s.user ?? null);
   const news = useEventNews(s, { scores: true });
   const [reporting, setReporting] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const time = (d: Date) => formatDateTime(d, { hour: "numeric", minute: "2-digit", timeZone: zone }, locale);
   const d = s.division;
   const hostName = t.hostName || "The host";
@@ -63,9 +111,12 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
   const pools = poolTeams(s.games);
   const pool = pick?.pool && pools.has(pick.pool) ? pick.pool : null;
   const rows = pool ? standings(pools.get(pool) ?? [], s.games.filter((g) => g.pool === pool)) : [];
+  // The top 4, plus the viewer's own team when it is below 4th (it keeps its real rank).
+  const shownRows = rows.map((r, i) => ({ r, rank: i + 1 })).filter(({ r, rank }) => rank <= 4 || s.myTeamIds.has(r.teamId));
 
   const reportGame = reporting ? (s.games.find((g) => g.id === reporting) ?? null) : null;
-  const where = (g: { field: number }, extra?: string) => [`Field ${g.field}`, extra].filter(Boolean).join(" · ");
+  const confirmGame = confirming ? (s.games.find((g) => g.id === confirming) ?? null) : null;
+  const where = (g: { field: number; pool?: string | null }, division?: string) => [`Field ${g.field}`, division, g.pool ? `Pool ${g.pool}` : ""].filter(Boolean).join(" · ");
 
   return (
     <div className="stack reg-dash">
@@ -75,16 +126,26 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
         const g = ng?.game ?? null;
         const links: TeamLink[] = [];
         if (inChats(e) && inCaptainsChannel(s)) links.push({ label: liveLabels.captainsChat, onClick: () => void chat.open(tournamentChatPaths.captains(encodeURIComponent(s.id))) });
+        if (inChats(e)) links.push({ label: liveLabels.messageOrganizers, onClick: () => void chat.open(tournamentChatPaths.team(encodeURIComponent(s.id), encodeURIComponent(e.id))) });
         links.push({ label: liveLabels.ourGames, onClick: onSchedule });
+        // Captains only (actionFor is null for anyone else): Report score before and during the game, Confirm score when the other captain reported.
+        const act = g ? actionFor(s, g) : null;
         const blocked = g ? scoreBlockedReason(g, t, now) : null;
-        const reports = !!g && actionFor(s, g) === "report";
+        const reportScore: ActionSpec | undefined =
+          g && act === "report"
+            ? { label: liveLabels.reportScore, disabled: !!blocked, reason: blocked ?? undefined, onClick: () => setReporting(g.id) }
+            : g && act === "awaiting"
+              ? { label: liveLabels.reportScore, disabled: true, reason: liveLabels.awaitingConfirm }
+              : g && act === "confirm"
+                ? { label: liveLabels.confirmScore, onClick: () => setConfirming(g.id) }
+                : undefined;
         return (
           <TeamStrip
             key={e.id}
             variant="live"
             team={e.teamName}
             next={g ? nextGameText({ opponent: s.teamName(ng?.opponent), startsAt: g.startsAt, field: g.field, time }) : undefined}
-            reportScore={reports && g ? { label: liveLabels.reportScore, disabled: !!blocked, reason: blocked ?? undefined, onClick: () => setReporting(g.id) } : undefined}
+            reportScore={reportScore}
             links={links}
           />
         );
@@ -101,7 +162,7 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
                 {live.map((g) => {
                   const l = s.liveOf(g);
                   if (!l) return null;
-                  return <LiveGameCard key={g.id} teamA={s.teamName(g.teamA)} teamB={s.teamName(g.teamB)} scoreA={l.scoreA} scoreB={l.scoreB} meta={where(g, d ? divisionLabel(d) : undefined)} />;
+                  return <LiveGameCard key={g.id} teamA={s.teamName(g.teamA)} teamB={s.teamName(g.teamB)} scoreA={l.scoreA} scoreB={l.scoreB} meta={where(g, d ? divisionLabel(d) : undefined)} onOpen={() => onGame(g.id)} />;
                 })}
               </div>
             )}
@@ -147,7 +208,7 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
                   <li key={g.id} className="dash-division">
                     <b>{g.startsAt ? time(g.startsAt) : "Time to come"}</b>
                     <span>
-                      {s.teamName(g.teamA)} vs {s.teamName(g.teamB)}
+                      <span className={s.myTeamIds.has(g.teamA ?? "") ? "dash-bold" : undefined}>{s.teamName(g.teamA)}</span> vs <span className={s.myTeamIds.has(g.teamB ?? "") ? "dash-bold" : undefined}>{s.teamName(g.teamB)}</span>
                       <span className="dash-caption"> · F{g.field}</span>
                     </span>
                   </li>
@@ -157,8 +218,8 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
           </DashCard>
 
           {rows.length > 0 && d && (
-            <DashCard title={liveLabels.standings} action={{ label: liveLabels.fullStandings, onClick: onResults }}>
-              <p className="dash-caption">{[divisionLabel(d), pools.size > 1 ? `Pool ${pool}` : ""].filter(Boolean).join(" · ")}</p>
+            <DashCard title={`Pool ${pool}`} label={liveLabels.standings} action={{ label: liveLabels.fullStandings, onClick: onResults }}>
+              <p className="dash-caption">{divisionLabel(d)}</p>
               <table className="data-table hosted-standings">
                 <thead>
                   <tr>
@@ -169,9 +230,9 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
+                  {shownRows.map(({ r, rank }) => (
                     <tr key={r.teamId} className={s.myTeamIds.has(r.teamId) ? "hosted-mine" : undefined}>
-                      <td className="narrow hosted-rank">{i + 1}</td>
+                      <td className="narrow hosted-rank">{rank}</td>
                       <td>{s.teamName(r.teamId)}</td>
                       <td className="narrow">
                         {r.wins}–{r.losses}
@@ -189,6 +250,7 @@ export function LiveDashboard({ s, onSchedule, onResults, onNews }: { s: Tournam
         </aside>
       </div>
 
+      {confirmGame && <ConfirmScore s={s} g={confirmGame} onClose={() => setConfirming(null)} />}
       {reportGame && (
         <Dialog label="Report score" onClose={() => setReporting(null)} className="card live-dialog" dismissOnBackdrop>
           <h2 className="card-title">Report score</h2>

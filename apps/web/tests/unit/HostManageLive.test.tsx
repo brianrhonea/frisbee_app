@@ -287,9 +287,9 @@ describe("Needs you", () => {
     expect(within(needsCard()).getByText("Granite vs Cedar · Field 4")).toBeInTheDocument();
   });
 
-  it("has an empty state", () => {
+  it("is hidden when nothing needs the host", () => {
     view({ games: [game("g1", 0, "s", "k", at("16:00"), { status: "done", scoreA: 13, scoreB: 11 })] });
-    expect(within(needsCard()).getByText("Nothing needs you right now.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
   });
 
   it("Set final score opens the existing host score form and sets the score", async () => {
@@ -437,7 +437,61 @@ describe("Today and chats", () => {
     expect(screen.getByText("organizer chats")).toBeInTheDocument();
     const card = screen.getByRole("region", { name: "Scores & posts" });
     expect(within(card).getByText("Final scores post automatically.")).toBeInTheDocument();
-    expect(within(card).getByText(/You haven't posted an update yet/)).toBeInTheDocument();
+    expect(within(card).getByText("No updates yet.")).toBeInTheDocument();
+  });
+});
+
+// Parity decisions (2026-12-03).
+describe("a locked score", () => {
+  const later = () => game("lx", 30, null, null, at("21:00"), { stage: "winners", round: 1, pool: null, status: "reported", sourceA: { type: "winner", game: "g4" }, sourceB: null });
+  const lockedText = "A later game has been played, so this score is locked.";
+
+  it("Enter on a game a later game depends on is shown disabled with the reason, in Needs you and in its row", () => {
+    view({ games: [...(roundOne() as unknown[]), later()] });
+    const btn = within(needsCard()).getByRole("button", { name: "Enter score" });
+    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect(btn).toHaveAccessibleDescription(lockedText);
+    fireEvent.click(btn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const row = rowOf("Granite vs Cedar");
+    const rowBtn = within(row).getByRole("button", { name: /^Enter/ });
+    expect(rowBtn).toHaveAttribute("aria-disabled", "true");
+    expect(rowBtn).toHaveAccessibleDescription(lockedText);
+  });
+
+  it("without a dependent game the same action is enabled", () => {
+    view();
+    expect(within(needsCard()).getByRole("button", { name: "Enter score" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("roundGameAction marks Settle and Enter locked, and leaves a final game's Edit hidden", () => {
+    const all = [...(roundOne() as unknown[]), later()] as never as Parameters<typeof currentRoundGames>[0];
+    const g = (id: string) => all.find((x) => x.id === id)!;
+    expect(roundGameAction({ g: g("g4"), state: "noScore", games: all })).toMatchObject({ label: "Enter", locked: true });
+    expect(roundGameAction({ g: g("g4"), state: "scoresDiffer", games: all })).toMatchObject({ label: "Settle", locked: true });
+    expect(roundGameAction({ g: g("g4"), state: "final", games: all })).toBeNull();
+    expect(roundGameAction({ g: g("g6"), state: "scheduled", games: all })).toMatchObject({ locked: false });
+  });
+});
+
+describe("the live view (parity)", () => {
+  it("the live row's action is Edit and opens the live-score dialog", () => {
+    view();
+    expect(within(rowOf("Northside vs Driftwood")).getByRole("button", { name: /^Edit/ })).toBeInTheDocument();
+  });
+
+  it("the round list says No games yet. and links Full schedule", () => {
+    view({ games: [] });
+    expect(screen.getByText("No games yet.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Full schedule" })).toBeInTheDocument();
+  });
+
+  it("Next step always says when it is available", () => {
+    const bracket = game("b1", 20, null, null, at("21:00"), { stage: "winners", round: 1, pool: null, sourceA: { type: "pool", pool: "A", rank: 1 }, sourceB: { type: "pool", pool: "A", rank: 2 } });
+    view({ games: [game("a", 0, "s", "k", at("16:00"), { status: "done", scoreA: 13, scoreB: 2 }), bracket] });
+    const card = screen.getByRole("region", { name: "Next step" });
+    expect(within(card).getByText("Available when pools are final.")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Seed bracket" })).not.toHaveAttribute("aria-disabled", "true");
   });
 });
 

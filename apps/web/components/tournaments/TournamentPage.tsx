@@ -94,20 +94,34 @@ export function TournamentPage({ tournamentId, fallbackHostId }: { tournamentId:
  */
 export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?: string; game?: string; division?: string } }) {
   // A game to open or an asked-for tab first; else Manage for the host's managers (before it ends), else the Overview (on a live event, for a viewer, the live dashboard).
-  const [tab, setTab] = useState<Tab>(open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : s.t && manageMode(s.t, { manager: s.manager, now: Date.now() }) ? "manage" : "overview");
+  // The tab the user chose (or the link asked for) is kept; until then the first view is derived, so Manage is chosen as soon as
+  // the host's manager status is known (the host's team doc can arrive after the tournament's).
+  const asked: Tab | null = open?.game ? "schedule" : open?.tab === "schedule" || open?.tab === "results" ? open.tab : null;
+  const [picked, setTab] = useState<Tab | null>(asked);
+  const [focusGame, setFocusGame] = useState<string | undefined>(undefined);
+  // A link to a game on this page (a score row in the live dashboard) opens it on the Schedule tab, once per game.
+  const lastGame = useRef(open?.game);
+  useEffect(() => {
+    if (open?.game && open.game !== lastGame.current) {
+      setTab("schedule");
+      setFocusGame(undefined);
+    }
+    lastGame.current = open?.game;
+  }, [open?.game]);
+  const now = useNow();
+  const tab: Tab = picked ?? (s.t && manageMode(s.t, { manager: s.manager, now }) ? "manage" : "overview");
   // The header action opens the reserve form (under the bar, on any tab) or the Players tab's signup form.
   const [reserveOpen, setReserveOpen] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
   // The linked division, once the divisions are in.
-  const pickedDivision = useRef(false);
+  const pickedDivision = useRef<string | null>(null);
   const hasDivision = !!open?.division && s.divisions.some((d) => d.id === open.division);
   useEffect(() => {
-    if (pickedDivision.current || !hasDivision || !open?.division) return;
-    pickedDivision.current = true;
+    if (pickedDivision.current === open?.division || !hasDivision || !open?.division) return;
+    pickedDivision.current = open.division;
     s.selectDivision(open.division);
   }, [hasDivision, open?.division, s]);
   const zone = useRenderZone();
-  const now = useNow();
   const tournamentId = s.id;
   const t = s.t;
   if (!t) return null;
@@ -188,10 +202,10 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
           </button>
         ))}
       </nav>
-      {current === "manage" && <HostManage s={s} now={now} onTab={setTab} slots={{ runEvent: <RunEvent s={s} onTab={setTab} />, invite: (divisionId) => <InviteTeams s={s} divisionId={divisionId} /> }} />}
+      {current === "manage" && <HostManage s={s} now={now} onTab={setTab} slots={{ runEvent: <RunEvent s={s} onTab={setTab} hideStatus />, invite: (divisionId) => <InviteTeams s={s} divisionId={divisionId} /> }} />}
       {current === "overview" &&
         (liveDash ? (
-          <LiveDashboard s={s} onSchedule={() => setTab("schedule")} onResults={() => setTab("results")} onNews={() => setTab("news")} />
+          <LiveDashboard s={s} onGame={(id) => { setFocusGame(id); setTab("schedule"); }} onSchedule={() => setTab("schedule")} onResults={() => setTab("results")} onNews={() => setTab("news")} />
         ) : showsRegistrationDashboard(t, { manager: s.manager, now }) ? (
           <RegistrationDashboard s={s} onTeams={() => setTab("teams")} onNews={() => setTab("news")} />
         ) : (
@@ -209,7 +223,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
         />
       )}
       {current === "teams" && <TeamsTab s={s} />}
-      {current === "schedule" && <ScheduleTab s={s} focusGame={open?.game} />}
+      {current === "schedule" && <ScheduleTab s={s} focusGame={focusGame ?? open?.game} />}
       {current === "results" && <ResultsTab s={s} />}
       {current === "news" && (s.visitor ? <PublicNews s={s} /> : <TournamentNews s={s} />)}
     </div>
@@ -347,7 +361,8 @@ function UnpublishedDivision({ tournamentId, divisionId, label, onOpen }: { tour
   );
 }
 
-export function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) => void }) {
+/** [hideStatus]: inside Manage, the open, close and reopen buttons are the Manage action row's alone (no duplicates). */
+export function RunEvent({ s, onTab, hideStatus = false }: { s: TournamentState; onTab: (tab: Tab) => void; hideStatus?: boolean }) {
   const askConfirm = useConfirm();
   const { busy, error, setError, run } = useAction();
   const payments = usePayments(s.id, s.manager).data ?? [];
@@ -382,7 +397,7 @@ export function RunEvent({ s, onTab }: { s: TournamentState; onTab: (tab: Tab) =
     await run(`${tournamentPath(s.id)}/schedule`, "PUT", { divisions });
   }
 
-  const statusButtons = (statusActions[t.status] ?? []).map((x) => (
+  const statusButtons = (hideStatus ? [] : (statusActions[t.status] ?? [])).map((x) => (
     <button
       key={x.to}
       type="button"
@@ -797,6 +812,7 @@ function ReserveSpot({ s, onClose }: { s: TournamentState; onClose: () => void }
   const submitting = useRef(false);
   const [working, setWorking] = useState(false);
   const busy = actionBusy || working;
+  const fee = s.t ? spotFee(s.t) : null;
   return (
     <form
       className="settings-form"
@@ -819,7 +835,7 @@ function ReserveSpot({ s, onClose }: { s: TournamentState; onClose: () => void }
         }
       }}
     >
-      <b>Reserve a spot for your team</b>
+      <b>Reserve a spot for your team{fee ? ` · ${feeLabel(fee)}` : ""}</b>
       <div className="form-grid">
         <label>
           Team name

@@ -30,6 +30,9 @@ export const liveLabels = {
   ourGames: "Our games",
   captainsChat: "Captains chat",
   reportScore: "Report score",
+  confirmScore: "Confirm score",
+  awaitingConfirm: "Waiting for the other captain to confirm.",
+  messageOrganizers: "Message organizers",
 } as const;
 
 /** "Live now · 3 games" (the title when games are on; just "Live now" when none). */

@@ -63,13 +63,16 @@ function TeamEntryStrip({ s, e, replyBy }: { s: TournamentState; e: Entry; reply
     if (inviteExpired(e, new Date())) {
       status = "Invite expired";
       tone = "neutral";
-    } else if (respondTeamOf(s) !== e.id) {
-      // The header's action answers the invite it names; a second invite keeps its own link.
-      links.push({ label: "Respond", href: enterHref(s.id, e.id) });
     }
+    // The header's action answers the invite it names (no second Respond); any other invite keeps its own link.
+    if (respondTeamOf(s) !== e.id) links.push({ label: "Respond", href: enterHref(s.id, e.id) });
   } else {
     if (t.status !== "draft" && inChats(e) && inCaptainsChannel(s)) {
       links.push({ label: "Captains chat", onClick: () => void chat.open(tournamentChatPaths.captains(encodeURIComponent(s.id))) });
+    }
+    // The team's private thread with the organizers (visitors have no strip, so they never get it).
+    if (t.status !== "draft" && inChats(e)) {
+      links.push({ label: "Message organizers", onClick: () => void chat.open(tournamentChatPaths.team(encodeURIComponent(s.id), encodeURIComponent(e.id))) });
     }
     links.push({ label: "Roster", href: enterHref(s.id, e.id) });
     links.push({
@@ -91,7 +94,14 @@ function TeamEntryStrip({ s, e, replyBy }: { s: TournamentState; e: Entry; reply
         team={e.teamName}
         status={status}
         statusTone={tone}
-        subtitle={[division ? divisionLabel(division) : "", e.status === "invited" && e.replyBy && status === "Invited" ? `Reply by ${replyBy(e.replyBy)}` : ""].filter(Boolean).join(" · ") || undefined}
+        subtitle={
+          [
+            division ? divisionLabel(division) : "",
+            e.status === "invited" ? (e.replyBy && status === "Invited" ? `Reply by ${replyBy(e.replyBy)}` : "") : (e.roster?.length ?? 0) > 0 ? `roster ${e.roster!.length}` : "no roster yet",
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
         links={links}
       />
       {fee && e.id !== t.hostId && s.user && isActive(e) && <PayOnline user={s.user} tournamentId={s.id} teamId={e.id} withStatus />}
@@ -144,13 +154,6 @@ export function RegistrationDashboard({ s, onTeams, onNews }: { s: TournamentSta
       ))}
       <div className="dash-layout">
         <div className="dash-main">
-          <section className="dash-stats" aria-label="Key details">
-            {first && <StatTile label="First game" value={t.firstGameAt ? dayTime(first) : day(first)} sub={t.firstGameAt ? undefined : "Start time to come"} />}
-            {format && <StatTile label={format.label} value={format.value} sub={format.sub} />}
-            {closes && <StatTile label="Registration closes" value={day(closes)} sub={time(closes)} />}
-            {roster && <StatTile label={roster.label} value={roster.value} sub={roster.sub} />}
-          </section>
-
           <Card title="About" label="About this event">
             {t.description && <p className="hosted-description">{t.description}</p>}
             <p className="muted small">{who}</p>
@@ -160,6 +163,13 @@ export function RegistrationDashboard({ s, onTeams, onNews }: { s: TournamentSta
               </p>
             )}
           </Card>
+
+          <section className="dash-stats" aria-label="Key details">
+            {first && <StatTile label="First game" value={t.firstGameAt ? dayTime(first) : day(first)} sub={t.firstGameAt ? undefined : "Start time to come"} />}
+            {format && <StatTile label={format.label} value={format.value} sub={format.sub} />}
+            {closes && <StatTile label="Registration closes" value={closes.getTime() <= now ? "Closed" : day(closes)} sub={closes.getTime() <= now ? undefined : time(closes)} />}
+            {roster && <StatTile label={roster.label} value={roster.value} sub={roster.sub} />}
+          </section>
 
           {s.divisions.length > 0 && (
             <Card title="Divisions" action={teams ? { label: "See all teams", onClick: onTeams } : undefined}>
@@ -180,7 +190,7 @@ export function RegistrationDashboard({ s, onTeams, onNews }: { s: TournamentSta
                           </div>
                         ) : (
                           <span className="dash-caption">
-                            Up to {d.maxTeams} teams · rosters of {effectiveMinRoster(d)}+
+                            Up to {d.maxTeams} teams, rosters of {effectiveMinRoster(d)}+
                           </span>
                         )}
                       </li>
@@ -231,7 +241,7 @@ export function RegistrationDashboard({ s, onTeams, onNews }: { s: TournamentSta
                 title={`${e.teamName}'s checklist`}
                 items={[
                   { label: "Roster named", state: c.rosterReady ? "done" : "current", detail: c.rosterReady ? `${c.rosterCount} players` : `${c.rosterCount} of ${c.rosterMin} players` },
-                  { label: "Captains", state: c.captains > 0 ? "done" : "current", detail: names || undefined },
+                  { label: "Captains", state: c.captains > 0 ? "done" : "current", detail: names || "Name your captains" },
                 ]}
               >
                 <ActionButton action={{ label: c.rosterReady ? "Edit roster" : "Name your roster", href: enterHref(s.id, e.id) }} variant={c.rosterReady ? "secondary" : "primary"} />

@@ -183,7 +183,7 @@ describe("key details", () => {
     expect(within(tiles).getByText("Games to 13")).toBeInTheDocument();
     expect(within(tiles).getByText("Registration closes")).toBeInTheDocument();
     expect(within(tiles).getByText("Roster")).toBeInTheDocument();
-    expect(within(tiles).getByText("7+ players")).toBeInTheDocument();
+    expect(within(tiles).getByText("At least 7 players")).toBeInTheDocument();
     expect(screen.queryByText(/fee/i)).toBeNull();
     expect(screen.queryByText(/\$/)).toBeNull();
   });
@@ -240,7 +240,7 @@ describe("Your team", () => {
     view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "applied", { teamName: "Hawks" })] });
     const strip = region("Your team: Hawks")!;
     expect(within(strip).getByText("Applied · waiting for the host")).toBeInTheDocument();
-    expect(within(strip).getByText("Club Women")).toBeInTheDocument();
+    expect(within(strip).getByText("Club Women · no roster yet")).toBeInTheDocument();
     expect(within(strip).getByRole("button", { name: "Captains chat" })).toBeInTheDocument();
     expect(within(strip).getByRole("link", { name: "Roster" })).toHaveAttribute("href", "/tournaments/ev1/enter?team=t2");
     expect(within(strip).getByRole("button", { name: "Withdraw" })).toBeInTheDocument();
@@ -278,7 +278,8 @@ describe("Your team", () => {
     expect(region("Your team: t3")).toBeNull();
     const strip = region("Your team: Kites")!;
     expect(within(strip).getByText("Invite expired")).toBeInTheDocument();
-    expect(within(strip).queryByRole("link", { name: "Respond" })).toBeNull();
+    // The expired invite is not the header's to answer, so its own strip keeps a Respond link (parity doc, 2026-12-03).
+    expect(within(strip).getByRole("link", { name: "Respond" })).toHaveAttribute("href", "/tournaments/ev1/enter?team=t4");
   });
 
   it("an invite shows its reply-by time and the header answers it", () => {
@@ -468,8 +469,8 @@ describe("registrationDashboard helpers", () => {
 
   it("rosterTile: the smallest minimum, with the close date when there is one", () => {
     expect(rosterTile([], null, String)).toBeNull();
-    expect(rosterTile([{ minRoster: 10 }, { minRoster: 8 }], null, String)).toEqual({ label: "Roster", value: "8+ players", sub: undefined });
-    expect(rosterTile([{ minRoster: null }], new Date(0), () => "Jan 1")).toEqual({ label: "Roster", value: "7+ players", sub: "Named by Jan 1" });
+    expect(rosterTile([{ minRoster: 10 }, { minRoster: 8 }], null, String)).toEqual({ label: "Roster", value: "At least 8 players", sub: undefined });
+    expect(rosterTile([{ minRoster: null }], new Date(0), () => "Jan 1")).toEqual({ label: "Roster", value: "At least 7 players", sub: "Named by Jan 1" });
   });
 
   it("keyDateRows and nextKeyDate", () => {
@@ -488,5 +489,97 @@ describe("registrationDashboard helpers", () => {
     expect(teamStatusText("accepted")).toBe("Accepted");
     expect(teamStatusText("waitlisted")).toBe("Waitlist");
     expect(teamStatusText("invited")).toBe("Invited");
+  });
+});
+
+// Parity decisions (2026-12-03) and QA defect M2.
+describe("parity: Message organizers (QA M2)", () => {
+  it("a team's strip offers Message organizers, which opens the team's private thread", () => {
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks" })] });
+    const strip = region("Your team: Hawks")!;
+    fireEvent.click(within(strip).getByRole("button", { name: "Message organizers" }));
+    expect(openChat).toHaveBeenCalledWith("/v1/tournaments/ev1/chats/teams/t2");
+  });
+
+  it("shows both links for a captain in the channel, and only Message organizers for one outside it", () => {
+    inCaptains = true;
+    const { unmount } = view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks" })] });
+    const strip = region("Your team: Hawks")!;
+    expect(within(strip).getByRole("button", { name: "Captains chat" })).toBeInTheDocument();
+    expect(within(strip).getByRole("button", { name: "Message organizers" })).toBeInTheDocument();
+    unmount();
+    inCaptains = false;
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks" })] });
+    expect(screen.queryByRole("button", { name: "Captains chat" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Message organizers" })).toBeInTheDocument();
+  });
+
+  it("a visitor, and a viewer with no team, get neither; neither does a draft or an invite", () => {
+    const { unmount } = view({ visitor: true, user: null, teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted")] });
+    expect(screen.queryByRole("button", { name: "Message organizers" })).toBeNull();
+    unmount();
+    const none = view();
+    expect(screen.queryByRole("button", { name: "Message organizers" })).toBeNull();
+    none.unmount();
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "invited", { teamName: "Hawks", replyBy: "2099-01-01T00:00:00Z" })] });
+    expect(screen.queryByRole("button", { name: "Message organizers" })).toBeNull();
+  });
+});
+
+describe("parity: strips, tiles and checklist", () => {
+  it("About comes before the key-detail tiles", () => {
+    view();
+    const about = screen.getByRole("heading", { name: "About" });
+    const tiles = region("Key details")!;
+    expect(about.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the strip's subtitle is the division and the roster count, or no roster yet", () => {
+    const { unmount } = view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks", roster: [{ id: "p1" }, { id: "p2" }, { id: "p3" }] })] });
+    expect(within(region("Your team: Hawks")!).getByText("Club Women · roster 3")).toBeInTheDocument();
+    unmount();
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks" })] });
+    expect(within(region("Your team: Hawks")!).getByText("Club Women · no roster yet")).toBeInTheDocument();
+  });
+
+  it("an invite's subtitle is the division and Reply by, with no roster text", () => {
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "invited", { teamName: "Hawks", replyBy: "2099-01-01T00:00:00Z" })] });
+    const sub = within(region("Your team: Hawks")!).getByText(/^Club Women · Reply by /);
+    expect(sub.textContent).not.toMatch(/roster/);
+  });
+
+  it("a second invite keeps its own Respond link, and an expired invite gets one too", () => {
+    view({
+      teams: [team("t2", "Hawks"), team("t3", "Owls")],
+      entries: [entry("t2", "invited", { teamName: "Hawks", replyBy: "2099-01-01T00:00:00Z" }), entry("t3", "invited", { teamName: "Owls", replyBy: "2020-01-01T00:00:00Z" })],
+    });
+    // The header answers one invite; the strip of the other has its own Respond.
+    const strips = [region("Your team: Hawks")!, region("Your team: Owls")!];
+    const withRespond = strips.filter((s) => within(s).queryByRole("link", { name: "Respond" }));
+    expect(withRespond.length).toBeGreaterThanOrEqual(1);
+    expect(within(region("Your team: Owls")!).getByText("Invite expired")).toBeInTheDocument();
+  });
+
+  it("Registration closes says Closed once the date has passed, and the Roster tile says At least N players", () => {
+    vi.setSystemTime(new Date("2027-01-10T00:00:00.000Z"));
+    view();
+    const tiles = within(region("Key details")!);
+    expect(tiles.getByText("Closed")).toBeInTheDocument();
+    expect(tiles.getByText("At least 7 players")).toBeInTheDocument();
+  });
+
+  it("an event for players has no Roster tile, and its divisions say Up to N teams, rosters of M+", () => {
+    view({ t: { entryType: "players" } });
+    expect(within(region("Key details")!).queryByText("Roster")).toBeNull();
+    expect(screen.getByText("Up to 4 teams, rosters of 7+")).toBeInTheDocument();
+  });
+
+  it("the checklist's Captains item names them, or says Name your captains", () => {
+    const named = view({ teams: [{ ...team("t2", "Hawks") }], entries: [entry("t2", "accepted", { teamName: "Hawks", captainIds: ["u1"] })] });
+    const card = screen.getByRole("heading", { name: "Hawks's checklist" }).closest("section")!;
+    expect(within(card).getByText("Ana R.")).toBeInTheDocument();
+    named.unmount();
+    view({ teams: [team("t2", "Hawks")], entries: [entry("t2", "accepted", { teamName: "Hawks", captainIds: [] })] });
+    expect(within(screen.getByRole("heading", { name: "Hawks's checklist" }).closest("section")!).getByText("Name your captains")).toBeInTheDocument();
   });
 });

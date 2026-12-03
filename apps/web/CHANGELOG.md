@@ -4,6 +4,20 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.86.1 — 2026-12-03
+
+Tournament dashboards: QA fixes and the owner's parity decisions (`docs/specifications/tournament-dashboard-parity.md`; the app mirrors them). No fees are added to the new surfaces.
+
+- Fix (QA M1): the host now lands on Manage as soon as the host's team doc has loaded (it can arrive after the tournament's), not on the viewer Overview. A tab the user already chose, or `?tab=` / `?game=`, is kept.
+- Fix (QA M2): viewers lost their private thread with the organizers. Team strips (registration and live) offer "Message organizers" (the team's thread); "Captains chat" stays for captains in the channel; visitors get neither.
+- Fix (QA M4): the live strip offers "Confirm score" (confirm, or "That's not right") to the other captain when a score was reported; after your own report the button is disabled with "Waiting for the other captain to confirm."; before the start with "This game hasn't started yet."; non-captains get no score button.
+- Fix (QA m1): inside Manage, Run your event shows no open, close or reopen buttons (the Manage action row has them). Fix (QA m5): the reserve form shows the spot fee again.
+- Registration Manage: Reopen registration is a primary button; Invite teams only for events that take teams; tiles are a value with a sub-line ("of {capacity}", "of {n}", "Waiting on you"); Needs you hides when empty and shows the first 3 with "See N more"; the empty activity text; Copy link becomes "Link copied".
+- Live Manage: Needs you hides when empty; Settle and Enter on a game a later game depends on are disabled with "A later game has been played, so this score is locked."; Next step always says "Available when pools are final."; "No updates yet.".
+- Viewer registration dashboard: About comes before the tiles; strip subtitle "{Division} · roster {n}" (or "no roster yet"), sentence-case eyebrow; "Registration closes" says Closed once passed; Roster tile "At least N players"; Captains checklist item "Name your captains"; "Up to N teams, rosters of M+"; an expired or second invite's strip has its own Respond link.
+- Viewer live dashboard: Live now cards read "Field N · Division · Pool X" and open the game; standings show the top 4 plus your team, titled by the pool; Up next bolds your team. A link to a game on the same page (a score row) opens the Schedule tab on it.
+- Score posts show no Edit, Delete, Report or Block menu (well-formed or not).
+
 ## 0.86.0 — 2026-12-03
 
 Tournament dashboard, wave 4 (owner-approved; the app mirrors it in its own design). Nothing here shows fees. Out of scope for now: "View as a visitor" and "Remind captains" (Manage shows "Message captains" on the existing Captains' channel instead).

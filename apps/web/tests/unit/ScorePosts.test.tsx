@@ -133,6 +133,40 @@ describe("PostCard (a followed tournament's post in the player feed, a post page
   });
 });
 
+describe("score posts have no Edit or Delete menu (parity)", () => {
+  const menu = <details className="post-menu"><summary>More</summary><button type="button">Edit</button><button type="button">Delete</button></details>;
+  const malformed = { score: { tournamentId: "ev1" } };
+
+  it("TeamPostCard drops the admin actions for a score post, well-formed or malformed; an ordinary post keeps them", () => {
+    const { unmount } = render(<TeamPostCard post={scorePost() as never} teamName="Mesa" actions={menu} />);
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    unmount();
+    const m = render(<TeamPostCard post={scorePost(malformed) as never} teamName="Mesa" actions={menu} />);
+    expect(screen.getByText("Sirens 13–11 Kestrel · Club Women · Pool A")).toBeInTheDocument();
+    expect(screen.queryByText("Edit")).toBeNull();
+    expect(screen.queryByText("Delete")).toBeNull();
+    m.unmount();
+    render(<TeamPostCard post={plain() as never} teamName="Mesa" actions={menu} />);
+    expect(screen.getByText("Edit")).toBeInTheDocument();
+  });
+
+  it("PostCard shows no Edit or Delete for a score post even when the viewer is its recorded author", () => {
+    for (const over of [{ authorId: "u1" }, { authorId: "u1", ...malformed }]) {
+      const { unmount } = render(<PostCard post={scorePost(over) as never} />);
+      expect(screen.queryByText("Edit")).toBeNull();
+      expect(screen.queryByText("Delete")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("PostCard still shows them on the viewer's own ordinary post", () => {
+    render(<PostCard post={{ ...plain(), authorId: "u1", likeCount: 0, repostCount: 0 } as never} />);
+    expect(screen.getByText("Edit")).toBeInTheDocument();
+    expect(screen.getByText("Delete")).toBeInTheDocument();
+  });
+});
+
 describe("tournament News tab", () => {
   const state = { id: "ev1", uid: "u1", t: { hostId: "h1", hostName: "Mesa", status: "registration" }, host: null } as never;
 

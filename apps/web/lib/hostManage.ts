@@ -22,7 +22,7 @@ export const hostStages = ["Draft", "Registration", "Seeding", "Schedule publish
 export const statusActions: Partial<Record<HostedStatus, Array<{ to: HostedStatus; label: string; quiet?: boolean }>>> = {
   draft: [{ to: "registration", label: "Publish and open registration" }],
   registration: [{ to: "seeding", label: "Close registration" }],
-  seeding: [{ to: "registration", label: "Reopen registration", quiet: true }],
+  seeding: [{ to: "registration", label: "Reopen registration" }],
 };
 
 /** Closing registration asks first (nothing else here does: they are reversible). */
@@ -40,7 +40,7 @@ export const manageLabels = {
   needsYouEmpty: "Nothing needs you right now.",
   divisions: "Divisions",
   activity: "Recent activity",
-  activityEmpty: "Nothing yet. Applications and rosters show here as they come in.",
+  activityEmpty: "New applications and roster changes show here as they come in.",
   chats: "Chats",
   copyLink: "Copy link",
   copied: "Link copied",
@@ -60,6 +60,9 @@ export const manageLabels = {
   seedBracket: "Seed bracket",
   seedBracketReason: "Available when pools are final.",
   today: "Today",
+  noUpdates: "No updates yet.",
+  seeMore: (n: number) => `See ${n} more`,
+  locked: "A later game has been played, so this score is locked.",
 } as const;
 
 /** "just now", "5 min ago", "2 h ago", "yesterday", "3 days ago". */
@@ -139,14 +142,15 @@ export function roundGameState(o: { g: EngineGame; live: boolean; needs: "scores
 export const roundGameStateLabel: Record<RoundGameState, string> = { live: "Live", final: "Final", scoresDiffer: "Scores differ", noScore: "No score", scheduled: "Scheduled" };
 
 /** Which score action a game's row offers (the existing score dialogs), or null: the host's existing rule (both teams known, no later game played from it). */
-export function roundGameAction(o: { g: EngineGame; state: RoundGameState; games: readonly EngineGame[] }): { kind: "settle" | "enter" | "edit" | "live"; label: string } | null {
+export function roundGameAction(o: { g: EngineGame; state: RoundGameState; games: readonly EngineGame[] }): { kind: "settle" | "enter" | "edit" | "live"; label: string; locked: boolean } | null {
   const { g } = o;
   if (!hasTeams(g)) return null;
-  if (o.state === "live") return { kind: "live", label: "Edit" };
-  if (laterGamesPlayed(g, o.games as EngineGame[])) return null;
-  if (o.state === "final") return { kind: "edit", label: "Edit" };
-  if (o.state === "scoresDiffer") return { kind: "settle", label: "Settle" };
-  return { kind: "enter", label: "Enter" };
+  if (o.state === "live") return { kind: "live", label: "Edit", locked: false };
+  const later = laterGamesPlayed(g, o.games as EngineGame[]);
+  if (o.state === "final") return later ? null : { kind: "edit", label: "Edit", locked: false };
+  // Settle and Enter on a game a later game depends on stay in the row, disabled with the reason (locked).
+  if (o.state === "scoresDiffer") return { kind: "settle", label: "Settle", locked: later };
+  return { kind: "enter", label: "Enter", locked: later };
 }
 
 /** "Ended about 20 min ago": how long past its scheduled end (start plus the game length) a game with no score is. */

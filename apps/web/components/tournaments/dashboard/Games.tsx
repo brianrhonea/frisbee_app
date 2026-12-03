@@ -11,9 +11,10 @@ export interface GameScoreProps {
 }
 
 /** A game in progress: Live pill, teams and a large score (Barlow Condensed via --font-score). */
-export function LiveGameCard({ teamA, teamB, scoreA, scoreB, meta }: GameScoreProps) {
-  return (
-    <article className="dash-game" aria-label={`Live: ${teamA} ${scoreA}, ${teamB} ${scoreB}`}>
+export function LiveGameCard({ teamA, teamB, scoreA, scoreB, meta, onOpen }: GameScoreProps & { onOpen?: () => void }) {
+  const label = `Live: ${teamA} ${scoreA}, ${teamB} ${scoreB}`;
+  const body = (
+    <>
       <div className="dash-game-top">
         <LivePill />
         {meta ? <span className="dash-team-sub">{meta}</span> : null}
@@ -25,6 +26,16 @@ export function LiveGameCard({ teamA, teamB, scoreA, scoreB, meta }: GameScorePr
         </span>
         <span className="dash-game-team dash-game-team-b">{teamB}</span>
       </div>
+    </>
+  );
+  // Tapping the card opens the game (the Schedule tab on it).
+  return onOpen ? (
+    <button type="button" className="dash-game dash-game-btn" aria-label={`${label}. Open the game`} onClick={onOpen}>
+      {body}
+    </button>
+  ) : (
+    <article className="dash-game" aria-label={label}>
+      {body}
     </article>
   );
 }
