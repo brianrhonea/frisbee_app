@@ -45,6 +45,7 @@ void main() {
     List<TournamentTeam> drafted = const [],
     List<String> seeds = const [],
     bool teamEntry = false,
+    DateTime? firstGameAt,
   }) {
     final d = TournamentDivision(
       id: div,
@@ -68,6 +69,7 @@ void main() {
       teamFee: teamEntry ? const BidFee(amountCents: 6000) : null,
       bidFee: const BidFee(amountCents: 2000),
       divisions: noDivision ? const [] : [d.summary],
+      firstGameAt: firstGameAt,
     );
     if (!noDivision) repo.divisions[id] = {div: d};
   }
@@ -80,7 +82,7 @@ void main() {
         status: status,
       );
 
-  Future<EventGuide> guideFor(String uid) async {
+  Future<EventGuide> guideFor(String uid, {DateTime? now}) async {
     final auth = FakeAuthRepository(
       user: AppUser(uid: uid, email: '$uid@x.com', displayName: uid),
     );
@@ -89,6 +91,7 @@ void main() {
       tournamentRepository: repo,
       teamRepository: teams,
       authRepository: auth,
+      now: now == null ? null : () => now,
     );
     final signups = PlayerSignupsViewModel(
       tournamentId: id,
@@ -408,10 +411,41 @@ void main() {
     });
   });
 
+  group('live gate: a visitor on a live event', () {
+    test('is told the games are on only from the first game', () async {
+      final first = DateTime(2027, 6, 3, 15);
+      event(
+        status: HostedStatus.live,
+        entry: TournamentEntryType.teams,
+        firstGameAt: first,
+      );
+      var g = await guideFor(
+        'fan',
+        now: first.subtract(const Duration(milliseconds: 1)),
+      );
+      expect(g.eyebrow, 'Scheduled');
+      expect(g.title, 'Schedule is out');
+      g = await guideFor('fan', now: first);
+      expect(g.eyebrow, 'Live');
+      expect(g.title, 'Games are on');
+    });
+
+    test(
+      'an older event without firstGameAt goes live at its start date',
+      () async {
+        event(status: HostedStatus.live, entry: TournamentEntryType.teams);
+        var g = await guideFor('fan', now: DateTime(2027, 6, 2, 23, 59));
+        expect(g.title, 'Schedule is out');
+        g = await guideFor('fan', now: DateTime(2027, 6, 3));
+        expect(g.title, 'Games are on');
+      },
+    );
+  });
+
   group('a visitor', () {
     test('follows along, then sees the results', () async {
       event(status: HostedStatus.live, entry: TournamentEntryType.teams);
-      var g = await guideFor('fan');
+      var g = await guideFor('fan', now: DateTime(2027, 6, 3, 9));
       expect(g.title, 'Games are on');
       expect(g.button?.action, GuideAction.schedule);
       expect(g.steps, isEmpty);

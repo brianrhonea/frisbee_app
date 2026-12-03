@@ -12,6 +12,7 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/ranking.dart';
 import '../../../domain/models/team.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../routing/routes.dart' show ExploreFilter;
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -366,17 +367,25 @@ class ExploreViewModel extends ChangeNotifier {
 
   bool get _rankingsOnly => rankingsPage;
 
+  /// Whether to show [t] as live now: its status is live and its first
+  /// game's time has come (the live gate).
+  bool isLive(HostedTournament t) => t.isLiveAt(_now());
+
   /// [tournamentId]'s games being played now (most recently updated
   /// first), for its "Live now" card.
   List<LiveGameRow> liveGamesOf(String tournamentId) {
     final w = _live[tournamentId];
-    if (w == null) return const [];
+    if (w == null || !w.tournament.isLiveAt(_now())) return const [];
     final now = _now();
     final rows = <LiveGameRow>[];
     for (final MapEntry(key: divisionId, value: games) in w.games.entries) {
       for (final g in games) {
         final l = g.liveAt(now);
-        if (l == null || !g.hasTeams) continue;
+        if (l == null ||
+            !g.hasTeams ||
+            !canScoreGame(g.startsAt, w.tournament.liveGate, now)) {
+          continue;
+        }
         rows.add((
           divisionId: divisionId,
           game: g,
@@ -410,9 +419,10 @@ class ExploreViewModel extends ChangeNotifier {
 class _LiveWatch {
   _LiveWatch(
     HostedTournamentRepository repo,
-    HostedTournament t,
+    this.tournament,
     void Function() changed,
   ) {
+    final t = tournament;
     _subs.add(
       repo.watchEntries(t.id).listen((e) {
         _names = {for (final x in e) x.teamId: x.teamName};
@@ -437,6 +447,7 @@ class _LiveWatch {
     );
   }
 
+  final HostedTournament tournament;
   final _subs = <StreamSubscription<Object?>>[];
   final _gameSubs = <String, StreamSubscription<List<GroupGame>>>{};
   final games = <String, List<GroupGame>>{};

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/scoreboard.dart';
 import 'hosted_status_badge.dart';
@@ -145,7 +146,7 @@ class EventPageHeader extends StatelessWidget implements PreferredSizeWidget {
 
   /// "Live", or "Week 3 of 8" in a league's season.
   static String _status(HostedTournament t) {
-    final live = t.status == HostedStatus.live ? 'Live' : 'Today';
+    final live = t.isLiveAt(DateTime.now()) ? 'Live' : 'Today';
     final season = t.season;
     if (!t.isLeague || season == null) return live;
     final days = DateUtils.dateOnly(
@@ -171,7 +172,7 @@ class EventPageHeader extends StatelessWidget implements PreferredSizeWidget {
           children: [
             Row(
               children: [
-                if (t.status == HostedStatus.live) ...[
+                if (t.isLiveAt(DateTime.now())) ...[
                   const LiveDot(),
                   const SizedBox(width: 8),
                 ],
@@ -256,7 +257,9 @@ class EventPageHeader extends StatelessWidget implements PreferredSizeWidget {
                     height: 22,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: HostedStatusBadge(status: t.status),
+                      child: HostedStatusBadge(
+                        status: t.statusAt(DateTime.now()),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),

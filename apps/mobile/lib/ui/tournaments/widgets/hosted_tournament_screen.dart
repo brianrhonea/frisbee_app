@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/league_weeks.dart';
 import '../../../routing/routes.dart';
@@ -77,8 +78,11 @@ EventTab? startTab(
 /// Whether [t]'s page wears the scoreboard-navy header: it's live, or its
 /// schedule is out and it's on today.
 bool onBoard(HostedTournament t, DateTime now) {
-  if (t.status == HostedStatus.live) return true;
-  if (t.status != HostedStatus.scheduled) return false;
+  // An event whose first game is still ahead shows as scheduled (with its
+  // date), not live.
+  final status = t.statusAt(now);
+  if (status == HostedStatus.live) return true;
+  if (status != HostedStatus.scheduled) return false;
   final today = DateUtils.dateOnly(now);
   final end = DateUtils.dateOnly(t.endsOn ?? t.startsOn);
   return !today.isBefore(DateUtils.dateOnly(t.startsOn)) && !today.isAfter(end);

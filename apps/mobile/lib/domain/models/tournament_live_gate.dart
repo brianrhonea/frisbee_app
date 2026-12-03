@@ -62,4 +62,11 @@ extension HostedTournamentLiveGate on HostedTournament {
   /// Whether to show it as live at [now]: status live and its first game's
   /// time has come.
   bool isLiveAt(DateTime now) => isTournamentLive(liveGate, now);
+
+  /// The status to show at [now]: an event whose status is live shows as
+  /// scheduled (with its date) until its first game's time (hostStage).
+  HostedStatus statusAt(DateTime now) =>
+      status == HostedStatus.live && !isLiveAt(now)
+      ? HostedStatus.scheduled
+      : status;
 }

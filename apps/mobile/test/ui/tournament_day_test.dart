@@ -5,6 +5,7 @@ import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/models/hosted_tournament.dart';
 import 'package:frisbee_app/domain/models/team.dart';
+import 'package:frisbee_app/domain/models/tournament_live_gate.dart';
 import 'package:frisbee_app/domain/tournament_engine/tournament_day.dart';
 import 'package:frisbee_app/routing/routes.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
@@ -133,6 +134,88 @@ void main() {
     test('nothing for a draft tournament', () async {
       seedLiveTournament(repo, now: now, status: HostedStatus.draft);
       expect((await days('pat')).days, isEmpty);
+    });
+  });
+
+  group('live gate (nothing live before the first game)', () {
+    /// x9 with [firstGameAt] set (null: an older event without one), and g3
+    /// carrying a running score from a minute ago.
+    void gate(DateTime? firstGameAt) {
+      seedLiveTournament(repo, now: now, captains: ['cap']);
+      repo.tournaments['x9'] = HostedTournament.fromMap('x9', {
+        ...repo.tournaments['x9']!.toMap(),
+        'firstGameAt': ?firstGameAt,
+      });
+      repo.games['x9/d1'] = [
+        for (final g in repo.games['x9/d1']!)
+          g.id == 'g3'
+              ? g.copyWith(
+                  live: () => LiveScore(
+                    scoreA: 4,
+                    scoreB: 3,
+                    updatedAt: now.subtract(const Duration(minutes: 1)),
+                  ),
+                )
+              : g,
+      ];
+    }
+
+    test('before the first game: no live game on the card', () async {
+      gate(now.add(const Duration(hours: 2)));
+      final d = (await days('pat')).days.single;
+      expect(d.tournament.isLiveAt(d.now), isFalse);
+      expect(d.liveGame, isNull);
+    });
+
+    test('from the first game: the running game shows', () async {
+      gate(now.subtract(const Duration(hours: 3)));
+      final d = (await days('pat')).days.single;
+      expect(d.tournament.isLiveAt(d.now), isTrue);
+      expect(d.liveGame?.id, 'g3');
+    });
+
+    test(
+      'an older event with no firstGameAt goes live at its start date',
+      () async {
+        gate(null);
+        final d = (await days('pat')).days.single;
+        expect(d.tournament.firstGameAt, isNull);
+        expect(d.tournament.isLiveAt(d.now), isTrue);
+        expect(d.liveGame?.id, 'g3');
+        // The day before it starts, it isn't live.
+        final before = (await days(
+          'pat',
+          at: DateTime(now.year, now.month, now.day - 1, 12),
+        )).days;
+        expect(before.every((x) => x.liveGame == null), isTrue);
+      },
+    );
+
+    testWidgets('the card says Today before the first game, Live after', (
+      tester,
+    ) async {
+      gate(now.add(const Duration(hours: 2)));
+      final before = (await tester.runAsync(() => days('pat')))!.days.single;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: TournamentDayCard(day: before)),
+        ),
+      );
+      expect(find.text('TODAY · NORTHSIDE FLYERS'), findsOneWidget);
+      expect(find.textContaining('LIVE'), findsNothing);
+    });
+
+    testWidgets('the card says Live from the first game', (tester) async {
+      gate(now.subtract(const Duration(hours: 3)));
+      final after = (await tester.runAsync(() => days('pat')))!.days.single;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: TournamentDayCard(day: after)),
+        ),
+      );
+      expect(find.text('LIVE · NORTHSIDE FLYERS'), findsOneWidget);
     });
   });
 

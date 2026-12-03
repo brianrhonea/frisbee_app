@@ -1410,6 +1410,10 @@ class HostedTournamentViewModel extends ChangeNotifier {
         updatedAt: _now(),
       );
     }
+    // A running score only shows from its game's start (the live gate); an
+    // older one kept in the two-hour early window stays hidden until then.
+    final t = _tournament;
+    if (t != null && !canScoreGame(g.startsAt, t.liveGate, _now())) return null;
     return g.liveAt(_now());
   }
 

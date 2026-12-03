@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/models/live_draft.dart';
 import 'hosted_tournament_viewmodel.dart';
 import 'player_signups_viewmodel.dart';
@@ -644,10 +645,8 @@ class EventGuide {
         body: 'Follow to hear when it\'s out.',
       ),
       HostedStatus.scheduled || HostedStatus.live => EventGuide(
-        eyebrow: t.status == HostedStatus.live ? 'Live' : 'Scheduled',
-        title: t.status == HostedStatus.live
-            ? 'Games are on'
-            : 'Schedule is out',
+        eyebrow: t.isLiveAt(vm.now()) ? 'Live' : 'Scheduled',
+        title: t.isLiveAt(vm.now()) ? 'Games are on' : 'Schedule is out',
         body: 'Scores and standings update as captains report them.',
         button: _button('See the schedule', GuideAction.schedule),
       ),

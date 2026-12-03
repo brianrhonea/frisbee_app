@@ -576,6 +576,49 @@ void main() {
     fanList.dispose();
   });
 
+  test('live gate: a live event is Live only from its first game', () async {
+    final id = await host();
+    final base = repo.tournaments[id]!.toMap();
+    final first = DateTime(2026, 12, 12, 15);
+    HostedTournament live({DateTime? firstGameAt, DateTime? startsOn}) =>
+        HostedTournament.fromMap(id, {
+          ...base,
+          'status': 'live',
+          'startsOn': startsOn ?? DateTime(2026, 12, 12),
+          'firstGameAt': ?firstGameAt,
+        });
+    HostedTournamentsViewModel list(DateTime now) {
+      final vm = HostedTournamentsViewModel(
+        hostId: 'host',
+        tournamentRepository: repo,
+        teamRepository: teams,
+        authRepository: as('fan'),
+        now: () => now,
+      );
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    repo.tournaments[id] = live(firstGameAt: first);
+    var vm = list(first.subtract(const Duration(milliseconds: 1)));
+    await pumpEventQueue();
+    expect(vm.statusOf(repo.tournaments[id]!), HostedStatus.scheduled);
+    expect(vm.statusCounts, {HostedStatus.scheduled: 1});
+    vm = list(first);
+    await pumpEventQueue();
+    expect(vm.statusOf(repo.tournaments[id]!), HostedStatus.live);
+    expect(vm.statusCounts, {HostedStatus.live: 1});
+
+    // An older event with no firstGameAt: its start date stands in.
+    repo.tournaments[id] = live(startsOn: DateTime(2026, 12, 12));
+    vm = list(DateTime(2026, 12, 11, 23, 59));
+    await pumpEventQueue();
+    expect(vm.statusOf(repo.tournaments[id]!), HostedStatus.scheduled);
+    vm = list(DateTime(2026, 12, 12));
+    await pumpEventQueue();
+    expect(vm.statusOf(repo.tournaments[id]!), HostedStatus.live);
+  });
+
   test("a host's list hides drafts from non-managers", () async {
     final id = await host();
     repo.tournaments['draft'] = repo.tournaments[id]!.copyWith(
