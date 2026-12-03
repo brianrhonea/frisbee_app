@@ -6,7 +6,7 @@ import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/models/hosted_tournament.dart';
 import 'package:frisbee_app/domain/models/live_draft.dart';
 import 'package:frisbee_app/domain/models/team.dart'
-    show CompetitionLevel, Division;
+    show CompetitionLevel, Division, Team;
 import 'package:frisbee_app/domain/tournament_engine/progress.dart';
 import 'package:frisbee_app/utils/result.dart';
 
@@ -329,6 +329,66 @@ class FakeHostedTournamentRepository implements HostedTournamentRepository {
     _changed();
     return Result.ok(id);
   }
+
+  /// Whether events save through the API ([saveEvent]) or by direct writes.
+  @override
+  bool savesEventsWithApi = false;
+
+  /// What [saveEvent] was sent: (id or null, divisions, enterHost).
+  final List<(String?, List<Division>, bool)> eventSaves = [];
+
+  /// Set to make [saveEvent] fail, like the API's 412.
+  Exception? eventSaveError;
+
+  /// Like the API's create and PATCH: the event and one division per
+  /// ticked gender division at the format's level; the host team enters
+  /// the first division it fits (hostEntered false when none does).
+  @override
+  Future<Result<({String id, bool? hostEntered})>> saveEvent(
+    HostedTournament tournament, {
+    String? id,
+    required List<Division> divisions,
+    bool enterHost = false,
+  }) async {
+    log.add('save event');
+    eventSaves.add((
+      tournament.isNew ? null : tournament.id,
+      divisions,
+      enterHost,
+    ));
+    if (eventSaveError case final e?) return Result.error(e);
+    final isNew = tournament.isNew;
+    final made = isNew ? (id ?? 'h${++_next}') : tournament.id;
+    tournaments[made] = HostedTournament.fromMap(made, {
+      ...tournament.toMap(),
+      'createdBy': 'me',
+      'createdAt': DateTime(2026, 11, 1),
+    });
+    final format = tournament.format;
+    bool? hostEntered;
+    if (isNew && format != null) {
+      final docs = divisions.map((d) {
+        final doc = format.divisionFor(d);
+        return doc.copyWith(id: 'd${++_next}');
+      }).toList();
+      this.divisions[made] = {for (final d in docs) d.id: d};
+      tournaments[made] = tournaments[made]!.copyWith(
+        divisions: [for (final d in docs) d.summary],
+      );
+      if (enterHost) {
+        final host = teamsForFit[tournament.hostId];
+        final fit = host == null
+            ? null
+            : fittingDivision(host.fit, docs, tournament.kind);
+        hostEntered = fit != null;
+      }
+    }
+    _changed();
+    return Result.ok((id: made, hostEntered: hostEntered));
+  }
+
+  /// Teams [saveEvent] can enter as the host, by id.
+  final Map<String, Team> teamsForFit = {};
 
   @override
   Future<Result<String>> saveDivision(

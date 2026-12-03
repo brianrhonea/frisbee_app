@@ -156,6 +156,110 @@ void main() {
     },
   );
 
+  group('event create and edit', () {
+    HostedTournament event({String id = ''}) {
+      final base = HostedTournament(
+        id: id,
+        hostId: 'sq',
+        hostName: 'Squad',
+        name: 'Spring Fling',
+        startsOn: DateTime.utc(2027, 5, 1, 15),
+        endsOn: DateTime.utc(2027, 5, 2, 15),
+        location: 'City Park',
+      );
+      return base.copyWith(format: EventFormat.usual(base));
+    }
+
+    test(
+      'create POSTs the website\'s request, with the id and enterHost',
+      () async {
+        final r = repo();
+        answer = () => http.Response(
+          jsonEncode({'id': 'new1', 'hostEntered': false}),
+          201,
+        );
+        expect(r.savesEventsWithApi, isTrue);
+        final saved = await r.saveEvent(
+          event(),
+          id: 'new1',
+          divisions: [Division.women, Division.mixed],
+          enterHost: true,
+        );
+        final v = (saved as Ok<({String id, bool? hostEntered})>).value;
+        expect(v.id, 'new1');
+        expect(v.hostEntered, isFalse);
+        final call = sent.single;
+        expect(call['method'], 'POST');
+        expect(call['path'], '/v1/tournaments');
+        final body = call['body'] as Map;
+        expect(body['hostId'], 'sq');
+        expect(body['kind'], 'tournament');
+        expect(body['entryType'], 'teams');
+        expect(body['enterHost'], isTrue);
+        expect(body['id'], 'new1');
+        // Mixed before Women, in the shared order; dates as ISO strings.
+        expect(body['divisions'], ['mixed', 'women']);
+        expect(body['startsOn'], '2027-05-01T15:00:00.000Z');
+        expect(body['name'], 'Spring Fling');
+        expect((body['format'] as Map)['level'], isA<String>());
+        expect(
+          ((body['format'] as Map)['settings'] as Map)['startsAt'],
+          isA<String>(),
+        );
+        expect(body.containsKey('status'), isFalse);
+        expect(body.containsKey('hostName'), isFalse);
+      },
+    );
+
+    test('a replayed create is a success', () async {
+      final r = repo();
+      answer = () => http.Response(
+        jsonEncode({
+          'error': {'code': 'already_exists', 'message': 'Already there.'},
+        }),
+        409,
+      );
+      final saved = await r.saveEvent(
+        event(),
+        id: 'new1',
+        divisions: [Division.mixed],
+      );
+      expect((saved as Ok<({String id, bool? hostEntered})>).value.id, 'new1');
+    });
+
+    test('an edit PATCHes the event; a 412 comes back as an error', () async {
+      final r = repo();
+      final saved = await r.saveEvent(
+        event(id: 'x'),
+        divisions: [Division.mixed],
+      );
+      expect((saved as Ok<({String id, bool? hostEntered})>).value.id, 'x');
+      expect(sent.single['method'], 'PATCH');
+      expect(sent.single['path'], '/v1/tournaments/x');
+      expect((sent.single['body'] as Map).containsKey('hostId'), isFalse);
+      answer = () => http.Response(
+        jsonEncode({
+          'error': {
+            'code': 'failed_precondition',
+            'message': "Teams have entered Mixed; its level can't change.",
+          },
+        }),
+        412,
+      );
+      final bad = await r.saveEvent(
+        event(id: 'x'),
+        divisions: [Division.mixed],
+      );
+      expect(bad, isA<Error>());
+      expect('${(bad as Error).error}', contains("its level can't change"));
+    });
+
+    test('the flag off: events are saved by direct writes', () {
+      expect(repo(api: false, flag: false).savesEventsWithApi, isFalse);
+      expect(repo(flag: false).savesEventsWithApi, isFalse);
+    });
+  });
+
   test('the host invites a team through POST .../invite', () async {
     final r = repo();
     expect(await r.inviteTeam('x', 't9', 'd1'), isA<Ok<void>>());

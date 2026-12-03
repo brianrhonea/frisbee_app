@@ -102,7 +102,7 @@ class EventFormatSection extends StatelessWidget {
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Level'),
           items: [
-            for (final l in CompetitionLevel.values)
+            for (final l in {...vm.levelOptions, f.level})
               DropdownMenuItem(value: l, child: Text(l.label)),
           ],
           onChanged: editable

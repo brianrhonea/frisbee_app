@@ -419,4 +419,169 @@ void main() {
       contains('College'),
     );
   });
+
+  group('events save through the API', () {
+    HostedTournamentFormViewModel form({
+      HostedType? type,
+      String? tournamentId,
+      String hostId = 'sq',
+    }) => HostedTournamentFormViewModel(
+      hostId: tournamentId == null ? hostId : null,
+      tournamentId: tournamentId,
+      tournamentRepository: repo,
+      teamRepository: teams,
+      authRepository: as('me'),
+      type: type,
+    );
+
+    void squad(Division d, CompetitionLevel l) {
+      teams.teams['sq'] = Team(
+        id: 'sq',
+        name: 'Squad',
+        division: d,
+        level: l,
+        ownerId: 'me',
+        members: const {'me': TeamRole.owner},
+        memberNames: const {'me': 'Me'},
+      );
+      repo.teamsForFit['sq'] = teams.teams['sq']!;
+    }
+
+    test('create sends one request with the divisions and enterHost', () async {
+      repo.savesEventsWithApi = true;
+      squad(Division.women, CompetitionLevel.club);
+      final f = form();
+      await pumpEventQueue();
+      f.name = 'Spring Fling';
+      f.location = 'City Park';
+      await f.save.execute();
+      expect(f.save.result, isA<Ok<String>>(), reason: '${f.save.result}');
+      // No separate host entry or division writes.
+      expect(repo.log, ['save event']);
+      expect(repo.eventSaves.single.$1, isNull);
+      expect(repo.eventSaves.single.$2, [Division.women]);
+      expect(repo.eventSaves.single.$3, isTrue);
+      expect(f.hostNotEntered, isFalse);
+      f.dispose();
+    });
+
+    test('hostEntered false says the team was not entered', () async {
+      repo.savesEventsWithApi = true;
+      squad(Division.women, CompetitionLevel.college);
+      final f = form();
+      await pumpEventQueue();
+      // A Club event: College Women fits none of its divisions.
+      f.setFormat(f.format.copyWith(level: CompetitionLevel.club));
+      f.name = 'Club Cup';
+      f.location = 'City Park';
+      await f.save.execute();
+      expect(f.save.result, isA<Ok<String>>(), reason: '${f.save.result}');
+      expect(f.hostNotEntered, isTrue);
+      expect(
+        HostedTournamentFormViewModel.hostNotEnteredMessage,
+        "Your team wasn't entered: no division fits it.",
+      );
+      f.dispose();
+    });
+
+    test("an edit PATCHes, and the API's 412 reaches the form", () async {
+      repo.savesEventsWithApi = true;
+      squad(Division.women, CompetitionLevel.club);
+      final f = form();
+      await pumpEventQueue();
+      f.name = 'Spring Fling';
+      f.location = 'City Park';
+      await f.save.execute();
+      final id = (f.save.result as Ok<String>).value;
+      f.dispose();
+      final edit = form(tournamentId: id);
+      await pumpEventQueue();
+      repo.eventSaveError = Exception(
+        "Teams have entered Women; its level can't change.",
+      );
+      edit.setFormat(edit.format.copyWith(level: CompetitionLevel.college));
+      await edit.save.execute();
+      expect(edit.save.result, isA<Error<String>>());
+      expect(
+        '${(edit.save.result as Error<String>).error}',
+        contains("its level can't change"),
+      );
+      expect(repo.eventSaves.last.$1, id);
+      edit.dispose();
+    });
+
+    test('flag off: the direct writes are used', () async {
+      repo.savesEventsWithApi = false;
+      squad(Division.women, CompetitionLevel.club);
+      final f = form();
+      await pumpEventQueue();
+      f.name = 'Spring Fling';
+      f.location = 'City Park';
+      await f.save.execute();
+      expect(f.save.result, isA<Ok<String>>());
+      expect(repo.eventSaves, isEmpty);
+      expect(repo.log, contains('save'));
+      f.dispose();
+    });
+
+    test(
+      'a league players sign up for is at the League or Youth level',
+      () async {
+        squad(Division.women, CompetitionLevel.club);
+        final f = form(type: HostedType.league);
+        await pumpEventQueue();
+        f.name = 'Summer League';
+        expect(f.levelOptions, CompetitionLevel.values);
+        f.setFormat(f.format.copyWith(level: CompetitionLevel.college));
+        f.setEntryChoice(EntryChoice.players);
+        expect(f.levelOptions, [
+          CompetitionLevel.league,
+          CompetitionLevel.youth,
+        ]);
+        expect(f.format.level, CompetitionLevel.league, reason: 'moved');
+        f.setFormat(f.format.copyWith(level: CompetitionLevel.club));
+        expect(
+          f.problem,
+          'A league players sign up for plays at the League or Youth level.',
+        );
+        f.setFormat(f.format.copyWith(level: CompetitionLevel.youth));
+        expect(f.problem, isNot(contains('League or Youth')));
+        // Teams apply again: every level.
+        f.setEntryChoice(EntryChoice.teams);
+        expect(f.levelOptions, CompetitionLevel.values);
+        f.dispose();
+      },
+    );
+
+    test('eventLevels and eventLevelProblem', () {
+      expect(eventLevels(HostedKind.league, TournamentEntryType.players), [
+        CompetitionLevel.league,
+        CompetitionLevel.youth,
+      ]);
+      expect(
+        eventLevels(HostedKind.league, TournamentEntryType.teams),
+        CompetitionLevel.values,
+      );
+      expect(
+        eventLevels(HostedKind.tournament, TournamentEntryType.players),
+        CompetitionLevel.values,
+      );
+      expect(
+        eventLevelProblem(
+          HostedKind.league,
+          TournamentEntryType.players,
+          CompetitionLevel.club,
+        ),
+        'A league players sign up for plays at the League or Youth level.',
+      );
+      expect(
+        eventLevelProblem(
+          HostedKind.league,
+          TournamentEntryType.players,
+          CompetitionLevel.league,
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -113,6 +113,24 @@ abstract class HostedTournamentRepository {
     String? id,
   });
 
+  /// Whether event creates and edits go through the API (the website's
+  /// POST /v1/tournaments and PATCH /v1/tournaments/:id), which also opens
+  /// the divisions and enters the host team. Off, the form writes the
+  /// documents itself ([saveTournament], [saveDivisions], [enterHostTeam]).
+  bool get savesEventsWithApi;
+
+  /// Creates ([tournament] is new) or edits an event through the API, with
+  /// the gender [divisions] to have open and, on create, whether to
+  /// [enterHost] its host team. `hostEntered` is the answer's: false when
+  /// the host team fit no division, null when unknown. [id] is the
+  /// client's id for the create, so a replay is a success.
+  Future<Result<({String id, bool? hostEntered})>> saveEvent(
+    HostedTournament tournament, {
+    String? id,
+    required List<Division> divisions,
+    bool enterHost = false,
+  });
+
   /// Creates or saves a division and keeps the tournament's division list
   /// in step. Returns its id.
   Future<Result<String>> saveDivision(

@@ -1736,3 +1736,23 @@ String? eventFitProblem(
   final has = divisions.map((d) => '${d.level.label} ${d.division.label}');
   return '$own · this event has ${has.join(', ')}';
 }
+
+/// The levels an event's divisions can be at (eventLevels in
+/// packages/shared/src/tournaments.ts). A league that players sign up for
+/// makes its own teams (League level, or Youth in a youth division), so its
+/// divisions are at the League or Youth level.
+List<CompetitionLevel> eventLevels(
+  HostedKind kind,
+  TournamentEntryType entryType,
+) => kind == HostedKind.league && entryType == TournamentEntryType.players
+    ? const [CompetitionLevel.league, CompetitionLevel.youth]
+    : CompetitionLevel.values;
+
+/// Why an event can't be at [level], or null (eventLevelProblem).
+String? eventLevelProblem(
+  HostedKind kind,
+  TournamentEntryType entryType,
+  CompetitionLevel level,
+) => eventLevels(kind, entryType).contains(level)
+    ? null
+    : 'A league players sign up for plays at the League or Youth level.';
