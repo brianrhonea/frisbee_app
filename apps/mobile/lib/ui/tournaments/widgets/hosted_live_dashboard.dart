@@ -105,7 +105,7 @@ class HostedLiveDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (picker != null) picker!,
+        ?picker,
         for (final e in mine) ...[_teamStrip(context, vm, e, now), _gap],
         for (final w in extras) ...[w, _gap],
         _liveNow(context, vm, live),
@@ -371,7 +371,7 @@ class HostedLiveDashboard extends StatelessWidget {
               cell('+/−', 48, head()),
             ],
           ),
-          for (final (rank, r) in shown.indexed)
+          for (final r in shown)
             Semantics(
               container: true,
               label:

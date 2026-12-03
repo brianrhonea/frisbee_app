@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/models/hosted_tournament.dart';
-import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/app_button.dart';
 import 'package:frisbee_app/ui/group_tournaments/widgets/tournament_widgets.dart'
     show gameTime;
@@ -119,12 +118,10 @@ void main() {
       kit.showPage(tester, uid);
 
   group('startTab', () {
-    test('a live event opens a viewer on the first tab, an organizer on '
-        'the schedule', () {
+    test('a live event opens on the first tab (Overview, or Manage)', () {
       kit.event();
       final t = kit.repo.tournaments[PageKit.id]!;
       expect(startTab(t), isNull);
-      expect(startTab(t, manager: true), EventTab.schedule);
       expect(startTab(t, openGameId: 'g1'), EventTab.schedule);
       expect(startTab(t, initialTab: 'results'), EventTab.results);
     });
@@ -274,7 +271,7 @@ void main() {
       expect(find.text('Final'), findsNWidgets(2));
       expect(find.text('Club Women · Pool A · 18 min ago'), findsOneWidget);
       expect(find.textContaining('Round 3 is pushed'), findsOneWidget);
-      final y = (String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+      double y(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
       expect(y('post-s1'), lessThan(y('post-h1')));
       expect(y('post-h1'), lessThan(y('post-s2')));
     });

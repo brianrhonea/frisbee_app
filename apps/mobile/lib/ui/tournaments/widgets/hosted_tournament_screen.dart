@@ -29,6 +29,7 @@ import 'dashboard/primary_action_bar.dart';
 import 'event_guide_cards.dart';
 import 'event_primary_action.dart';
 import 'event_page_header.dart';
+import 'host_manage_registration.dart';
 import 'hosted_live_dashboard.dart';
 import 'hosted_tournament_overview.dart';
 import 'live_score_sheet.dart';
@@ -50,11 +51,17 @@ String hostedDates(HostedTournament t) {
 }
 
 /// The tabs of an event's page.
-enum EventTab { overview, players, teams, schedule, results, news }
+enum EventTab { manage, overview, players, teams, schedule, results, news }
 
-/// [t]'s tabs: Players where people sign up on their own, Teams where
-/// teams enter (both, when teams can reserve spots too).
-List<EventTab> eventTabs(HostedTournament t, {required bool hasSignups}) => [
+/// [t]'s tabs: Manage first for its organizers (not once it is final),
+/// Players where people sign up on their own, Teams where teams enter (both,
+/// when teams can reserve spots too).
+List<EventTab> eventTabs(
+  HostedTournament t, {
+  required bool hasSignups,
+  bool manager = false,
+}) => [
+  if (manager && t.status != HostedStatus.finished) EventTab.manage,
   EventTab.overview,
   if (t.takesPlayers && hasSignups) EventTab.players,
   if (t.takesTeams || !hasSignups) EventTab.teams,
@@ -64,20 +71,18 @@ List<EventTab> eventTabs(HostedTournament t, {required bool hasSignups}) => [
 ];
 
 /// The tab [t]'s page opens on: a game to open or an asked-for tab
-/// (`schedule` or `results`) first; for an organizer of a live event, the
-/// schedule; otherwise the first tab (null): a viewer's Overview, which is
-/// the live dashboard once the first game's time has come.
+/// (`schedule` or `results`) first; otherwise the first tab (null): an
+/// organizer's Manage, a viewer's Overview (the live dashboard once the
+/// first game's time has come).
 EventTab? startTab(
   HostedTournament t, {
   String? openGameId,
   String? initialTab,
-  bool manager = false,
 }) => openGameId != null
     ? EventTab.schedule
     : switch (initialTab) {
         'schedule' => EventTab.schedule,
         'results' => EventTab.results,
-        _ when t.status == HostedStatus.live && manager => EventTab.schedule,
         _ => null,
       };
 
@@ -277,12 +282,15 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
           );
         }
         final follow = vm.follow;
-        final tabs = eventTabs(t, hasSignups: signups != null);
+        final tabs = eventTabs(
+          t,
+          hasSignups: signups != null,
+          manager: vm.isManager,
+        );
         final start = startTab(
           t,
           openGameId: widget.openGameId,
           initialTab: widget.initialTab,
-          manager: vm.isManager,
         );
         final c = AppColors.of(context);
         final board = onBoard(t, DateTime.now());
@@ -290,6 +298,8 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
             ? Theme(data: _boardTheme(Theme.of(context), c), child: child)
             : child;
         return DefaultTabController(
+          // A new tab list (the host loads after the page) starts over.
+          key: ValueKey(tabs.map((e) => e.name).join(',')),
           length: tabs.length,
           initialIndex: start == null ? 0 : tabs.indexOf(start).clamp(0, 99),
           child: Scaffold(
@@ -357,6 +367,7 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
                     for (final tab in tabs)
                       Tab(
                         text: switch (tab) {
+                          EventTab.manage => 'Manage',
                           EventTab.overview =>
                             !vm.isManager && vm.isLiveNow ? 'Live' : 'Overview',
                           EventTab.players => 'Players',
@@ -381,6 +392,11 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
                       for (final tab in tabs)
                         switch (tab) {
                           // Redrawn as signups load too: the guide counts them.
+                          EventTab.manage => _ManageTab(
+                            viewModel: vm,
+                            signups: signups,
+                            share: widget.share,
+                          ),
                           EventTab.overview => switch (signups) {
                             final s? => ListenableBuilder(
                               listenable: s,
@@ -650,6 +666,96 @@ class _EventAction extends StatelessWidget {
 
 // ---- Overview --------------------------------------------------------------
 
+/// Does what a guide button says: a dialog, a status change, a tab or a
+/// screen (the Overview's guide and the Manage tab's checklist).
+Future<void> guideAction(
+  BuildContext context,
+  HostedTournamentViewModel vm,
+  PlayerSignupsViewModel? signups,
+  GuideButton b,
+) async {
+  final tabs = DefaultTabController.of(context);
+  final order = eventTabs(
+    vm.tournament!,
+    hasSignups: signups != null,
+    manager: vm.isManager,
+  );
+  void go(EventTab tab) {
+    final i = order.indexOf(tab);
+    if (i >= 0) tabs.animateTo(i);
+  }
+
+  final division = b.divisionId;
+  switch (b.action) {
+    case GuideAction.addDivision:
+      context.push(Routes.editTournament(vm.tournamentId));
+    case GuideAction.openRegistration:
+      await vm.setStatus.execute(HostedStatus.registration);
+    case GuideAction.closeRegistration:
+      await vm.setStatus.execute(HostedStatus.seeding);
+    case GuideAction.reviewPlayers:
+      go(EventTab.players);
+    case GuideAction.reviewTeams:
+      go(EventTab.teams);
+    case GuideAction.draftTeams:
+      if (division != null) {
+        context.push(Routes.tournamentDraft(vm.tournamentId, division));
+      }
+    case GuideAction.captainsDraft || GuideAction.watchDraft:
+      if (division != null) {
+        context.push(Routes.tournamentLiveDraft(vm.tournamentId, division));
+      }
+    case GuideAction.createTeams:
+      final d = vm.divisionById(division);
+      if (d == null) return;
+      if (await confirmDialog(
+        context,
+        title: 'Create ${d.teams.length} teams?',
+        message:
+            'Each team is created with its captain as owner and the other '
+            "players as members. You won't be able to redraft afterwards; "
+            'rosters are managed on each team.',
+        confirmLabel: 'Create teams',
+      )) {
+        await vm.createTeams.execute(d.id);
+      }
+    case GuideAction.publishSchedule:
+      if (division != null) vm.selectDivision(division);
+      go(EventTab.schedule);
+    case GuideAction.confirmSeeds:
+      if (division == null) return;
+      await vm.confirmSeeds.execute(division);
+    case GuideAction.publishAll:
+      if (await confirmDialog(
+        context,
+        title: vm.divisions.length > 1
+            ? 'Publish every schedule?'
+            : 'Publish the schedule?',
+        message:
+            'Teams are notified and the seeds lock. You can still move '
+            'games and fix scores after.',
+        confirmLabel: 'Publish',
+      )) {
+        await vm.publishAll.execute();
+      }
+    case GuideAction.schedule:
+      go(EventTab.schedule);
+    case GuideAction.results:
+      go(EventTab.results);
+    case GuideAction.reserveTeam:
+      await _reserveTeamSpot(context, vm, signups);
+    case GuideAction.signUp:
+      await _signUpToPlay(context, vm, signups);
+    case GuideAction.apply:
+      await _openRespond(context, vm);
+    case GuideAction.acceptInvite:
+      final invite = vm.myEntries
+          .where((e) => e.status == EntryStatus.invited)
+          .firstOrNull;
+      if (invite != null) await _openRespond(context, vm, invite: invite);
+  }
+}
+
 class _OverviewTab extends StatelessWidget {
   const _OverviewTab({required this.viewModel, this.signups});
 
@@ -659,9 +765,6 @@ class _OverviewTab extends StatelessWidget {
   /// The format and which divisions are open live in the event form.
   void _editFormat(BuildContext context) =>
       context.push(Routes.editTournament(viewModel.tournamentId));
-
-  Future<void> _reserve(BuildContext context) =>
-      _reserveTeamSpot(context, viewModel, signups);
 
   /// The respond flow (as on the website): an invite's Accept or
   /// Decline, applying, or an entered team's roster, fee or ([editing])
@@ -681,85 +784,8 @@ class _OverviewTab extends StatelessWidget {
 
   /// Does what a guide button says: a dialog, a status change, a tab or
   /// a screen.
-  Future<void> _act(BuildContext context, GuideButton b) async {
-    final vm = viewModel;
-    final tabs = DefaultTabController.of(context);
-    final order = eventTabs(vm.tournament!, hasSignups: signups != null);
-    void go(EventTab tab) {
-      final i = order.indexOf(tab);
-      if (i >= 0) tabs.animateTo(i);
-    }
-
-    final division = b.divisionId;
-    switch (b.action) {
-      case GuideAction.addDivision:
-        _editFormat(context);
-      case GuideAction.openRegistration:
-        await vm.setStatus.execute(HostedStatus.registration);
-      case GuideAction.closeRegistration:
-        await vm.setStatus.execute(HostedStatus.seeding);
-      case GuideAction.reviewPlayers:
-        go(EventTab.players);
-      case GuideAction.reviewTeams:
-        go(EventTab.teams);
-      case GuideAction.draftTeams:
-        if (division != null) {
-          context.push(Routes.tournamentDraft(vm.tournamentId, division));
-        }
-      case GuideAction.captainsDraft || GuideAction.watchDraft:
-        if (division != null) {
-          context.push(Routes.tournamentLiveDraft(vm.tournamentId, division));
-        }
-      case GuideAction.createTeams:
-        final d = vm.divisionById(division);
-        if (d == null) return;
-        if (await confirmDialog(
-          context,
-          title: 'Create ${d.teams.length} teams?',
-          message:
-              'Each team is created with its captain as owner and the other '
-              "players as members. You won't be able to redraft afterwards; "
-              'rosters are managed on each team.',
-          confirmLabel: 'Create teams',
-        )) {
-          await vm.createTeams.execute(d.id);
-        }
-      case GuideAction.publishSchedule:
-        if (division != null) vm.selectDivision(division);
-        go(EventTab.schedule);
-      case GuideAction.confirmSeeds:
-        if (division == null) return;
-        await vm.confirmSeeds.execute(division);
-      case GuideAction.publishAll:
-        if (await confirmDialog(
-          context,
-          title: vm.divisions.length > 1
-              ? 'Publish every schedule?'
-              : 'Publish the schedule?',
-          message:
-              'Teams are notified and the seeds lock. You can still move '
-              'games and fix scores after.',
-          confirmLabel: 'Publish',
-        )) {
-          await vm.publishAll.execute();
-        }
-      case GuideAction.schedule:
-        go(EventTab.schedule);
-      case GuideAction.results:
-        go(EventTab.results);
-      case GuideAction.reserveTeam:
-        await _reserve(context);
-      case GuideAction.signUp:
-        await _signUpToPlay(context, vm, signups);
-      case GuideAction.apply:
-        await _apply(context);
-      case GuideAction.acceptInvite:
-        final invite = vm.myEntries
-            .where((e) => e.status == EntryStatus.invited)
-            .firstOrNull;
-        if (invite != null) await _apply(context, invite: invite);
-    }
-  }
+  Future<void> _act(BuildContext context, GuideButton b) =>
+      guideAction(context, viewModel, signups, b);
 
   @override
   Widget build(BuildContext context) {
@@ -805,7 +831,11 @@ class _OverviewTab extends StatelessWidget {
       final shown = HostedLiveDashboard.teamEntries(vm);
       void goTo(EventTab tab) {
         final tabs = DefaultTabController.of(context);
-        final i = eventTabs(t, hasSignups: signups != null).indexOf(tab);
+        final i = eventTabs(
+          t,
+          hasSignups: signups != null,
+          manager: vm.isManager,
+        ).indexOf(tab);
         if (i >= 0) tabs.animateTo(i);
       }
 
@@ -887,6 +917,7 @@ class _OverviewTab extends StatelessWidget {
                 final i = eventTabs(
                   t,
                   hasSignups: signups != null,
+                  manager: vm.isManager,
                 ).indexOf(EventTab.news);
                 if (i >= 0) tabs.animateTo(i);
               },
@@ -1018,6 +1049,70 @@ class _OverviewTab extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The organizers' Manage tab: the registration view before the first game,
+/// the live view once it is on (see [HostManageRegistration]).
+class _ManageTab extends StatelessWidget {
+  const _ManageTab({
+    required this.viewModel,
+    this.signups,
+    required this.share,
+  });
+
+  final HostedTournamentViewModel viewModel;
+  final PlayerSignupsViewModel? signups;
+  final ShareTournament share;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = viewModel;
+    final t = vm.tournament;
+    if (t == null || !vm.isManager) return const SizedBox.shrink();
+    void goTo(EventTab tab) {
+      final tabs = DefaultTabController.of(context);
+      final i = eventTabs(
+        t,
+        hasSignups: signups != null,
+        manager: true,
+      ).indexOf(tab);
+      if (i >= 0) tabs.animateTo(i);
+    }
+
+    Future<void> invite() async {
+      final i = await showInviteDialog(
+        context,
+        viewModel: vm,
+        divisions: vm.divisions,
+        divisionId: vm.division?.id,
+      );
+      if (i != null) vm.invite.execute(i);
+    }
+
+    Widget body(Widget child) => ConstrainedContent(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+        children: [child],
+      ),
+    );
+    final guideListenable = Listenable.merge([vm, ?signups]);
+    return ListenableBuilder(
+      listenable: guideListenable,
+      builder: (context, _) => body(
+        HostManageRegistration(
+          viewModel: vm,
+          guide: EventGuide.of(vm, signups),
+          onGuideAction: (b) => guideAction(context, vm, signups, b),
+          onInvite: invite,
+          onPostUpdate: () => postUpdate(context, vm),
+          onEditFormat: () =>
+              context.push(Routes.editTournament(vm.tournamentId)),
+          onReviewTeams: () => goTo(EventTab.teams),
+          chats: vm.offersChats ? OrganizerChatsCard(viewModel: vm) : null,
+        ),
       ),
     );
   }
@@ -3021,60 +3116,67 @@ class HostedBracket extends StatelessWidget {
 
 // ---- News ------------------------------------------------------------------
 
+/// The post-an-update dialog, then posts it (the News tab's button and the
+/// Manage tab's action).
+Future<void> postUpdate(
+  BuildContext context,
+  HostedTournamentViewModel viewModel,
+) async {
+  final title = TextEditingController();
+  final body = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    animationStyle: AppMotion.dialogStyle(context),
+    builder: (context) => AlertDialog(
+      title: const Text('Post an update'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: title,
+              maxLength: 100,
+              decoration: const InputDecoration(
+                labelText: 'Headline',
+                hintText: 'e.g. Semis start at 2pm on field 3',
+              ),
+            ),
+            TextField(
+              controller: body,
+              maxLength: 2000,
+              minLines: 3,
+              maxLines: 8,
+              decoration: const InputDecoration(labelText: 'Details'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Post'),
+        ),
+      ],
+    ),
+  );
+  if (ok == true) {
+    viewModel.postNews.execute((title: title.text, body: body.text));
+  }
+  // Not disposed here: the dialog is still animating out, and still reads
+  // them. They hold no native resources.
+}
+
 class _NewsTab extends StatelessWidget {
   const _NewsTab({required this.viewModel});
 
   final HostedTournamentViewModel viewModel;
 
-  Future<void> _post(BuildContext context) async {
-    final title = TextEditingController();
-    final body = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      animationStyle: AppMotion.dialogStyle(context),
-      builder: (context) => AlertDialog(
-        title: const Text('Post an update'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: title,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Headline',
-                  hintText: 'e.g. Semis start at 2pm on field 3',
-                ),
-              ),
-              TextField(
-                controller: body,
-                maxLength: 2000,
-                minLines: 3,
-                maxLines: 8,
-                decoration: const InputDecoration(labelText: 'Details'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Post'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) {
-      viewModel.postNews.execute((title: title.text, body: body.text));
-    }
-    title.dispose();
-    body.dispose();
-  }
+  Future<void> _post(BuildContext context) => postUpdate(context, viewModel);
 
   @override
   Widget build(BuildContext context) {
