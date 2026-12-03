@@ -22,7 +22,9 @@ describe("score post copy stays equal to packages/shared", () => {
     });
     expect(buildScorePost(input())).toEqual(shared);
     expect(isScorePost(buildScorePost(input()) as never)).toBe(true);
-    for (const [d, g] of [["d1", "g1"], ["a b/c", "x".repeat(300)], ["é", ""]]) expect(scorePostId(d, g)).toBe(sharedId(d, g));
+    for (const [t, d, g] of [["t1", "d1", "g1"], ["t/2", "a b/c", "x".repeat(300)], ["T".repeat(300), "é", ""]]) expect(scorePostId(t, d, g)).toBe(sharedId(t, d, g));
+    expect(scorePostId("t1", "d1", "g1")).toBe("score_t1_d1_g1");
+    expect(scorePostId("t2", "d1", "g1")).not.toBe(scorePostId("t1", "d1", "g1"));
   });
   it("clips and follows visibility like shared", () => {
     for (const t of [{ ...tournament, visibility: "inviteOnly" }, { ...tournament, status: "draft" }, { ...tournament, name: "N".repeat(300) }]) {

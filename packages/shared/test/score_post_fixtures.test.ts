@@ -7,7 +7,7 @@ import { fixture } from "./shared_fixtures.js";
 
 const f = fixture<{ name: string; input: ScorePostInput; expected: ReturnType<typeof buildScorePost>; isScorePost: boolean }>("score_post/cases.json") as unknown as {
   cases: Array<{ name: string; input: ScorePostInput; expected: ReturnType<typeof buildScorePost>; isScorePost: boolean }>;
-  ids: Array<{ name: string; divisionId: string; gameId: string; expected: string }>;
+  ids: Array<{ name: string; tournamentId: string; divisionId: string; gameId: string; expected: string }>;
   kinds: Array<{ name: string; post: { kind?: unknown; score?: unknown }; isScorePost: boolean }>;
 };
 
@@ -19,7 +19,7 @@ describe("score posts match the shared vectors (fixtures/score_post/cases.json)"
       expect(isScorePost(post)).toBe(c.isScorePost);
     });
   }
-  for (const c of f.ids) it(`scorePostId: ${c.name}`, () => expect(scorePostId(c.divisionId, c.gameId)).toBe(c.expected));
+  for (const c of f.ids) it(`scorePostId: ${c.name}`, () => expect(scorePostId(c.tournamentId, c.divisionId, c.gameId)).toBe(c.expected));
   for (const c of f.kinds) it(`isScorePost: ${c.name}`, () => expect(isScorePost(c.post)).toBe(c.isScorePost));
 });
 
