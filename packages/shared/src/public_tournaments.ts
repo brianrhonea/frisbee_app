@@ -37,6 +37,8 @@ export interface PublicHostedCard {
   hostOfficial: boolean;
   name: string;
   startsOn: string;
+  /** The earliest game start, kept by the server (the live gate); null/absent on older events: startsOn stands in (effectiveFirstGameAt). */
+  firstGameAt?: string | null;
   endsOn: string | null;
   location: string;
   visibility: TournamentVisibility;

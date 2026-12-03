@@ -22,6 +22,7 @@ import {
   divisions as allDivisions,
   draftedTeams,
   draftModes,
+  effectiveFirstGameAt,
   effectiveDeadline,
   type DraftMode,
   engineGame,
@@ -33,7 +34,9 @@ import {
   hostedKinds,
   hostedStatuses,
   type HostedStatus,
+  inLiveWindow,
   isLiveGame,
+  isTournamentLive,
   liveLimits,
   liveScoreOf,
   type LiveScoreDoc,
@@ -105,7 +108,16 @@ function divisionSummaries(raw: unknown): DivisionSummaryDoc[] {
   );
 }
 
-function card(id: string, t: Data, status: HostedStatus): PublicHostedCard {
+/**
+ * The status visitors see (the live gate): an event whose status is live
+ * shows as live only from its first game (isTournamentLive); until then it
+ * shows as scheduled. Anything else is as stored.
+ */
+export function shownStatus(t: Data, status: HostedStatus, now: number): HostedStatus {
+  return status === "live" && !isTournamentLive({ status, firstGameAt: iso(t.firstGameAt), startsOn: iso(t.startsOn) }, now) ? "scheduled" : status;
+}
+
+function card(id: string, t: Data, status: HostedStatus, now: number): PublicHostedCard {
   return {
     id,
     hostId: str(t.hostId),
@@ -114,13 +126,14 @@ function card(id: string, t: Data, status: HostedStatus): PublicHostedCard {
     hostOfficial: t.hostOfficial === true,
     name: str(t.name),
     startsOn: iso(t.startsOn) ?? "",
+    firstGameAt: iso(t.firstGameAt),
     endsOn: iso(t.endsOn),
     location: str(t.location),
     visibility: oneOf(tournamentVisibilities, t.visibility, "public"),
     entryType: oneOf(entryTypes, t.entryType, "teams"),
     teamEntry: t.teamEntry === true,
     kind: oneOf(hostedKinds, t.kind, "tournament"),
-    status,
+    status: shownStatus(t, status, now),
     bidFee: fee(t.bidFee),
     divisions: divisionSummaries(t.divisions),
   };
@@ -232,12 +245,12 @@ export class PublicTournamentService {
     const hidden = await this.privateHosts(shown.map((d) => str(d.data.hostId)));
     const cards = shown
       .filter((d) => !hidden.has(str(d.data.hostId)))
-      .map((d) => card(d.id, d.data, publishedStatus(d.data)!))
+      .map((d) => card(d.id, d.data, publishedStatus(d.data)!, now))
       .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
       .slice(0, listMax);
     await Promise.all([
       ...cards.filter((c) => c.status === "live").map(async (c) => {
-        const games = await this.liveGames(c.id, now);
+        const games = await this.liveGames(c.id, now, effectiveFirstGameAt(c));
         if (games.length > 0) c.liveGames = games;
       }),
       // Spots left (F10): only events open for team registration read their divisions.
@@ -251,10 +264,10 @@ export class PublicTournamentService {
 
   /**
    * A live event's games being played now (isLiveGame), for Discover:
-   * only games updated in the last liveLimits.staleAfterMs are read, with
+   * only games updated in the last liveLimits.staleAfterMs and started (inLiveWindow) are shown, with
    * the teams' names as the event's page shows them.
    */
-  private async liveGames(id: string, now: number): Promise<PublicLiveGame[]> {
+  private async liveGames(id: string, now: number, first: Date | null): Promise<PublicLiveGame[]> {
     const base = await this.bases.get(id, () => this.loadBase(id));
     if (!base) return [];
     const since = new Date(now - liveLimits.staleAfterMs);
@@ -264,6 +277,8 @@ export class PublicTournamentService {
         const g = engineGame(doc.id, doc.data);
         const l = liveScoreOf(doc.data.live);
         if (!l?.updatedAt || !g.teamA || !g.teamB || !isLiveGame({ status: g.status, live: doc.data.live }, now)) continue;
+        // Only from the game's own start (an untimed one: the event's first game): a stored running score before then isn't shown.
+        if (!inLiveWindow(g.startsAt, now, first)) continue;
         const name = (t: string) => base.drafted.get(t) ?? base.entryNames.get(t) ?? "Team";
         out.push({
           divisionId: d.id,
@@ -297,9 +312,15 @@ export class PublicTournamentService {
 
     const { division } = publicHostedQuerySchema.parse(isRecord(query) ? query : {});
     const divisionId = (division && divisions.some((d) => d.id === division) ? division : divisions[0]?.id) ?? null;
-    const games = divisionId
+    const stored = divisionId
       ? await this.gameCache.get(`${id}/${divisionId}`, async () => (await this.repo.games(id, divisionId)).map(game))
       : [];
+    // A running score shows only from its game's start (the live gate), judged at each read, not when cached.
+    const now = this.now();
+    const first = effectiveFirstGameAt(base.tournament);
+    const games = stored.map((g) =>
+      g.live && !inLiveWindow(g.startsAt ? new Date(g.startsAt) : null, now, first) ? { ...g, live: null } : g,
+    );
 
     // Only the teams the page shows: seeds, places and games.
     const names: Record<string, string> = {};
@@ -364,7 +385,7 @@ export class PublicTournamentService {
 
     return {
       tournament: {
-        ...card(id, t, status),
+        ...card(id, t, status, this.now()),
         description: str(t.description),
         teamFee: fee(t.teamFee),
         season: t.kind === "league" ? season(t.season) : null,
