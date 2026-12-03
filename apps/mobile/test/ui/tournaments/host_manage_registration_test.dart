@@ -125,7 +125,10 @@ void main() {
         find.text('Step 2 of 5 · Registration · next: Seeding'),
         findsOneWidget,
       );
-      expect(find.text('Registration · closes Dec 11'), findsOneWidget);
+      expect(
+        find.text('Registration open · closes Fri, Dec 11'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a draft is at step 1', (tester) async {
@@ -422,12 +425,83 @@ void main() {
       registration();
       await manage(tester);
       expect(find.text('Recent activity'), findsOneWidget);
-      expect(find.text('Kestrel applied'), findsOneWidget);
-      expect(find.text('Harbor applied'), findsOneWidget);
+      expect(find.text('Kestrel applied to Club Women'), findsOneWidget);
+      expect(find.text('Harbor applied to Club Mixed'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Kestrel applied')).dy,
-        lessThan(tester.getTopLeft(find.text('Harbor applied')).dy),
+        tester.getTopLeft(find.text('Kestrel applied to Club Women')).dy,
+        lessThan(
+          tester.getTopLeft(find.text('Harbor applied to Club Mixed')).dy,
+        ),
       );
+    });
+
+    testWidgets('activity words: roster named (singular too) and accepted '
+        'invite', (tester) async {
+      registration();
+      kit.repo.entries[PageKit.id]!['solo'] = TournamentEntry(
+        teamId: 'solo',
+        teamName: 'Solo',
+        divisionId: 'w',
+        status: EntryStatus.accepted,
+        roster: const ['p0'],
+        rosterSetAt: registrationNow.subtract(const Duration(minutes: 5)),
+      );
+      kit.repo.entries[PageKit.id]!['duo'] = TournamentEntry(
+        teamId: 'duo',
+        teamName: 'Duo',
+        divisionId: 'w',
+        status: EntryStatus.accepted,
+        roster: const ['p0', 'p1'],
+        rosterSetAt: registrationNow.subtract(const Duration(minutes: 6)),
+      );
+      kit.repo.entries[PageKit.id]!['inv'] = TournamentEntry(
+        teamId: 'inv',
+        teamName: 'Invitee',
+        divisionId: 'w',
+        status: EntryStatus.accepted,
+        replyBy: DateTime(2026, 12, 20),
+        updatedAt: registrationNow.subtract(const Duration(minutes: 7)),
+      );
+      await manage(tester);
+      expect(find.text('Solo named their roster (1 player)'), findsOneWidget);
+      expect(find.text('Duo named their roster (2 players)'), findsOneWidget);
+      expect(find.text('Invitee accepted your invite'), findsOneWidget);
+    });
+
+    testWidgets('the empty activity text', (tester) async {
+      registration();
+      kit.repo.entries[PageKit.id]!.removeWhere((_, e) => e.updatedAt != null);
+      await manage(tester);
+      expect(
+        find.text(
+          'New applications and roster changes show here as they come in.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('mixed events (players plus team spots) have no Rosters '
+        'ready tile', (tester) async {
+      registration();
+      final t = kit.repo.tournaments[PageKit.id]!;
+      kit.repo.tournaments[PageKit.id] = HostedTournament(
+        id: t.id,
+        hostId: t.hostId,
+        hostName: t.hostName,
+        name: t.name,
+        startsOn: t.startsOn,
+        endsOn: t.endsOn,
+        location: t.location,
+        status: t.status,
+        entryType: TournamentEntryType.players,
+        teamEntry: true,
+        entryDeadline: t.entryDeadline,
+        firstGameAt: t.firstGameAt,
+        divisions: t.divisions,
+      );
+      await manage(tester);
+      expect(find.text('ACCEPTED'), findsOneWidget);
+      expect(find.text('ROSTERS READY'), findsNothing);
     });
 
     testWidgets('recent activity says so when there is none', (tester) async {

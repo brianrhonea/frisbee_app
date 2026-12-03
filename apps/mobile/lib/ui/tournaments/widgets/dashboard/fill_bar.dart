@@ -14,6 +14,7 @@ class FillBar extends StatelessWidget {
     this.fullText = 'Full · waitlist',
     this.summary,
     this.showBar = true,
+    this.caption,
   });
 
   final String label;
@@ -22,6 +23,9 @@ class FillBar extends StatelessWidget {
   final String fullText;
   final String? summary;
   final bool showBar;
+
+  /// A line under the bar ("3 on the waitlist").
+  final String? caption;
 
   bool get isFull => capacity > 0 && accepted >= capacity;
 
@@ -36,7 +40,7 @@ class FillBar extends StatelessWidget {
     return Semantics(
       container: true,
       label: label,
-      value: shown,
+      value: [shown, ?caption].join(', '),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,6 +85,14 @@ class FillBar extends StatelessWidget {
               ),
             ),
           ],
+          if (caption != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                caption!,
+                style: AppText.caption.copyWith(color: c.muted),
+              ),
+            ),
         ],
       ),
     );

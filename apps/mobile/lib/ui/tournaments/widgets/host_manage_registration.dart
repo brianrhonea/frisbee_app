@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../../domain/models/hosted_tournament.dart';
 import '../../../domain/models/tournament_live_gate.dart';
@@ -136,7 +137,7 @@ class _HostManageRegistrationState extends State<HostManageRegistration> {
               const HostBadge(),
               RegistrationPill(
                 registering
-                    ? 'Registration · closes ${day(t.effectiveDeadline)}'
+                    ? '${stage.label} · closes ${day(t.effectiveDeadline)}'
                     : stage.label,
               ),
             ],
@@ -164,11 +165,13 @@ class _HostManageRegistrationState extends State<HostManageRegistration> {
                       : StatEmphasis.normal,
                 ),
                 StatTile(label: 'Waitlist', value: '${counts.waitlist}'),
-                StatTile(
-                  label: 'Rosters ready',
-                  value: '${counts.rostersReady}',
-                  sub: 'of ${counts.rostersTotal}',
-                ),
+                // Mixed events (players plus a team spot) don't require rosters.
+                if (!t.mixedEntry)
+                  StatTile(
+                    label: 'Rosters ready',
+                    value: '${counts.rostersReady}',
+                    sub: 'of ${counts.rostersTotal}',
+                  ),
               ],
             ),
             _gap,
@@ -183,13 +186,16 @@ class _HostManageRegistrationState extends State<HostManageRegistration> {
               title: 'Recent activity',
               child: activity.isEmpty
                   ? Text(
-                      'Nothing yet. Applications and rosters show up here.',
+                      'New applications and roster changes show here as they come in.',
                       key: const Key('activity-empty'),
                       style: AppText.secondary.copyWith(color: c.ink2),
                     )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [for (final a in activity) _activity(a, now)],
+                      children: [
+                        for (final a in activity)
+                          _activity(a, now, entries, divisions),
+                      ],
                     ),
             ),
             _gap,
@@ -203,24 +209,9 @@ class _HostManageRegistrationState extends State<HostManageRegistration> {
     );
   }
 
-  static String _fmt(DateTime d) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final l = d.toLocal();
-    return '${months[l.month - 1]} ${l.day}';
-  }
+  /// "Mon, Jan 4".
+  static String _fmt(DateTime d) =>
+      DateFormat('EEE, MMM d').format(d.toLocal());
 
   // ---- Actions -----------------------------------------------------------------
 
@@ -403,14 +394,27 @@ class _HostManageRegistrationState extends State<HostManageRegistration> {
 
   // ---- Recent activity ---------------------------------------------------------------
 
-  Widget _activity(ActivityRow a, DateTime now) {
+  Widget _activity(
+    ActivityRow a,
+    DateTime now,
+    List<DashEntry> entries,
+    List<DashDivision> divisions,
+  ) {
     final c = AppColors.of(context);
+    final entry = entries.where((e) => e.teamId == a.teamId).firstOrNull;
+    final division = divisions
+        .where((d) => d.id == entry?.divisionId)
+        .firstOrNull
+        ?.label;
+    final players = entry?.roster.length ?? 0;
     final verb = switch (a.kind) {
-      ActivityKind.applied => 'applied',
+      ActivityKind.applied =>
+        division == null ? 'applied' : 'applied to $division',
       ActivityKind.accepted => 'was accepted',
       ActivityKind.waitlisted => 'was waitlisted',
-      ActivityKind.rosterNamed => 'named a roster',
-      ActivityKind.inviteAccepted => 'accepted the invite',
+      ActivityKind.rosterNamed =>
+        'named their roster ($players ${players == 1 ? 'player' : 'players'})',
+      ActivityKind.inviteAccepted => 'accepted your invite',
     };
     final text = '${a.teamName} $verb';
     final ago = timeAgo(a.at, now);

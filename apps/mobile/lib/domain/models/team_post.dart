@@ -23,6 +23,7 @@ class TeamPost {
     this.pinnedAt,
     this.commentCount = 0,
     this.score,
+    this.kind = '',
   });
 
   /// Limits firestore.rules enforces too; keep them in step.
@@ -68,8 +69,28 @@ class TeamPost {
   /// Read only: editors never write it.
   final ScorePostScore? score;
 
+  /// The stored `kind` ("score" for an automatic final-score post, empty
+  /// for an ordinary one).
+  final String kind;
+
   /// An automatic final-score post (see [score]).
   bool get isScore => score != null;
+
+  /// Whether the post is marked `kind: "score"`, even when its score map
+  /// doesn't parse. Lists that leave score posts out (the host team's own
+  /// page, "Latest from the host") test this, so a malformed one never
+  /// shows up there as an ordinary post.
+  bool get isScoreKind => kind == scorePostKind;
+
+  /// The score to draw as a result row: a well-formed map with both team
+  /// names (a score post missing a name reads as an ordinary post, its
+  /// generated body shown as text, as on the website).
+  ScorePostScore? get scoreRow {
+    final s = score;
+    if (s == null || s.teamAName.isEmpty || s.teamBName.isEmpty) return null;
+    if (s.scoreA < 0 || s.scoreB < 0) return null;
+    return s;
+  }
 
   bool get isNew => id.isEmpty;
 
@@ -108,6 +129,7 @@ class TeamPost {
     pinnedAt: pinnedAt,
     commentCount: commentCount,
     score: score,
+    kind: kind,
   );
 
   factory TeamPost.fromMap(String id, Map<String, dynamic> map) => TeamPost(
@@ -134,6 +156,7 @@ class TeamPost {
     score: map['kind'] == scorePostKind
         ? ScorePostScore.fromMap(map['score'])
         : null,
+    kind: map['kind'] is String ? map['kind'] as String : '',
   );
 
   /// Fields editors may change.

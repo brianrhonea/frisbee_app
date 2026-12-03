@@ -122,7 +122,7 @@ class HostManageLive extends StatelessWidget {
             DashboardSection(
               title: 'Games this round',
               child: Text(
-                'No games published for this division yet.',
+                'No games yet.',
                 key: const Key('round-empty'),
                 style: AppText.secondary.copyWith(color: c.ink2),
               ),
@@ -146,6 +146,8 @@ class HostManageLive extends StatelessWidget {
               StatTile(label: 'Left today', value: '${today.upcoming}'),
             ],
           ),
+          _gap,
+          _scoresAndPosts(context, vm),
         ],
       ),
     );
@@ -258,7 +260,7 @@ class HostManageLive extends StatelessWidget {
     return DashboardSection(
       key: const Key('manage-round'),
       title: 'Games this round',
-      trailingLabel: 'Schedule',
+      trailingLabel: 'Full schedule',
       onTrailingTap: onEditSchedule,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,6 +288,8 @@ class HostManageLive extends StatelessWidget {
                 } else if (live != null) {
                   status = 'Live';
                   score = '${live.scoreA}–${live.scoreB}';
+                  // Edit opens the game sheet, where the live score is kept.
+                  link = 'Edit';
                 } else {
                   status = g.startsAt == null
                       ? 'Scheduled'
@@ -375,6 +379,42 @@ class HostManageLive extends StatelessWidget {
     );
   }
 
+  // ---- Scores & posts ----------------------------------------------------------
+
+  Widget _scoresAndPosts(BuildContext context, HostedTournamentViewModel vm) {
+    final c = AppColors.of(context);
+    final last = vm.latestHostPosts(1).firstOrNull;
+    final text = last == null
+        ? null
+        : [
+            if (last.title.trim().isNotEmpty) '${last.title.trim()}.',
+            if (last.body.trim().isNotEmpty) last.body.trim(),
+          ].join(' ');
+    return DashboardSection(
+      key: const Key('manage-scores-posts'),
+      title: 'Scores & posts',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Final scores post automatically.',
+            style: AppText.secondary.copyWith(color: c.ink2),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            text == null || text.isEmpty
+                ? 'No updates yet.'
+                : 'Your last update: $text',
+            key: const Key('manage-last-update'),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.body.copyWith(color: c.ink),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---- Next step --------------------------------------------------------------------
 
   Widget _nextStep(BuildContext context, HostedTournamentViewModel vm) {
@@ -389,11 +429,11 @@ class HostManageLive extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!can)
-              Text(
-                'Available when pools are final.',
-                style: AppText.secondary.copyWith(color: c.ink2),
-              ),
+            Text(
+              'Available when pools are final.',
+              key: const Key('next-step-text'),
+              style: AppText.secondary.copyWith(color: c.ink2),
+            ),
             const SizedBox(height: AppSpace.sm),
             ListenableBuilder(
               listenable: vm.seedBracket,

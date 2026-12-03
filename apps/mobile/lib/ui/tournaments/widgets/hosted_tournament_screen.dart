@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/hosted_tournament.dart';
+import '../../../domain/tournament_dashboard.dart' show PrimaryRespond;
 import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/league_weeks.dart';
@@ -173,6 +174,16 @@ class _HostedTournamentScreenState extends State<HostedTournamentScreen> {
     }
     vm.addListener(_syncManager);
     _syncManager();
+  }
+
+  @override
+  void didUpdateWidget(HostedTournamentScreen old) {
+    super.didUpdateWidget(old);
+    // A new view model takes over the page's listener.
+    if (old.viewModel != widget.viewModel) {
+      old.viewModel.removeListener(_syncManager);
+      widget.viewModel.addListener(_syncManager);
+    }
   }
 
   @override
@@ -827,6 +838,13 @@ class _OverviewTab extends StatelessWidget {
               ),
             ),
     ];
+    // The invite the header's action answers has no second Respond.
+    final answeredInvite = switch (vm.primaryActionFor(
+      signup: signups?.mine?.status,
+    )) {
+      PrimaryRespond(:final teamId) => teamId,
+      _ => null,
+    };
     // Viewers see the live dashboard once the first game's time has come.
     if (!vm.isManager && vm.isLiveNow) {
       final shown = HostedLiveDashboard.teamEntries(vm);
@@ -846,11 +864,9 @@ class _OverviewTab extends StatelessWidget {
           children: [
             HostedLiveDashboard(
               viewModel: vm,
-              onCaptainsChat: (e) => openTournamentChat(
-                context,
-                vm,
-                vm.inCaptainsChannel ? null : e.teamId,
-              ),
+              onMessageOrganizers: (e) =>
+                  openTournamentChat(context, vm, e.teamId),
+              onCaptainsChat: (_) => openTournamentChat(context, vm, null),
               onOpenGame: (divisionId, game) {
                 vm.selectDivision(divisionId);
                 _openGame(context, vm, game.id);
@@ -870,14 +886,30 @@ class _OverviewTab extends StatelessWidget {
                   if (!shown.contains(e) &&
                       e.status != EntryStatus.withdrawn &&
                       e.status != EntryStatus.declined)
-                    _MyEntryCard(
-                      entry: e,
-                      viewModel: vm,
-                      fee: fee,
-                      onApply: () => _apply(context, invite: e),
-                      onCaptains: () => _apply(context, editing: e),
-                      onFinish: () => _apply(context, editing: e, step: 'next'),
-                    ),
+                    // An invite is a strip (with Respond, unless the header
+                    // answers it); other entries keep their card.
+                    if (e.status == EntryStatus.invited)
+                      HostedTournamentOverview.strip(
+                        vm: vm,
+                        entry: e,
+                        answeredInviteTeamId: answeredInvite,
+                        onMessageOrganizers: (e) =>
+                            openTournamentChat(context, vm, e.teamId),
+                        onCaptainsChat: (_) =>
+                            openTournamentChat(context, vm, null),
+                        onWithdraw: (e) => confirmWithdraw(context, vm, e),
+                        onRespond: (e) => _apply(context, invite: e),
+                      )
+                    else
+                      _MyEntryCard(
+                        entry: e,
+                        viewModel: vm,
+                        fee: fee,
+                        onApply: () => _apply(context, invite: e),
+                        onCaptains: () => _apply(context, editing: e),
+                        onFinish: () =>
+                            _apply(context, editing: e, step: 'next'),
+                      ),
                 if (t.takesPlayers &&
                     signups != null &&
                     signups!.isSignedUp &&
@@ -899,20 +931,19 @@ class _OverviewTab extends StatelessWidget {
         (t.status.index < HostedStatus.live.index ||
             (t.status == HostedStatus.live && !vm.isLiveNow));
     if (registrationView) {
-      final shown = HostedTournamentOverview.teamEntries(vm);
       return ConstrainedContent(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
           children: [
             HostedTournamentOverview(
               viewModel: vm,
-              onCaptainsChat: (e) => openTournamentChat(
-                context,
-                vm,
-                vm.inCaptainsChannel ? null : e.teamId,
-              ),
+              answeredInviteTeamId: answeredInvite,
+              onMessageOrganizers: (e) =>
+                  openTournamentChat(context, vm, e.teamId),
+              onCaptainsChat: (_) => openTournamentChat(context, vm, null),
               onRoster: (e) => _apply(context, editing: e, step: 'next'),
               onWithdraw: (e) => confirmWithdraw(context, vm, e),
+              onRespond: (e) => _apply(context, invite: e),
               onAllNews: () {
                 final tabs = DefaultTabController.of(context);
                 final i = eventTabs(
@@ -927,19 +958,6 @@ class _OverviewTab extends StatelessWidget {
                   : null,
               extras: [
                 ...owed,
-                // Invites to answer and expired ones, which have no strip.
-                for (final e in vm.myEntries)
-                  if (!shown.contains(e) &&
-                      e.status != EntryStatus.withdrawn &&
-                      e.status != EntryStatus.declined)
-                    _MyEntryCard(
-                      entry: e,
-                      viewModel: vm,
-                      fee: fee,
-                      onApply: () => _apply(context, invite: e),
-                      onCaptains: () => _apply(context, editing: e),
-                      onFinish: () => _apply(context, editing: e, step: 'next'),
-                    ),
                 // Their signup, until they're on a team.
                 if (t.takesPlayers &&
                     signups != null &&

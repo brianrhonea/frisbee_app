@@ -7,12 +7,15 @@ import 'dashboard_common.dart';
 
 /// "Your team" strip on the tournament page, in two variants.
 ///
-/// * [TeamStrip.registration]: team name, a status pill (Applied, Accepted,
-///   Waitlisted), a subtitle and Captains chat / Roster / Withdraw. An
-///   action whose callback is null is left out.
-/// * [TeamStrip.live]: "Next: vs X · time · field", Report score (disabled,
-///   with a reason line, when [reportDisabledReason] is set), Captains chat
-///   and Our games.
+/// * [TeamStrip.registration]: the eyebrow "Your team", the team name below
+///   it, a status pill (Applied, Accepted, Waitlisted, Invited), a subtitle
+///   and Message organizers / Captains chat / Respond / Withdraw. An action
+///   whose callback is null is left out.
+/// * [TeamStrip.live]: "Next: vs X · time · field", the score button
+///   ([reportLabel]: "Report score" or "Confirm score"; disabled, with a
+///   reason line, when [reportDisabledReason] is set; left out for someone
+///   who can't report, [showReport] false), Message organizers, Captains
+///   chat and Our games.
 class TeamStrip extends StatelessWidget {
   const TeamStrip.registration({
     super.key,
@@ -20,13 +23,17 @@ class TeamStrip extends StatelessWidget {
     required String this.statusLabel,
     this.statusTone = PillTone.warning,
     this.subtitle,
+    this.onMessageOrganizers,
     this.onCaptainsChat,
     this.onRoster,
+    this.onRespond,
     this.onWithdraw,
   }) : nextText = null,
        onOurGames = null,
        onReportScore = null,
        reportDisabledReason = null,
+       reportLabel = 'Report score',
+       showReport = false,
        _live = false;
 
   const TeamStrip.live({
@@ -35,12 +42,16 @@ class TeamStrip extends StatelessWidget {
     required String this.nextText,
     this.onReportScore,
     this.reportDisabledReason,
+    this.reportLabel = 'Report score',
+    this.showReport = true,
+    this.onMessageOrganizers,
     this.onCaptainsChat,
     this.onOurGames,
   }) : statusLabel = null,
        statusTone = PillTone.neutral,
        subtitle = null,
        onRoster = null,
+       onRespond = null,
        onWithdraw = null,
        _live = true;
 
@@ -50,10 +61,17 @@ class TeamStrip extends StatelessWidget {
   final PillTone statusTone;
   final String? subtitle;
   final String? nextText;
+  final VoidCallback? onMessageOrganizers;
   final VoidCallback? onCaptainsChat;
   final VoidCallback? onRoster;
+  final VoidCallback? onRespond;
   final VoidCallback? onWithdraw;
   final VoidCallback? onReportScore;
+
+  /// Live variant: the score button's words and whether it shows at all
+  /// (only a captain can report or confirm).
+  final String reportLabel;
+  final bool showReport;
 
   /// Live variant: opens the team's games (the schedule); left out when
   /// null.
@@ -66,12 +84,12 @@ class TeamStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final actions = <Widget>[];
-    if (_live) {
+    if (_live && showReport) {
       final reportEnabled =
           onReportScore != null && reportDisabledReason == null;
       actions.add(
         AppButton.primary(
-          'Report score',
+          reportLabel,
           onPressed: reportEnabled ? onReportScore : null,
         ),
       );
@@ -82,6 +100,15 @@ class TeamStrip extends StatelessWidget {
           'Captains chat',
           icon: Icons.chat_bubble_outline,
           onPressed: onCaptainsChat,
+        ),
+      );
+    }
+    if (onMessageOrganizers != null) {
+      actions.add(
+        AppButton.secondary(
+          'Message organizers',
+          icon: Icons.mail_outline,
+          onPressed: onMessageOrganizers,
         ),
       );
     }
@@ -118,6 +145,14 @@ class TeamStrip extends StatelessWidget {
               const SizedBox(height: AppSpace.xs),
               Text(nextText!, style: AppText.bodyStrong.copyWith(color: c.ink)),
             ] else ...[
+              Text(
+                'Your team',
+                style: AppText.caption.copyWith(
+                  color: c.accentInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
               Row(
                 children: [
                   Expanded(
@@ -143,6 +178,11 @@ class TeamStrip extends StatelessWidget {
               const SizedBox(height: AppSpace.md),
               DashboardActionGrid(columns: 2, children: actions),
             ],
+            if (!_live && onRespond != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: DashboardLink('Respond', onTap: onRespond),
+              ),
             if (!_live && onWithdraw != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.sm),
@@ -152,7 +192,7 @@ class TeamStrip extends StatelessWidget {
                   expand: true,
                 ),
               ),
-            if (_live && reportDisabledReason != null)
+            if (_live && showReport && reportDisabledReason != null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpace.sm),
                 child: Text(

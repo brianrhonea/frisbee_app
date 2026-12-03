@@ -649,11 +649,11 @@ class TeamHomeViewModel extends ChangeNotifier {
       arrangeTeamFeed(
         [
           for (final p in _pinnedList)
-            if (!p.isScore) p,
+            if (!p.isScoreKind) p,
         ],
         [
           for (final p in _postList)
-            if (!p.isScore) p,
+            if (!p.isScoreKind) p,
         ],
       );
 

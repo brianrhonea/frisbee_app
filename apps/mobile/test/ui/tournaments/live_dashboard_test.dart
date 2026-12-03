@@ -501,11 +501,140 @@ void main() {
     });
   });
 
+  group('score actions on the team strip (parity)', () {
+    /// Northside Flyers' next game, with the given report, already started.
+    void nextGame({ScoreReport? report, String? captain}) {
+      liveEvent(nextAt: DateTime(2027, 1, 16, 9, 50));
+      if (captain != null) {
+        final w = kit.repo.divisions[PageKit.id]!['w']!;
+        kit.repo.divisions[PageKit.id]!['w'] = w.copyWith(
+          captains: {
+            'mine': [captain],
+          },
+        );
+      }
+      if (report != null) {
+        kit.games('w', [
+          kit.game(
+            'g3',
+            'mine',
+            'w1',
+            order: 2,
+            round: 2,
+            field: 4,
+            startsAt: DateTime(2027, 1, 16, 9, 50),
+            status: GameStatus.reported,
+            report: report,
+          ),
+        ]);
+      }
+    }
+
+    testWidgets('a non-captain sees no score button', (tester) async {
+      nextGame(captain: 'someone-else');
+      await show(tester, 'cap');
+      expect(find.byType(TeamStrip), findsOneWidget);
+      expect(find.text('Report score'), findsNothing);
+      expect(find.text('Confirm score'), findsNothing);
+      expect(
+        find.text('Only a team captain can report a score.'),
+        findsNothing,
+      );
+      expect(find.text('Our games'), findsOneWidget);
+    });
+
+    testWidgets("the other captain's report reads Confirm score", (
+      tester,
+    ) async {
+      nextGame(
+        report: const ScoreReport(scoreA: 13, scoreB: 9, byTeamId: 'w1'),
+      );
+      await show(tester, 'cap');
+      final b = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Confirm score'),
+      );
+      expect(b.onPressed, isNotNull);
+      expect(find.text('Report score'), findsNothing);
+      // The game sheet's own flow: the report, Confirm 13–9, "That's not right".
+      await tester.tap(find.widgetWithText(AppButton, 'Confirm score'));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm 13–9'), findsOneWidget);
+      expect(find.text("That's not right"), findsOneWidget);
+    });
+
+    testWidgets('after our own report it waits, disabled, with why', (
+      tester,
+    ) async {
+      nextGame(
+        report: const ScoreReport(scoreA: 13, scoreB: 9, byTeamId: 'mine'),
+      );
+      await show(tester, 'cap');
+      final b = tester.widget<AppButton>(
+        find.widgetWithText(AppButton, 'Report score'),
+      );
+      expect(b.onPressed, isNull);
+      expect(
+        find.text('Waiting for the other captain to confirm.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('the live dashboard, as decided (parity)', () {
+    testWidgets('an untimed game says "Time to come"', (tester) async {
+      kit.event();
+      kit.games('w', [
+        kit.game('g1', 'w0', 'w1', startsAt: nine30, live: kit.running(1, 0)),
+        kit.game('g9', 'w2', 'w3', order: 5),
+      ]);
+      await show(tester, 'viewer');
+      expect(find.text('Time to come'), findsOneWidget);
+    });
+
+    testWidgets('Fields & info is left out with nothing to show', (
+      tester,
+    ) async {
+      kit.event(location: '');
+      kit.games('w', [kit.game('g1', 'w0', 'w1', startsAt: nine30)]);
+      await show(tester, 'viewer');
+      expect(find.text('Fields & info'), findsNothing);
+    });
+
+    testWidgets('a score row opens its game', (tester) async {
+      liveEvent(withTeam: false);
+      kit.posts.posts['host'] = [
+        kit.scorePost('g2', a: 'Women 1', sa: 13, b: 'Women 2', sb: 11),
+      ];
+      await show(tester, 'viewer');
+      await tester.tap(find.byKey(const ValueKey('post-g2')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
+    testWidgets('an invite on the live page is a strip, not an entry card', (
+      tester,
+    ) async {
+      liveEvent();
+      kit.repo.entries[PageKit.id]!['inv'] = TournamentEntry(
+        teamId: 'inv',
+        teamName: 'Invited Team',
+        divisionId: 'w',
+        status: EntryStatus.invited,
+        replyBy: DateTime(2027, 1, 20),
+      );
+      kit.teams.teams['inv'] = kit.team('inv', 'cap');
+      await show(tester, 'cap');
+      expect(find.byKey(const ValueKey('team-strip-inv')), findsOneWidget);
+      expect(find.text('Invited'), findsOneWidget);
+    });
+  });
+
   group('the dashboard card by card', () {
     Widget dash(HostedTournamentViewModel vm) => SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: HostedLiveDashboard(
         viewModel: vm,
+        onMessageOrganizers: (_) {},
         onCaptainsChat: (_) {},
         onOpenGame: (_, _) {},
         onSchedule: () {},
@@ -562,6 +691,7 @@ void main() {
         padding: const EdgeInsets.all(16),
         child: HostedLiveDashboard(
           viewModel: vm,
+          onMessageOrganizers: (_) {},
           onCaptainsChat: (_) {},
           onOpenGame: (_, _) {},
           onSchedule: () {},

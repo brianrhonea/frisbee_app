@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../domain/models/follow.dart';
 import '../../../domain/models/score_post.dart';
 import '../../../routing/routes.dart';
 import '../../tournaments/widgets/dashboard/live_game_card.dart';
@@ -91,8 +92,12 @@ class TeamPostCard extends StatelessWidget {
       if (post.edited) 'edited',
     ].join(' · ');
     final images = post.images;
-    if (post.score case final s?) {
-      return _ScorePostCard(score: s, now: now ?? DateTime.now());
+    if (post.scoreRow case final s?) {
+      return _ScorePostCard(
+        score: s,
+        tournamentKey: post.tournamentKey,
+        now: now ?? DateTime.now(),
+      );
     }
     return Card(
       child: Padding(
@@ -810,9 +815,17 @@ class _RemovablePhoto extends StatelessWidget {
 /// An automatic final-score post (`kind: "score"`): the game's final in a
 /// [ScorePostTile]. Tapping opens the tournament on that game.
 class _ScorePostCard extends StatelessWidget {
-  const _ScorePostCard({required this.score, required this.now});
+  const _ScorePostCard({
+    required this.score,
+    required this.tournamentKey,
+    required this.now,
+  });
 
   final ScorePostScore score;
+
+  /// The post's tournament tag: when it names this score's tournament, the
+  /// link carries its host (`?host=`), which opens a group's event too.
+  final String? tournamentKey;
   final DateTime now;
 
   @override
@@ -836,6 +849,7 @@ class _ScorePostCard extends StatelessWidget {
           onTap: () => context.push(
             Routes.tournament(
               score.tournamentId,
+              host: scoreLinkHost(tournamentKey, score.tournamentId),
               game: score.gameId,
               division: score.divisionId,
             ),
@@ -844,4 +858,11 @@ class _ScorePostCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The host (or group) to put on a score link as `?host=`: the one in the
+/// post's tournament key, when the key is for [tournamentId]; else null.
+String? scoreLinkHost(String? tournamentKey, String tournamentId) {
+  final k = FollowTarget.parseTournamentKey(tournamentKey);
+  return k != null && k.tournamentId == tournamentId ? k.hostId : null;
 }
