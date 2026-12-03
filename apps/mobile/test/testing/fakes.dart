@@ -2734,6 +2734,9 @@ class FakeTeamPostRepository implements TeamPostRepository {
   final posts = <String, List<TeamPost>>{};
   final _changes = StreamController<void>.broadcast();
 
+  /// Makes [watchTournamentPosts] fail (the host's news can't load).
+  bool failTournamentPosts = false;
+
   /// Whether each watch asked for public posts only, in order.
   final watches = <bool>[];
 
@@ -2776,6 +2779,7 @@ class FakeTeamPostRepository implements TeamPostRepository {
     String groupId,
     String tournamentKey,
   ) async* {
+    if (failTournamentPosts) throw Exception('posts unavailable');
     List<TeamPost> of() => [
       for (final p in _of(groupId, true))
         if (p.tournamentKey == tournamentKey) p,

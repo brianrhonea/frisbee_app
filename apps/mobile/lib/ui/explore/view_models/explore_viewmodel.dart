@@ -48,6 +48,7 @@ class ExploreViewModel extends ChangeNotifier {
     String? level,
     String? division,
     DateTime Function()? now,
+    Duration clockTick = const Duration(minutes: 1),
   }) : _uid = authRepository?.currentUser?.uid,
        _tournamentRepo = tournamentRepository,
        _discoverRepo = discoverRepository,
@@ -55,6 +56,7 @@ class ExploreViewModel extends ChangeNotifier {
        _kind = kind,
        _level = level,
        _division = division {
+    _clockTick = clockTick;
     _subs
       ..add(
         tournamentRepository.watchUpcoming(limit: 30).listen((l) {
@@ -367,6 +369,39 @@ class ExploreViewModel extends ChangeNotifier {
 
   bool get _rankingsOnly => rankingsPage;
 
+  // An event shows as live from its first game's time ([isLive]), so while
+  // something listens, look again every minute and redraw when the live
+  // ones changed.
+  late final Duration _clockTick;
+  Timer? _clock;
+  String _lastLiveIds = '';
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _lastLiveIds = _liveIds();
+    _clock ??= Timer.periodic(_clockTick, (_) {
+      final now = _liveIds();
+      if (now == _lastLiveIds) return;
+      _lastLiveIds = now;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _clock?.cancel();
+      _clock = null;
+    }
+  }
+
+  String _liveIds() => [
+    for (final t in _upcoming)
+      if (isLive(t)) t.id,
+  ].join(',');
+
   /// Whether to show [t] as live now: its status is live and its first
   /// game's time has come (the live gate).
   bool isLive(HostedTournament t) => t.isLiveAt(_now());
@@ -405,6 +440,7 @@ class ExploreViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _clock?.cancel();
     for (final s in _subs) {
       s.cancel();
     }

@@ -210,9 +210,11 @@ void main() {
         padding: const EdgeInsets.all(16),
         child: HostedTournamentOverview(
           viewModel: vm,
+          onMessageOrganizers: (_) {},
           onCaptainsChat: (_) {},
           onRoster: (_) {},
           onWithdraw: (_) {},
+          onRespond: (_) {},
           onAllNews: () {},
           onDirections: (_) {},
           director: director,
@@ -343,7 +345,9 @@ void main() {
       await showPage(tester, 'viewer');
       expect(find.text('Latest from the host'), findsNothing);
       expect(find.byType(DirectionsRow), findsNothing);
-      expect(find.text('About'), findsNothing);
+      // About stays: it always says who can play.
+      expect(find.byKey(const Key('overview-who')), findsOneWidget);
+      expect(find.text('Teams apply; the host accepts them.'), findsOneWidget);
       expect(find.byType(TeamStrip), findsNothing);
       expect(find.byKey(const Key('director-card')), findsNothing);
       // The divisions still show, with nobody in yet.
@@ -403,10 +407,12 @@ void main() {
       enter('applied');
       await showPage(tester, 'cap');
       expect(find.byType(ChecklistCard), findsOneWidget);
-      expect(find.text('Northside Flyers checklist'), findsOneWidget);
-      expect(find.text('Waiting for the host to accept'), findsOneWidget);
-      expect(find.text('Name your roster (4 of 7 players)'), findsOneWidget);
-      expect(find.text('Captains named'), findsOneWidget);
+      expect(find.text("Northside Flyers's checklist"), findsOneWidget);
+      expect(find.text('Roster named'), findsOneWidget);
+      expect(find.text('4 of 7 players'), findsOneWidget);
+      expect(find.text('Captains'), findsOneWidget);
+      expect(find.text('Name your captains'), findsNothing);
+      expect(find.text('Name your roster'), findsOneWidget);
     });
 
     testWidgets('an accepted team with a full roster has nothing left', (
@@ -418,8 +424,9 @@ void main() {
         roster: [for (var i = 0; i < 9; i++) 'p$i'],
       );
       await showPage(tester, 'cap');
-      expect(find.text('Accepted by the host'), findsOneWidget);
-      expect(find.text('Roster named (9 players)'), findsOneWidget);
+      expect(find.text('Roster named'), findsOneWidget);
+      expect(find.text('9 players'), findsOneWidget);
+      expect(find.text('Edit roster'), findsOneWidget);
     });
 
     testWidgets('Captains chat opens the existing tournament chat', (
@@ -471,6 +478,188 @@ void main() {
       await showPage(tester, 'cap');
       expect(find.byType(TeamStrip), findsNothing);
       expect(find.byType(ChecklistCard), findsNothing);
+    });
+  });
+
+  group('invites: one Respond, as a strip (parity)', () {
+    void invite(String teamId, {DateTime? replyBy}) {
+      repo.entries[id]![teamId] = TournamentEntry(
+        teamId: teamId,
+        teamName: teamId == 'mine' ? 'Northside Flyers' : 'Southside Sirens',
+        divisionId: 'w',
+        status: EntryStatus.invited,
+        replyBy: replyBy ?? DateTime(2026, 12, 10, 9),
+      );
+      teams.teams[teamId] = team(teamId, 'cap');
+    }
+
+    testWidgets('the invite the header answers has a strip and no second '
+        'Respond', (tester) async {
+      event();
+      invite('mine');
+      await showPage(tester, 'cap');
+      // The header's button, once; no Respond link on the strip.
+      expect(find.text('Respond to invite'), findsOneWidget);
+      expect(find.text('Respond'), findsNothing);
+      final strip = find.byType(TeamStrip);
+      expect(strip, findsOneWidget);
+      expect(
+        find.descendant(of: strip, matching: find.text('Invited')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Club Women · Reply by'), findsOneWidget);
+      // No entry card with its own Respond or roster actions.
+      expect(find.text('Roster & fee'), findsNothing);
+      expect(find.text('Withdraw'), findsNothing);
+      // An invite has neither chat link.
+      expect(find.text('Captains chat'), findsNothing);
+      expect(find.text('Message organizers'), findsNothing);
+    });
+
+    testWidgets('a second invite keeps its own Respond link', (tester) async {
+      event();
+      invite('mine');
+      invite('other');
+      final visited = await showPage(tester, 'cap');
+      expect(find.byType(TeamStrip), findsNWidgets(2));
+      expect(find.text('Respond'), findsOneWidget);
+      await tester.tap(find.text('Respond'));
+      await tester.pumpAndSettle();
+      expect(visited, hasLength(1));
+      expect(visited.single, contains('team='));
+    });
+
+    testWidgets('an expired invite says so and has no Respond', (tester) async {
+      event();
+      invite('mine', replyBy: DateTime(2026, 12, 1));
+      await showPage(tester, 'cap');
+      expect(
+        find.descendant(
+          of: find.byType(TeamStrip),
+          matching: find.text('Invite expired'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Respond'), findsNothing);
+      expect(find.textContaining('Reply by'), findsNothing);
+    });
+  });
+
+  group('chat links on the team strip (parity)', () {
+    testWidgets('a captain in the channel gets both, Captains chat first', (
+      tester,
+    ) async {
+      event();
+      enter('accepted');
+      await showPage(tester, 'cap');
+      final cap = find.text('Captains chat');
+      final msg = find.text('Message organizers');
+      expect(cap, findsOneWidget);
+      expect(msg, findsOneWidget);
+      expect(
+        tester.getTopLeft(cap).dx < tester.getTopLeft(msg).dx ||
+            tester.getTopLeft(cap).dy < tester.getTopLeft(msg).dy,
+        isTrue,
+      );
+      await tester.tap(msg);
+      await tester.pump();
+      await tester.runAsync(() => pumpEventQueue());
+      expect(chats.opened, ['team mine']);
+    });
+
+    testWidgets('Captains chat opens the Captains channel', (tester) async {
+      event();
+      enter('accepted');
+      await showPage(tester, 'cap');
+      await tester.tap(find.text('Captains chat'));
+      await tester.pump();
+      await tester.runAsync(() => pumpEventQueue());
+      expect(chats.opened, ['captains']);
+    });
+
+    testWidgets('a team admin who is not a captain only has the private '
+        'thread', (tester) async {
+      event();
+      enter('accepted');
+      repo.entries[id]!['mine'] = repo.entries[id]!['mine']!.copyWith(
+        captainIds: const ['someone-else'],
+      );
+      await showPage(tester, 'cap');
+      expect(find.text('Message organizers'), findsOneWidget);
+      expect(find.text('Captains chat'), findsNothing);
+    });
+
+    testWidgets('a visitor gets neither', (tester) async {
+      event();
+      enter('accepted');
+      await showPage(tester, 'viewer');
+      expect(find.text('Message organizers'), findsNothing);
+      expect(find.text('Captains chat'), findsNothing);
+    });
+  });
+
+  group('the registration dashboard, as decided (parity)', () {
+    testWidgets('has no tags row; About says who can play', (tester) async {
+      event(description: 'Two days.');
+      await showPage(tester, 'viewer');
+      expect(find.byKey(const Key('overview-tags')), findsNothing);
+      expect(find.text('Teams apply; the host accepts them.'), findsOneWidget);
+    });
+
+    testWidgets('the strip eyebrow and the checklist read as decided', (
+      tester,
+    ) async {
+      event();
+      enter('accepted');
+      await showPage(tester, 'cap');
+      expect(find.text('Your team'), findsOneWidget);
+      expect(find.text('Club Women · roster 4'), findsOneWidget);
+      expect(find.text('Name your roster'), findsOneWidget);
+    });
+
+    testWidgets('divisions show the waitlist, and stat tiles the format sub', (
+      tester,
+    ) async {
+      event();
+      repo.entries[id]!['wl1'] = TournamentEntry(
+        teamId: 'wl1',
+        teamName: 'Waiting',
+        divisionId: 'm',
+        status: EntryStatus.waitlisted,
+      );
+      await showPage(tester, 'viewer');
+      expect(find.text('1 on the waitlist'), findsOneWidget);
+      expect(find.text('Games to 11'), findsOneWidget);
+    });
+
+    testWidgets('an event with no first-game time says "Start time to come"', (
+      tester,
+    ) async {
+      event();
+      final t = repo.tournaments[id]!;
+      repo.tournaments[id] = HostedTournament(
+        id: t.id,
+        hostId: t.hostId,
+        hostName: t.hostName,
+        name: t.name,
+        startsOn: t.startsOn,
+        endsOn: t.endsOn,
+        location: t.location,
+        status: t.status,
+        entryDeadline: t.entryDeadline,
+        divisions: t.divisions,
+      );
+      await showPage(tester, 'viewer');
+      expect(find.text('Start time to come'), findsOneWidget);
+    });
+
+    testWidgets('Latest from the host shows an error when the posts fail', (
+      tester,
+    ) async {
+      event();
+      posts.failTournamentPosts = true;
+      await showPage(tester, 'viewer');
+      expect(find.byKey(const Key('latest-error')), findsOneWidget);
     });
   });
 

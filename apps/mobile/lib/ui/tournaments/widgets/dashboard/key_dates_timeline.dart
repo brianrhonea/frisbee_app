@@ -5,10 +5,18 @@ import 'dashboard_section.dart';
 
 /// One milestone of a [KeyDatesTimeline].
 class KeyDate {
-  const KeyDate({required this.title, this.subtitle, this.done = false});
+  const KeyDate({
+    required this.title,
+    this.subtitle,
+    this.done = false,
+    this.next = false,
+  });
 
   final String title;
   final String? subtitle;
+
+  /// The next date still ahead: drawn highlighted ("Next" when spoken).
+  final bool next;
 
   /// Past (filled dot with a check) or upcoming (empty ring).
   final bool done;
@@ -38,7 +46,7 @@ class KeyDatesTimeline extends StatelessWidget {
             Semantics(
               container: true,
               label: [
-                dates[i].done ? 'Done' : 'Upcoming',
+                dates[i].done ? 'Done' : (dates[i].next ? 'Next' : 'Upcoming'),
                 dates[i].title,
                 if (dates[i].subtitle != null) dates[i].subtitle!,
               ].join(', '),
@@ -69,7 +77,13 @@ class KeyDatesTimeline extends StatelessWidget {
                               height: 16,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: c.border2, width: 2),
+                                color: dates[i].next ? c.highlightSoft : null,
+                                border: Border.all(
+                                  color: dates[i].next
+                                      ? c.highlightInk
+                                      : c.border2,
+                                  width: 2,
+                                ),
                               ),
                             ),
                     ),
@@ -85,7 +99,12 @@ class KeyDatesTimeline extends StatelessWidget {
                           if (dates[i].subtitle != null)
                             Text(
                               dates[i].subtitle!,
-                              style: AppText.secondary.copyWith(color: c.muted),
+                              style: AppText.secondary.copyWith(
+                                color: dates[i].next ? c.highlightInk : c.muted,
+                                fontWeight: dates[i].next
+                                    ? FontWeight.w600
+                                    : null,
+                              ),
                             ),
                         ],
                       ),

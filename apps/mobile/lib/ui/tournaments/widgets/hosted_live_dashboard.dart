@@ -28,6 +28,7 @@ class HostedLiveDashboard extends StatelessWidget {
   const HostedLiveDashboard({
     super.key,
     required this.viewModel,
+    required this.onMessageOrganizers,
     required this.onCaptainsChat,
     required this.onOpenGame,
     required this.onSchedule,
@@ -41,7 +42,10 @@ class HostedLiveDashboard extends StatelessWidget {
 
   final HostedTournamentViewModel viewModel;
 
-  /// Opens the captains' chat (the existing tournament chat) for a team.
+  /// Opens the team's private thread with the organizers.
+  final void Function(TournamentEntry entry) onMessageOrganizers;
+
+  /// Opens the Captains' channel (shown only to someone in it).
   final void Function(TournamentEntry entry) onCaptainsChat;
 
   /// Opens a game's sheet (the existing one: report, confirm, host score).
@@ -124,7 +128,7 @@ class HostedLiveDashboard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (i, p) in posts.indexed)
-                      _postRow(p, now, showDivider: i > 0),
+                      _postRow(vm, p, now, showDivider: i > 0),
                   ],
                 ),
         ),
@@ -146,22 +150,24 @@ class HostedLiveDashboard extends StatelessWidget {
         ),
         _gap,
         if (standing != null) ...[_standings(context, vm, standing), _gap],
-        Semantics(
-          header: true,
-          child: Text(
-            'Fields & info',
-            style: AppText.bodyStrong.copyWith(color: c.ink),
+        if (t.location.trim().isNotEmpty || director != null) ...[
+          Semantics(
+            header: true,
+            child: Text(
+              'Fields & info',
+              style: AppText.bodyStrong.copyWith(color: c.ink),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpace.sm),
-        if (t.location.trim().isNotEmpty) ...[
-          DirectionsRow(
-            place: t.location.trim(),
-            onDirections: () => _directions(context, t.location.trim()),
-          ),
-          _gap,
+          const SizedBox(height: AppSpace.sm),
+          if (t.location.trim().isNotEmpty) ...[
+            DirectionsRow(
+              place: t.location.trim(),
+              onDirections: () => _directions(context, t.location.trim()),
+            ),
+            _gap,
+          ],
+          ?director,
         ],
-        ?director,
       ],
     );
   }
@@ -178,6 +184,8 @@ class HostedLiveDashboard extends StatelessWidget {
     final next = nextGameForTeam(vm.gamesIn(e.divisionId), e.teamId, now);
     String? reason;
     VoidCallback? report;
+    var label = 'Report score';
+    var showReport = false;
     var text = 'No game coming up';
     if (next != null) {
       final g = next.game;
@@ -187,23 +195,27 @@ class HostedLiveDashboard extends StatelessWidget {
         'Field ${g.field}',
       ].join(' · ');
       final action = vm.actionForIn(e.divisionId, g);
-      reason =
-          vm.scoreGateReason(g) ??
-          switch (action) {
-            HostedGameAction.report || HostedGameAction.confirm => null,
-            HostedGameAction.awaiting =>
-              'Waiting for the other captain to confirm.',
-            null => 'Only a team captain can report a score.',
-          };
+      // Only a captain reports or confirms a score; anyone else sees no
+      // score button.
+      showReport = action != null;
+      if (action == HostedGameAction.confirm) label = 'Confirm score';
+      reason = vm.scoreGateReason(g);
+      if (reason == null && action == HostedGameAction.awaiting) {
+        reason = 'Waiting for the other captain to confirm.';
+      }
       if (division != null) report = () => onOpenGame(division.id, g);
     }
+    final chats = vm.offersChats && HostedTournamentViewModel.inChats(e);
     return TeamStrip.live(
       key: ValueKey('team-strip-${e.teamId}'),
       teamName: e.teamName,
       nextText: text,
+      showReport: showReport,
+      reportLabel: label,
       onReportScore: report,
       reportDisabledReason: reason,
-      onCaptainsChat: vm.offersChats && vm.inCaptainsChannel
+      onMessageOrganizers: chats ? () => onMessageOrganizers(e) : null,
+      onCaptainsChat: chats && vm.inCaptainsChannel
           ? () => onCaptainsChat(e)
           : null,
       onOurGames: onSchedule,
@@ -292,17 +304,23 @@ class HostedLiveDashboard extends StatelessWidget {
     return all.take(4).toList();
   }
 
-  Widget _postRow(TeamPost p, DateTime now, {required bool showDivider}) {
-    final s = p.score;
+  Widget _postRow(
+    HostedTournamentViewModel vm,
+    TeamPost p,
+    DateTime now, {
+    required bool showDivider,
+  }) {
+    final s = p.scoreRow;
     if (s == null) {
       return HostPostRow(key: ValueKey('post-${p.id}'), post: p, now: now);
     }
     final at = s.finalAt ?? p.createdAt;
+    final game = vm.gamesIn(s.divisionId).where((g) => g.id == s.gameId);
     return ScorePostTile(
       key: ValueKey('post-${p.id}'),
-      teamA: s.teamAName.isEmpty ? 'Team A' : s.teamAName,
+      teamA: s.teamAName,
       scoreA: s.scoreA,
-      teamB: s.teamBName.isEmpty ? 'Team B' : s.teamBName,
+      teamB: s.teamBName,
       scoreB: s.scoreB,
       meta: [
         if (s.divisionLabel.isNotEmpty) s.divisionLabel,
@@ -310,6 +328,8 @@ class HostedLiveDashboard extends StatelessWidget {
         if (at != null) timeAgo(at, now),
       ].join(' · '),
       showDivider: showDivider,
+      // The row opens the game (its sheet), when that game's games are in.
+      onTap: game.isEmpty ? null : () => onOpenGame(s.divisionId, game.first),
     );
   }
 
@@ -318,13 +338,14 @@ class HostedLiveDashboard extends StatelessWidget {
   Widget _upNextRow(HostedTournamentViewModel vm, DivGame e) {
     final g = e.game;
     final mineIds = vm.myTeamIds;
-    final isMine = mineIds.contains(g.teamA) || mineIds.contains(g.teamB);
     return _UpNextRow(
       key: ValueKey('next-${e.key}'),
-      time: g.startsAt == null ? '–' : gameTime(g.startsAt),
-      text: '${vm.teamName(g.teamA)} vs ${vm.teamName(g.teamB)}',
+      time: g.startsAt == null ? 'Time to come' : gameTime(g.startsAt),
+      teamA: vm.teamName(g.teamA),
+      teamB: vm.teamName(g.teamB),
       field: 'F${g.field}',
-      mine: isMine,
+      mineA: mineIds.contains(g.teamA),
+      mineB: mineIds.contains(g.teamB),
     );
   }
 
@@ -354,15 +375,21 @@ class HostedLiveDashboard extends StatelessWidget {
       child: Text(text, textAlign: TextAlign.end, style: style),
     );
     return DashboardSection(
-      title: 'Standings',
+      // The pool's name (the division's, when it has a single pool).
+      title: s.multiplePools ? 'Pool ${s.pool}' : s.division.label,
       trailingLabel: 'Full standings',
       onTrailingTap: onStandings,
       child: Column(
         key: const Key('standings-snapshot'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(s.title, style: AppText.secondary.copyWith(color: c.ink2)),
-          const SizedBox(height: AppSpace.xs),
+          if (s.multiplePools) ...[
+            Text(
+              s.division.label,
+              style: AppText.secondary.copyWith(color: c.ink2),
+            ),
+            const SizedBox(height: AppSpace.xs),
+          ],
           Row(
             children: [
               SizedBox(width: 24, child: Text('#', style: head())),
@@ -425,22 +452,28 @@ class _UpNextRow extends StatelessWidget {
   const _UpNextRow({
     super.key,
     required this.time,
-    required this.text,
+    required this.teamA,
+    required this.teamB,
     required this.field,
-    required this.mine,
+    required this.mineA,
+    required this.mineB,
   });
 
   final String time;
-  final String text;
+  final String teamA;
+  final String teamB;
   final String field;
-  final bool mine;
+
+  /// The viewer's team is [teamA] or [teamB]: its name is in bold.
+  final bool mineA;
+  final bool mineB;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Semantics(
       container: true,
-      label: '$time, $text, $field',
+      label: '$time, $teamA vs $teamB, $field',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -459,8 +492,17 @@ class _UpNextRow extends StatelessWidget {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: text,
-                      style: (mine ? AppText.bodyStrong : AppText.body)
+                      text: teamA,
+                      style: (mineA ? AppText.bodyStrong : AppText.body)
+                          .copyWith(color: c.ink),
+                    ),
+                    TextSpan(
+                      text: ' vs ',
+                      style: AppText.body.copyWith(color: c.ink),
+                    ),
+                    TextSpan(
+                      text: teamB,
+                      style: (mineB ? AppText.bodyStrong : AppText.body)
                           .copyWith(color: c.ink),
                     ),
                     TextSpan(

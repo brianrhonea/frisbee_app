@@ -258,6 +258,42 @@ void main() {
     });
   });
 
+  group('the Scores & posts card and wording (parity)', () {
+    testWidgets('says final scores post automatically, and no updates yet', (
+      tester,
+    ) async {
+      liveEvent();
+      await page(tester);
+      expect(find.byKey(const Key('manage-scores-posts')), findsOneWidget);
+      expect(find.text('Final scores post automatically.'), findsOneWidget);
+      expect(find.text('No updates yet.'), findsOneWidget);
+      expect(find.text('Full schedule'), findsOneWidget);
+    });
+
+    testWidgets('shows the host\'s last update, never a score post', (
+      tester,
+    ) async {
+      liveEvent();
+      kit.posts.posts['host'] = [
+        kit.hostPost('p1', 'Lightning delay at 11.'),
+        kit.scorePost('g2', a: 'A', sa: 13, b: 'B', sb: 11, ago: Duration.zero),
+      ];
+      await page(tester);
+      expect(
+        find.text('Your last update: Lightning delay at 11.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a division with no games says "No games yet."', (
+      tester,
+    ) async {
+      kit.event();
+      await page(tester);
+      expect(find.text('No games yet.'), findsOneWidget);
+    });
+  });
+
   group('Games this round', () {
     testWidgets('lists the round with its states and links', (tester) async {
       liveEvent();
@@ -270,7 +306,8 @@ void main() {
       expect(find.text('13–11'), findsOneWidget);
       expect(find.text('Settle'), findsOneWidget);
       expect(find.text('Enter'), findsOneWidget);
-      expect(find.text('Edit'), findsOneWidget);
+      // The final game and the live one each have Edit.
+      expect(find.text('Edit'), findsNWidgets(2));
     });
 
     testWidgets('Settle and Enter open the game', (tester) async {
@@ -319,7 +356,8 @@ void main() {
         find.byKey(const Key('manage-seed-bracket')),
       );
       expect(seed.onPressed, isNotNull);
-      expect(find.text('Available when pools are final.'), findsNothing);
+      // The card always says when it is available.
+      expect(find.text('Available when pools are final.'), findsOneWidget);
     });
 
     testWidgets('pools still going: disabled, with why', (tester) async {

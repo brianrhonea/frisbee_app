@@ -80,6 +80,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
     PaymentRepository? paymentRepository,
     TournamentChatRepository? chatRepository,
     DateTime Function()? now,
+    Duration clockTick = const Duration(minutes: 1),
   }) : _repo = tournamentRepository,
        _paymentsApi = paymentRepository,
        _chats = chatRepository,
@@ -160,6 +161,35 @@ class HostedTournamentViewModel extends ChangeNotifier {
           notifyListeners();
         }, onError: (Object _) {}),
     ];
+    _clockTick = clockTick;
+  }
+
+  // Whether the event shows as live depends on the clock (from its first
+  // game's time), so while something listens, look again every minute and
+  // redraw when it changed.
+  late final Duration _clockTick;
+  Timer? _clock;
+  bool _wasLive = false;
+
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _clock ??= Timer.periodic(_clockTick, (_) {
+      final live = isLiveNow;
+      if (live == _wasLive) return;
+      _wasLive = live;
+      notifyListeners();
+    });
+    _wasLive = isLiveNow;
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _clock?.cancel();
+      _clock = null;
+    }
   }
 
   final String tournamentId;
@@ -328,6 +358,16 @@ class HostedTournamentViewModel extends ChangeNotifier {
   String get uid => _uid;
   List<TeamPost> get news => _news;
 
+  bool _newsLoaded = false;
+  Object? _newsError;
+
+  /// Whether the host's posts have loaded (or can't: no post repository,
+  /// or an error). "Latest from the host" shows a spinner until then.
+  bool get newsLoaded => _posts == null || _newsLoaded || _newsError != null;
+
+  /// Why the host's posts couldn't load, or null.
+  Object? get newsError => _newsError;
+
   void _onError(Object e) {
     _error = e;
     notifyListeners();
@@ -350,10 +390,22 @@ class HostedTournamentViewModel extends ChangeNotifier {
       notifyListeners();
     }, onError: (Object _) {});
     _newsSub?.cancel();
-    _newsSub = _posts?.watchTournamentPosts(t.hostId, t.followKey).listen((p) {
-      _news = p;
-      notifyListeners();
-    }, onError: (Object _) {});
+    _newsLoaded = false;
+    _newsError = null;
+    _newsSub = _posts
+        ?.watchTournamentPosts(t.hostId, t.followKey)
+        .listen(
+          (p) {
+            _news = p;
+            _newsLoaded = true;
+            _newsError = null;
+            notifyListeners();
+          },
+          onError: (Object e) {
+            _newsError = e;
+            notifyListeners();
+          },
+        );
   }
 
   /// News goes out as a public post on the host's page, tagged with the
@@ -453,7 +505,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
   /// score posts (those are on the News tab).
   List<TeamPost> latestHostPosts([int limit = 3]) => [
     for (final p in _news)
-      if (!p.isScore) p,
+      if (!p.isScoreKind) p,
   ].take(limit).toList();
 
   /// Per division, how many games are out (1 once its schedule is
@@ -1756,6 +1808,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _clock?.cancel();
     for (final s in _subs) {
       s.cancel();
     }

@@ -1060,7 +1060,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hat tournament'), findsOneWidget);
+      // The tags row is gone (parity); About says who can play.
+      expect(
+        find.text('Players sign up and are drafted onto teams.'),
+        findsOneWidget,
+      );
       expect(find.text('Players'), findsOneWidget);
       expect(find.text('Teams'), findsNothing);
       // The registration overview shows no fee (payments aren't in the beta).
