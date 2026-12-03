@@ -29,6 +29,7 @@ import 'dashboard/primary_action_bar.dart';
 import 'event_guide_cards.dart';
 import 'event_primary_action.dart';
 import 'event_page_header.dart';
+import 'host_manage_live.dart';
 import 'host_manage_registration.dart';
 import 'hosted_live_dashboard.dart';
 import 'hosted_tournament_overview.dart';
@@ -1098,6 +1099,28 @@ class _ManageTab extends StatelessWidget {
         children: [child],
       ),
     );
+    if (vm.isLiveNow) {
+      return ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) => body(
+          HostManageLive(
+            viewModel: vm,
+            picker: vm.divisions.length > 1
+                ? _DivisionPicker(viewModel: vm)
+                : null,
+            onOpenGame: (divisionId, game) {
+              vm.selectDivision(divisionId);
+              _openGame(context, vm, game.id);
+            },
+            onPostUpdate: () => postUpdate(context, vm),
+            onMessageCaptains: vm.offersChats
+                ? () => openTournamentChat(context, vm, null)
+                : null,
+            onEditSchedule: () => goTo(EventTab.schedule),
+          ),
+        ),
+      );
+    }
     final guideListenable = Listenable.merge([vm, ?signups]);
     return ListenableBuilder(
       listenable: guideListenable,
