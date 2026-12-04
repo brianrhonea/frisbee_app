@@ -1,27 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
-import { currentChoice, saveTheme, type ThemeChoice, themeChoiceLabels } from "@/lib/theme";
+import { currentTheme, saveTheme, type Theme } from "@/lib/theme";
 import { NavIcon } from "./NavIcons";
 
-/** Each click moves to the next choice, as the app's System, Light and Dark. */
-const order: ThemeChoice[] = ["system", "light", "dark"];
-
-/** Switches the site between System, Light and Dark (lib/theme.ts). */
+/** Flips the site between Light and Dark (lib/theme.ts); the icon shows the current theme. */
 export function ThemeToggle() {
-  // Unknown until mounted: the server can't see the visitor's choice. System
-  // needs nothing here: site.css follows prefers-color-scheme itself.
-  const [choice, setChoice] = useState<ThemeChoice | null>(null);
+  // Unknown until mounted: the server can't see the visitor's choice.
+  const [theme, setTheme] = useState<Theme | null>(null);
   useEffect(() => {
-    setChoice(currentChoice());
+    setTheme(currentTheme());
     // Follow changes made elsewhere (Settings › Appearance sets data-theme on <html>).
-    const watch = new MutationObserver(() => setChoice(currentChoice()));
+    const watch = new MutationObserver(() => setTheme(currentTheme()));
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => watch.disconnect();
   }, []);
 
-  const now = choice ?? "system";
-  const next = order[(order.indexOf(now) + 1) % order.length]!;
-  const label = `Theme: ${themeChoiceLabels[now]}. Switch to ${themeChoiceLabels[next]}`;
+  const now: Theme = theme ?? "light";
+  const next: Theme = now === "light" ? "dark" : "light";
+  const label = `Switch to ${next} theme`;
   return (
     <button
       type="button"
@@ -30,10 +26,10 @@ export function ThemeToggle() {
       title={label}
       onClick={() => {
         saveTheme(next);
-        setChoice(next);
+        setTheme(next);
       }}
     >
-      <NavIcon name={now === "light" ? "sun" : now === "dark" ? "moon" : "system"} size={21} />
+      <NavIcon name={now === "light" ? "sun" : "moon"} size={21} />
     </button>
   );
 }

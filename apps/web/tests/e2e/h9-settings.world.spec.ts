@@ -17,9 +17,10 @@ test("Settings: grouped sections, each once, with the profile row", async ({ pag
   expect(Math.abs(header!.x - cardBox!.x)).toBeLessThan(2);
 });
 
-test("Settings: Appearance (Light, Dark, System) is in Account, and Delete account is reachable", async ({ page }) => {
+test("Settings: Appearance (Light, Dark) is in Account, and Delete account is reachable", async ({ page }) => {
   await openMember(page, "/settings/account");
   await expect(page.getByRole("heading", { name: /Appearance/ })).toBeVisible();
-  for (const t of ["Light", "Dark", "System"]) await expect(page.getByRole("main").getByText(t, { exact: true }).first()).toBeVisible();
+  for (const t of ["Light", "Dark"]) await expect(page.getByRole("main").getByText(t, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("link", { name: /Delete (your )?account/i }).first()).toBeVisible();
 });

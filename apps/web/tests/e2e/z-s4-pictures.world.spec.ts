@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openMember, shootMember } from "./helpers";
+import { openMember, shootMember, switchTheme } from "./helpers";
 
 // Sprint 4 (lane C) review pictures: review/web/S4-<name>/S4-<name>_<width>_<theme>_<before|after>[_view].png.
 // The same file runs against the baseline (REVIEW_PHASE=before) and the changed tree (after); a picture of
@@ -16,7 +16,7 @@ const phase = () => process.env.REVIEW_PHASE ?? "after";
 async function snap(page: Page, screen: string, suffix = "") {
   const width = page.viewportSize()!.width;
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `../../review/web/${screen}/${screen}_${width}_${theme}_${phase()}${suffix}.png`, fullPage: false });
   }

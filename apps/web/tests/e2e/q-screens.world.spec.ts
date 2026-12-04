@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { axeViolations, describeViolations, openMember } from "./helpers";
+import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
 
 // Sprint 5 lane Q-web: the restyled athlete profile (Q1), Discover (Q2), Community (Q3) and post detail and
 // composer (Q4), signed in as Ada, at 375 and 1440 px, light and dark: they open, nothing scrolls sideways,
@@ -16,7 +16,7 @@ async function noSideScroll(page: Page) {
 
 async function axeBothThemes(page: Page, name: string) {
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     expect(describeViolations(await axeViolations(page)), `${name} ${theme}`).toEqual([]);
   }

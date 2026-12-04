@@ -22,6 +22,19 @@ export function watchErrors(page: Page) {
   return { errors, offline };
 }
 
+/**
+ * Switches an already-loaded page to [theme]. The site keeps its own saved light or dark choice
+ * (lib/theme.ts), set once from the system setting at the first load, so changing the emulated
+ * colour scheme afterwards no longer restyles the page: set the saved choice instead.
+ */
+export async function switchTheme(page: Page, theme: Theme) {
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.evaluate((t) => {
+    localStorage.setItem("stall10.theme", t);
+    document.documentElement.dataset.theme = t;
+  }, theme);
+}
+
 /** Opens [path] in [theme] and waits for the page to settle. */
 export async function open(page: Page, path: string, theme: Theme = "light") {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -68,14 +81,14 @@ export async function openMember(page: Page, path: string, theme: Theme = "light
 /**
  * Review picture of a signed-in screen: review/web/<screen>/<phase>-<width>-<theme>.png, where
  * phase is REVIEW_PHASE (before or after). Light and dark come from one page load: the theme
- * is "system", so switching the colour scheme restyles the page in place.
+ * is switched in place with switchTheme().
  */
 export async function shootMember(page: Page, screen: string, path: string, suffix = "") {
   const phase = process.env.REVIEW_PHASE ?? "after";
   const width = page.viewportSize()!.width;
   await openMember(page, path, "light");
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `../../review/web/${screen}/${screen}_${width}_${theme}_${phase}${suffix}.png`, fullPage: false });
   }

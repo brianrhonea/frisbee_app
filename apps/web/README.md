@@ -52,7 +52,7 @@ Firebase Hosting used to serve (Hosting now has only the static pages in
   and add an entry to `CHANGELOG.md` with every change (`pnpm test` checks).
 - Types come from `@stall10/shared` (`browse.ts`).
 - Styles: `app/site.css` (ported from `firebase/hosting/site.css`, follows
-  the system's light/dark setting) and `app/app.css`.
+  the saved Light or Dark choice, first taken from the system setting) and `app/app.css`.
 
 ## Running
 
