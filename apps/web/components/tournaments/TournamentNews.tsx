@@ -7,7 +7,6 @@
 // host's and the event's followers both see it.
 import { teamPostTitleMax, tournamentFollowKey } from "@stall10/shared";
 import { where } from "firebase/firestore";
-import Link from "next/link";
 import { type FormEvent, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { TeamPostCard, type TeamPostView } from "@/components/team/TeamPostCard";
@@ -16,6 +15,7 @@ import { postWithId } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
 import { useLiveQuery } from "@/lib/live";
 import { canOn, type TournamentState } from "./useTournament";
+import { AlsoOnHostPage } from "./HostLink";
 import "./tournament_news.css";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -50,11 +50,7 @@ export function TournamentNews({ s }: { s: TournamentState }) {
       {rows.map((p) => (
         <TeamPostCard key={p.id} post={p} teamName={hostName} />
       ))}
-      {rows.length > 0 && hostId && (
-        <small className="muted">
-          Also on <Link href={`/teams/${encodeURIComponent(hostId)}`}>{hostName}&apos;s page</Link>.
-        </small>
-      )}
+      {rows.length > 0 && t && <AlsoOnHostPage host={t} />}
     </div>
   );
 }
