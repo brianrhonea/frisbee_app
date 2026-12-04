@@ -31,7 +31,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { colorOf, loadHidden, saveHidden } from "@/lib/calendar";
 import { AddToCalendar } from "./AddToCalendar";
-import { callApi, problem } from "@/lib/client";
+import { ApiError, callApi, problem } from "@/lib/client";
 import { type Doc, useLiveQueries } from "@/lib/live";
 import { type Meeting, type MeetingData, meetingHref, teamBase, teamMeetingQueries } from "./team/meetings/model";
 import { memberViewer, TeamDocProvider, type TeamDoc } from "./team/TeamContext";
@@ -699,19 +699,34 @@ export function Invites({ invites, onAnswered }: { invites: CalendarInvite[]; on
 /**
  * Adding or changing an event, on any calendar the member may change. Its
  * types are the app's for a personal schedule (no pickup, which groups run).
- * An existing event stays on its calendar.
+ * An existing event may be moved to another calendar the member can change (a team event stays put).
  */
+/** What a refused move says (the API's 403, 404, 409 and 429), in words for the editor. */
+function moveProblem(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 403) return "You can't edit one of these calendars.";
+    if (err.status === 404) return "This event was already moved or deleted. Refresh and try again.";
+    if (err.status === 409) return "An event with the same id is already on that calendar.";
+    if (err.status === 429) return "You can't add events to that calendar right now.";
+  }
+  return problem(err);
+}
+
 /** A team's schedule in the Calendar picker: "team:<id>", apart from calendar ids. */
 const TEAM_PREFIX = "team:";
 
-function EventEditor({
+export function EventEditor({
   event,
+  teamEvent = false,
   calendars,
   teams = [],
   others = [],
   onDone,
 }: {
   event: Partial<CalendarEvent> & { calendarId?: string };
+  /** The event is on a team's schedule: it stays there, so the Calendar picker is locked. */
+  teamEvent?: boolean;
+  /** The calendars the member may change (owner or Can edit); an existing event may move to any of them. */
   calendars: CalendarInfo[];
   /** Teams whose schedule a new event may go on (manageEvents), as in the app's "Add to". */
   teams?: Doc<TeamDoc>[];
@@ -751,6 +766,8 @@ function EventEditor({
   const me = user;
   const all = [...calendars, ...made.filter((m) => !calendars.some((c) => c.id === m.id))];
   const calendar = all.find((c) => c.id === calendarId);
+  // An existing event picked onto another calendar is moved on save (the API's `calendarId`).
+  const moving = Boolean(event.id && event.calendarId && calendarId !== event.calendarId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -763,7 +780,7 @@ function EventEditor({
     const rule = event.id ? null : repeat;
     const bad = repeatFormProblem(startsAt, rule);
     if (bad) return setError(bad);
-    const which = event.series ? await scope.ask(`Save changes to "${title.trim()}"?`, "Save") : "one";
+    const which = event.series ? (moving ? await scope.ask(`Move "${title.trim()}"?`, "Move", { all: true }) : await scope.ask(`Save changes to "${title.trim()}"?`, "Save")) : "one";
     if (!which) return;
     // Not blocking: an overlap is asked about, and saving anyway is the user's call.
     const clash = findOverlap({ id: event.id, series: event.series, title, startsAt: start, endsAt: end }, others, event.id, rule && { repeat: rule, timeZone: browserTimeZone() });
@@ -778,12 +795,15 @@ function EventEditor({
       location,
       notes,
       ...(rule && { repeat: rule }),
-      ...((rule || which === "following") && { timeZone: browserTimeZone() }),
+      ...((rule || which === "following" || which === "all") && { timeZone: browserTimeZone() }),
+      ...(moving && { calendarId }),
     };
     const base = `/v1/calendars/${encodeURIComponent(calendarId)}/events`;
     try {
       if (event.id) {
-        await callApi(me, `${base}/${encodeURIComponent(event.id)}${scopeQuery(which)}`, { method: "PATCH", body });
+        // The route is the calendar the event is on now; a move names the destination in the body.
+        const from = `/v1/calendars/${encodeURIComponent(event.calendarId ?? calendarId)}/events`;
+        await callApi(me, `${from}/${encodeURIComponent(event.id)}${scopeQuery(which)}`, { method: "PATCH", body });
       } else {
         const res = await postNewEvent(me, base, body, eventId.current);
         // The event is saved either way, as in the app and TeamEventEditor.
@@ -793,7 +813,7 @@ function EventEditor({
       }
       onDone(true);
     } catch (err) {
-      setError(problem(err));
+      setError(moving ? moveProblem(err) : problem(err));
       setBusy(false);
     }
   }
@@ -801,36 +821,44 @@ function EventEditor({
   const shared = calendar ? calendar.role !== "owner" || (calendar.members?.length ?? 1) > 1 : false;
   const pickedTeam = teamId ? teams.find((t) => t.id === teamId) : undefined;
   const calendarPicker = (
-    <label>
-      Calendar
-      <select
-        value={pickedTeam ? TEAM_PREFIX + pickedTeam.id : calendarId}
-        disabled={Boolean(event.id)}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === NEW_CALENDAR) return setNewCal(true);
-          if (v.startsWith(TEAM_PREFIX)) return setTeamId(v.slice(TEAM_PREFIX.length));
-          setTeamId(null);
-          setCalendarId(v);
-        }}
-      >
-        {all.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.role === "owner" ? c.name : `${c.name} (${c.owner.name})`}
-          </option>
-        ))}
-        {teams.length > 0 && (
-          <optgroup label="Team schedules">
-            {teams.map((t) => (
-              <option key={t.id} value={TEAM_PREFIX + t.id}>
-                {t.name ?? "Team"}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {!event.id && <option value={NEW_CALENDAR}>New shared calendar…</option>}
-      </select>
-    </label>
+    <>
+      <label>
+        Calendar
+        <select
+          value={pickedTeam ? TEAM_PREFIX + pickedTeam.id : calendarId}
+          disabled={teamEvent}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === NEW_CALENDAR) return setNewCal(true);
+            if (v.startsWith(TEAM_PREFIX)) return setTeamId(v.slice(TEAM_PREFIX.length));
+            setTeamId(null);
+            setCalendarId(v);
+          }}
+        >
+          {all.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.role === "owner" ? c.name : `${c.name} (${c.owner.name})`}
+            </option>
+          ))}
+          {!event.id && teams.length > 0 && (
+            <optgroup label="Team schedules">
+              {teams.map((t) => (
+                <option key={t.id} value={TEAM_PREFIX + t.id}>
+                  {t.name ?? "Team"}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {!event.id && <option value={NEW_CALENDAR}>New shared calendar…</option>}
+        </select>
+      </label>
+      {teamEvent && <small className="muted">Team events stay on their team&apos;s schedule.</small>}
+      {moving && calendar && (
+        <small className="muted" role="status">
+          Moves to {calendar.name} when you save.{shared ? " Its members will see it." : ""}
+        </small>
+      )}
+    </>
   );
   if (pickedTeam && me) {
     return (

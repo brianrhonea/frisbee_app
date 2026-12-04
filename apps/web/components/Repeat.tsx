@@ -114,26 +114,33 @@ export function RepeatNote({ series }: { series: Pick<Series, "freq" | "until"> 
   );
 }
 
+/** A series scope, or "all" (every event of the series), which only moving an event to another calendar accepts. */
+export type MoveScope = SeriesScope | "all";
+
 /**
  * Asks whether a change to an event in a repeating series is for it alone
  * or for it and every later one (the app's askSeriesScope). [ask] resolves
  * null when cancelled; render [dialog] somewhere in the component.
  */
 export function useSeriesScope(): {
-  ask: (title: string, action: string) => Promise<SeriesScope | null>;
+  ask: {
+    (title: string, action: string): Promise<SeriesScope | null>;
+    /** With [all]: also offers "All events" (a calendar event's move accepts it). */
+    (title: string, action: string, opts: { all: true }): Promise<MoveScope | null>;
+  };
   dialog: ReactNode;
 } {
-  const [open, setOpen] = useState<{ title: string; action: string } | null>(null);
-  const resolve = useRef<((s: SeriesScope | null) => void) | null>(null);
+  const [open, setOpen] = useState<{ title: string; action: string; all: boolean } | null>(null);
+  const resolve = useRef<((s: MoveScope | null) => void) | null>(null);
   const ask = useCallback(
-    (title: string, action: string) =>
-      new Promise<SeriesScope | null>((r) => {
+    (title: string, action: string, opts?: { all: true }) =>
+      new Promise<MoveScope | null>((r) => {
         resolve.current = r;
-        setOpen({ title, action });
+        setOpen({ title, action, all: Boolean(opts?.all) });
       }),
     [],
-  );
-  const done = (s: SeriesScope | null) => {
+  ) as ReturnType<typeof useSeriesScope>["ask"];
+  const done = (s: MoveScope | null) => {
     resolve.current?.(s);
     resolve.current = null;
     setOpen(null);
@@ -149,6 +156,11 @@ export function useSeriesScope(): {
         <button type="button" className="btn" onClick={() => done("following")}>
           {open.action} this and following events
         </button>
+        {open.all && (
+          <button type="button" className="btn" onClick={() => done("all")}>
+            {open.action} all events
+          </button>
+        )}
         <button type="button" className="text-btn" onClick={() => done(null)}>
           Cancel
         </button>
@@ -158,5 +170,5 @@ export function useSeriesScope(): {
   return { ask, dialog };
 }
 
-/** `?scope=following` for "this and following", nothing for one. */
-export const scopeQuery = (scope: SeriesScope) => (scope === "following" ? "?scope=following" : "");
+/** `?scope=following` for "this and following", `?scope=all` for every event (a move only), nothing for one. */
+export const scopeQuery = (scope: MoveScope) => (scope === "one" ? "" : `?scope=${scope}`);
