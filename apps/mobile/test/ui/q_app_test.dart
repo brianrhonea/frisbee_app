@@ -1,6 +1,6 @@
 // Sprint 5 lane Q-app: the athlete profile, Discover (and its communities and
 // pickup results) and the post page, restyled onto the shared components
-// (CoverHeader, SummaryTiles, SegmentedTabs, AppFilterChip, StatusPill).
+// (CoverHeader, CompactStats, SegmentedTabs, AppFilterChip, StatusPill).
 // Goldens compare on Windows only; the other checks run everywhere.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +16,7 @@ import 'package:frisbee_app/ui/core/ui/cover_header.dart';
 import 'package:frisbee_app/ui/core/ui/filter_chips.dart';
 import 'package:frisbee_app/ui/core/ui/segmented_tabs.dart';
 import 'package:frisbee_app/ui/core/ui/status_pill.dart';
-import 'package:frisbee_app/ui/core/ui/summary_tiles.dart';
+import 'package:frisbee_app/ui/core/ui/compact_stats.dart';
 import 'package:frisbee_app/routing/routes.dart';
 import 'package:frisbee_app/ui/explore/view_models/player_search_viewmodel.dart';
 import 'package:frisbee_app/ui/explore/widgets/explore_screen.dart';
@@ -94,11 +94,11 @@ void main() {
       final vm = profile(mine: false);
       await pumpInApp(tester, screen(vm), height: 900);
       expect(find.byType(CoverHeader), findsOneWidget);
-      expect(find.byType(SummaryTiles), findsOneWidget);
+      expect(find.byType(CompactStats), findsOneWidget);
       expect(find.byType(SegmentedTabs), findsOneWidget);
       expect(find.text('Jamie Carter'), findsWidgets);
       expect(find.text('@jamiecarter'), findsOneWidget);
-      expect(find.text('FOLLOWERS'), findsOneWidget);
+      expect(find.text('Followers'), findsOneWidget);
       expect(find.text('Message'), findsOneWidget);
       // Overview, Posts, Stats and Teams are all still there.
       for (final t in ['Overview', 'Posts', 'Stats', 'Teams']) {
@@ -137,7 +137,7 @@ void main() {
       await pumpInApp(tester, screen(vm), height: 900);
       expect(find.text('Edit profile'), findsOneWidget);
       expect(find.text('Message'), findsNothing);
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(find.text('Following'), findsOneWidget);
     });
 
     testWidgets('large text does not overflow', (tester) async {

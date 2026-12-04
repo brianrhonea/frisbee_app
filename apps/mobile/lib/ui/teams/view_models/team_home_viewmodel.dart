@@ -814,6 +814,7 @@ class TeamHomeViewModel extends ChangeNotifier {
 Future<Result<List<NewAttachment>>> pickPostImages(
   FilePickerService picker, {
   bool camera = false,
+  bool compress = true,
 }) async {
   final List<PickedFile> picked;
   try {
@@ -826,7 +827,7 @@ Future<Result<List<NewAttachment>>> pickPostImages(
   final images = <NewAttachment>[];
   final tooLarge = <String>[];
   for (final f in picked) {
-    final a = await readAttachment(picker, f);
+    final a = await readAttachment(picker, f, compress: compress);
     if (a == null || a.tooLarge || !a.isImage) {
       tooLarge.add(f.name);
     } else {

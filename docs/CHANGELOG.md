@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.99  | 2026-12-03 | `feature/profile-header-app`                |                     |
 | 0.0.98  | 2026-12-03 | `fix/td-app-parity`                         |                     |
 | 0.0.97  | 2026-12-03 | `feature/td-app-wave4`                      |                     |
 | 0.0.96  | 2026-12-03 | `feature/td-app-wave3`                      |                     |
@@ -111,6 +112,17 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.99 — Profile header redesign, in-place editing, cover crop, photo viewer (app)
+
+Counterpart: the website's profile header task (apps/web), built to the same spec.
+
+- Header: the profile photo is 120 px and overlaps the cover's lower edge by half (60 px), with a 4 px page-colour ring and a 6 px gap before the name row. The three `SummaryTiles` (Posts / Followers / Following) are replaced by one `CompactStats` card (value 17 bold, label 11 muted, hairline dividers, border, radius 14, 44 px cells) right-aligned on the name row; it drops below the name at 200% text or when the name would get under 96 px. Followers and Following still open Routes.following on your own profile. The tabs stay `SegmentedTabs`.
+- `CoverHeader` (all covers: profile, team, group, community): the cover is 3:1 of its width, at most 220 px tall (`BoxFit.cover`, centred, so a wider cover trims top and bottom); new `avatarOverlap`, `avatarGap`, `trailing`, `coverAction`, `avatarBadge` and `body` slots. The avatar is part of the stack's hit area now, so the whole photo can be tapped.
+- Editing in place: Edit profile no longer opens `EditProfileDialog` (removed). `PlayerProfileViewModel` owns the draft (`startEditing`, `edit`, `discardEditing`, `saveEdit`, `fieldErrors`, `saveError`; draft and checks in `ProfileEditForm`). Name saves through `AuthRepository.updateDisplayName` (as Settings did); bio, location (hometown), pronouns, school, playing since and throwing hand save through `ProfileRepository.saveDetails` with the visibility settings kept. The username is shown read-only (claimed once). Playing-since outside 1960..this year is now an inline error (it was silently dropped). Cancel and Back ask before discarding unsaved edits. Photo changes still save immediately.
+- Cover crop: every cover pick opens a full-screen 3:1 crop (`CoverCropScreen`, `CoverCropViewModel`, `lib/utils/cover_crop.dart`): drag, pinch or slider zoom (min fills the frame, max 4x), a shaded band and guide lines for the 5.5:1 centred strip the desktop shows, a blurry-photo warning when the crop is under 1500 px wide. The output is exactly 1500x500 JPEG q85, cropped off the UI isolate (`compute`), photos shrunk to 3000 px first, EXIF orientation applied. It uploads through the existing `ProfileRepository.uploadImage` as `cover.jpg` (storage path and fields unchanged). The picker no longer pre-shrinks a header to 1920 px (`pickPostImages(compress: false)`). Only the profile header has a cover upload in the app today; team, group and community covers can't be uploaded from the app, and will use the same screen when they can.
+- Photo viewer: tapping a profile photo (anyone's, when they have one) opens `PhotoViewer` (dark `media` backdrop, pinch up to 4x, double-tap, swipe down or X to close, Hero from the avatar, "Profile photo of {name}"). While editing, tapping the photo offers Change photo instead. Profile photos are already saved up to 1920 px (the post-photo compressor); nothing to change.
+- Tests: `test/utils/cover_crop_test.dart`, `test/ui/core/{cover_crop,compact_stats,photo_viewer,cover_header}_test.dart`, `test/ui/profile_edit_test.dart`, `test/ui/profile_header_test.dart` (goldens `profile_header.*`, `profile_edit.*`, `cover_crop.*`), updated `q_app`, `q5_app`, `q6_app`, `social_test`, `profile_images_test`; goldens regenerated.
 
 ## 0.0.98 — Tournament dashboard: QA fixes and parity decisions (app)
 

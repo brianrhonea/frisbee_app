@@ -754,6 +754,10 @@ void main() {
       posts.posts.clear();
       await pump(tester, homeVm());
 
+      // The cover is taller on a wide screen (3:1, up to 220 px), so the
+      // composer row can start below the fold of this tall test window.
+      await tester.ensureVisible(find.text('Post to the team…'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Post to the team…'));
       await tester.pumpAndSettle();
       expect(find.text('New post'), findsOneWidget);

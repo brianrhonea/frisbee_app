@@ -10,6 +10,13 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.99
+
+- **A bigger profile photo and one stats card:** your profile photo is larger (120) and sits on the cover's edge. The three big Posts / Followers / Following tiles are now one compact card beside your name (it drops below the name on narrow screens or large text).
+- **Edit your profile right on the page:** Edit profile no longer opens a pop-up. Name, bio and location become fields in place, with Cancel and Save at the top, "More details" for pronouns, school, playing since and throwing hand, and a warning before you leave with unsaved changes. Usernames still can't be changed.
+- **Crop your cover photo:** pick a cover and a full-screen cropper opens (drag, pinch or use the slider; the shaded strip shows what the website trims). Covers are saved at a standard 3:1 shape.
+- **Look at a profile photo full screen:** tap anyone's photo to view it large; pinch or double-tap to zoom, swipe down to close.
+
 ## 0.0.98
 
 - **One Respond, clearer team strip:** an invite shows once (as a strip with "Reply by …"), your team strip has Captains chat and Message organizers, and captains see Report or Confirm score on a live game.

@@ -23,7 +23,9 @@ import '../../../domain/models/user_post.dart';
 import '../../posts/view_models/post_actions.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
+import '../../core/ui/error_message.dart' show errorMessage;
 import '../../follow/view_models/follow_viewmodel.dart';
+import 'profile_edit_form.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
 import '../../../data/repositories/moderation/moderation_repository.dart';
 
@@ -65,6 +67,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
          authRepository: authRepository,
        ) {
     saveDetails = Command1<void, ProfileDetails>(_saveDetails);
+    saveEdit = Command0<void>(_saveEdit);
     unlink = Command1<void, (String, String)>(
       (r) => _teamRepo.linkPlayer(r.$1, r.$2, null),
     );
@@ -548,6 +551,100 @@ class PlayerProfileViewModel extends ChangeNotifier {
     }
   }
 
+  // Editing in place -----------------------------------------------------
+
+  ProfileEditForm? _form;
+  Map<ProfileField, String> _fieldErrors = const {};
+  String? _saveError;
+
+  /// Edit mode: the profile page shows inline fields instead of the
+  /// header text. Only on the user's own profile.
+  bool get editing => _form != null;
+
+  /// What's been typed so far; null unless [editing].
+  ProfileEditForm? get form => _form;
+
+  /// Whether the draft differs from what's saved (asks before discarding).
+  bool get editDirty => _form?.dirty ?? false;
+
+  /// Inline errors, by field, from the last Save.
+  Map<ProfileField, String> get fieldErrors => _fieldErrors;
+
+  /// Why the last Save failed when no one field is to blame.
+  String? get saveError => _saveError;
+
+  /// Their @username can't be changed once claimed.
+  bool get usernameLocked => true;
+
+  /// Puts the page in edit mode with a draft of what's saved.
+  void startEditing() {
+    if (!isMe || _form != null) return;
+    _form = ProfileEditForm(name: name, details: details);
+    _fieldErrors = const {};
+    _saveError = null;
+    notifyListeners();
+  }
+
+  /// Leaves edit mode and drops the draft. Photo changes were already
+  /// saved when they were made.
+  void discardEditing() {
+    if (_form == null) return;
+    _form = null;
+    _fieldErrors = const {};
+    _saveError = null;
+    notifyListeners();
+  }
+
+  /// Changes a draft field; clears that field's error.
+  void edit(void Function(ProfileEditForm form) change, [ProfileField? field]) {
+    final f = _form;
+    if (f == null) return;
+    change(f);
+    if (field != null && _fieldErrors.containsKey(field)) {
+      _fieldErrors = {..._fieldErrors}..remove(field);
+    }
+    _saveError = null;
+    notifyListeners();
+  }
+
+  /// Checks the draft, then saves the name (to the account) and the details
+  /// with the repository methods Settings and the old Edit dialog used. On
+  /// any error the page stays in edit mode with the error shown inline.
+  late final Command0<void> saveEdit;
+
+  Future<Result<void>> _saveEdit() async {
+    final f = _form;
+    if (f == null) return const Result.ok(null);
+    _saveError = null;
+    _fieldErrors = f.validate();
+    if (_fieldErrors.isNotEmpty) {
+      notifyListeners();
+      return Result.error(Exception('Fix the highlighted fields'));
+    }
+    if (f.nameChanged) {
+      final r = await _auth.updateDisplayName(f.name);
+      if (r is Error<void>) {
+        _fieldErrors = {ProfileField.name: errorMessage(r.error)};
+        notifyListeners();
+        return r;
+      }
+      f.baseName = f.name;
+    }
+    if (f.detailsChanged) {
+      final d = f.details;
+      final r = await _saveDetails(d);
+      if (r is Error<void>) {
+        _saveError = errorMessage(r.error);
+        notifyListeners();
+        return r;
+      }
+      f.baseDetails = d;
+    }
+    _form = null;
+    notifyListeners();
+    return const Result.ok(null);
+  }
+
   // Commands -------------------------------------------------------------
 
   /// Saves the user's bio, details and what others may see.
@@ -560,6 +657,11 @@ class PlayerProfileViewModel extends ChangeNotifier {
   /// Opens a direct-message conversation with this player; the result is
   /// its id.
   late final Command0<String> message;
+
+  /// Lets the screen edit a picked header photo (the cover crop) before it
+  /// uploads; null result means the user cancelled. Unset: the photo
+  /// uploads as picked.
+  Future<NewAttachment?> Function(NewAttachment picked)? headerEditor;
 
   /// Picks a new profile picture or header (from the camera when
   /// `camera`), uploads it and shows it. Picking nothing changes nothing.
@@ -667,8 +769,15 @@ class PlayerProfileViewModel extends ChangeNotifier {
     if (!isMe || me == null || picker == null) {
       return Result.error(Exception('Only you can change your pictures.'));
     }
-    final picked = await pickPostImages(picker, camera: camera);
-    final NewAttachment image;
+    // A header is cropped to a fixed 1500x500 afterwards, so it's picked at
+    // full size rather than shrunk to 1920 first.
+    final editor = kind == ProfileImage.header ? headerEditor : null;
+    final picked = await pickPostImages(
+      picker,
+      camera: camera,
+      compress: editor == null,
+    );
+    NewAttachment image;
     switch (picked) {
       case Error(:final error):
         return Result.error(error);
@@ -676,6 +785,11 @@ class PlayerProfileViewModel extends ChangeNotifier {
         return const Result.ok(null);
       case Ok(:final value):
         image = value.first;
+    }
+    if (editor != null) {
+      final edited = await editor(image);
+      if (edited == null) return const Result.ok(null);
+      image = edited;
     }
     final old = _imageUrl(kind);
     final uploaded = await _profiles.uploadImage(me, kind, image);
@@ -722,6 +836,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
       s.cancel();
     }
     saveDetails.dispose();
+    saveEdit.dispose();
     unlink.dispose();
     message.dispose();
     changeImage.dispose();

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../themes/theme.dart';
@@ -21,12 +23,44 @@ class CoverHeader extends StatelessWidget {
     this.subtitle,
     this.coverUrl,
     this.actions = const [],
-    this.coverHeight = 120,
+    this.coverHeight,
     this.avatarSize = 72,
+    this.avatarOverlap,
+    this.avatarGap = AppSpace.md,
     this.roundAvatar = true,
     this.watermark,
     this.menu,
+    this.trailing,
+    this.trailingWidth = 0,
+    this.coverAction,
+    this.avatarBadge,
+    this.body,
   });
+
+  /// Tallest a cover gets, in logical pixels.
+  static const maxCoverHeight = 220.0;
+
+  /// A card on the title row's right (e.g. [CompactStats]), [trailingWidth]
+  /// wide at normal text size. It never shrinks: when the title would be
+  /// left too narrow, or text is large, it drops below the title.
+  final Widget? trailing;
+  final double trailingWidth;
+
+  /// A button over the cover's bottom right corner (editing: Change cover).
+  final Widget? coverAction;
+
+  /// A badge over the avatar's bottom right (editing: the camera).
+  final Widget? avatarBadge;
+
+  /// Replaces the title block and actions (editing: the inline fields).
+  final Widget? body;
+
+  /// How far the avatar sits over the cover's lower edge; half of
+  /// [avatarSize] when null.
+  final double? avatarOverlap;
+
+  /// Space between the avatar's bottom and the title row.
+  final double avatarGap;
 
   /// A [CoverMenuButton] drawn over the cover's top right corner.
   final Widget? menu;
@@ -40,7 +74,11 @@ class CoverHeader extends StatelessWidget {
 
   /// Buttons at the right of the title block, e.g. Follow or Message.
   final List<Widget> actions;
-  final double coverHeight;
+
+  /// Fixed cover height; by default 3:1 of the cover's width, at most
+  /// [maxCoverHeight] (a wider cover keeps that height and trims the photo
+  /// top and bottom).
+  final double? coverHeight;
   final double avatarSize;
 
   /// A round picture (people, teams) or a rounded square (e.g. an event's
@@ -56,6 +94,7 @@ class CoverHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final overlap = avatarOverlap ?? avatarSize / 2;
     final url = coverUrl;
     final mark = watermark?.trim();
     final band = mark == null || mark.isEmpty
@@ -80,95 +119,189 @@ class CoverHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The avatar overlaps the cover's lower edge by half its height.
+        // The avatar overlaps the cover's lower edge by [overlap]. The stack
+        // is as tall as the cover plus the part that hangs below it, so the
+        // whole avatar (and its badge) can be tapped.
         Stack(
           clipBehavior: Clip.none,
           fit: StackFit.passthrough,
           children: [
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                child: Container(
-                  height: coverHeight,
-                  foregroundDecoration: BoxDecoration(
-                    border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(AppRadius.card),
+            Padding(
+              padding: EdgeInsets.only(bottom: avatarSize - overlap),
+              child: ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  child: LayoutBuilder(
+                    builder: (context, box) => Container(
+                      height:
+                          coverHeight ??
+                          (box.maxWidth.isFinite
+                              ? (box.maxWidth / 3).clamp(0.0, maxCoverHeight)
+                              : 120.0),
+                      foregroundDecoration: BoxDecoration(
+                        border: Border.all(color: c.border),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                      ),
+                      child: url == null || url.isEmpty
+                          ? band
+                          : Image.network(
+                              url,
+                              fit: BoxFit.cover,
+                              loadingBuilder: (_, child, progress) =>
+                                  progress == null ? child : band,
+                              errorBuilder: (_, _, _) => band,
+                            ),
+                    ),
                   ),
-                  child: url == null || url.isEmpty
-                      ? band
-                      : Image.network(
-                          url,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (_, child, progress) =>
-                              progress == null ? child : band,
-                          errorBuilder: (_, _, _) => band,
-                        ),
                 ),
               ),
             ),
             if (menu case final m?) Positioned(top: 0, right: 0, child: m),
+            if (coverAction case final a?)
+              Positioned(
+                right: AppSpace.md,
+                bottom: avatarSize - overlap + AppSpace.md,
+                child: a,
+              ),
             Positioned(
               left: AppSpace.lg,
-              bottom: -avatarSize / 2,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: roundAvatar ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: roundAvatar
-                      ? null
-                      : BorderRadius.circular(AppRadius.card),
-                  border: Border.all(color: c.background, width: 4),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: roundAvatar ? BoxShape.circle : BoxShape.rectangle,
-                    borderRadius: roundAvatar
-                        ? null
-                        : BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: c.border),
+              bottom: 0,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: roundAvatar ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: roundAvatar
+                          ? null
+                          : BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: c.background, width: 4),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: roundAvatar
+                            ? BoxShape.circle
+                            : BoxShape.rectangle,
+                        borderRadius: roundAvatar
+                            ? null
+                            : BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: c.border),
+                      ),
+                      position: DecorationPosition.foreground,
+                      child: roundAvatar
+                          ? ClipOval(child: avatar)
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.card,
+                              ),
+                              child: avatar,
+                            ),
+                    ),
                   ),
-                  position: DecorationPosition.foreground,
-                  child: roundAvatar
-                      ? ClipOval(child: avatar)
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          child: avatar,
-                        ),
-                ),
+                  if (avatarBadge case final b?)
+                    Positioned(right: 0, bottom: 0, child: b),
+                ],
               ),
             ),
           ],
         ),
-        SizedBox(height: avatarSize / 2 + AppSpace.md),
+        SizedBox(height: avatarGap),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-          child: wrapActions && actions.isNotEmpty
-              // Large text: the buttons drop under the title and wrap.
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleBlock,
-                    const SizedBox(height: AppSpace.md),
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.sm,
-                      children: actions,
-                    ),
-                  ],
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: titleBlock),
-                    if (actions.isNotEmpty) ...[
-                      const SizedBox(width: AppSpace.md),
-                      Wrap(spacing: AppSpace.sm, children: actions),
+          child:
+              body ??
+              LayoutBuilder(
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final card = trailing;
+                  // The title needs room for its longest word beside the card,
+                  // else the card drops below it.
+                  final minTitle = math.max(
+                    _longestWord(context, title, AppText.heading3),
+                    _longestWord(context, subtitle, AppText.secondary),
+                  );
+                  final cardFits =
+                      card == null ||
+                      box.maxWidth -
+                              trailingWidth * (scale < 1 ? 1 : scale) -
+                              AppSpace.md >=
+                          math.max(minTitle, 72) + 4;
+                  final stackActions = wrapActions && actions.isNotEmpty;
+                  final stacked = stackActions || !cardFits;
+                  final actionsRow = Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.sm,
+                    children: actions,
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!stackActions && actions.isNotEmpty)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: titleBlock),
+                              const SizedBox(width: AppSpace.md),
+                              actionsRow,
+                            ],
+                          )
+                        else
+                          titleBlock,
+                        if (card != null) ...[
+                          const SizedBox(height: AppSpace.md),
+                          // Never wider than the row, even at 200% text.
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: card,
+                          ),
+                        ],
+                        if (stackActions) ...[
+                          const SizedBox(height: AppSpace.md),
+                          actionsRow,
+                        ],
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: titleBlock),
+                      if (card != null) ...[
+                        const SizedBox(width: AppSpace.md),
+                        card,
+                      ],
+                      if (actions.isNotEmpty) ...[
+                        const SizedBox(width: AppSpace.md),
+                        actionsRow,
+                      ],
                     ],
-                  ],
-                ),
+                  );
+                },
+              ),
         ),
       ],
     );
   }
+}
+
+/// Width of the longest word of [text] in [style] at the user's text size:
+/// the least a wrapping title can be squeezed to.
+double _longestWord(BuildContext context, String? text, TextStyle style) {
+  if (text == null || text.trim().isEmpty) return 0;
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final word in text.trim().split(RegExp(r'\s+'))) {
+    final painter = TextPainter(
+      text: TextSpan(text: word, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    widest = math.max(widest, painter.width);
+    painter.dispose();
+  }
+  return widest;
 }
 
 /// The designed default band behind a profile without a header photo, from
