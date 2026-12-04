@@ -253,6 +253,17 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
+    // Ready-made cover designs (coverPresets in packages/shared/src/covers.ts):
+    // the app's and the website's own artwork, covers/<version>/<id>.webp and
+    // <id>.thumb.webp. Public, so signed-out visitors see them too. Nobody
+    // writes from a client: the owner's upload script (firebase/functions/
+    // scripts/upload-covers.ts) uses admin credentials, never overwrites, and
+    // a changed picture goes to a new version folder.
+    match /covers/{version}/{file} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Direct-message attachments: conversation ids are "{uidA}_{uidB}", so
     // only those two can read, and each uploads into their own folder. A
     // group's ("g-…") are for its current members.

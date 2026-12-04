@@ -312,7 +312,8 @@ function check(name: string, src: string, open: Record<string, string>, ageOnly:
 }
 // 140: divisions split create and update (division-fit M1, 317ebd10); both led by accountOk().
 check("firestore.rules", firestoreRules, openFirestore, ageOnlyFirestore, orExemptFirestore, 140);
-check("storage.rules", storageRules, openStorage, ageOnlyStorage, orExemptStorage, 12);
+// 13: + covers/{version}/{file} `allow write: if false` (cover designs, upload script only).
+check("storage.rules", storageRules, openStorage, ageOnlyStorage, orExemptStorage, 13);
 
 describe("the current Terms version", () => {
   const literal = (src: string) => Number(/token\.get\('terms', 0\) >= (\d+)/.exec(src)?.[1]);
@@ -322,7 +323,7 @@ describe("the current Terms version", () => {
 });
 
 describe("storage.rules: the API's screening mark", () => {
-  const uploads = writesOf(storageRules).filter((a) => a.methods.includes("create") || a.methods.includes("update") || a.methods.includes("write"));
+  const uploads = writesOf(storageRules).filter((a) => a.condition !== "false" && (a.methods.includes("create") || a.methods.includes("update") || a.methods.includes("write")));
   it("finds the upload rules", () => expect(uploads.length).toBe(6));
   it.each(uploads.map((a) => [keyOf(a), a] as const))("%s refuses a client's stall10Checked mark", (_, a) => {
     expect(a.condition).toContain("unmarked()");
