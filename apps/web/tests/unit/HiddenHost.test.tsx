@@ -2,11 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Hidden official host (API 0.62.0): when an event's hostHidden is true, every place the website shows the host
-// shows hostName and the verified badge as plain text, with no link to a team page and no read of the host team.
+// shows hostName and the verified badge as plain text, with no link to a team page. A signed-in viewer still reads the host team doc (its members are the managers);
+// a refusal reads as "not a manager", quietly.
 // Ordinary and visible official hosts stay links.
 
 const paths: Array<string | null> = [];
-vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
+let authUser: { uid: string } | null = { uid: "u1" };
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: authUser }) }));
 vi.mock("@/lib/live", () => ({
   useLiveDoc: (path: string | null) => {
     paths.push(path);
@@ -26,6 +28,7 @@ const getPublicOrNull = vi.fn();
 vi.mock("@/lib/api", async () => ({ ...(await vi.importActual<object>("@/lib/api")), getPublicOrNull: (...a: unknown[]) => getPublicOrNull(...a) }));
 
 import { renderHook } from "@testing-library/react";
+import * as liveModule from "@/lib/live";
 import { AlsoOnHostPage, HostName } from "@/components/tournaments/HostLink";
 import { TournamentCard } from "@/components/tournaments/TournamentLists";
 import { PublicNews } from "@/components/tournaments/VisitorParts";
@@ -39,6 +42,7 @@ const hidden = { hostId: "org1", hostName: "Hylite Ultimate", hostOfficial: true
 
 beforeEach(() => {
   paths.length = 0;
+  authUser = { uid: "u1" };
   getPublicOrNull.mockReset();
 });
 
@@ -126,15 +130,38 @@ describe("reading the host team", () => {
     expect(paths).toContain("teams/team1");
     spy.mockRestore();
   });
-  it("useTournament never reads the host team doc for a hidden host", async () => {
-    const live = await import("@/lib/live");
-    const spy = vi.spyOn(live, "useLiveDoc").mockImplementation(((path: string | null) => {
+  const hostDoc = (result: { data: unknown; error: string | null; denied?: boolean }) =>
+    vi.spyOn(liveModule, "useLiveDoc").mockImplementation(((path: string | null) => {
       paths.push(path);
-      return { data: path === "tournaments/ev1" ? hidden : null, error: null };
+      return path === "tournaments/ev1" ? { data: hidden, error: null } : path === "teams/org1" ? result : { data: undefined, error: null };
     }) as never);
-    renderHook(() => useTournament("ev1"));
-    expect(paths).toContain("tournaments/ev1");
+  it("a member (staff) of a hidden host reads the team doc and is the manager", () => {
+    const spy = hostDoc({ data: { id: "org1", members: { u1: "owner" } }, error: null });
+    const { result } = renderHook(() => useTournament("ev1"));
+    expect(paths).toContain("teams/org1");
+    expect(result.current.manager).toBe(true);
+    spy.mockRestore();
+  });
+  it("a non-member of a hidden host is refused quietly: no manager, no error", () => {
+    const spy = hostDoc({ data: undefined, error: "You can't see this.", denied: true });
+    const { result } = renderHook(() => useTournament("ev1"));
+    expect(result.current.manager).toBe(false);
+    expect(result.current.error).toBeNull();
+    spy.mockRestore();
+  });
+  it("a hidden host's team doc that isn't there reads as not a manager", () => {
+    const spy = hostDoc({ data: null, error: null });
+    const { result } = renderHook(() => useTournament("ev1"));
+    expect(result.current.manager).toBe(false);
+    expect(result.current.error).toBeNull();
+    spy.mockRestore();
+  });
+  it("signed out, nothing of a hidden host is read", () => {
+    authUser = null;
+    const spy = hostDoc({ data: { id: "org1", members: { u1: "owner" } }, error: null });
+    const { result } = renderHook(() => useTournament("ev1"));
     expect(paths.filter((p) => p?.startsWith("teams/org1"))).toEqual([]);
+    expect(result.current.manager).toBe(false);
     spy.mockRestore();
   });
   it("the server-side news load fetches the host page for an ordinary host and skips a hidden one", async () => {
