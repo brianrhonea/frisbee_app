@@ -43,7 +43,7 @@ export function useTournament(id: string) {
   const uid = user?.uid;
   const live = useLiveDoc<TournamentDoc>(user ? `tournaments/${id}` : null);
   const t = live.data ?? null;
-  const host = useLiveDoc<TeamDoc>(user && t?.hostId ? `teams/${t.hostId}` : null);
+  const host = useLiveDoc<TeamDoc>(user && t?.hostId && !t.hostHidden ? `teams/${t.hostId}` : null);
   const divRows = useLiveQuery<DivisionDoc>(user && t ? `tournaments/${id}/divisions` : null, [], id);
   const entryRows = useLiveQuery<EntryDoc>(user && t ? `tournaments/${id}/entries` : null, [], id);
   const mine = useMyTeams<TeamDoc & { division?: string; level?: string }>(uid);

@@ -45,7 +45,7 @@ export default async function HostedTournamentPage({ params, searchParams }: Pro
       </div>
     );
   }
-  const news = await loadTournamentNews(page.tournament.hostId, tournamentId);
+  const news = await loadTournamentNews(page.tournament.hostId, tournamentId, page.tournament.hostHidden);
   return (
     <div className="page">
       <TournamentForEveryone page={page} news={news} fallbackHostId={fallbackHostId} />

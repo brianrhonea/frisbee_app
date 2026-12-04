@@ -27,6 +27,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { type Doc, useLiveQuery } from "@/lib/live";
 import "./tournaments.css";
 import { useTournamentSpots } from "./useTournamentSpots";
+import { VerifiedBadge } from "./HostLink";
 import { formatDate, startOfToday } from "@/lib/dates";
 import { dayKey, localeFor, useRenderZone } from "@/lib/renderZone";
 import { StatusPill } from "../ui/StatusPill";
@@ -129,7 +130,7 @@ export function TournamentCard({ t, showHost = true }: { t: CardTournament; show
       <span>
         <b>
           {t.name || "Tournament"}
-          {t.hostOfficial ? <span className="hosted-official" title="Hosted by Hylite"> Hylite verified</span> : null}
+          {t.hostOfficial ? <VerifiedBadge /> : null}
         </b>
         <small>{[datesLabel(t.startsOn, t.endsOn, zone), t.location].filter(Boolean).join(" · ")}</small>
         {meta.length > 0 && <small>{meta.join(" · ")}</small>}

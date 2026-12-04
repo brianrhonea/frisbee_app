@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.93.0 — 2026-12-03
+
+Rename to Hylite and hidden-host display (owner-approved).
+
+- Visible text: the website's remaining "Stall 10" is now "Hylite" (the legal and policy pages: terms, privacy, cookies, community guidelines, delete account, and their page titles and descriptions). Kept on purpose: package names (`@stall10/*`), identifiers, localStorage keys (`stall10.*`), the web key header, the outbox database, the `stall10` app scheme, URLs, domains and email addresses (`stall10.app`, `support@stall10.app`), env vars and the `demo-stall10` emulator project. The full list is in `docs/specifications/rename-hylite-inventory-web.md`. Copy that comes from `@stall10/shared` is renamed by the shared package.
+- Hidden official host (API 0.62.0 contract, `hostHidden`): an event's host is shown as plain text (its name and, for an official host, the "Hylite verified" badge) with no link to a team page: the event page's "hosted by" line, and the News tabs' "Also on the host's page" pointer. The page does not read the host's team doc or its public page for such an event. Ordinary and visible official hosts stay links. Event lists and cards already showed the host as text and are unchanged.
+- New `HostName`, `AlsoOnHostPage` and `VerifiedBadge` in `components/tournaments/HostLink.tsx`; tests in `tests/unit/HiddenHost.test.tsx`.
+
 ## 0.92.0 — 2026-12-03
 
 Schedule: swipe to change the period, weeks start on Sunday (owner-approved P1; the Flutter app gets the same changes in a parallel task, exact parity).

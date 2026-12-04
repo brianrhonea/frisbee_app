@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
 import type { TournamentState } from "./useTournament";
+import { AlsoOnHostPage } from "./HostLink";
 
 /** "Sign up free or log in to enter or sign up", returning to [next]. */
 export function JoinToTakePart({ next }: { next: string }) {
@@ -29,7 +30,6 @@ export function JoinToTakePart({ next }: { next: string }) {
 export function PublicNews({ s }: { s: TournamentState }) {
   const posts = s.publicNews ?? [];
   const hostName = s.t?.hostName ?? "The host";
-  const hostId = s.t?.hostId ?? "";
   return (
     <div className="stack news-tab">
       {posts.length === 0 && (
@@ -40,11 +40,7 @@ export function PublicNews({ s }: { s: TournamentState }) {
       {posts.map((p) => (
         <TeamPostCard key={p.id} post={p} teamName={hostName} />
       ))}
-      {posts.length > 0 && hostId && (
-        <small className="muted">
-          Also on <Link href={`/teams/${encodeURIComponent(hostId)}`}>{hostName}&apos;s page</Link>.
-        </small>
-      )}
+      {posts.length > 0 && s.t && <AlsoOnHostPage host={s.t} />}
     </div>
   );
 }
