@@ -28,7 +28,9 @@ void main() {
     events.events['e1'] = TeamEvent(
       id: 'e1',
       title: 'Thursday practice',
-      startsAt: DateTime(2026, 12, 3, 18),
+      // Far ahead, so the event stays upcoming (Needs RSVP) whenever this runs;
+      // it was Dec 3 2026, which went stale that evening.
+      startsAt: DateTime(2030, 12, 5, 18),
       location: 'Riverside Field 2',
       notes: 'Bring both jerseys.',
       rsvps: {'p2': RsvpStatus.going},
