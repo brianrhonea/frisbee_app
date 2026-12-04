@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.100
+
+- **Light or Dark, nothing else:** the theme choice in Settings now has just Light and Dark. The "System" option is gone. The first time you open this version the app picks Light or Dark to match your phone and remembers it; after that it only changes when you change it.
+
 ## 0.0.99
 
 - **A bigger profile photo and one stats card:** your profile photo is larger (120) and sits on the cover's edge. The three big Posts / Followers / Following tiles are now one compact card beside your name (it drops below the name on narrow screens or large text).

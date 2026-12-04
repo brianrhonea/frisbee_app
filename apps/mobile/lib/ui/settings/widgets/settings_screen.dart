@@ -28,9 +28,9 @@ import '../../moderation/widgets/blocked_accounts_screen.dart';
 
 /// Names for the appearance choices.
 String themeModeLabel(ThemeMode mode) => switch (mode) {
-  ThemeMode.system => 'System',
-  ThemeMode.light => 'Light',
   ThemeMode.dark => 'Dark',
+  // There is no System choice; anything else reads as Light.
+  ThemeMode.light || ThemeMode.system => 'Light',
 };
 
 /// Settings, opened from the gear on the user's profile: who they're
@@ -234,7 +234,6 @@ class GeneralSettingsScreen extends StatelessWidget {
           children: [
             SettingsGroup(
               title: 'Appearance',
-              footer: 'System follows your device’s light or dark mode.',
               children: [
                 Padding(
                   padding: const EdgeInsets.all(14),
@@ -252,7 +251,7 @@ class GeneralSettingsScreen extends StatelessWidget {
   }
 }
 
-/// Light, Dark or System, as one segmented control.
+/// Light or Dark, as one segmented control.
 class _ThemeChoice extends StatelessWidget {
   const _ThemeChoice({required this.value, required this.onChanged});
 
@@ -270,11 +269,7 @@ class _ThemeChoice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final mode in const [
-            ThemeMode.light,
-            ThemeMode.dark,
-            ThemeMode.system,
-          ])
+          for (final mode in const [ThemeMode.light, ThemeMode.dark])
             Expanded(
               child: Semantics(
                 inMutuallyExclusiveGroup: true,
@@ -298,9 +293,8 @@ class _ThemeChoice extends StatelessWidget {
                         children: [
                           Icon(
                             switch (mode) {
-                              ThemeMode.system =>
-                                Icons.brightness_auto_outlined,
-                              ThemeMode.light => Icons.light_mode_outlined,
+                              ThemeMode.light ||
+                              ThemeMode.system => Icons.light_mode_outlined,
                               ThemeMode.dark => Icons.dark_mode_outlined,
                             },
                             size: 18,
