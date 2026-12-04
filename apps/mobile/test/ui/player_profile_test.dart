@@ -70,6 +70,45 @@ void main() {
   );
 
   group('own profile', () {
+    test('the hidden official org stays out of the summary, the published '
+        'summary and the search tags; normal teams stay', () async {
+      teams.teams['hy'] = Team.fromMap('hy', {
+        'name': 'Hylite Secretorg',
+        'kind': 'organization',
+        'ownerId': 'owner',
+        'members': {'owner': 'owner', testUser.uid: 'admin'},
+        'official': true,
+        'hidden': true,
+      });
+      final vm = profileOf(testUser.uid);
+      await pumpEventQueue();
+      await teams.linkPlayer('t1', 'r1', testUser.uid);
+      await pumpEventQueue();
+      expect(Team.fromMap('x', {'name': 'X'}).hidden, isFalse);
+      // The member's own screen: no hidden org in the public teams list.
+      expect(vm.summary.teams.map((t) => t.id), ['t1']);
+      // What is published.
+      expect(profiles.published, isNotEmpty);
+      for (final s in profiles.published) {
+        expect(s.teams.map((t) => t.id), isNot(contains('hy')));
+        expect(s.teams.map((t) => t.name), isNot(contains('Hylite Secretorg')));
+      }
+      expect(profiles.published.last.teams.map((t) => t.id), ['t1']);
+      // Search tags come from the published teams.
+      final tags = PlayerProfile.fromMap(testUser.uid, {
+        'name': 'Pat',
+        'teams': [for (final t in profiles.published.last.teams) t.toMap()],
+      }).searchTags;
+      expect(tags, isNot(contains('secretorg')));
+      expect(
+        tags,
+        contains(teams.teams['t1']!.name.toLowerCase().split(' ').first),
+      );
+      // The roster link on the hidden org is not shown either.
+      expect(vm.linkedSpots.map((l) => l.team.id), ['t1']);
+      vm.dispose();
+    });
+
     test('an unlinked user has no spot and nothing to claim', () async {
       final vm = profileOf(testUser.uid);
       await pumpEventQueue();

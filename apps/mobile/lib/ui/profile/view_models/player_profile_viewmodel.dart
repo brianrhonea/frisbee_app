@@ -434,6 +434,9 @@ class PlayerProfileViewModel extends ChangeNotifier {
     final teamSeasons = <String, Map<String, StatTotals>>{};
     final games = <ProfileGame>[];
     for (final t in _teams) {
+      // The hidden official org stays out of the profile: the published
+      // summary, the search tags and the screen's public teams list.
+      if (t.hidden) continue;
       final mine = t.isCommunity ? null : _mine(t.id);
       final role = t.roleOf(uid);
       teams.add(

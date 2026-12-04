@@ -6,14 +6,14 @@
 /// returns (payoutTimingNote, refundPolicyNote in packages/shared).
 /// On the host's payouts card (payoutReviewNote in packages/shared).
 const payoutReviewNote =
-    "Stall 10 checks your first payout, and an event's payouts once they "
+    "Hylite checks your first payout, and an event's payouts once they "
     "pass \$2,000, before they're sent.";
 
 /// Above Stripe's setup form, so hosts know they aren't opening a Stripe
 /// account (payoutsSetupNote in packages/shared).
 const payoutsSetupNote =
-    'Stall 10 pays you through Stripe, our payment processor. They confirm '
-    'who you are and where to send your money; Stall 10 never sees these '
+    'Hylite pays you through Stripe, our payment processor. They confirm '
+    'who you are and where to send your money; Hylite never sees these '
     'details.';
 
 /// The API's answer when payouts are set up or changed without a sign-in
@@ -24,7 +24,7 @@ const payoutsReauthMessage =
     'payouts.';
 
 const payoutTimingNote =
-    'Fees paid online are held by Stall 10 and sent to the host a few days '
+    'Fees paid online are held by Hylite and sent to the host a few days '
     'after the event is over.';
 const refundPolicyNote =
     "A refund returns the fee. The service and processing fees aren't "
@@ -34,7 +34,7 @@ const refundPolicyNote =
 enum EarningsStatus {
   held('Held until the event is over'),
   sent('Sent'),
-  kept('Stall 10 event'),
+  kept('Hylite event'),
   refunded('Refunded'),
   disputed('Disputed');
 
@@ -196,7 +196,7 @@ class PaymentSheetRequest {
           final String a when a.isNotEmpty => a,
           _ => null,
         },
-        merchantName: m['merchantName'] as String? ?? 'Stall 10',
+        merchantName: m['merchantName'] as String? ?? 'Hylite',
         amountCents: (m['amountCents'] as num?)?.toInt() ?? 0,
         currency: m['currency'] as String? ?? 'USD',
       );

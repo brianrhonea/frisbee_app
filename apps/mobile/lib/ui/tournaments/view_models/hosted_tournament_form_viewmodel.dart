@@ -686,7 +686,9 @@ class HostedTournamentFormViewModel extends ChangeNotifier {
         );
     var t = base.copyWith(
       name: name.trim(),
+      // The rules need both to equal the host team's name and kind now.
       hostName: host.name,
+      hostKind: host.kind,
       hostOfficial: host.official,
       description: description.trim(),
       location: location.trim(),

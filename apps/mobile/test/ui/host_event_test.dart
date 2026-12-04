@@ -49,8 +49,8 @@ void main() {
     );
     await pumpEventQueue();
     expect(vm.loaded, isTrue);
-    // Clubs and groups come first, and only the user's own.
-    expect(vm.hosts.map((t) => t.id), ['club', 'squad']);
+    // Teams first, then clubs, and only the user's own.
+    expect(vm.hosts.map((t) => t.id), ['squad', 'club']);
     vm.dispose();
   });
 
@@ -74,12 +74,12 @@ void main() {
       await pumpEventQueue();
       expect(vm.sections.map((s) => s.kind), [
         HostSectionKind.official,
+        HostSectionKind.teams,
         HostSectionKind.organizations,
         HostSectionKind.groups,
-        HostSectionKind.teams,
       ]);
       expect(vm.sections.first.teams.single.id, 'stall10');
-      expect(vm.hosts.map((t) => t.id), ['stall10', 'club', 'group', 'squad']);
+      expect(vm.hosts.map((t) => t.id), ['stall10', 'squad', 'club', 'group']);
       vm.dispose();
     },
   );
@@ -141,7 +141,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The only host is the one on the Host as row.
     expect(find.text('Org club'), findsOneWidget);
+    expect(find.text('School or club'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     vm.dispose();
   });
@@ -507,6 +509,41 @@ void main() {
         contains("its level can't change"),
       );
       expect(repo.eventSaves.last.$1, id);
+      edit.dispose();
+    });
+
+    test('direct writes send the name and kind of the host team', () async {
+      repo.savesEventsWithApi = false;
+      squad(Division.women, CompetitionLevel.club);
+      final f = form();
+      await pumpEventQueue();
+      f.name = 'Spring Fling';
+      f.location = 'City Park';
+      await f.save.execute();
+      final id = (f.save.result as Ok<String>).value;
+      f.dispose();
+      expect(repo.tournaments[id]!.hostName, 'Squad');
+      expect(repo.tournaments[id]!.hostKind, TeamKind.team);
+      // The team is renamed and becomes a school or club: the next save
+      // carries both, as the rules require.
+      teams.teams['sq'] = Team.fromMap('sq', {
+        ...teams.teams['sq']!.toEditableMap(),
+        'name': 'Squad Renamed',
+        'kind': 'organization',
+        'ownerId': 'me',
+        'members': {'me': 'owner'},
+      });
+      final edit = form(tournamentId: id);
+      await pumpEventQueue();
+      edit.name = 'Spring Fling 2';
+      await edit.save.execute();
+      expect(
+        edit.save.result,
+        isA<Ok<String>>(),
+        reason: '${edit.save.result}',
+      );
+      expect(repo.tournaments[id]!.hostName, 'Squad Renamed');
+      expect(repo.tournaments[id]!.hostKind, TeamKind.organization);
       edit.dispose();
     });
 

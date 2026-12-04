@@ -240,7 +240,7 @@ List<SubscribeOption> subscribeOptions(
   final enc = Uri.encodeComponent;
   String outlook(String host) =>
       'https://$host/calendar/0/addfromweb?url=${enc(feed.url)}'
-      '&name=${enc('Stall 10')}';
+      '&name=${enc('Hylite')}';
   final all = {
     SubscribeTarget.apple: SubscribeOption(
       SubscribeTarget.apple,

@@ -446,7 +446,25 @@ void main() {
     dir.dispose();
   });
 
-  test('a fee paid online through Stall 10 is told apart from a mark', () {
+  test('both payment-note wordings count; the app writes none itself', () {
+    expect(paidOnlineNote, 'Paid online through Hylite');
+    expect(legacyPaidOnlineNote, 'Paid online through Stall 10');
+    for (final n in [paidOnlineNote, legacyPaidOnlineNote]) {
+      expect(isPaidOnlineNote(n), isTrue);
+      expect(EntryPayment(teamId: 't', paid: true, note: n).paidOnline, isTrue);
+      expect(EntryPayment(teamId: 't', note: n).paidOnline, isFalse);
+    }
+    for (final n in ['Cash', '', null, 'Paid online through Venmo']) {
+      expect(isPaidOnlineNote(n), isFalse);
+    }
+    for (final n in ['Refunded through Hylite', 'Refunded through Stall 10']) {
+      expect(isRefundedNote(n), isTrue);
+    }
+    expect(isRefundedNote('Refunded through Stripe'), isFalse);
+    expect(isRefundedNote(null), isFalse);
+  });
+
+  test('a fee paid online through Hylite is told apart from a mark', () {
     const online = EntryPayment(teamId: 't1', paid: true, note: paidOnlineNote);
     const cash = EntryPayment(teamId: 't1', paid: true, note: 'Cash');
     expect(online.paidOnline, isTrue);

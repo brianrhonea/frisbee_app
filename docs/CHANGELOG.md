@@ -1,4 +1,4 @@
-# Stall 10 version log
+# Hylite version log
 
 Each feature branch bumps the version by one. The version lives in
 `pubspec.yaml` (`version: X.Y.Z+N`, where `N` is the build number) and in
@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.102 | 2026-12-03 | `feature/rename-hylite-app`                 |                     |
 | 0.0.101 | 2026-12-03 | `feature/schedule-swipe-app`                |                     |
 | 0.0.100 | 2026-12-03 | `feature/theme-two-choices-app`             |                     |
 | 0.0.99  | 2026-12-03 | `feature/profile-header-app`                |                     |
@@ -114,6 +115,16 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.102 — Host an event Option A, hidden host display, Hylite rename (app)
+
+Counterparts: web 0.91.0 `HostEvent` (host an event), API 0.62.0 (hidden official organization), the website and shared-package rename tasks.
+
+- Host an event (Option A, as the website): "What are you hosting?" is three full-width horizontal cards of equal height (min 84; icon tile 44, name, one-line description, radio); at 720 px and wider they sit side by side. "Host as" is one row (mark, name, subtitle, Change); the default host is the first official one, else the first team by name, else the first, and the last pick is remembered under `stall10.hostAs` when still valid. Change opens a modal bottom sheet (Host as, close button) with radio rows: official hosts first in an accent box headed HYLITE STAFF with the verified check, then Teams, Schools and clubs, Communities; empty groups are hidden and picking closes it. Continue is pinned at the bottom and opens the same form route with the host and type. Who can host (Manage events) and the loading, error and empty states are unchanged. The old "Who can host" card and "Or start a new host" are gone, as on the website.
+- Hidden host: `HostedTournament.hostHidden` (from `tournaments/{id}.hostHidden`, read only). The event page shows the host's name and the verified badge as plain text with no link to the team page, and the news tab's byline no longer opens it. The host-team read already fails quietly for non-members.
+- M2 (security): `Team.hidden` (from `teams/{id}.hidden`). The hidden organization is left out of the published profile summary, the search tags and the profile screen's public teams list; the Teams tab still lists it for its members.
+- Rename: every user-visible "Stall 10" is now "Hylite" (guides, payment copy, the payment sheet's merchant name default, the calendar subscription name, the 18+ message, the online-payment earnings label). Kept: package name, identifiers, prefs keys (`stall10.hostAs`), bundle ids, URLs, domains, emails, the `stall10://` scheme, the iCalendar PRODID and historical entries. The payment notes follow packages/shared: `paidOnlineNote` is "Paid online through Hylite", `isPaidOnlineNote` and `isRefundedNote` accept it and the old "... through Stall 10" wording (the app writes no notes itself), and `EntryPayment.paidOnline` uses them. Direct (non-API) event saves now send `hostName` and `hostKind` from the host team doc (`copyWith(hostKind:)`), as the rules require. Inventory: `docs/specifications/rename-hylite-inventory-app.md`.
+- Tests: `test/ui/host_event_screen_test.dart` (mirrors the website's HostEvent tests, with goldens `host_event.*` and `host_event_sheet.*`), `test/ui/hidden_host_test.dart`, hidden-team cases in `test/ui/player_profile_test.dart`.
 
 ## 0.0.101 — Schedule swipe and Sunday weeks, Home Coming up, intro hold (app)
 

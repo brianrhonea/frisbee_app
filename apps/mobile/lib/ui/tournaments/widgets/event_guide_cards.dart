@@ -70,7 +70,7 @@ class EventHeader extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            if (t.hostOfficial) const OfficialBadge(),
+            if (t.hostOfficial || t.hostHidden) const OfficialBadge(),
             Tag(t.type.label),
             if (t.mixedEntry) const Tag('Teams can reserve a spot'),
             if (t.takesPlayers)
@@ -91,7 +91,10 @@ class EventHeader extends StatelessWidget {
             fact(
               Icons.groups_outlined,
               'Hosted by ${t.hostName}',
-              onTap: () => context.push(Routes.teamOver(t.hostId)),
+              // A hidden host has no page to open: plain text.
+              onTap: t.hostHidden
+                  ? null
+                  : () => context.push(Routes.teamOver(t.hostId)),
             ),
             if (season != null)
               fact(

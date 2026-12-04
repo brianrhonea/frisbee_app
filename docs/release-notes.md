@@ -1,4 +1,4 @@
-# Stall 10 release notes
+# Hylite release notes
 
 What's new in each version, for testers and players. Newest first. The
 developer log with data, rules and function changes is
@@ -9,6 +9,13 @@ builds come from the `development` branch and use the test (dev)
 Firebase project; App Store builds come from `main` and use production.
 
 ---
+
+## 0.0.102
+
+- **Host an event, simpler:** pick what you are hosting from three big cards (Tournament, League, Hat tournament), then see one "Host as" row. Tap Change to pick a different team, school or club, community or Hylite staff host, then Continue. The app remembers your last choice.
+- **Hylite events hide their host page:** an event run by the Hylite organization shows its name and the verified badge, but there is no page to open.
+- **Hylite staff stay private:** the Hylite organization no longer shows on a staff member's public profile.
+- **Hylite everywhere:** the app now calls itself Hylite in the guides, payment screens, calendar subscriptions and messages.
 
 ## 0.0.101
 

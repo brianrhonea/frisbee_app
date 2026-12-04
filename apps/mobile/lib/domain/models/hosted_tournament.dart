@@ -357,6 +357,7 @@ class HostedTournament {
     required this.startsOn,
     this.hostKind = TeamKind.community,
     this.hostOfficial = false,
+    this.hostHidden = false,
     this.endsOn,
     this.description = '',
     this.location = '',
@@ -437,6 +438,11 @@ class HostedTournament {
   /// Hosted by an official organizer ([Team.official]), e.g. Stall 10.
   /// The rules only allow it when the host team is official.
   final bool hostOfficial;
+
+  /// The host is the hidden official organization (the API sets it): show
+  /// its name and verified badge as plain text, with no link to its page.
+  /// Read only: toMap leaves it out.
+  final bool hostHidden;
   final String name;
   final DateTime startsOn;
   final DateTime? endsOn;
@@ -551,7 +557,9 @@ class HostedTournament {
     String? id,
     String? name,
     String? hostName,
+    TeamKind? hostKind,
     bool? hostOfficial,
+    bool? hostHidden,
     DateTime? startsOn,
     DateTime? Function()? endsOn,
     String? description,
@@ -573,8 +581,9 @@ class HostedTournament {
     id: id ?? this.id,
     hostId: hostId,
     hostName: hostName ?? this.hostName,
-    hostKind: hostKind,
+    hostKind: hostKind ?? this.hostKind,
     hostOfficial: hostOfficial ?? this.hostOfficial,
+    hostHidden: hostHidden ?? this.hostHidden,
     name: name ?? this.name,
     startsOn: startsOn ?? this.startsOn,
     endsOn: endsOn != null ? endsOn() : this.endsOn,
@@ -610,6 +619,7 @@ class HostedTournament {
     hostName: map['hostName'] as String? ?? '',
     hostKind: enumByName(TeamKind.values, map['hostKind'], TeamKind.community),
     hostOfficial: map['hostOfficial'] == true,
+    hostHidden: map['hostHidden'] == true,
     name: map['name'] as String? ?? '',
     startsOn: parseDate(map['startsOn']) ?? DateTime(2000),
     endsOn: parseDate(map['endsOn']),
@@ -1346,7 +1356,25 @@ class TournamentEntry {
 /// `tournaments/{id}/payments/{teamId}`. Only the host's managers and the
 /// team's admins can see it.
 /// The note the server sets when a fee is paid online (packages/shared).
-const paidOnlineNote = 'Paid online through Stall 10';
+const paidOnlineNote = 'Paid online through Hylite';
+
+/// The same note as written before the Hylite rename (legacyPaidOnlineNote);
+/// records saved then still count as paid online.
+const legacyPaidOnlineNote = 'Paid online through Stall 10';
+
+/// The note when a fee is refunded through the API (refundedNote), and its
+/// wording before the rename.
+const refundedNote = 'Refunded through Hylite';
+const legacyRefundedNote = 'Refunded through Stall 10';
+
+/// True for a payment note the API set on a fee paid online (either wording),
+/// as the shared isPaidOnlineNote.
+bool isPaidOnlineNote(Object? note) =>
+    note == paidOnlineNote || note == legacyPaidOnlineNote;
+
+/// True for the note of a fee refunded through the API (either wording).
+bool isRefundedNote(Object? note) =>
+    note == refundedNote || note == legacyRefundedNote;
 
 class EntryPayment {
   const EntryPayment({
@@ -1373,9 +1401,9 @@ class EntryPayment {
   /// Unpaid, but the payer said they'll pay another way.
   bool get payingAnotherWay => !paid && offlineAt != null;
 
-  /// Paid online through Stall 10 (the server's note, paidOnlineNote):
-  /// refunded through Stall 10, not switched off by hand.
-  bool get paidOnline => paid && note == paidOnlineNote;
+  /// Paid online through Hylite (the server's note, either wording): refunded
+  /// through the API, not switched off by hand.
+  bool get paidOnline => paid && isPaidOnlineNote(note);
 
   factory EntryPayment.fromMap(String teamId, Map<String, dynamic> map) =>
       EntryPayment(

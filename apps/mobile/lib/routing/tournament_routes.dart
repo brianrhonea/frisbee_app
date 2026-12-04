@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/discover/discover_repository.dart';
+import '../data/services/shared_preferences_service.dart';
 import '../domain/models/hosted_tournament.dart' show HostedType;
 import '../ui/core/ui/view_model_host.dart';
 import '../ui/tournaments/view_models/hosted_tournament_form_viewmodel.dart';
@@ -45,6 +46,7 @@ List<GoRoute> hostedTournamentRoutes() => [
           create: (c) => HostEventViewModel(
             teamRepository: c.read(),
             authRepository: c.read(),
+            prefs: _devicePrefs(),
           ),
           builder: (_, vm) => HostEventScreen(viewModel: vm),
         ),
@@ -205,3 +207,13 @@ List<GoRoute> hostedTournamentRoutes() => [
     ],
   ),
 ];
+
+/// Device storage for the host picker's remembered choice, or null where it
+/// is not set up (it then keeps the default host).
+SharedPreferencesService? _devicePrefs() {
+  try {
+    return SharedPreferencesService();
+  } catch (_) {
+    return null;
+  }
+}
