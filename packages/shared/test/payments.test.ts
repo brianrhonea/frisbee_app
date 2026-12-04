@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chargeCoveringFees, defaultPlatformFee, feeBreakdown, onlineCharge, platformFeeLabel, stripeCardFeeEstimate } from "../src/index.js";
 
 describe("feeBreakdown: where a fee paid online goes", () => {
-  it("splits $100 into Stall 10's $3, Stripe's $3.20 and the rest", () => {
+  it("splits $100 into Hylite's $3, Stripe's $3.20 and the rest", () => {
     expect(feeBreakdown(10_000, defaultPlatformFee)).toEqual({ amountCents: 10_000, platformCents: 300, stripeCents: 320, hostCents: 9_380 });
   });
 
@@ -21,12 +21,12 @@ describe("feeBreakdown: where a fee paid online goes", () => {
 });
 
 describe("onlineCharge: the payer pays the fees, the host gets the whole fee", () => {
-  it("is 3% of the fee for Stall 10", () => {
+  it("is 3% of the fee for Hylite", () => {
     expect(defaultPlatformFee).toEqual({ percentBps: 300, fixedCents: 0 });
     expect(platformFeeLabel(defaultPlatformFee)).toBe("3%");
   });
 
-  it("adds Stall 10's 3% of the fee and just enough for Stripe's fee on the whole charge", () => {
+  it("adds Hylite's 3% of the fee and just enough for Stripe's fee on the whole charge", () => {
     // Same cases as apps/mobile/test/ui/payments_test.dart.
     expect(onlineCharge({ amountCents: 10_000 }, defaultPlatformFee)).toEqual({ chargeCents: 10_639, processingCents: 639, platformCents: 300 });
     expect(onlineCharge({ amountCents: 40_000 }, defaultPlatformFee)).toEqual({ chargeCents: 42_461, processingCents: 2_461, platformCents: 1_200 });

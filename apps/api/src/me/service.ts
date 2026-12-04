@@ -205,7 +205,10 @@ export class MeService {
       return { profile: { ...profileView(data), id: uid } as PublicProfile, posts: [], next: null, locked: true };
     }
     const hidden = isPrivate ? await this.repo.privateDetails(uid) : null;
-    const view = profileView({ ...data, ...(hidden ?? {}), private: false });
+    // Another member's page never lists a hidden official organization they're on.
+    const teamIds = Array.isArray(data.teams) ? (data.teams as Data[]).map((t) => t?.id).filter((id): id is string => typeof id === "string" && validId(id)) : [];
+    const hiddenTeams = (await this.repo.hiddenTeams?.(teamIds)) ?? new Set<string>();
+    const view = profileView({ ...data, ...(hidden ?? {}), private: false }, hiddenTeams);
     const docs = await this.repo.postsBy([uid], parseBefore(before), feedPageSize);
     return {
       profile: { ...view, id: uid, private: isPrivate } as PublicProfile,

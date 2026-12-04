@@ -1,4 +1,4 @@
-// Stall 10's player ratings, from the stats players' teams log with the
+// Hylite's player ratings, from the stats players' teams log with the
 // game tracker. Each player's app publishes season totals to their
 // profile (`profiles/{uid}.stats`, "2026" → totals); only public profiles
 // that show stats are rated, and only once they have [minPlayerGames].

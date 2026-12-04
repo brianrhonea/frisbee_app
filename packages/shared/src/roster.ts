@@ -1,5 +1,5 @@
 // `GET /v1/teams/:teamId/roster`: who's on a team, for any signed-in
-// member of Stall 10 (not only the team's). Players come from the team's
+// member of Hylite (not only the team's). Players come from the team's
 // `roster/*`; members from the team doc's `members` and `memberNames`,
 // with each one's public profile card. A private group's (a community or
 // organization with requiresApproval) roster stays with its members, as

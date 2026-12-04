@@ -43,6 +43,9 @@ export async function removeListingIfBecameHidden(
   after: Data | undefined | null,
 ): Promise<boolean> {
   if (!becameHidden(before, after)) return false;
+  // Events can arrive late or out of order: act on the team as it is now, so a
+  // delivery from before an unhide never deletes a listing re-published since.
+  if (!(await hiddenAmong(db, [teamId])).has(teamId)) return false;
   await db.doc(`teamDirectory/${teamId}`).delete();
   return true;
 }

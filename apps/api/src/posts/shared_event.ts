@@ -9,7 +9,7 @@
 // calendar API checks: the rules never let clients read its events, so the
 // copy mustn't show them to anyone else.
 import { isPrivateGroup } from "../browse/model.js";
-import { publicPageOn, teamEventTypes } from "@stall10/shared";
+import { isHiddenTeam, publicPageOn, teamEventTypes } from "@stall10/shared";
 import type { Caller } from "../auth.js";
 import { editableEventsPath } from "../calendar/service.js";
 import { ApiError } from "../errors.js";
@@ -39,6 +39,8 @@ export async function sharedEvent(
     if (!team || !can(team, caller.uid, "manageEvents")) {
       throw new ApiError("permission_denied", "Only people who run this team's schedule can share its events.");
     }
+    // A hidden official organization has no public face: its events can't be shared into feeds.
+    if (isHiddenTeam(team)) throw new ApiError("failed_precondition", "This organization's events stay on its own schedule.");
     // A private group's events stay with its members (both apps hide sharing there).
     if (isPrivateGroup(team)) {
       throw new ApiError("failed_precondition", "Events of a community that approves who joins stay with its members.");

@@ -19,7 +19,7 @@ export type GateField = "email_unverified" | "age" | "terms";
 /** The API's texts (packages/shared account_gate.ts accountGateMessages); a test keeps them equal. */
 export const gateMessages: Record<GateField, string> = {
   email_unverified: "Verify your email address to continue.",
-  age: "Add your date of birth in About you to continue. Stall 10 is for players 18 and older.",
+  age: "Add your date of birth in About you to continue. Hylite is for players 18 and older.",
   terms: "Agree to the Community Guidelines and Terms to continue.",
 };
 

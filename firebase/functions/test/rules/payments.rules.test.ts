@@ -1,4 +1,4 @@
-// Payments (apps/api/src/payments): Stall 10 collects fees and pays hosts
+// Payments (apps/api/src/payments): Hylite collects fees and pays hosts
 // out, so the money records are the API's alone. Clients can't read or
 // write the charges, the payment history or payout accounts, and a fee
 // paid online (the API's note on tournaments/{id}/payments/{payer}) is
@@ -15,7 +15,7 @@ const HOST = "coach"; // owns the host team
 // claims; account_gate.rules.test.ts covers the incomplete ones.
 const COMPLETE = { email_verified: true, ageOk: true, terms: 1 };
 const db = (uid: string) => env.authenticatedContext(uid, COMPLETE).firestore();
-const online = "Paid online through Stall 10";
+const online = "Paid online through Hylite";
 
 beforeAll(async () => {
   const rules = readFileSync(join(__dirname, "../../../firestore.rules"), "utf8");
@@ -92,6 +92,16 @@ describe("a fee paid online", () => {
 
   it("can't be claimed by a client", async () => {
     await assertFails(setDoc(payment("zap"), { paid: true, paidAt: new Date(), note: online }));
+  });
+
+  it("a fee noted before the Hylite rename still counts as paid online", async () => {
+    const legacy = "Paid online through Stall 10";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "tournaments", "t1", "payments", "old"), { paid: true, paidAt: new Date(), note: legacy });
+    });
+    await assertFails(setDoc(payment("old"), { paid: false, paidAt: null, note: "" }));
+    await assertFails(deleteDoc(payment("old")));
+    await assertFails(setDoc(payment("zap"), { paid: true, paidAt: new Date(), note: legacy }));
   });
 
   it("other fees are still marked by hand", async () => {

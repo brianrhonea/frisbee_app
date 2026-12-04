@@ -1,7 +1,7 @@
 // Splitting a team fee (TeamShare in apps/mobile/lib/domain/models/
 // team_share.dart): someone who paid for the whole team (a league's team
 // fee, say) sets each member's share and how to pay them (Venmo, cash…),
-// and marks who has paid. No money passes through Stall 10. Stored at
+// and marks who has paid. No money passes through Hylite. Stored at
 // teams/{id}/private/share, which only the API reads and writes.
 import { z } from "zod";
 import { clean } from "./word_filter.js";

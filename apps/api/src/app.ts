@@ -151,7 +151,7 @@ export interface AppDeps {
   revalidate?: Revalidate;
   /** Signs meeting and voice tokens (LIVEKIT_*); without it the token routes answer 412. */
   livekit?: LiveKitSigner;
-  /** Stripe and Stall 10's fee (STRIPE_*, PLATFORM_FEE_*); without it the payment routes say they aren't set up. */
+  /** Stripe and Hylite's fee (STRIPE_*, PLATFORM_FEE_*); without it the payment routes say they aren't set up. */
   payments?: PaymentsConfig;
 }
 

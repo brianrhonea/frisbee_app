@@ -1,6 +1,6 @@
 // Reports and blocks (App Store guideline 1.2): anyone can report a post,
 // comment, message, team post or person, and block a person. Reports go to
-// Stall 10's staff queue (`reports/{id}`, server-only), and reports on a
+// Hylite's staff queue (`reports/{id}`, server-only), and reports on a
 // team's chat, posts and their comments also to that team's admins. A
 // block is written to both people (`users/{uid}/blocks/{other}`, `mine`
 // says who chose it) so firestore.rules check one document either way.
@@ -134,4 +134,4 @@ export interface ModerationAccess {
 
 /** The message a warned author gets. */
 export const warningText =
-  "Something you posted broke Stall 10's community guidelines and was reported. Please read the guidelines; repeated breaks can get an account suspended.";
+  "Something you posted broke Hylite's community guidelines and was reported. Please read the guidelines; repeated breaks can get an account suspended.";

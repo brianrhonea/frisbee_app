@@ -4069,7 +4069,7 @@ describe("private profiles' posts", () => {
 
   it("can't be listed by anyone else, in bulk or without a limit (pentest P1)", async () => {
     const posts = (as: string) => collection(db(as), "posts");
-    // Every post on Stall 10, or a private author's, by someone who doesn't follow them.
+    // Every post on Hylite, or a private author's, by someone who doesn't follow them.
     await assertFails(getDocs(query(posts(OUTSIDER), limit(20))));
     await assertFails(getDocs(query(posts(OUTSIDER), where("authorId", "==", AUTHOR), limit(20))));
     await assertFails(getDocs(query(posts(OUTSIDER), where("authorId", "in", [AUTHOR, OUTSIDER]), limit(20))));
@@ -4787,7 +4787,7 @@ describe("hosted tournaments", () => {
   it("nobody creates a team that's already official", async () => {
     await assertFails(
       setDoc(doc(db(OUTSIDER), "teams", "fake10"), {
-        name: "Stall 10", division: "mixed", level: "club", city: "", kind: "organization",
+        name: "Hylite", division: "mixed", level: "club", city: "", kind: "organization",
         description: "", requiresApproval: false, location: null,
         ownerId: OUTSIDER, members: { [OUTSIDER]: "owner" }, memberIds: [OUTSIDER],
         memberNames: { [OUTSIDER]: "Me" }, createdAt: serverTimestamp(), official: true,

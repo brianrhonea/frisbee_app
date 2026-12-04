@@ -159,11 +159,28 @@ function cardOf(profile: Data, fields: string[]): Data {
 }
 
 /**
+ * [card] without the entries of the hidden official organizations in
+ * [hiddenTeams]: `teams` is a list of {id, ...}, `teamStats` is keyed by
+ * team id. The callers work the ids out (isHiddenTeam on the team docs).
+ */
+function withoutHiddenTeams(card: Data, field: "teams" | "teamStats", hiddenTeams: ReadonlySet<string>): Data {
+  if (hiddenTeams.size === 0 || !(field in card)) return card;
+  const value = card[field];
+  if (field === "teams" && Array.isArray(value)) {
+    return { teams: value.filter((t) => !hiddenTeams.has(String((t as Data | null)?.id ?? ""))) };
+  }
+  if (field === "teamStats" && value !== null && typeof value === "object") {
+    return { teamStats: Object.fromEntries(Object.entries(value as Data).filter(([id]) => !hiddenTeams.has(id))) };
+  }
+  return card;
+}
+
+/**
  * A profile as visitors see it. A private one shows only who it is, as
  * the app does for people who don't follow them. Teams, stats and games
  * follow the player's own visibility settings.
  */
-export function profileView(profile: Data): Data {
+export function profileView(profile: Data, hiddenTeams: ReadonlySet<string> = new Set()): Data {
   const card = cardOf(profile, ["name", "photoUrl", "headerUrl", "coverPreset", "username"]);
   if (profile.private === true) return { ...card, private: true };
   const visibility = (profile.visibility ?? {}) as Data;
@@ -172,10 +189,10 @@ export function profileView(profile: Data): Data {
     ...card,
     ...pick(profile, ["bio", "pronouns", "hometown", "school", "throwingHand", "playingSince", "summaryUpdatedAt"]),
     visibility: { stats: shows("stats"), teams: shows("teams"), games: shows("games") },
-    ...(shows("teams") ? pick(profile, ["teams"]) : {}),
+    ...(shows("teams") ? withoutHiddenTeams(pick(profile, ["teams"]), "teams", hiddenTeams) : {}),
     ...(shows("stats") ? pick(profile, ["stats"]) : {}),
     // Per-team stats say which teams they're on, so only with both shown.
-    ...(shows("stats") && shows("teams") ? pick(profile, ["teamStats"]) : {}),
+    ...(shows("stats") && shows("teams") ? withoutHiddenTeams(pick(profile, ["teamStats"]), "teamStats", hiddenTeams) : {}),
     ...(shows("games") ? pick(profile, ["games"]) : {}),
   };
 }

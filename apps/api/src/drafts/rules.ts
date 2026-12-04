@@ -124,7 +124,9 @@ export function signupUpdateProblem(c: SignupCtx, before: Data, next: Data): Pro
 // ---- payments/{id} ---------------------------------------------------------------
 
 /** The note the payments API sets on a fee paid online (paidOnlineNote in packages/shared). */
-const paidOnline = "Paid online through Stall 10";
+const paidOnline = "Paid online through Hylite";
+/** The wording before the Hylite rename; records saved then still count as paid online. */
+const legacyPaidOnline = "Paid online through Stall 10";
 
 /**
  * allow create, update on payments: manages && the fields, and a fee paid
@@ -133,8 +135,8 @@ const paidOnline = "Paid online through Stall 10";
  */
 export function paymentProblem(manages: boolean, p: Data, old?: Data | null): Problem {
   if (!manages) return denied("Only the event's organizers can mark fees paid.");
-  if (old?.paid === true && old.note === paidOnline) return failed("This fee was paid online. Refund it instead.");
-  if (p.note === paidOnline) return bad("Use your own note for a fee paid another way.");
+  if (old?.paid === true && (old.note === paidOnline || old.note === legacyPaidOnline)) return failed("This fee was paid online. Refund it instead.");
+  if ((p.note === paidOnline || p.note === legacyPaidOnline)) return bad("Use your own note for a fee paid another way.");
   if (!Object.keys(p).every((k) => ["paid", "paidAt", "note", "offlineAt"].includes(k))) return bad("A payment can't have other fields.");
   if (!(p.offlineAt === undefined || p.offlineAt === null || isTimestamp(p.offlineAt))) return bad("offlineAt must be a time.");
   if (typeof p.paid !== "boolean") return bad("Say whether it's paid.");

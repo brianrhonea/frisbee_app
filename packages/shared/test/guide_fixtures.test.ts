@@ -1,4 +1,4 @@
-// Stall 10's guides (guides.ts) against the app's
+// Hylite's guides (guides.ts) against the app's
 // lib/domain/models/guides.dart, on fixtures/guides (written by
 // apps/mobile/test/shared_fixtures/guide_fixtures_test.dart).
 import { describe, expect, it } from "vitest";

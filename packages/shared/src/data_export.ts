@@ -1,5 +1,5 @@
 // "Download your data" (`GET /v1/me/export`, Settings › Account on both
-// clients): a JSON file of what Stall 10 keeps about the caller. Built by
+// clients): a JSON file of what Hylite keeps about the caller. Built by
 // apps/api/src/export with the caller from the ID token. Their own content
 // in full; other people only as far as needed to make sense of it (a
 // team's name, a conversation's other names), never their messages,

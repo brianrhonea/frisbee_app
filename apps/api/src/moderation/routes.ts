@@ -13,7 +13,7 @@ type TeamP = { Params: { teamId: string } };
 type TeamReportP = { Params: { teamId: string; reportId: string } };
 type ReportP = { Params: { reportId: string } };
 
-/** Reports, blocks and the review queues (team admins, Stall 10 staff). */
+/** Reports, blocks and the review queues (team admins, Hylite staff). */
 export function moderationRoutes(
   app: FastifyInstance,
   mod: ModerationService,

@@ -21,7 +21,7 @@ const division = { division: "mixed", level: "league", settings: { playersOnFiel
 /** A captains'-draft league with [n] accepted players, p0…, hosted by "host" (director owns it). */
 function seed(n = 6) {
   store.put("teams/host", {
-    name: "Stall 10",
+    name: "Hylite",
     kind: "organization",
     ownerId: "director",
     members: { director: "owner", helper: "player", fan: "player" },
@@ -32,7 +32,7 @@ function seed(n = 6) {
   store.put(`tournaments/${T}`, {
     name: "Thursday Night",
     hostId: "host",
-    hostName: "Stall 10",
+    hostName: "Hylite",
     kind: "league",
     entryType: "players",
     draftMode: "captains",
@@ -574,7 +574,7 @@ describe("payments", () => {
     expect(paymentProblem(true, { ...ok, note: "n".repeat(201) })).not.toBeNull();
   });
   it("a fee paid online is refunded through the payments API, and only it says so", () => {
-    const online = { paid: true, paidAt: serverTime, note: "Paid online through Stall 10" };
+    const online = { paid: true, paidAt: serverTime, note: "Paid online through Hylite" };
     expect(paymentProblem(true, { ...ok, paid: false }, online)?.code).toBe("failed_precondition");
     expect(paymentProblem(true, online, null)?.code).toBe("invalid_argument");
     expect(paymentProblem(true, { ...ok, paid: false }, { ...ok, note: "Cash" })).toBeNull();

@@ -38,7 +38,7 @@ export const personalLimits = {
 } as const;
 
 /** The message when someone under [minimumAge] tries to sign up. */
-export const tooYoungMessage = `You must be ${minimumAge} or older to use Stall 10.`;
+export const tooYoungMessage = `You must be ${minimumAge} or older to use Hylite.`;
 
 const text = (max: number, what: string) =>
   z

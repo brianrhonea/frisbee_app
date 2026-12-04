@@ -19,9 +19,9 @@ export const paymentLogActions = [
   "marked_unpaid",
   "paying_another_way",
   "not_paying_another_way",
-  // Stall 10 collecting (0.47.0): the host's share sent, kept (Stall 10's
+  // Hylite collecting (0.47.0): the host's share sent, kept (Hylite's
   // own events), taken back after a refund or dispute (or owed when it
-  // couldn't be), and refunds through Stall 10 or Stripe's Dashboard.
+  // couldn't be), and refunds through Hylite or Stripe's Dashboard.
   "released",
   "kept_by_stall10",
   "transfer_reversed",

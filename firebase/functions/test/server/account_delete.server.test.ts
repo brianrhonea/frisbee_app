@@ -55,7 +55,7 @@ beforeAll(async () => {
   b.set(db.doc(`tournaments/delT`), { name: "T" });
   b.set(db.doc(`tournaments/delT/signups/${gone}`), { name: "Gone", gender: "mmp", divisionId: "d1", skill: 3, status: "accepted" });
   b.set(db.doc(`tournaments/delT/signups/${other}`), { name: "Other", gender: "wmp", divisionId: "d1", skill: 2, status: "accepted" });
-  b.set(db.doc(`tournaments/delT/payments/${gone}`), { paid: true, note: "Paid online through Stall 10" });
+  b.set(db.doc(`tournaments/delT/payments/${gone}`), { paid: true, note: "Paid online through Hylite" });
   // A captains' draft pool (server-only skill and gender), and a follower of Gone.
   b.set(db.doc(`tournaments/delT/drafts/d1`), { pool: {} });
   b.set(db.doc(`tournaments/delT/drafts/d1/details/pool`), {

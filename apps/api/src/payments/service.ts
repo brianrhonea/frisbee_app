@@ -1,13 +1,13 @@
 // Online payments for tournament and league fees (packages/shared/src/payments.ts).
 //
-// Stall 10 is the merchant (API 0.47.0): every payment is made on Stall
-// 10's own Stripe account (charges with `flow: "platform"`) and held there
+// Hylite is the merchant (API 0.47.0): every payment is made on
+// Hylite's own Stripe account (charges with `flow: "platform"`) and held there
 // until the event is over; then the host's share (the fee it set, less
 // anything it owes from an earlier refund or dispute) is sent as a
 // Transfer to the host's payout account, which Stripe pays to its bank.
-// Hosts link that account inside Stall 10 (payoutAccounts/{teamId},
-// `model: "recipient"`; no Stripe login). Official hosts (Stall 10 itself)
-// need none: their fees stay with Stall 10.
+// Hosts link that account inside Hylite (payoutAccounts/{teamId},
+// `model: "recipient"`; no Stripe login). Official hosts (Hylite itself)
+// need none: their fees stay with Hylite.
 //
 // Payers: a team's admins pay its bid or spot fee, a signed-up player
 // their entry fee, in the app's payment sheet or Checkout. The amount
@@ -20,7 +20,7 @@
 // when the event finishes (TournamentService calls releaseTournament), when
 // a payment comes in after that, from the host's earnings page, and from
 // staff's sweep (POST /v1/payments/release). Never before the event's last
-// day. The host's managers refund the fee itself (Stall 10's service and
+// day. The host's managers refund the fee itself (Hylite's service and
 // Stripe's processing fees aren't refunded); after release the transfer
 // is reversed, and what can't be taken back is owed (`owedCents`), taken
 // from the host's next payout. A dispute does the same.
@@ -65,6 +65,7 @@ import {
   onlineCharge,
   onlinePaymentProblem,
   centsLabel,
+  isPaidOnlineNote,
   paidOnlineNote,
   type PayoutReview,
   payoutReviewOverCents,
@@ -130,7 +131,7 @@ export interface PaymentsConfig {
   /**
    * Days after an event is marked finished before its fees go to the host
    * (PAYOUT_HOLD_DAYS, default 3): time for a refund or a payer's dispute
-   * before the money leaves Stall 10.
+   * before the money leaves Hylite.
    */
   holdDays?: number;
   /** Payouts over this (cents) wait for staff (default payoutReviewOverCents). */
@@ -198,9 +199,9 @@ const staffChargeFields = [
 /** How far back the daily check looks at payments that weren't completed. */
 const recentUnpaidMs = 3 * 24 * 60 * 60 * 1000;
 
-/** Stall 10 staff only (the ID token's staff claim). */
+/** Hylite staff only (the ID token's staff claim). */
 function requireStaff(caller: Caller) {
-  if (caller.staff !== true) throw new ApiError("permission_denied", "Only Stall 10 staff can do that.");
+  if (caller.staff !== true) throw new ApiError("permission_denied", "Only Hylite staff can do that.");
 }
 
 const earningFields = ["tournamentId", "label", "baseCents", "status", "released", "kept", "transferCents", "refundCents", "amountRefundedCents", "paidAt", "releasedAt", "refundedAt"] as const;
@@ -240,16 +241,16 @@ const cents = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v
 const statusOf = (v: unknown): PayoutStatus => (v === "ready" || v === "pending" ? v : "none");
 const payoutStatus = (a: GatewayAccount): PayoutStatus => (a.transfersEnabled ? "ready" : "pending");
 
-/** A payout account made for Stall 10 collecting (0.47.0); older ones were the host's own merchant account. */
+/** A payout account made for Hylite collecting (0.47.0); older ones were the host's own merchant account. */
 const recipientModel = "recipient";
 const isRecipient = (record: Data | null | undefined) => record?.model === recipientModel && str(record.account) !== "";
 /** Where the host's payout account stands; an old merchant account counts as not set up. */
 const payoutOf = (record: Data | null | undefined): PayoutStatus => (isRecipient(record) ? statusOf(record!.status) : "none");
 
-/** A charge on Stall 10's own account (0.47.0), not a direct charge on the host's. */
+/** A charge on Hylite's own account (0.47.0), not a direct charge on the host's. */
 const platformFlow = "platform";
 const isPlatform = (charge: Data) => charge.flow === platformFlow;
-/** The Stripe account a charge was made on: null for Stall 10's own. */
+/** The Stripe account a charge was made on: null for Hylite's own. */
 const accountOf = (charge: Data): string | null => (isPlatform(charge) ? null : str(charge.account) || null);
 /** An event (or status check) about [charge] came from the account it was made on. */
 const sameAccount = (charge: Data, account: string | null) => (isPlatform(charge) ? account === null : account !== null && charge.account === account);
@@ -288,7 +289,7 @@ export class PaymentService {
 
   // ---- Fees ---------------------------------------------------------------
 
-  /** Stall 10's fee and Stripe's (estimated) card fee, for hosts setting a price. */
+  /** Hylite's fee and Stripe's (estimated) card fee, for hosts setting a price. */
   fees(): PaymentFees {
     return { available: this.config !== undefined, platform: this.fee, card: stripeCardFeeEstimate };
   }
@@ -361,7 +362,7 @@ export class PaymentService {
     // host with an old merchant account (before 0.47.0) gets a new one.
     const made = await this.config.gateway.createAccount({
       email: caller.email,
-      name: str(team.name).slice(0, 100) || "Stall 10 host",
+      name: str(team.name).slice(0, 100) || "Hylite host",
       idempotencyKey: `account-recipient:${teamId}`,
     });
     return this.store.transact(async (tx) => {
@@ -452,7 +453,7 @@ export class PaymentService {
     if (!t || t.status === "draft") throw noEvent();
     const payer = await this.payer(this.store, caller, id, t, kind, rawTeam);
     const host = storedId(t.hostId);
-    // Stall 10's own events keep their fees: no payout account needed.
+    // Hylite's own events keep their fees: no payout account needed.
     const hostTeam = host ? await this.store.get(p.team(host)) : null;
     const official = hostTeam?.official === true;
     const payout = host && !official ? await this.store.get(p.payout(host)) : null;
@@ -470,7 +471,7 @@ export class PaymentService {
     if (!this.config) reason = "Online payments aren't set up here yet.";
     else if (!payer.fee || amountCents <= 0) reason = payer.kind === "team" && payer.id === host ? hostTeamFeeNote : "There's no fee to pay.";
     else if (payer.blocked) reason = payer.blocked;
-    else if (!official && payoutOf(payout) !== "ready") reason = "The host doesn't take payments through Stall 10. Follow their instructions.";
+    else if (!official && payoutOf(payout) !== "ready") reason = "The host doesn't take payments through Hylite. Follow their instructions.";
     // Paying your own event with a card would be paid straight back to you
     // (the pattern of stolen-card fraud): organizers mark it paid instead.
     else if (!official && hostTeam && can(hostTeam, caller.uid, "manageEvents")) reason = selfPaymentMessage;
@@ -575,14 +576,14 @@ export class PaymentService {
     return { url: session.url, clientSecret: session.clientSecret, account: null };
   }
 
-  /** The fields every charge on Stall 10's account starts with: who it's for, and not yet sent to the host. */
+  /** The fields every charge on Hylite's account starts with: who it's for, and not yet sent to the host. */
   private platformCharge(payer: Payer, official: boolean, destination: string): Data {
     return { flow: platformFlow, label: payer.name, released: false, ...(official ? { official: true } : { destination }) };
   }
 
   /**
    * The app's own payment sheet for the caller's fee (`POST …/pay/intent`):
-   * a PaymentIntent on Stall 10's account, for the amount from the
+   * a PaymentIntent on Hylite's account, for the amount from the
    * tournament, never the request. A retry gets the same one back while
    * the fee is unchanged; an open Checkout page is closed first, so one fee
    * has one live payment at a time.
@@ -595,11 +596,11 @@ export class PaymentService {
     if (options.paid) throw new ApiError("failed_precondition", "That's already paid.");
     if (!options.online || (!official && !destination)) throw new ApiError("failed_precondition", options.reason ?? "This fee can't be paid online.");
     if (!official) await this.stillReady(str(t.hostId), destination);
-    // Stall 10 takes the payment (and is on the payer's statement).
+    // Hylite takes the payment (and is on the payer's statement).
     const result = (clientSecret: string): PaymentIntentResult => ({
       clientSecret,
       account: null,
-      merchantName: "Stall 10",
+      merchantName: "Hylite",
       amountCents: options.chargeCents,
       currency: options.currency,
     });
@@ -801,13 +802,13 @@ export class PaymentService {
       const team = host ? await tx.get(p.team(host)) : null;
       if (!team || !can(team, caller.uid, "manageEvents")) throw new ApiError("permission_denied", "Only the event's organizers can mark fees paid.");
       const old = await tx.get(p.payment(id, payerId));
-      // Paid online: the money is with Stall 10, so it's refunded, never
+      // Paid online: the money is with Hylite, so it's refunded, never
       // unmarked or re-noted by hand (the note is how clients tell).
-      if (old?.paid === true && old.note === paidOnlineNote && !(r.paid && r.note === paidOnlineNote)) {
+      if (old?.paid === true && isPaidOnlineNote(old.note) && !(r.paid && isPaidOnlineNote(r.note))) {
         throw new ApiError("failed_precondition", "This fee was paid online. Refund it instead.");
       }
-      // Only a payment through Stall 10 says so.
-      if (r.note === paidOnlineNote && !(old?.paid === true && old.note === paidOnlineNote)) {
+      // Only a payment through Hylite says so.
+      if (isPaidOnlineNote(r.note) && !(old?.paid === true && isPaidOnlineNote(old.note))) {
         throw new ApiError("invalid_argument", "Use your own note for a fee paid another way.");
       }
       const paidAt = r.paid ? (old?.paid === true && old.paidAt instanceof Date ? old.paidAt : serverTime) : null;
@@ -867,7 +868,7 @@ export class PaymentService {
       case "charge.dispute.created":
         await this.byIntent(str(event.object.payment_intent), event.account, async (session) => {
           await this.setChargeStatus(session, "disputed", ["paid", "refunding"]);
-          // Stall 10's charge: the host's share comes back (clawed back).
+          // Hylite's charge: the host's share comes back (clawed back).
           if (await this.isPlatformCharge(session)) await this.clawBack(session, "dispute");
         });
         break;
@@ -881,7 +882,7 @@ export class PaymentService {
     await this.store.transact(async (tx) => tx.set(p.event(eventId), { type: event.type.slice(0, 100), at: serverTime }));
   }
 
-  /** Moves [session] from one of [from] to [status]; with [account] (null: Stall 10's), only a charge made on it. */
+  /** Moves [session] from one of [from] to [status]; with [account] (null: Hylite's), only a charge made on it. */
   private async setChargeStatus(session: string, status: string, from: string[], account?: string | null) {
     if (!storedId(session)) return;
     await this.store.transact(async (tx) => {
@@ -911,7 +912,7 @@ export class PaymentService {
   }
 
   /**
-   * The charge [pi] paid, when it was made on [account] (null: Stall 10's
+   * The charge [pi] paid, when it was made on [account] (null: Hylite's
    * own). Hosts with an old full Stripe account could send events of their
    * own making, so only charges this API created, on the same account, are
    * acted on.
@@ -989,7 +990,7 @@ export class PaymentService {
       return { refund: false, release: isPlatform(charge) };
     });
     if (outcome?.refund) {
-      // Stall 10's mistake (paid twice): everything goes back.
+      // Hylite's mistake (paid twice): everything goes back.
       await this.config!.gateway.refund(account, pi, undefined, `duplicate:${session}`);
       await this.setChargeStatus(session, "refunded", ["duplicate"]);
     }
@@ -997,7 +998,7 @@ export class PaymentService {
     if (outcome?.release) await this.releaseQuietly(session);
   }
 
-  /** The host refunded in Stripe: un-mark the fee and give Stall 10's fee back. */
+  /** The host refunded in Stripe: un-mark the fee and give Hylite's fee back. */
   private async refunded(event: GatewayEvent) {
     const o = event.object;
     const pi = str(o.payment_intent);
@@ -1024,7 +1025,7 @@ export class PaymentService {
         if (tournamentId && payerId) {
           const payment = await tx.get(p.payment(tournamentId, payerId));
           // Only undo our own mark: a host who since marked it paid by hand keeps theirs.
-          if (payment?.paid === true && payment.note === paidOnlineNote) {
+          if (payment?.paid === true && isPaidOnlineNote(payment.note)) {
             tx.set(p.payment(tournamentId, payerId), { paid: false, paidAt: null, note: refundedOnlineNote });
           }
         }
@@ -1063,7 +1064,7 @@ export class PaymentService {
   }
 
   /**
-   * Stall 10's charge refunded in Stripe's Dashboard (staff), not through
+   * Hylite's charge refunded in Stripe's Dashboard (staff), not through
    * the API: the fee is un-marked and the host's share taken back. Refunds
    * the API made itself are recorded already.
    */
@@ -1085,7 +1086,7 @@ export class PaymentService {
         }
         return false;
       }
-      if (tournamentId && payerId && payment?.paid === true && payment.note === paidOnlineNote) {
+      if (tournamentId && payerId && payment?.paid === true && isPaidOnlineNote(payment.note)) {
         tx.set(p.payment(tournamentId, payerId), { paid: false, paidAt: null, note: refundedNote });
       }
       tx.update(p.charge(session), { status: "refunded", refundedBy: "stripe", amountRefundedCents: refundedCents, refundedAt: serverTime, updatedAt: serverTime });
@@ -1195,7 +1196,7 @@ export class PaymentService {
       const team = meta.hostId ? await tx.get(p.team(meta.hostId)) : null;
       const payout = meta.hostId ? await tx.get(p.payout(meta.hostId)) : null;
       if (charge.official === true || team?.official === true) {
-        // Stall 10's own event: the fee stays with Stall 10.
+        // Hylite's own event: the fee stays with Hylite.
         tx.update(p.charge(session), { released: true, releasedAt: serverTime, transferCents: 0, kept: true, releases: n, updatedAt: serverTime });
         this.logCharge(tx, session, charge, "kept_by_stall10", { amountCents: cents(charge.baseCents) });
         return null;
@@ -1310,7 +1311,7 @@ export class PaymentService {
    * with [allowOwed] (disputes, Stripe's Dashboard, staff) the amount is
    * owed and comes off the host's next payouts; without it nothing changes
    * and this answers "short", so an organizer's refund isn't paid from
-   * Stall 10's money. Any other Stripe failure is thrown, to be retried
+   * Hylite's money. Any other Stripe failure is thrown, to be retried
    * with the same idempotency key (it never counts as owed).
    */
   private async clawBack(session: string, why: "refund" | "dispute", allowOwed = true): Promise<"done" | "short"> {
@@ -1345,11 +1346,11 @@ export class PaymentService {
   }
 
   /**
-   * A dispute Stall 10 won: the fee counts as paid again. If the host's
+   * A dispute Hylite won: the fee counts as paid again. If the host's
    * share was reversed, it's sent again (less what the host owes). If it
    * couldn't be reversed (it was left owed), the host still has the
    * original transfer: the debt is cancelled, and whatever of it was
-   * already taken off a later payout is sent back from Stall 10's balance.
+   * already taken off a later payout is sent back from Hylite's balance.
    */
   private async disputeWon(session: string): Promise<void> {
     const outcome = await this.store.transact(async (tx) => {
@@ -1408,7 +1409,7 @@ export class PaymentService {
   /**
    * The event's organizers (or staff) refund a team's or player's online
    * payment (`POST /v1/tournaments/:id/payments/:payerId/refund`): the fee
-   * goes back, not Stall 10's service and Stripe's processing fees, and the
+   * goes back, not Hylite's service and Stripe's processing fees, and the
    * host's share is taken back if it was already sent. Safe to repeat
    * after a failure part way.
    */
@@ -1473,7 +1474,7 @@ export class PaymentService {
       });
       throw new ApiError(
         "failed_precondition",
-        "This fee was already paid out to your bank, so Stall 10 can't take it back for a refund. Email support@stall10.app and we'll sort it out with you.",
+        "This fee was already paid out to your bank, so Hylite can't take it back for a refund. Email support@stall10.app and we'll sort it out with you.",
       );
     }
     // A refund that was started before: if Stripe already made it, don't
@@ -1484,7 +1485,7 @@ export class PaymentService {
       const charge = await tx.get(p.charge(session));
       const payment = await tx.get(p.payment(id, payerId));
       if (!charge || charge.status !== "refunding") return;
-      if (payment?.paid === true && payment.note === paidOnlineNote) tx.set(p.payment(id, payerId), { paid: false, paidAt: null, note: refundedNote });
+      if (payment?.paid === true && isPaidOnlineNote(payment.note)) tx.set(p.payment(id, payerId), { paid: false, paidAt: null, note: refundedNote });
       tx.update(p.charge(session), { status: "refunded", refundedBy: "host", refundedAt: serverTime, updatedAt: serverTime });
       logPayment(this.store, tx, { tournamentId: id, payerId, action: "refunded", by: caller.uid, amountCents: start.amount, currency: str(charge.currency) || undefined, paymentIntent: start.pi || undefined });
     });
@@ -1510,7 +1511,7 @@ export class PaymentService {
     return latest;
   }
 
-  /** How many fees paid online for tournament [id] Stall 10 still holds (it can't be deleted until they're refunded). */
+  /** How many fees paid online for tournament [id] Hylite still holds (it can't be deleted until they're refunded). */
   async heldFor(id: string): Promise<number> {
     if (!this.queries) return 0;
     const [paid, refunding] = await Promise.all([

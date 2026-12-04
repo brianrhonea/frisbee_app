@@ -1,4 +1,4 @@
-// Stall 10's team rankings for signed-out visitors (the website's
+// Hylite's team rankings for signed-out visitors (the website's
 // /rankings): what `match /rankings/{key}` in firebase/firestore.rules lets
 // anyone signed in read, minus youth and anything about people.
 //

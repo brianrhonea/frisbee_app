@@ -46,7 +46,7 @@ export class TeamDeletion {
     // transaction; one made while it's being deleted fails without its host.
     const hosted = await this.queries.fields("tournaments", ["status"], hostedReadLimit, { hostId: teamId });
     const hostsUnfinished = hosted.some((t) => t.data.status !== "finished");
-    // Fees Stall 10 holds for it, or still owes it back (a won dispute's credit):
+    // Fees Hylite holds for it, or still owes it back (a won dispute's credit):
     // released is absent until sent, so filtered here, not in the query.
     const unsettled = ["paid", "processing", "refunding", "disputed"];
     const charges = (await Promise.all(unsettled.map((status) => this.queries.fields("charges", ["status", "released", "kept", "creditCents"], 500, { hostId: teamId, flow: "platform", status })))).flat();
@@ -75,7 +75,7 @@ export class TeamDeletion {
       // A payout account with money held or owed stays until it's settled.
       const payout = await tx.get(`payoutAccounts/${teamId}`);
       if (holdsMoney || Number(payout?.owedCents) > 0) {
-        throw new ApiError("failed_precondition", "Stall 10 still holds or is owed money for its events. Email support@stall10.app to settle it before deleting the team.");
+        throw new ApiError("failed_precondition", "Hylite still holds or is owed money for its events. Email support@stall10.app to settle it before deleting the team.");
       }
       // The client asks them to type the name; checked here too, so a stray request can't do it.
       if (typed === null || typed.toLowerCase() !== String(team.name ?? "").trim().toLowerCase()) {

@@ -27,7 +27,7 @@ async function league(): Promise<string> {
   const id = `league${++next}_${Date.now()}`;
   const batch = db.batch();
   batch.set(db.doc("teams/host"), {
-    name: "Stall 10",
+    name: "Hylite",
     kind: "organization",
     ownerId: "director",
     members: { director: "owner" },
@@ -37,7 +37,7 @@ async function league(): Promise<string> {
   batch.set(db.doc(`tournaments/${id}`), {
     name: "Thursday Night",
     hostId: "host",
-    hostName: "Stall 10",
+    hostName: "Hylite",
     kind: "league",
     entryType: "players",
     draftMode: "captains",
