@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.90.0 — 2026-12-03
+
+Theme: Light and Dark only (owner-approved P2 UI; the Flutter app gets the same change in a parallel task).
+
+- The "System" choice is gone: the top bar toggle now flips between Light and Dark (sun or moon icon, label "Switch to dark theme" / "Switch to light theme"), and Settings → Account → Appearance shows two options.
+- First visit, or no saved value, or an old saved "system" or invalid value: the site reads `prefers-color-scheme` once and saves light or dark under the same `stall10.theme` key. From then on only the saved choice counts; a later device change does not change the site. The pre-paint script in the root layout gives the same answer, so nothing flashes.
+- Tests: `tests/unit/Theme.test.tsx`, `tests/e2e/theme.spec.ts`. Browser specs that switched themes in place with `emulateMedia` now use `switchTheme()` in `tests/e2e/helpers.ts` (the saved choice no longer follows the emulated scheme after load).
+
 ## 0.89.0 — 2026-12-03
 
 Move an event to another calendar (owner-approved P1; the Flutter app gets the same change in a parallel task, exact parity). Needs API 0.59.0.

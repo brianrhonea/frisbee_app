@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { axeViolations, describeViolations, openMember } from "./helpers";
+import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
 
 // Sprint 5 R1 (website half): the "Team history" card on the player profile, signed in as Ada (the seeded
 // world links her to the roster spot "Ada Rivers #1" on her team). The spec writes two stats games for that
@@ -66,7 +66,7 @@ async function noSideScroll(page: Page) {
 
 async function axeBothThemes(page: Page, name: string) {
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     expect(describeViolations(await axeViolations(page)), `${name} ${theme}`).toEqual([]);
   }
@@ -112,7 +112,7 @@ test("pictures: Team history on your profile", async ({ page }) => {
   else await page.waitForTimeout(3000);
   const width = page.viewportSize()!.width;
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `../../review/web/R1-team-history/R1-team-history_${width}_${theme}_${phase}.png`, fullPage: true });
   }

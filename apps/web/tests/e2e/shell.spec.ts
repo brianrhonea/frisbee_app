@@ -409,6 +409,12 @@ test.describe("Log in showcase", () => {
   test("axe clean while animating, and nothing overflows at 320 px or 200% text, light and dark", async ({ page }) => {
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
+      // The site keeps a saved choice per browser context; this loop reuses one, so clear it to resolve afresh.
+      await page.addInitScript(() => {
+        try {
+          localStorage.removeItem("stall10.theme");
+        } catch {}
+      });
       for (const width of [320, 160]) {
         // 160 css px is a 320 px phone at 200% zoom.
         await page.setViewportSize({ width, height: 800 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { axeViolations, describeViolations, openMember } from "./helpers";
+import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
 
 // Sprint 5 Q6 (website half; the app's mirror is test/ui/q6_app_test.dart): the "…" menu over the profile cover
 // (Report, Block, Share), the Media tab, and Discover's Events chip and Athletes chip, signed in as Ada. The spec
@@ -61,7 +61,7 @@ async function noSideScroll(page: Page) {
 
 async function axeBothThemes(page: Page, name: string) {
   for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await switchTheme(page, theme);
     await page.waitForTimeout(300);
     expect(describeViolations(await axeViolations(page)), `${name} ${theme}`).toEqual([]);
   }
@@ -158,7 +158,7 @@ test("pictures: Q6 profile menu, Media tab and Discover chips", async ({ page })
   const width = page.viewportSize()!.width;
   const shot = async (name: string) => {
     for (const theme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await switchTheme(page, theme);
       await page.waitForTimeout(300);
       await page.screenshot({ path: `../../review/web/Q6/Q6-${name}_${width}_${theme}_${phase}.png`, fullPage: true });
     }

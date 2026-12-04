@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { axeViolations, describeViolations, openMember } from "./helpers";
+import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
 
 // Axe (WCAG 2.2 A/AA) over every H screen, signed in, light and dark. One page load per screen:
-// the theme is "system", so the colour scheme switches in place.
+// the theme is switched in place (switchTheme).
 const world = () => JSON.parse(readFileSync("review/web/.auth/world.json", "utf8")) as { teamId: string };
 test.setTimeout(180_000);
 
@@ -23,7 +23,7 @@ for (const [name, path] of screens) {
   test(`axe: ${name}`, async ({ page }) => {
     await openMember(page, path(world()), "light");
     for (const theme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await switchTheme(page, theme);
       await page.waitForTimeout(300);
       expect(describeViolations(await axeViolations(page)), `${name} ${theme}`).toEqual([]);
     }
