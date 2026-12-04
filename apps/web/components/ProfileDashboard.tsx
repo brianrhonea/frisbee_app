@@ -1,6 +1,7 @@
 import type { PublicProfile, StatTotals } from "@stall10/shared";
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { initials } from "@/lib/text";
 import { NavIcon, type NavIconName } from "./NavIcons";
 import "./member.css";
@@ -29,6 +30,7 @@ export function ProfileCard({
   actions,
   menu,
   counts,
+  stats,
   staff = false,
 }: {
   profile: PublicProfile;
@@ -38,6 +40,8 @@ export function ProfileCard({
   menu?: ReactNode;
   /** A row of SummaryTiles (Posts) under the details. */
   counts?: ReactNode;
+  /** The compact Posts / Followers / Following card, to the right of the name. */
+  stats?: ReactNode;
   /** Hylite staff (`staff/{uid}`): the badge under the name, as in the app. */
   staff?: boolean;
 }) {
@@ -54,7 +58,7 @@ export function ProfileCard({
   const handle = [profile.username && `@${profile.username}`, profile.pronouns].filter(Boolean).join(" · ");
   // The shared cover header (the app's CoverHeader): cover, picture on its edge, name, handle, actions.
   return (
-    <CoverHeader coverUrl={profile.headerUrl} watermark={initials(name, 2)} avatar={<Avatar name={name} url={profile.photoUrl} size={96} />} title={name} subtitle={handle || undefined} actions={actions} menu={menu}>
+    <CoverHeader coverUrl={profile.headerUrl} watermark={initials(name, 2)} avatar={<ProfileAvatar name={name} url={profile.photoUrl} />} title={name} subtitle={handle || undefined} actions={actions} menu={menu} stats={stats}>
       {(staff || profile.private) && (
         <div className="profile-badges">
           {staff && (

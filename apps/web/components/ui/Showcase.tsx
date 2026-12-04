@@ -15,11 +15,49 @@ import { buttonClass } from "./buttonClass";
 import { FilterChips } from "./FilterChips";
 import { SegmentedTabs } from "./SegmentedTabs";
 import { StatusPill } from "./StatusPill";
+import { ProfileAvatar } from "../ProfileAvatar";
+import { useCoverPicker } from "./CoverPicker";
 
 const cover =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='200'%3E%3Crect width='800' height='200' fill='%23a1a1aa'/%3E%3Cpath d='M0 150 Q200 60 400 130 T800 90 V200 H0Z' fill='%2371717a'/%3E%3C/svg%3E";
 
 const row: CSSProperties = { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" };
+
+const photo =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23a1a1aa'/%3E%3Ccircle cx='200' cy='160' r='70' fill='%23f4f4f5'/%3E%3Crect x='80' y='250' width='240' height='200' rx='100' fill='%23f4f4f5'/%3E%3C/svg%3E";
+
+/** The profile header pieces on their own: the stats card, the photo viewer and the cover cropper (synthetic, no sign-in). */
+function ProfileHeaderDemo() {
+  const [result, setResult] = useState<string>("");
+  const picker = useCoverPicker({
+    onCropped: (f) =>
+      void createImageBitmap(f).then((b) => setResult(`${f.type} ${b.width}x${b.height}`)),
+    onProblem: setResult,
+  });
+  return (
+    <>
+      <CoverHeader
+        as="h3"
+        coverUrl={cover}
+        avatar={<ProfileAvatar name="Jamie Carter" url={photo} />}
+        title="Jamie Carter"
+        subtitle="@jamiecarter · Seattle, WA"
+        stats={
+          <ul className="profile-stats" aria-label="Profile stats">
+            <li><div><b>12</b><span>Posts</span></div></li>
+            <li><div><b>340</b><span>Followers</span></div></li>
+            <li><div><b>58</b><span>Following</span></div></li>
+          </ul>
+        }
+      />
+      <div style={row}>
+        <Button onClick={picker.open}>Choose a cover photo</Button>
+        <output data-testid="crop-result">{result}</output>
+      </div>
+      {picker.element}
+    </>
+  );
+}
 
 /** The component gallery at /dev/ui (non-production only). Synthetic content. */
 export function Showcase() {
@@ -208,6 +246,11 @@ export function Showcase() {
           </CoverHeader>
           <CoverHeader as="h3" avatar={<TeamLogo name="Seattle Ultimate" size={88} />} title="Seattle Ultimate" subtitle="Team · Club · Open" />
         </div>
+      </section>
+
+      <section className="card" data-showcase="profile-header" aria-labelledby="sc-profile">
+        <h2 id="sc-profile">Profile header: stats card, photo viewer, cover cropper</h2>
+        <ProfileHeaderDemo />
       </section>
 
       <section className="card" data-showcase="listrow" aria-labelledby="sc-row">
