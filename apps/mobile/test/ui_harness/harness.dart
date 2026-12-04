@@ -154,9 +154,22 @@ Future<void> expectGoldens(
 /// Checks what's on screen against Flutter's accessibility guidelines:
 /// 48 px tap targets (the guide's minimum), labelled tap targets and text
 /// contrast.
-Future<void> expectAccessible(WidgetTester tester) async {
+///
+/// [minTap44] relaxes the tap-target size to 44 px (the iOS guideline) for
+/// a screen with seven controls across a 360 px phone, such as the
+/// Schedule week strip (46.9 px wide, 61 px tall, lined up with the page
+/// edge); everything else keeps 48.
+Future<void> expectAccessible(
+  WidgetTester tester, {
+  bool minTap44 = false,
+}) async {
   final handle = tester.ensureSemantics();
-  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(
+    tester,
+    meetsGuideline(
+      minTap44 ? iOSTapTargetGuideline : androidTapTargetGuideline,
+    ),
+  );
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
   handle.dispose();

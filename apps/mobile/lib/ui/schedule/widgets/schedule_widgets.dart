@@ -230,6 +230,11 @@ class WeekDayCell extends StatelessWidget {
   final VoidCallback? onTap;
   final bool large;
 
+  /// The full-size strip's seven narrow tiles shrink their text rather
+  /// than overflow at large text sizes.
+  Widget _fitWhenLarge(Widget text) =>
+      large ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -258,24 +263,28 @@ class WeekDayCell extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
               children: [
-                Text(
-                  large ? weekday.toUpperCase() : weekday.substring(0, 1),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                    letterSpacing: 0.4,
-                    color: label,
+                _fitWhenLarge(
+                  Text(
+                    large ? weekday.toUpperCase() : weekday.substring(0, 1),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
+                      letterSpacing: 0.4,
+                      color: label,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  '${day.day}',
-                  style: TextStyle(
-                    fontFamily: scoreFont,
-                    fontWeight: FontWeight.w800,
-                    fontSize: large ? 20 : 17,
-                    height: 1.1,
-                    color: number,
+                _fitWhenLarge(
+                  Text(
+                    '${day.day}',
+                    style: TextStyle(
+                      fontFamily: scoreFont,
+                      fontWeight: FontWeight.w800,
+                      fontSize: large ? 20 : 17,
+                      height: 1.1,
+                      color: number,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 3),

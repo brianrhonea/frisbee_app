@@ -43,18 +43,26 @@ enum ScheduleView {
 /// (magenta), and one still to answer (amber).
 typedef DayMarks = ({bool team, bool personal, bool needsRsvp});
 
-/// The days of [month]'s grid, Monday first: from the Monday on or before
-/// the 1st to the Sunday on or after the last day (`monthGrid` in
-/// packages/shared, which the website uses).
+/// Days since the Sunday on or before [d] (Sunday 0 ... Saturday 6).
+int _sinceSunday(DateTime d) => d.weekday % DateTime.daysPerWeek;
+
+/// The days of [month]'s grid, Sunday first: from the Sunday on or before
+/// the 1st to the Saturday on or after the last day (`monthGrid` in
+/// packages/shared, which the website uses). Calendar-date arithmetic, so
+/// a daylight-saving week still has seven whole days.
 List<DateTime> monthGrid(DateTime month) {
   final first = DateTime(month.year, month.month);
   final last = DateTime(month.year, month.month + 1, 0);
   final start = DateTime(
     first.year,
     first.month,
-    first.day - (first.weekday - 1),
+    first.day - _sinceSunday(first),
   );
-  final end = DateTime(last.year, last.month, last.day + (7 - last.weekday));
+  final end = DateTime(
+    last.year,
+    last.month,
+    last.day + (6 - _sinceSunday(last)),
+  );
   return [
     for (
       var d = start;
@@ -65,13 +73,13 @@ List<DateTime> monthGrid(DateTime month) {
   ];
 }
 
-/// The Monday-first week [day] is in: its row of the month grid
+/// The Sunday-first week [day] is in: its row of the month grid
 /// (`weekOf` in packages/shared, which the website uses).
 List<DateTime> weekOf(DateTime day) {
-  final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
+  final sunday = DateTime(day.year, day.month, day.day - _sinceSunday(day));
   return [
     for (var i = 0; i < 7; i++)
-      DateTime(monday.year, monday.month, monday.day + i),
+      DateTime(sunday.year, sunday.month, sunday.day + i),
   ];
 }
 
@@ -101,7 +109,6 @@ class ScheduleViewModel extends ChangeNotifier {
       uid: _uid,
       clock: _clock,
     )..addListener(notifyListeners);
-    _weekStart = today;
     _selectedDay = today;
     _monthStart = DateTime(today.year, today.month);
     _loadCalendars();
@@ -135,11 +142,9 @@ class ScheduleViewModel extends ChangeNotifier {
 
   /// Brings [day]'s week or month into view, for the current [view].
   void _showDay(DateTime day) {
+    // The week follows the picked day; only the month needs moving.
     if (_view != ScheduleView.week) {
       _monthStart = DateTime(day.year, day.month);
-    } else if (day.isBefore(_weekStart) ||
-        !day.isBefore(_weekStart.add(const Duration(days: 7)))) {
-      _weekStart = day;
     }
     _loadCalendars();
   }
@@ -149,7 +154,7 @@ class ScheduleViewModel extends ChangeNotifier {
   /// The first of the month shown in the month view.
   DateTime get monthStart => _monthStart;
 
-  /// The month's grid, Monday first ([monthGrid]).
+  /// The month's grid, Sunday first ([monthGrid]).
   List<DateTime> get monthDays => monthGrid(_monthStart);
 
   /// The week (grid row) the picked day is in, listed under the month.
@@ -170,7 +175,7 @@ class ScheduleViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether today is already in view (the week starting today, or this
+  /// Whether today is already in view (this week, or this
   /// month with today picked), so the Today button has nothing to do.
   bool get showsToday => switch (_view) {
     ScheduleView.week => isCurrentWeek,
@@ -315,17 +320,15 @@ class ScheduleViewModel extends ChangeNotifier {
 
   List<Team> get teams => _feed.teams;
 
-  late DateTime _weekStart;
+  /// The Sunday that starts the week shown: the Sunday-to-Saturday week
+  /// that contains the picked day (not a week rolling from today).
+  DateTime get weekStart => weekOf(_selectedDay).first;
 
-  /// First of the seven days shown. Weeks roll from today, like Home.
-  DateTime get weekStart => _weekStart;
+  /// The seven days shown, Sunday to Saturday.
+  List<DateTime> get days => weekOf(_selectedDay);
 
-  List<DateTime> get days => [
-    for (var i = 0; i < 7; i++)
-      DateTime(_weekStart.year, _weekStart.month, _weekStart.day + i),
-  ];
-
-  bool get isCurrentWeek => _weekStart == today;
+  /// The week shown is the one that contains today.
+  bool get isCurrentWeek => weekStart == weekOf(today).first;
 
   late DateTime _selectedDay;
   DateTime get selectedDay => _selectedDay;
@@ -345,22 +348,23 @@ class ScheduleViewModel extends ChangeNotifier {
 
   void previousWeek() => _moveWeek(-7);
 
-  /// Back to the week starting today, or this month with today picked.
+  /// Back to this Sunday-to-Saturday week, or this month, with today picked.
   void goToToday() {
-    _weekStart = today;
     _selectedDay = today;
     _monthStart = DateTime(today.year, today.month);
     _loadCalendars();
     notifyListeners();
   }
 
+  /// Moves the week by [days] (7 or -7). The picked day becomes today when
+  /// today is in the new week, otherwise the same weekday as before.
   void _moveWeek(int days) {
-    _weekStart = DateTime(
-      _weekStart.year,
-      _weekStart.month,
-      _weekStart.day + days,
+    final moved = DateTime(
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day + days,
     );
-    _selectedDay = _weekStart;
+    _selectedDay = weekOf(moved).any((d) => d == today) ? today : moved;
     _loadCalendars();
     notifyListeners();
   }
@@ -374,8 +378,8 @@ class ScheduleViewModel extends ChangeNotifier {
       return (grid.first, DateTime(last.year, last.month, last.day + 1));
     }
     return (
-      _weekStart.subtract(MySchedule.lookBack),
-      _weekStart.add(MySchedule.calendarSpan),
+      weekStart.subtract(MySchedule.lookBack),
+      weekStart.add(MySchedule.calendarSpan),
     );
   }
 

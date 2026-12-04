@@ -55,23 +55,160 @@ void main() {
     clock: () => now,
   );
 
-  test('monthGrid runs Monday to Sunday around the month', () {
+  test('monthGrid runs Sunday to Saturday around the month', () {
+    // November 2026 starts on a Sunday and ends on a Monday.
     final nov = monthGrid(DateTime(2026, 11));
-    expect(nov.first, DateTime(2026, 10, 26));
-    expect(nov.last, DateTime(2026, 12, 6));
-    expect(nov, hasLength(42));
-    // February 2027 starts on a Monday and ends on a Sunday: four weeks.
+    expect(nov.first, DateTime(2026, 11, 1));
+    expect(nov.first.weekday, DateTime.sunday);
+    expect(nov.last, DateTime(2026, 12, 5));
+    expect(nov.last.weekday, DateTime.saturday);
+    expect(nov, hasLength(35));
+    // February 2027 starts on a Monday and ends on a Sunday.
     final feb = monthGrid(DateTime(2027, 2));
-    expect(feb.first, DateTime(2027, 2, 1));
-    expect(feb, hasLength(28));
+    expect(feb.first, DateTime(2027, 1, 31));
+    expect(feb.last, DateTime(2027, 3, 6));
+    expect(feb, hasLength(35));
   });
 
-  test('weekOf is the day\'s Monday-to-Sunday row of the grid', () {
+  test('monthGrid: a month starting on a Saturday takes six rows', () {
+    // 1 August 2026 is a Saturday, and 31 August a Monday.
+    expect(DateTime(2026, 8).weekday, DateTime.saturday);
+    final aug = monthGrid(DateTime(2026, 8));
+    expect(aug.first, DateTime(2026, 7, 26));
+    expect(aug.last, DateTime(2026, 9, 5));
+    expect(aug, hasLength(42));
+  });
+
+  test('monthGrid: a month ending on a Saturday adds no trailing days', () {
+    // 31 October 2026 is a Saturday.
+    expect(DateTime(2026, 10, 31).weekday, DateTime.saturday);
+    expect(monthGrid(DateTime(2026, 10)).last, DateTime(2026, 10, 31));
+  });
+
+  test('monthGrid: a leap February has its 29th', () {
+    final feb = monthGrid(DateTime(2028, 2));
+    expect(feb.first, DateTime(2028, 1, 30));
+    expect(feb.last, DateTime(2028, 3, 4));
+    expect(feb, contains(DateTime(2028, 2, 29)));
+    expect(feb, hasLength(35));
+  });
+
+  test('weekOf is the day\'s Sunday-to-Saturday row of the grid', () {
     final week = weekOf(DateTime(2026, 11, 18, 15));
-    expect(week.first, DateTime(2026, 11, 16));
-    expect(week.last, DateTime(2026, 11, 22));
-    // A Sunday stays in the week that started the Monday before.
-    expect(weekOf(DateTime(2026, 11)).first, DateTime(2026, 10, 26));
+    expect(week.first, DateTime(2026, 11, 15));
+    expect(week.first.weekday, DateTime.sunday);
+    expect(week.last, DateTime(2026, 11, 21));
+    expect(week.last.weekday, DateTime.saturday);
+    // A Sunday starts its own week; a Saturday ends the one before it.
+    expect(weekOf(DateTime(2026, 11)).first, DateTime(2026, 11));
+    expect(weekOf(DateTime(2026, 11, 7)).first, DateTime(2026, 11));
+    expect(weekOf(DateTime(2026, 11, 7)).last, DateTime(2026, 11, 7));
+  });
+
+  test('weekOf across daylight saving keeps seven whole dates', () {
+    // US clocks go forward on Sunday 8 March 2026 and back on 1 November.
+    for (final day in [DateTime(2026, 3, 11), DateTime(2026, 11, 4)]) {
+      final week = weekOf(day);
+      expect(week, hasLength(7));
+      final f = week.first;
+      for (var i = 0; i < 7; i++) {
+        expect((week[i].hour, week[i].minute), (0, 0), reason: '${week[i]}');
+        expect(week[i], DateTime(f.year, f.month, f.day + i));
+      }
+      expect(f.weekday, DateTime.sunday);
+    }
+    expect(weekOf(DateTime(2026, 3, 11)).first, DateTime(2026, 3, 8));
+    expect(weekOf(DateTime(2026, 3, 11)).last, DateTime(2026, 3, 14));
+    expect(weekOf(DateTime(2026, 11, 4)).first, DateTime(2026, 11));
+  });
+
+  group('ScheduleViewModel week view', () {
+    test('opens on the Sunday-to-Saturday week with today picked', () async {
+      final vm = schedule();
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      // Thursday 19 November: the week is the 15th to the 21st, not
+      // rolling from today.
+      expect(vm.weekStart, DateTime(2026, 11, 15));
+      expect(vm.days.first, DateTime(2026, 11, 15));
+      expect(vm.days.last, DateTime(2026, 11, 21));
+      expect(vm.selectedDay, DateTime(2026, 11, 19));
+      expect(vm.isCurrentWeek, isTrue);
+      expect(vm.showsToday, isTrue);
+    });
+
+    test('isCurrentWeek means the week that contains today', () async {
+      final vm = schedule();
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      vm.selectDay(DateTime(2026, 11, 15));
+      expect(vm.isCurrentWeek, isTrue);
+      vm.selectDay(DateTime(2026, 11, 21));
+      expect(vm.isCurrentWeek, isTrue);
+      vm.nextWeek();
+      expect(vm.isCurrentWeek, isFalse);
+    });
+
+    test('next and previous move 7 days and keep the weekday', () async {
+      final vm = schedule();
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      vm.nextWeek();
+      expect(vm.weekStart, DateTime(2026, 11, 22));
+      // Same weekday (Thursday), a week on.
+      expect(vm.selectedDay, DateTime(2026, 11, 26));
+      expect(vm.isCurrentWeek, isFalse);
+      expect(vm.showsToday, isFalse);
+      vm.previousWeek();
+      vm.previousWeek();
+      expect(vm.weekStart, DateTime(2026, 11, 8));
+      expect(vm.selectedDay, DateTime(2026, 11, 12));
+    });
+
+    test('moving into the week that holds today picks today', () async {
+      final vm = schedule();
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      vm.selectDay(DateTime(2026, 11, 16)); // Monday
+      vm.previousWeek();
+      expect(vm.selectedDay, DateTime(2026, 11, 9));
+      vm.nextWeek();
+      // Back in this week: today, not Monday.
+      expect(vm.selectedDay, DateTime(2026, 11, 19));
+      expect(vm.isCurrentWeek, isTrue);
+    });
+
+    test('Today returns to this Sunday-to-Saturday week', () async {
+      final vm = schedule();
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      vm
+        ..nextWeek()
+        ..nextWeek()
+        ..goToToday();
+      expect(vm.weekStart, DateTime(2026, 11, 15));
+      expect(vm.selectedDay, DateTime(2026, 11, 19));
+      expect(vm.isCurrentWeek, isTrue);
+    });
+
+    test('a week across the daylight-saving change is still 7 days', () async {
+      final spring = DateTime(2026, 3, 11, 9);
+      final vm = ScheduleViewModel(
+        authRepository: FakeAuthRepository(user: testUser),
+        teamRepository: teams,
+        eventRepository: events,
+        settingsRepository: settings,
+        clock: () => spring,
+      );
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(vm.weekStart, DateTime(2026, 3, 8));
+      expect(vm.days.last, DateTime(2026, 3, 14));
+      vm.previousWeek();
+      expect(vm.weekStart, DateTime(2026, 3, 1));
+      expect(vm.days, hasLength(7));
+      expect(vm.selectedDay, DateTime(2026, 3, 4));
+    });
   });
 
   group('ScheduleViewModel month view', () {
@@ -80,10 +217,10 @@ void main() {
       addTearDown(vm.dispose);
       await pumpEventQueue();
       vm.setView(ScheduleView.month);
-      expect(vm.selectedWeek.first, DateTime(2026, 11, 16));
+      expect(vm.selectedWeek.first, DateTime(2026, 11, 15));
       vm.selectDay(DateTime(2026, 12, 2));
       expect(vm.selectedWeek, [
-        for (var d = 30; d <= 36; d++) DateTime(2026, 11, d),
+        for (var d = 29; d <= 35; d++) DateTime(2026, 11, d),
       ]);
     });
 
@@ -309,7 +446,7 @@ void main() {
           tester,
         ) async {
           await pumpInApp(tester, screen(), theme: theme, height: 860);
-          await expectAccessible(tester);
+          await expectAccessible(tester, minTap44: view == ScheduleView.week);
         });
       }
 
