@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { buildScorePost as sharedBuild, scorePostId as sharedId, isScorePost } from "../../../../packages/shared/src/score_posts";
 import { buildScorePost, isFinalGame, scorePostChange, scorePostId } from "../../src/tournaments/score_post_model";
 
 const tournament = { hostId: "host1", name: "Spring Open", visibility: "public", status: "registration" };
@@ -11,38 +10,33 @@ const game = { status: "done", scoreA: 13, scoreB: 11, teamA: "a", teamB: "b", l
 const input = (over: Record<string, unknown> = {}) => ({ tournamentId: "t1", tournament, divisionId: "d1", division, gameId: "g1", game, names: { a: "Sirens", b: "Kestrel" }, finalAt: "2027-03-01T16:00:00.000Z", ...over });
 const build = (finalAt: Date | string) => buildScorePost(input({ finalAt }));
 
-describe("score post copy stays equal to packages/shared", () => {
-  it("builds the same post and id", () => {
-    const shared = sharedBuild({
-      tournament: { id: "t1", hostId: "host1", name: "Spring Open", visibility: "public", status: "registration" },
-      division: { id: "d1", division: "women", level: "club" },
-      game: { id: "g1", teamA: "a", teamB: "b", scoreA: 13, scoreB: 11, label: "Pool A · Round 2", field: 3, startsAt: "2027-03-01T15:00:00.000Z" },
-      names: { a: "Sirens", b: "Kestrel" },
-      finalAt: "2027-03-01T16:00:00.000Z",
-    });
-    expect(buildScorePost(input())).toEqual(shared);
-    expect(isScorePost(buildScorePost(input()) as never)).toBe(true);
-    for (const [t, d, g] of [["t1", "d1", "g1"], ["t/2", "a b/c", "x".repeat(300)], ["T".repeat(300), "é", ""]]) expect(scorePostId(t, d, g)).toBe(sharedId(t, d, g));
+// The shared vectors (packages/shared/fixtures/score_post), generated from
+// packages/shared/src/score_posts.ts: read as JSON, since the shared package
+// needs zod, which functions doesn't install.
+type FixtureInput = {
+  tournament: { id: string; hostId: string; name: string; visibility: string; status: string };
+  division: { id: string; division: string; level: string };
+  game: { id: string; teamA: string; teamB: string; scoreA: number; scoreB: number; label?: string; field?: number; startsAt?: string };
+  names: { a: string; b: string };
+  finalAt: string;
+};
+const vectors = JSON.parse(readFileSync(join(__dirname, "../../../../packages/shared/fixtures/score_post/cases.json"), "utf8")) as {
+  cases: Array<{ name: string; input: FixtureInput; expected: unknown }>;
+  ids: Array<{ name: string; tournamentId: string; divisionId: string; gameId: string; expected: string }>;
+};
+const fromFixture = (i: FixtureInput) => {
+  const { id: tournamentId, ...tournament } = i.tournament;
+  const { id: divisionId, ...division } = i.division;
+  const { id: gameId, ...game } = i.game;
+  return buildScorePost({ tournamentId, tournament, divisionId, division, gameId, game: { status: "done", ...game }, names: i.names, finalAt: i.finalAt } as never);
+};
+
+describe("score post copy stays equal to packages/shared (fixtures/score_post)", () => {
+  for (const c of vectors.cases) it(`buildScorePost: ${c.name}`, () => expect(fromFixture(c.input)).toEqual(c.expected));
+  for (const c of vectors.ids) it(`scorePostId: ${c.name}`, () => expect(scorePostId(c.tournamentId, c.divisionId, c.gameId)).toBe(c.expected));
+  it("ids are scoped by tournament", () => {
     expect(scorePostId("t1", "d1", "g1")).toBe("score_t1_d1_g1");
     expect(scorePostId("t2", "d1", "g1")).not.toBe(scorePostId("t1", "d1", "g1"));
-  });
-  it("clips and follows visibility like shared", () => {
-    for (const t of [{ ...tournament, visibility: "inviteOnly" }, { ...tournament, status: "draft" }, { ...tournament, name: "N".repeat(300) }]) {
-      const shared = sharedBuild({
-        tournament: { id: "t1", hostId: "host1", name: t.name, visibility: t.visibility, status: t.status },
-        division: { id: "d1", division: "women", level: "club" },
-        game: { id: "g1", teamA: "a", teamB: "b", scoreA: 1, scoreB: 0 },
-        names: { a: "A  A", b: "B".repeat(90) },
-        finalAt: "2027-03-01T16:00:00.000Z",
-      });
-      const mine = buildScorePost(input({ tournament: t, game: { ...game, label: undefined, field: undefined, startsAt: undefined, scoreA: 1, scoreB: 0 }, names: { a: "A  A", b: "B".repeat(90) } }));
-      expect(mine).toEqual(shared);
-    }
-  });
-  it("public is false for invite-only and draft events", () => {
-    expect(buildScorePost(input({ tournament: { ...tournament, visibility: "inviteOnly" } })).public).toBe(false);
-    expect(buildScorePost(input({ tournament: { ...tournament, status: "draft" } })).public).toBe(false);
-    expect(buildScorePost(input()).public).toBe(true);
   });
 });
 

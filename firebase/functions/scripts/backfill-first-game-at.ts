@@ -17,7 +17,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { type Firestore, getFirestore, Timestamp } from "firebase-admin/firestore";
 
-import { firstGameAtOf } from "../../../packages/shared/src/tournaments";
 import { assertAllowedProject, devProject } from "./backfill-fid-owners";
 
 export { assertAllowedProject, devProject };
@@ -32,6 +31,22 @@ export function dateOf(v: unknown): Date | null {
   }
   const ts = v as { toMillis?: () => number };
   return typeof ts.toMillis === "function" ? new Date(ts.toMillis()) : null;
+}
+
+/**
+ * A copy of firstGameAtOf in packages/shared/src/tournaments.ts (the shared
+ * package needs zod, which functions doesn't install): the earliest game
+ * time, else the start date; null with no games. Tested against
+ * packages/shared/fixtures/tournament_live_gate.
+ */
+export function firstGameAtOf(games: Array<{ startsAt?: Date | null }>, startsOn: Date | null): Date | null {
+  if (games.length === 0) return null;
+  let min: number | null = null;
+  for (const g of games) {
+    const at = g.startsAt?.getTime();
+    if (at != null && (min === null || at < min)) min = at;
+  }
+  return min === null ? startsOn : new Date(min);
 }
 
 /** The firstGameAt a tournament should have (pure), as a Date or null. */

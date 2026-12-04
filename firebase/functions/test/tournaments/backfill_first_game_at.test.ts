@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 
-import { assertAllowedProject, computeFirstGameAt, dateOf, devProject, isCurrent, projectArg } from "../../scripts/backfill-first-game-at";
+import { assertAllowedProject, computeFirstGameAt, firstGameAtOf, dateOf, devProject, isCurrent, projectArg } from "../../scripts/backfill-first-game-at";
 
 describe("computeFirstGameAt", () => {
   const at = (iso: string) => ({ startsAt: Timestamp.fromDate(new Date(iso)) });
@@ -45,4 +48,20 @@ describe("project guard", () => {
     expect(() => assertAllowedProject("frisbee-app-prod", "127.0.0.1:8080")).toThrow(/Refusing/);
     expect(() => assertAllowedProject(undefined, undefined)).toThrow(/Refusing/);
   });
+});
+
+// The script's copy of firstGameAtOf against the shared vectors
+// (packages/shared/fixtures/tournament_live_gate), read as JSON.
+describe("firstGameAtOf copy stays equal to packages/shared (fixtures/tournament_live_gate)", () => {
+  const gate = JSON.parse(readFileSync(join(__dirname, "../../../../packages/shared/fixtures/tournament_live_gate/cases.json"), "utf8")) as {
+    cases: Array<{ fn: string; name: string; games?: Array<{ startsAt?: string | null }>; startsOn?: string | null; expected: string | null }>;
+  };
+  const cases = gate.cases.filter((c) => c.fn === "firstGameAtOf");
+  it("has vectors", () => expect(cases.length).toBeGreaterThan(0));
+  for (const c of cases) {
+    it(c.name, () => {
+      const got = firstGameAtOf((c.games ?? []).map((g) => ({ startsAt: g.startsAt ? new Date(g.startsAt) : null })), c.startsOn ? new Date(c.startsOn) : null);
+      expect(got ? got.toISOString() : null).toBe(c.expected);
+    });
+  }
 });
