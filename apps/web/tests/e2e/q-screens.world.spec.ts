@@ -53,7 +53,7 @@ test("Q1 athlete profile: your own page keeps Edit profile and the Roster spots 
   const w = world();
   await openMember(page, `/players/${w.users.ada.uid}`);
   await expect(page.locator(".ui-cover").getByRole("heading", { level: 1, name: "Ada Rivers" })).toBeVisible();
-  await expect(page.locator(".ui-cover").getByRole("link", { name: "Edit profile" })).toBeVisible();
+  await expect(page.locator(".ui-cover").getByRole("button", { name: "Edit profile" })).toBeVisible();
   // Nobody reports or blocks themselves.
   await page.locator(".ui-cover").getByRole("button", { name: "More options" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Share"]);

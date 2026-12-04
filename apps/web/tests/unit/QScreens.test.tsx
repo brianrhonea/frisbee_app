@@ -141,6 +141,19 @@ describe("Q1 the whole player page", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Share"]);
   });
 
+  it("your own header has an Edit profile button (not a link) that switches it to edit mode in place; others' has none; the stats card sits in the header", () => {
+    const { unmount } = render(<PlayerView uid="u1" page={page()} locked={false} />);
+    expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+    expect(document.querySelector(".ui-cover-stats")).toContainElement(screen.getByRole("list", { name: "Profile stats" }));
+    unmount();
+    render(<PlayerView uid="me" page={page()} locked={false} />);
+    expect(screen.queryByRole("link", { name: "Edit profile" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    expect(screen.getByRole("form", { name: "Edit profile" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change cover" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Profile stats" })).toBeInTheDocument();
+  });
+
   it("hides stats and teams when the player's visibility switches say so", () => {
     render(<PlayerView uid="u1" page={page({ profile: { ...profile, visibility: { stats: false, teams: false } } })} locked={false} />);
     expect(screen.queryByText("No stats yet. Stats come from games kept in the app.")).toBeNull();

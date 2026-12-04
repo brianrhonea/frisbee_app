@@ -67,9 +67,9 @@ test("the photo viewer opens, zooms, closes on Esc and returns focus to the avat
   await viewer.getByRole("button", { name: "Zoom in" }).click();
   await expect(viewer.getByText("150%")).toBeVisible();
   // A double click resets a zoomed photo, and zooms a fitted one.
-  await viewer.getByTestId("viewer-stage").dblclick({ position: { x: 20, y: 20 } });
+  await viewer.getByRole("img", { name: "Profile photo of Jamie Carter" }).dblclick();
   await expect(viewer.getByText("100%")).toBeVisible();
-  await viewer.getByTestId("viewer-stage").dblclick({ position: { x: 20, y: 20 } });
+  await viewer.getByRole("img", { name: "Profile photo of Jamie Carter" }).dblclick();
   await expect(viewer.getByText("250%")).toBeVisible();
   // Focus stays inside the dialog.
   for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");

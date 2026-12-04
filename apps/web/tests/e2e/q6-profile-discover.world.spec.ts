@@ -103,7 +103,7 @@ test("Q6 your own profile: the menu holds Share only", async ({ page }) => {
   await openMember(page, `/players/${w.users.ada.uid}`);
   await page.locator(".ui-cover").getByRole("button", { name: "More options" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Share"]);
-  await expect(page.locator(".ui-cover").getByRole("link", { name: "Edit profile" })).toBeVisible();
+  await expect(page.locator(".ui-cover").getByRole("button", { name: "Edit profile" })).toBeVisible();
   await page.keyboard.press("Escape");
 });
 

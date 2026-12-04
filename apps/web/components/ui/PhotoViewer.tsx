@@ -132,8 +132,12 @@ export function PhotoViewer({ url, label, onClose }: { url: string; label: strin
         onPointerUp={up}
         onPointerCancel={up}
         // A click on the empty backdrop closes; one that ended a drag, or lands on the picture, does not.
+        // (Pointer capture makes the stage the click's target even over the picture, so the point decides.)
         onClick={(e) => {
-          if (e.target === e.currentTarget && !moved.current) onClose();
+          if (moved.current) return;
+          const r = picture.current?.getBoundingClientRect();
+          const onPicture = !!r && r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+          if (e.target === e.currentTarget && !onPicture) onClose();
         }}
         onDoubleClick={(e) => {
           const v = viewRef.current;
