@@ -1,0 +1,211 @@
+// Ready-made cover designs (packages/shared/src/covers.ts) through the API:
+// the caller's profile (PUT /v1/me/identity) and a team, group or club
+// (PATCH /v1/teams/:id), against fakes.
+import { coverPresets, searchKeywords } from "@stall10/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { coverPresetIds, listingView, profileView, searchProfileView } from "../src/browse/model.js";
+import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
+
+const now = Date.UTC(2026, 11, 3, 12);
+
+function setup() {
+  const store = new FakeStore(() => now);
+  const users = new FakeUsers();
+  const media = new FakeMediaStorage();
+  const app = buildApp({ verifier: new FakeVerifier(), users, teams: new FakeTeamRepository(), store, media, now: () => now, writeLimits: false });
+  const call = (method: "PUT" | "PATCH", url: string, body?: object, uid: string | null = "amy") =>
+    app.inject({ method, url, ...(body && { payload: body }), headers: uid ? { authorization: `Bearer token:${uid}:Name ${uid}` } : {} });
+  return { store, users, media, call };
+}
+
+let s: ReturnType<typeof setup>;
+
+describe("the design list the browse model allows", () => {
+  it("is the shared list", () => {
+    expect([...coverPresetIds]).toEqual(coverPresets.map((p) => p.id));
+  });
+});
+
+describe("profile cover design (PUT /v1/me/identity)", () => {
+  const avatar = (id: string) =>
+    s.store.put(`uploads/${id}`, { uid: "amy", purpose: "avatar", status: "ready", path: `users/amy/profile/${id}.jpg`, contentType: "image/jpeg" });
+  const put = (body: object, uid: string | null = "amy") => s.call("PUT", "/v1/me/identity", body, uid);
+
+  beforeEach(() => {
+    s = setup();
+    s.users.records.set("amy", { name: "Amy", email: "amy@x.test" });
+    s.store.put("profiles/amy", { name: "Amy", username: "amyk" });
+  });
+
+  it("sets a design and answers it", async () => {
+    const res = await put({ coverPreset: "grad-ocean" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ headerUrl: null, coverPreset: "grad-ocean" });
+    expect(s.store.doc("profiles/amy")).toMatchObject({ coverPreset: "grad-ocean" });
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("headerUrl");
+  });
+
+  it("accepts every design", async () => {
+    for (const p of coverPresets) expect((await put({ coverPreset: p.id })).statusCode, p.id).toBe(200);
+  });
+
+  it("clears the design with null", async () => {
+    await put({ coverPreset: "beach" });
+    const res = await put({ coverPreset: null });
+    expect(res.json()).toMatchObject({ coverPreset: null });
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("coverPreset");
+  });
+
+  it("a header photo clears the design", async () => {
+    await put({ coverPreset: "beach" });
+    avatar("h1");
+    const res = await put({ headerUploadId: "h1" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ headerUrl: expect.stringContaining("h1.jpg"), coverPreset: null });
+    expect(s.store.doc("profiles/amy")).toMatchObject({ headerUrl: expect.stringContaining("h1.jpg") });
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("coverPreset");
+  });
+
+  it("a design clears the header photo, and deletes its file", async () => {
+    avatar("h1");
+    s.media.files.set("users/amy/profile/h1.jpg", { data: Buffer.from("x") });
+    await put({ headerUploadId: "h1" });
+    const res = await put({ coverPreset: "park" });
+    expect(res.json()).toMatchObject({ headerUrl: null, coverPreset: "park" });
+    expect(s.store.doc("profiles/amy")).toMatchObject({ coverPreset: "park" });
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("headerUrl");
+    expect(s.media.files.has("users/amy/profile/h1.jpg")).toBe(false);
+  });
+
+  it("removing the header photo leaves the design alone", async () => {
+    await put({ coverPreset: "park" });
+    const res = await put({ headerUploadId: null });
+    expect(res.json()).toMatchObject({ coverPreset: "park", headerUrl: null });
+    expect(s.store.doc("profiles/amy")).toMatchObject({ coverPreset: "park" });
+  });
+
+  it("renaming leaves the design alone", async () => {
+    await put({ coverPreset: "park" });
+    expect((await put({ name: "Amy K" })).json()).toMatchObject({ name: "Amy K", coverPreset: "park" });
+  });
+
+  it("refuses an unknown id (400) and the wrong type", async () => {
+    for (const bad of ["nope", "", "Beach", "beach ", "../x", 5, true, ["beach"], {}]) {
+      expect((await put({ coverPreset: bad })).statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("coverPreset");
+  });
+
+  it("refuses a photo and a design in one request", async () => {
+    avatar("h1");
+    expect((await put({ headerUploadId: "h1", coverPreset: "beach" })).statusCode).toBe(400);
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("headerUrl");
+    expect(s.store.doc("profiles/amy")).not.toHaveProperty("coverPreset");
+  });
+
+  it("a stored unknown id is read as none, not echoed", async () => {
+    s.store.put("profiles/amy", { name: "Amy", username: "amyk", coverPreset: "<script>" });
+    expect((await put({ name: "Amy K" })).json()).toMatchObject({ coverPreset: null });
+  });
+
+  it("needs a signed-in caller, and only ever changes the caller's own profile", async () => {
+    s.store.put("profiles/bob", { name: "Bob" });
+    expect((await put({ coverPreset: "beach" }, null)).statusCode).toBe(401);
+    await put({ coverPreset: "beach" }, "amy");
+    expect(s.store.doc("profiles/bob")).not.toHaveProperty("coverPreset");
+  });
+});
+
+describe("team, group and club cover design (PATCH /v1/teams/:id)", () => {
+  const seed = (over: Record<string, unknown> = {}) => ({
+    name: "The Haze",
+    division: "open",
+    level: "college",
+    city: "Austin",
+    ownerId: "owner",
+    members: { owner: "owner", coach: "coach", p1: "player" },
+    memberIds: ["owner", "coach", "p1"],
+    memberNames: { owner: "Olive", coach: "Cody", p1: "Pat" },
+    createdAt: new Date(now - 1000),
+    ...over,
+  });
+  const patch = (body: object, uid = "owner", id = "t1") =>
+    s.call("PATCH", `/v1/teams/${id}`, { name: "The Haze", level: "college", city: "Austin", ...body }, uid);
+  const groupBody = (kind: "community" | "organization") =>
+    seed({ name: "Pickup", level: "pickup", division: "mixed", kind, description: "", requiresApproval: false, location: null });
+
+  beforeEach(() => {
+    s = setup();
+    s.store.put("teams/t1", seed());
+    s.store.put("teamDirectory/t1", { name: "The Haze", division: "open" });
+  });
+
+  it("an admin sets a design: stored on the team and its listing", async () => {
+    const res = await patch({ coverPreset: "night-game" }, "coach");
+    expect(res.statusCode).toBe(200);
+    expect(s.store.doc("teams/t1")).toMatchObject({ coverPreset: "night-game" });
+    expect(s.store.doc("teamDirectory/t1")).toEqual({
+      name: "The Haze",
+      division: "open",
+      level: "college",
+      city: "Austin",
+      coverPreset: "night-game",
+      keywords: searchKeywords("The Haze Austin"),
+    });
+  });
+
+  it("leaving it out keeps it; null clears it from both", async () => {
+    await patch({ coverPreset: "solid-teal" });
+    await patch({ city: "Dallas" });
+    expect(s.store.doc("teams/t1")).toMatchObject({ coverPreset: "solid-teal", city: "Dallas" });
+    expect(s.store.doc("teamDirectory/t1")).toMatchObject({ coverPreset: "solid-teal" });
+    expect((await patch({ coverPreset: null })).statusCode).toBe(200);
+    expect(s.store.doc("teams/t1")).not.toHaveProperty("coverPreset");
+    expect(s.store.doc("teamDirectory/t1")).not.toHaveProperty("coverPreset");
+  });
+
+  it("works for groups and clubs (communities)", async () => {
+    for (const kind of ["community", "organization"] as const) {
+      s.store.put("teams/g1", groupBody(kind));
+      s.store.put("teamDirectory/g1", { name: "Pickup" });
+      const res = await s.call("PATCH", "/v1/teams/g1", { name: "Pickup", city: "Austin", coverPreset: "grad-dusk" }, "owner");
+      expect(res.statusCode, kind).toBe(200);
+      expect(s.store.doc("teams/g1")).toMatchObject({ coverPreset: "grad-dusk" });
+      expect(s.store.doc("teamDirectory/g1")).toMatchObject({ coverPreset: "grad-dusk", kind });
+    }
+  });
+
+  it("refuses an unknown id with 400 and changes nothing", async () => {
+    for (const bad of ["nope", "", "Beach", 1, ["beach"]]) {
+      expect((await patch({ coverPreset: bad })).statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    expect(s.store.doc("teams/t1")).not.toHaveProperty("coverPreset");
+  });
+
+  it("a player who isn't an admin gets 403; so does an outsider; a visitor 401", async () => {
+    expect((await patch({ coverPreset: "beach" }, "p1")).statusCode).toBe(403);
+    expect((await patch({ coverPreset: "beach" }, "stranger")).statusCode).toBe(403);
+    expect((await s.call("PATCH", "/v1/teams/t1", { name: "The Haze", level: "college", coverPreset: "beach" }, null)).statusCode).toBe(401);
+    expect(s.store.doc("teams/t1")).not.toHaveProperty("coverPreset");
+  });
+});
+
+describe("public responses", () => {
+  it("a profile card carries a known design, private or not, and drops an unknown one", () => {
+    expect(profileView({ name: "Pat", coverPreset: "beach" })).toMatchObject({ coverPreset: "beach" });
+    expect(profileView({ name: "Sam", private: true, coverPreset: "park" })).toEqual({ name: "Sam", coverPreset: "park", private: true });
+    expect(profileView({ name: "Pat", coverPreset: "nope" })).not.toHaveProperty("coverPreset");
+    expect(profileView({ name: "Pat", coverPreset: 4 })).not.toHaveProperty("coverPreset");
+    expect(profileView({ name: "Pat" })).not.toHaveProperty("coverPreset");
+  });
+
+  it("a listing carries a known design and drops an unknown one", () => {
+    expect(listingView({ name: "T", coverPreset: "solid-amber", keywords: ["t"] })).toEqual({ name: "T", coverPreset: "solid-amber" });
+    expect(listingView({ name: "T", coverPreset: "../evil" })).toEqual({ name: "T" });
+  });
+
+  it("search cards don't carry it", () => {
+    expect(searchProfileView({ name: "Pat", coverPreset: "beach" })).not.toHaveProperty("coverPreset");
+  });
+});
