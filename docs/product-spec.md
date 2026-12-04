@@ -239,6 +239,21 @@ and events; everything else in the hub is for members. A private group
 - Stall 10 staff host any event as the official Stall 10 organization
   (`set-staff.mjs --host`), shown **Stall 10 verified**; Stall 10 keeps
   its fees (no payout account needed).
+- **General and elevated staff.** *General staff* (`set-staff.mjs <email>`)
+  get the staff badge and the website's `/staff` report queue only.
+  *Elevated staff* (`set-staff.mjs <email> --host <orgId>`) are also added
+  as coaches of the official organization, so they can host events as it.
+- **The hidden official organization** ("Hylite", `teams/{id}` with
+  `official: true` and `hidden: true`) is a host that is not a page. It is
+  made by `set-official.mjs --create "Hylite" --owner <email>` (or an
+  existing official one is hidden with `--hidden`; `--unhide` and
+  `--remove` reverse it) and only those scripts can set or clear `hidden`.
+  Nobody can find it (no directory listing, search or public page), join it
+  or be invited to it; its team doc is readable by members only. Its
+  events show "Hylite" and the verified badge as plain text, not a link
+  (`hostHidden: true` on the event, set by the server). Set-up on dev:
+  `set-official.mjs --create "Hylite" --owner <email>`, then
+  `set-staff.mjs <email> --host <id>`.
 - Deleting an event deletes its chats with the organizers.
 - Not yet: refunding automatically when an organizer declines a team
   that paid (§9), and a server-side list of allowed status changes.

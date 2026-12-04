@@ -9,6 +9,7 @@
 // rate limited per visitor so the directory can't be scraped in bulk.
 
 import { type DocumentData, getFirestore, type Query, Timestamp } from "firebase-admin/firestore";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 
 import { overLimit } from "../api/functions";
@@ -16,6 +17,7 @@ import { isMuted, searchKey, searchLimit } from "../api/model";
 import { projectBuckets } from "../media/photo_url";
 import { enforceAppCheck } from "../options";
 import { adults } from "./adults";
+import { hiddenAmong, removeListingIfBecameHidden } from "./hidden";
 import {
   clientIp,
   configureImageBuckets,
@@ -164,6 +166,8 @@ export const team = onCall(options, async (req) => {
   const db = getFirestore();
   const listing = await db.doc(`teamDirectory/${id}`).get();
   if (!listing.exists) throw new HttpsError("not-found", "No such team.");
+  // A hidden official organization has no page, even if a listing was left over.
+  if ((await hiddenAmong(db, [id])).size > 0) throw new HttpsError("not-found", "No such team.");
   const data = listing.data() as Data;
   if (hidesPage(data)) return { listing: plain(listingView(data)), posts: [], events: [] };
   const [posts, events] = await Promise.all([
@@ -210,17 +214,19 @@ export const events = onCall(options, async (req) => {
           .map((s) => [s.id, s.data() as Data]),
       )
     : new Map<string, Data>();
+  // A hidden official organization has no listing, so its (stale) public events and group tournaments would show with no name.
+  const hidden = await hiddenAmong(db, [...teamIds]);
   return {
     events: eventSnap.docs.flatMap((d) => {
       const teamId = d.ref.parent.parent?.id ?? "";
       const listing = listings.get(teamId);
-      if (hidesPage(listing)) return [];
+      if (hidesPage(listing) || hidden.has(teamId)) return [];
       return [{ id: d.id, teamId, teamName: listing?.name ?? "", data: plain(eventView(d.data())) }];
     }),
     // Group tournaments' public summaries (TournamentListing), but not a
     // private group's.
     tournaments: tournamentSnap.docs
-      .filter((d) => !isPrivateGroup(listings.get(groupOf(d) as string)))
+      .filter((d) => !isPrivateGroup(listings.get(groupOf(d) as string)) && !hidden.has(groupOf(d) as string))
       .map((d) => ({ id: d.id, data: plain(d.data()) })),
   };
 });
@@ -239,7 +245,8 @@ export const search = onCall(options, async (req) => {
   const db = getFirestore();
   if (kind === "teams") {
     const snap = await db.collection("teamDirectory").where("keywords", "array-contains", key).limit(searchLimit).get();
-    return { results: snap.docs.map((d) => ({ id: d.id, data: plain(listingView(d.data())) })) };
+    const hidden = await hiddenAmong(db, snap.docs.map((d) => d.id));
+    return { results: snap.docs.filter((d) => !hidden.has(d.id)).map((d) => ({ id: d.id, data: plain(listingView(d.data())) })) };
   }
   // Names only: a private profile's search tags are behind its follow wall.
   const snap = await db.collection("profiles").where("keywords", "array-contains", key).limit(searchLimit).get();
@@ -247,4 +254,13 @@ export const search = onCall(options, async (req) => {
   return {
     results: snap.docs.filter((d) => !hidden.has(d.id)).map((d) => ({ id: d.id, data: plain(searchProfileView(d.data())) })),
   };
+});
+
+/**
+ * A team that became a hidden official organization (set-official.mjs
+ * --hidden) loses its directory listing, so it drops out of search and
+ * its public page. Runs on every team update but writes only then.
+ */
+export const teamHidden = onDocumentUpdated("teams/{teamId}", async (event) => {
+  await removeListingIfBecameHidden(getFirestore(), event.params.teamId, event.data?.before.data(), event.data?.after.data());
 });

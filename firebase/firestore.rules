@@ -246,6 +246,18 @@ service cloud.firestore {
     // A school or club community: its teams (linkedTeams) are full teams
     // that asked to join (their orgId), and its events say who sees them.
     function isOrg(t) { return t.get('kind', 'team') == 'organization'; }
+    // The hidden official organization (isHiddenTeam in packages/shared):
+    // `official: true` with `hidden: true`, which only the admin scripts
+    // (firebase/scripts/set-official.mjs) set; no client create or update
+    // rule lists either field, so none can set or clear them. It is not
+    // discoverable (no teamDirectory listing) and nobody joins it: no
+    // client creates a membership, join request, invite, invite code or
+    // community link for it. Its members (staff added with set-staff.mjs
+    // --host) host events as before. Non-members read nothing of the team
+    // doc itself (teams read is members only).
+    function hiddenTeam(t) {
+      return t.get('official', false) == true && t.get('hidden', false) == true;
+    }
     // A club team (isClubTeam in packages/shared/src/team.ts) is for
     // players 16 and over. Their date of birth is encrypted where these
     // rules can't read it, so nobody joins or starts one directly: the API
@@ -486,6 +498,7 @@ service cloud.firestore {
           && (uid() == userId || canInvite());
         allow create, update: if accountOk()
           && canInvite()
+          && !hiddenTeam(team())
           && !(userId in team().memberIds)
           && request.resource.data.keys().hasOnly([
                'teamId', 'teamName', 'kind', 'invitedBy', 'invitedByName', 'createdAt'])
@@ -734,6 +747,7 @@ service cloud.firestore {
       function addsOnly(userId) {
         let diff = request.resource.data.members.diff(resource.data.members);
         return changed().hasOnly(['members', 'memberIds', 'memberNames'])
+          && !hiddenTeam(resource.data)
           && !(userId in resource.data.memberIds)
           && diff.addedKeys() == [userId].toSet()
           && diff.changedKeys().size() == 0
@@ -931,6 +945,7 @@ service cloud.firestore {
         let invite = get(codePath(getAfter(joinPath(teamId, uid())).data.code)).data;
         return !isMember(resource.data)
           && !isClubTeam(resource.data)
+          && !hiddenTeam(resource.data)
           && changed().hasOnly(['members', 'memberIds', 'memberNames'])
           && invite.teamId == teamId
           && liveCode(invite)
@@ -975,6 +990,7 @@ service cloud.firestore {
         allow read: if signedIn() && (uid() == userId || can(team(), 'manageMembers'));
         allow create: if accountOk() && notMuted() && uid() == userId
           && isGroup(team())
+          && !hiddenTeam(team())
           && team().requiresApproval
           && !isMember(team())
           && request.resource.data.keys().hasOnly(['name', 'createdAt'])
@@ -995,6 +1011,7 @@ service cloud.firestore {
           && (can(org(), 'manageTeam') || can(asker(), 'manageTeam'));
         allow create: if accountOk()
           && isOrg(org())
+          && !hiddenTeam(org())
           && can(getAfter(teamPath(reqTeamId)).data, 'manageTeam')
           && getAfter(teamPath(reqTeamId)).data.get('orgId', null) == teamId
           && request.resource.data.keys().hasOnly([
@@ -1185,8 +1202,11 @@ service cloud.firestore {
       match /publicEvents/{eventId} {
         allow read: if signedIn() && showsPublic(get(teamPath(teamId)).data);
         allow delete: if accountOk() && can(get(teamPath(teamId)).data, 'manageEvents');
+        // Not for the hidden official organization: its public events would
+        // list in Discover with no host name (hiddenTeam).
         allow create, update: if accountOk()
           && can(get(teamPath(teamId)).data, 'manageEvents')
+          && !hiddenTeam(get(teamPath(teamId)).data)
           && request.resource.data.keys().hasOnly([
                'title', 'type', 'startsAt', 'endsAt', 'location', 'notes',
                'updatedAt'])
@@ -1546,11 +1566,15 @@ service cloud.firestore {
 
         allow read: if signedIn()
           && (can(team(), 'manageEvents') || uid() in resource.data.participantIds);
+        // Not on the hidden official organization: it hosts events from
+        // Host an event (hiddenTeam), and a listing would name its id.
         allow create: if accountOk() && isGroup(team()) && can(team(), 'manageEvents')
+          && !hiddenTeam(team())
           && request.resource.data.createdBy == uid()
           && request.resource.data.createdAt == request.time
           && validTournament(request.resource.data);
         allow update: if accountOk() && isGroup(team()) && can(team(), 'manageEvents')
+          && !hiddenTeam(team())
           && !('createdBy' in changed()) && !('createdAt' in changed())
           && validTournament(request.resource.data);
         allow delete: if accountOk() && can(team(), 'manageEvents');
@@ -1933,7 +1957,7 @@ service cloud.firestore {
                  'hostId', 'hostName', 'hostKind', 'name', 'startsOn', 'endsOn',
                  'description', 'location', 'visibility', 'entryType', 'status',
                  'bidFee', 'kind', 'season', 'draftMode', 'divisions',
-                 'hostOfficial', 'format', 'teamEntry', 'teamFee',
+                 'hostOfficial', 'hostHidden', 'format', 'teamEntry', 'teamFee',
                  'inviteReplyDays', 'entryDeadline', 'director',
                  'createdBy', 'createdAt', 'finishedAt', 'firstGameAt'])
           // Rosters and fees due by (effectiveDeadline); the director is a contact.
@@ -1947,6 +1971,7 @@ service cloud.firestore {
           && (!t.get('teamEntry', false) || t.entryType == 'players')
           && validBidFee(t.get('teamFee', null))
           && t.get('hostOfficial', false) is bool
+          && t.get('hostHidden', false) is bool
           && validFormat(t.get('format', null))
           && t.get('kind', 'tournament') in ['tournament', 'league']
           && validSeason(t.get('season', null))
@@ -1974,6 +1999,16 @@ service cloud.firestore {
           || get(teamPath(t.hostId)).data.get('official', false) == true;
       }
 
+      // hostHidden (the host is a hidden official organization, so clients
+      // show its name as plain text, no link) is the server's: events are
+      // created through the API, which stamps it. A direct write must carry
+      // exactly the host's own flag, so a client can neither forge it on an
+      // ordinary host nor drop it from a hidden one.
+      function hostHiddenOk(t) {
+        return (t.get('hostHidden', false) == true)
+          == hiddenTeam(get(teamPath(t.hostId)).data);
+      }
+
       // Registration opens at most 60 days before the start
       // (registrationWindowDays in packages/shared): fees aren't held long.
       function inWindow(t) {
@@ -1991,7 +2026,8 @@ service cloud.firestore {
         && !('firstGameAt' in request.resource.data)
         && liveInTime(null, request.resource.data)
         && validHosted(request.resource.data)
-        && officialHost(request.resource.data);
+        && officialHost(request.resource.data)
+        && hostHiddenOk(request.resource.data);
       // finishedAt and firstGameAt are the server's (it starts the payout hold for fees
       // paid online).
       allow update: if accountOk()
@@ -2014,7 +2050,8 @@ service cloud.firestore {
                  || 'startsOn' in changed())
             || inWindow(request.resource.data))
         && validHosted(request.resource.data)
-        && officialHost(request.resource.data);
+        && officialHost(request.resource.data)
+        && hostHiddenOk(request.resource.data);
       // Only a draft is deleted here; any other event is deleted through
       // the API, which refuses while it holds fees paid online.
       allow delete: if accountOk() && manages(resource.data)
@@ -2444,6 +2481,8 @@ service cloud.firestore {
       allow list: if signedIn() && capped(200);
       allow create, update: if accountOk()
         && can(getAfter(teamPath(teamId)).data, 'manageTeam')
+        // A hidden official organization is never listed (hiddenTeam).
+        && !hiddenTeam(getAfter(teamPath(teamId)).data)
         && validListing(request.resource.data, getAfter(teamPath(teamId)).data);
       // The owner deletes it with the team; a listing left without a team
       // is anyone's to clear.
@@ -2469,6 +2508,7 @@ service cloud.firestore {
       function organizes(groupId) {
         let path = teamPath(groupId);
         return exists(path) && isGroup(get(path).data)
+          && !hiddenTeam(get(path).data)
           && can(get(path).data, 'manageEvents');
       }
 
@@ -3252,6 +3292,7 @@ service cloud.firestore {
         && request.resource.data.teamId is string
         && can(get(teamPath(request.resource.data.teamId)).data, 'manageMembers')
         && get(teamPath(request.resource.data.teamId)).data.get('kind', 'team') != 'community'
+        && !hiddenTeam(get(teamPath(request.resource.data.teamId)).data)
         && request.resource.data.createdBy == uid()
         && request.resource.data.createdAt == request.time
         && request.resource.data.ttl in [45, 3600, 86400, 604800, 2592000]

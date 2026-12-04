@@ -59,6 +59,7 @@ import {
 } from "@stall10/shared";
 import { validId } from "../browse/model.js";
 import { draftedLeagueTeamName, isDraftedLeagueTeam, isPrivateHost } from "../browse/visibility.js";
+import { isHiddenTeam } from "@stall10/shared";
 import { ApiError } from "../errors.js";
 import { TtlCache } from "../ttl_cache.js";
 import type { Data, Doc, PublicTournamentRepository } from "./public_repository.js";
@@ -124,6 +125,7 @@ function card(id: string, t: Data, status: HostedStatus, now: number): PublicHos
     hostName: str(t.hostName),
     hostKind: oneOf(["team", "community", "organization"] as const, t.hostKind, "team"),
     hostOfficial: t.hostOfficial === true,
+    ...(t.hostHidden === true && { hostHidden: true }),
     name: str(t.name),
     startsOn: iso(t.startsOn) ?? "",
     firstGameAt: iso(t.firstGameAt),
@@ -220,7 +222,8 @@ export class PublicTournamentService {
   private async privateHosts(hostIds: string[]): Promise<Set<string>> {
     const valid = [...new Set(hostIds.filter((id) => validId(id)))];
     const [listings, teams] = await Promise.all([this.repo.listings(valid), this.repo.teams(valid)]);
-    return new Set(hostIds.filter((id) => !validId(id) || isPrivateHost(listings.get(id), teams.get(id))));
+    // A hidden official organization has no listing on purpose (isHiddenTeam): its events still show, by host name and badge.
+    return new Set(hostIds.filter((id) => !validId(id) || (!isHiddenTeam(teams.get(id)) && isPrivateHost(listings.get(id), teams.get(id)))));
   }
 
   /**

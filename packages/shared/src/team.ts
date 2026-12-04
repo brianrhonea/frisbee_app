@@ -127,6 +127,22 @@ export function publicPageOn(team: { publicPage?: unknown } | Record<string, unk
   return (team as { publicPage?: unknown } | null | undefined)?.publicPage !== false;
 }
 
+/**
+ * The official organization that isn't a page (`teams/{id}.hidden: true`
+ * with `official: true`). Only the admin scripts (firebase/scripts/
+ * set-official.mjs) set either flag: no client or API route writes them,
+ * and `hidden` means nothing without `official`. A hidden organization is
+ * not discoverable (no directory listing, search or public page), cannot be
+ * joined or invited to, and still hosts events: its tournaments and leagues
+ * carry `hostName`, `hostOfficial: true` and `hostHidden: true` (stamped by
+ * the server), so clients show the host's name and the verified badge as
+ * plain text, never a link to a team page.
+ */
+export function isHiddenTeam(team: { official?: unknown; hidden?: unknown } | Record<string, unknown> | null | undefined): boolean {
+  const t = team as { official?: unknown; hidden?: unknown } | null | undefined;
+  return t?.official === true && t?.hidden === true;
+}
+
 /** What the switch does, as both apps say it (publicPageDescription in team_settings_screen.dart). */
 export const publicPageDescription =
   "Anyone can see the team's public posts, upcoming public events and, for an adult team, its roster. Turned off, people outside the team see only its name and city. Chat always stays private.";

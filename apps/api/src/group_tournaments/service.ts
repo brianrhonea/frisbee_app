@@ -26,7 +26,7 @@ import { docIdParam, sameIdOnly } from "../ids.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { DocQueries } from "../queries.js";
 import { type Data, type DocStore, serverTime, type Tx } from "../store.js";
-import { can, isGroup, mapOf, own, strings } from "../teams/access.js";
+import { can, isGroup, isHidden, mapOf, own, strings } from "../teams/access.js";
 import type { TeamRepository } from "../teams/repository.js";
 
 const p = {
@@ -69,6 +69,8 @@ type Draft = z.output<typeof saveGroupTournamentRequestSchema>;
 function requireOrganizer(team: Data | null, uid: string, group: boolean): Data {
   if (!team) throw noTeam();
   if (group && !isGroup(team)) throw new ApiError("failed_precondition", "Only groups and communities run tournaments.");
+  // The hidden official organization hosts events from Host an event, not in-group tournaments (they list publicly by group id).
+  if (group && isHidden(team) && can(team, uid, "manageEvents")) throw new ApiError("failed_precondition", "This organization hosts events from Host an event.");
   if (!can(team, uid, "manageEvents")) throw notOrganizer();
   return team;
 }

@@ -11,7 +11,7 @@ import type {
   TeamPage,
   TeamSearchPage,
 } from "@stall10/shared";
-import { arrangeTeamFeed, publicPageOn, searchWords } from "@stall10/shared";
+import { arrangeTeamFeed, isHiddenTeam, publicPageOn, searchWords } from "@stall10/shared";
 import type { AdultVisibility } from "../account/adult_visibility.js";
 import { ApiError } from "../errors.js";
 import { searchKey } from "../limits/model.js";
@@ -195,8 +195,9 @@ export class BrowseService {
     if (!validId(id)) throw new ApiError("not_found", "No such team.");
     const { listings, teams } = await this.hosts([id]);
     const data = listings.get(id);
-    if (!data) throw new ApiError("not_found", "No such team.");
     const teamDoc = teams.get(id);
+    // A hidden official organization has no page: not found, as if it didn't exist (it has no listing either).
+    if (!data || isHiddenTeam(teamDoc)) throw new ApiError("not_found", "No such team.");
     const team = this.listing(id, data, teamDoc);
     if (isPrivateHost(data, teamDoc) || isYouthHost(data, teamDoc)) return { team, posts: [], events: [] };
     const [posts, events] = await Promise.all([
@@ -259,7 +260,10 @@ export class BrowseService {
   async search(query: unknown): Promise<SearchPage> {
     const key = queryKey(query);
     if (!key) return { players: [], teams: [] };
-    const [found, listings] = await Promise.all([this.repo.searchProfiles(key), this.repo.searchListings(key)]);
+    const [found, found2] = await Promise.all([this.repo.searchProfiles(key), this.repo.searchListings(key)]);
+    // A hidden official organization is never listed (it has no listing); the team doc is checked too, in case a stale one is left.
+    const hostDocs = found2.length > 0 ? await this.repo.teams(found2.map((d) => d.id)) : new Map<string, Data>();
+    const listings = found2.filter((d) => !isHiddenTeam(hostDocs.get(d.id)));
     const hidden = await this.hiddenAdults(found.map((d) => d.id), new Map(found.map((d) => [d.id, d.data])));
     const profiles = found.filter((d) => !hidden.has(d.id));
     return {
@@ -279,8 +283,10 @@ export class BrowseService {
     const key = queryKey(query);
     if (!key) return { teams: [] };
     // Drafted league teams are named after their players: not for visitors.
-    const listings = (await this.repo.searchListings(key)).filter((d) => !isDraftedLeagueTeam(d.id));
-    const teams = await this.repo.teams(listings.map((d) => d.id));
+    const found = (await this.repo.searchListings(key)).filter((d) => !isDraftedLeagueTeam(d.id));
+    const teams = await this.repo.teams(found.map((d) => d.id));
+    // Never a hidden official organization (no listing; the team doc is checked in case a stale one is left).
+    const listings = found.filter((d) => !isHiddenTeam(teams.get(d.id)));
     return { teams: listings.map((d) => this.listing(d.id, d.data, teams.get(d.id))) };
   }
 }

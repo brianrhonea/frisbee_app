@@ -24,7 +24,7 @@ import { isDraftedLeagueTeam } from "../browse/visibility.js";
 import { ApiError, parseBody } from "../errors.js";
 import { docIdParam } from "../ids.js";
 import { type Data, type DocStore, deleteField } from "../store.js";
-import { can, isGroup, mapOf } from "./access.js";
+import { can, isGroup, isHidden, mapOf } from "./access.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 
 const positions = ["handler", "cutter", "hybrid"] as const;
@@ -76,6 +76,8 @@ export class RosterService {
     const tiers = mapOf(team.members);
     const kind = kinds.find((k) => k === team.kind) ?? "team";
     const isMember = Array.isArray(team.memberIds) && team.memberIds.includes(caller.uid);
+    // A hidden official organization shows its people to its members only: not found for anyone else.
+    if (!isMember && isHidden(team)) throw new ApiError("not_found", "That team doesn't exist any more.");
     if (kind !== "team" && team.requiresApproval === true && !isMember) {
       throw new ApiError("permission_denied", "Only members see who's in this community.");
     }

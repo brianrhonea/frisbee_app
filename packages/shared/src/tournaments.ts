@@ -636,6 +636,8 @@ export interface TournamentDoc {
   hostName: string;
   hostKind: "team" | "community" | "organization";
   hostOfficial?: boolean;
+  /** Server-set, present (true) only when the host is a hidden official organization (isHiddenTeam): show hostName as plain text, no link to a team page. */
+  hostHidden?: boolean;
   name: string;
   startsOn: string;
   endsOn: string | null;

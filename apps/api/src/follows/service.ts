@@ -11,7 +11,7 @@ import { docIdParam } from "../ids.js";
 import { checkNotBlocked } from "../moderation/service.js";
 import { authorOf, checkNotMuted, photoMax, text } from "../posts/author.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
-import { clip } from "../teams/access.js";
+import { clip, isHidden } from "../teams/access.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 
 const p = {
@@ -77,7 +77,8 @@ export class FollowService {
     }
     if (type === "team") {
       const team = await this.store.get(p.team(id));
-      if (!team) throw notFound("team");
+      // A hidden official organization isn't a page: not found, as if it didn't exist.
+      if (!team || isHidden(team)) throw notFound("team");
       return {
         type,
         targetId: id,

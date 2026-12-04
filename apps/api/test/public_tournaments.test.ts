@@ -751,3 +751,48 @@ describe("visitors see live only once the first game has started", () => {
     expect(page.games[0].live).toBeNull();
   });
 });
+
+// A hidden official organization (isHiddenTeam) has no directory listing on
+// purpose, yet its events show to visitors by host name and badge, marked
+// hostHidden so the clients draw the name as plain text.
+describe("events hosted by a hidden official organization", () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => {
+    t = setup();
+    t.repo.listed("club", { name: "Austin Ultimate", kind: "organization", requiresApproval: false });
+    // The team doc only (as the field mask reads it): official and hidden, no listing.
+    t.repo.teamMap.set("hy1", { kind: "organization", official: true, hidden: true });
+  });
+  const hosted = (o: Data = {}) => tournament({ hostId: "hy1", hostName: "Hylite", hostKind: "organization", hostOfficial: true, hostHidden: true, ...o });
+
+  it("lists in Discover with the name, the badge and hostHidden; an ordinary host's cards carry no hostHidden", async () => {
+    t.repo.tournaments.set("hy", hosted());
+    t.repo.tournaments.set("plain", tournament());
+    const cards = (await t.get("/v1/public/tournaments")).json().tournaments as Data[];
+    expect(cards.map((c) => c.id).sort()).toEqual(["hy", "plain"]);
+    expect(cards.find((c) => c.id === "hy")).toMatchObject({ hostName: "Hylite", hostOfficial: true, hostHidden: true, hostKind: "organization" });
+    expect("hostHidden" in cards.find((c) => c.id === "plain")!).toBe(false);
+  });
+
+  it("its page answers for visitors, with hostHidden", async () => {
+    t.repo.tournaments.set("hy", hosted());
+    const res = await t.get("/v1/public/tournaments/hy");
+    expect(res.statusCode).toBe(200);
+    expect(res.json().tournament).toMatchObject({ hostName: "Hylite", hostOfficial: true, hostHidden: true });
+  });
+
+  it("a host with no listing that is not hidden still stays out (unchanged)", async () => {
+    t.repo.tournaments.set("ghost", tournament({ hostId: "gone" }));
+    t.repo.teamMap.set("plainNoListing", { kind: "organization" });
+    t.repo.tournaments.set("nolisting", tournament({ hostId: "plainNoListing" }));
+    t.repo.tournaments.set("hy", hosted());
+    const ids = (await t.get("/v1/public/tournaments")).json().tournaments.map((x: Data) => x.id);
+    expect(ids).toEqual(["hy"]);
+  });
+
+  it("hidden without official doesn't count: an unlisted host stays out", async () => {
+    t.repo.teamMap.set("odd", { kind: "organization", hidden: true });
+    t.repo.tournaments.set("odd", tournament({ hostId: "odd" }));
+    expect((await t.get("/v1/public/tournaments")).json().tournaments).toEqual([]);
+  });
+});

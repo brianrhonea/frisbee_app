@@ -13,9 +13,13 @@
 //   node ../scripts/set-staff.mjs --list                          # who is staff
 //   node ../scripts/set-staff.mjs you@example.com --host <teamId> # also host as Stall 10
 //
-// --host names the official Stall 10 organization (an organization marked
-// official with set-official.mjs; find its id with
-// `set-official.mjs --find "Stall 10"`). Staff join it as coaches, so they
+// General staff (no --host) get the badge and the report queue. Elevated
+// staff (--host) can also host events as the official organization.
+//
+// --host names the official organization (an organization marked
+// official with set-official.mjs, usually the hidden "Hylite" one made with
+// `set-official.mjs --create "Hylite" --owner <email>`, which prints its id;
+// find an id with `set-official.mjs --find "Hylite"`). Staff join it as coaches, so they
 // can host any event as Stall 10 (listed first under "Official organizer"
 // when hosting), with the "Stall 10 verified" badge, without running any
 // other team or club. With --remove they leave it (its owner stays).
