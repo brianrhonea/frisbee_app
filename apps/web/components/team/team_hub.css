@@ -129,7 +129,7 @@
 }
 
 /* --- Feed (TeamFeed.tsx, TeamPostCard.tsx, TeamPostComposer.tsx) -------- */
-.team-hub .hub-feed { grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
+.team-hub .hub-feed { grid-template-columns: minmax(0, 1fr) clamp(240px, 26vw, 360px); gap: 20px; }
 .team-hub .hub-feed > section.stack { gap: 14px; }
 .team-hub .hub-feed > aside { display: grid; gap: 14px; }
 .team-hub .team-compose-open {
@@ -167,7 +167,7 @@
 }
 
 /* --- Chat (TeamChat.tsx, ChatManager.tsx, meetings/VoiceRoom.tsx) ------- */
-.team-hub .chat-split { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
+.team-hub .chat-split { grid-template-columns: clamp(200px, 20vw, 300px) minmax(0, 1fr); }
 .team-hub .chat-rooms.card { padding: 14px 10px; gap: 4px; }
 .team-hub .chat-rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 4px; }
 .team-hub .chat-rooms-head .card-title { margin: 0; }
@@ -297,7 +297,7 @@
 .team-hub .playbook-section { display: grid; gap: 12px; }
 .team-hub .playbook-section-head { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
 .team-hub .playbook-section-head .muted { font-size: 0.85rem; font-weight: 600; letter-spacing: 0; }
-.team-hub .play-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.team-hub .play-grid { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 14px; }
 .team-hub a.play-card { padding: 0; overflow: hidden; display: grid; align-content: start; }
 .team-hub a.play-card:hover { border-color: var(--accent); }
 .team-hub .play-card .field { border-radius: 0; }
@@ -380,7 +380,7 @@
 .team-hub .invite-code-big { font-family: var(--font-score); font-size: 2rem; letter-spacing: 0.06em; }
 .team-hub .team-list .team-row { padding: 6px 0; }
 .team-hub .discord-import .card-head { margin-bottom: 6px; }
-.team-hub .community-teams .team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
+.team-hub .community-teams .team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
 .team-hub .community-teams .team-row { padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
 .team-hub .community-teams .team-row > a { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; min-width: 0; }
 .team-hub .community-teams .team-row > a > span { display: grid; min-width: 0; }
@@ -388,7 +388,7 @@
 .team-hub .community-teams .team-row:hover { border-color: var(--line-2); }
 
 /* Fixes after the first look. */
-.team-hub .sched-split { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); }
+.team-hub .sched-split { grid-template-columns: minmax(0, 1.35fr) minmax(min(300px, 100%), 1fr); }
 .team-hub .rsvp-ask .rsvp-buttons, .team-hub .meeting-rsvp .rsvp-buttons { display: grid; width: 100%; justify-self: stretch; box-sizing: border-box; }
 .team-hub .member-rows .member-card > .member-roles { display: flex; flex-wrap: wrap; }
 @media (max-width: 860px) {
@@ -418,7 +418,7 @@
 .team-hub .sections-hint a:focus-visible, .team-hub .sections-hint-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Quick stat tiles at the top of the feed (F18): amber only while there's chat to read. */
-.team-hub .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.team-hub .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
 .team-hub .stat-tile {
   display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-control);
   background: var(--card); color: var(--ink); text-decoration: none; min-width: 0;

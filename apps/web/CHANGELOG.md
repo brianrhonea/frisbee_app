@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.87.0 — 2026-12-03
+
+Fluid pages (owner-approved layout change; CSS only, no behaviour change).
+
+- Page content now fills the space between the sidebar and the right column instead of stopping at fixed pixel widths. The only content cap is the shell's 1600 px; `.page`, Home (`.page.huddle`), the sign-in prompt banner and standalone join prompts no longer have their own caps.
+- Side columns are proportional with bounds: sidebar `clamp(200px, 16vw, 260px)`, right column `clamp(260px, 22vw, 360px)` (both CSS variables, `--side-w` and `--aside-w`), settings nav, profile dashboard, team feed, Home and play-editor side columns, and the hub and chat lists.
+- Card grids use `minmax(min(Npx, 100%), 1fr)` so nothing overflows a narrow screen; the tournament dashboard columns shrink the same way.
+- Kept on purpose: focused forms and cards (sign-in, centred cards, personal-finish, dialogs) have a fluid maximum (`min(100%, 27.5rem)` and similar); legal and help text keeps a readable measure (72ch); the phone mock-up on the marketing pages stays a fixed illustration.
+- Test: `tests/e2e/layout-fluid.spec.ts` (no sideways scroll at 360, 768, 1024, 1280 and 1920 px; content grows from 1280 to 1920 and stops at 1600). The shell spec now checks the sidebar is between 200 and 260 px instead of exactly 236.
+- Parity: the Flutter app is native and already responsive; no counterpart task.
+
 ## 0.86.1 — 2026-12-03
 
 Tournament dashboards: QA fixes and the owner's parity decisions (`docs/specifications/tournament-dashboard-parity.md`; the app mirrors them). No fees are added to the new surfaces.

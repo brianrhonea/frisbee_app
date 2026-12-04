@@ -91,7 +91,7 @@
   --dur-base: 200ms;
   --dur-sheet: 300ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --wrap: 1160px;
+  --wrap: 100rem;
   --font-score: var(--font-barlow), "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 
@@ -560,7 +560,7 @@ h1, h2, h3 { line-height: 1.1; letter-spacing: -0.03em; margin: 0; }
 
 /* Text pages (privacy, terms, cookies, help) ---------------------------- */
 
-.doc { max-width: 720px; padding: 28px 0 64px; }
+.doc { max-width: 72ch; padding: 28px 0 64px; }
 .doc h1 { font-size: clamp(1.8rem, 4.4vw, 2.6rem); font-weight: 800; letter-spacing: -0.035em; margin-bottom: var(--space-sm); }
 .doc h2 { font-size: 1.3rem; margin: 36px 0 10px; }
 .doc h3 { font-size: 18px; margin: var(--space-xl) 0 6px; letter-spacing: -0.01em; }

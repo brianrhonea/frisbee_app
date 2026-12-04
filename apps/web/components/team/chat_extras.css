@@ -119,7 +119,7 @@
 .pinned-view-head { display: grid; gap: 4px; margin-bottom: 12px; justify-items: start; }
 .pinned-view-head h3 { margin: 0; font-size: 1.05rem; }
 .pinned-view-head small { font-weight: 600; margin-left: 6px; }
-.pin-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 720px; }
+.pin-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .pin-card { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
 .pin-card-open {
   display: grid; gap: 8px; width: 100%; text-align: left; padding: 14px 16px 12px; border: 0; background: none;

@@ -2,7 +2,7 @@
    hosts to pick from. */
 .host-event { gap: 24px; }
 .host-event-title { font-size: 1rem; font-weight: 800; margin: 0; }
-.host-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.host-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
 .host-type {
   display: grid; gap: 6px; justify-items: start; align-content: start; text-align: left;
   padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
