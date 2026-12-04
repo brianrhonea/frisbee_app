@@ -48,7 +48,7 @@ void main() {
     );
     expect(
       by[SubscribeTarget.outlook],
-      'https://outlook.live.com/calendar/0/addfromweb?url=${Uri.encodeComponent(feed.url)}&name=Stall%2010',
+      'https://outlook.live.com/calendar/0/addfromweb?url=${Uri.encodeComponent(feed.url)}&name=Hylite',
     );
     expect(
       by[SubscribeTarget.outlookWork],

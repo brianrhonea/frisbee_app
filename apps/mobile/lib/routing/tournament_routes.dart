@@ -46,7 +46,7 @@ List<GoRoute> hostedTournamentRoutes() => [
           create: (c) => HostEventViewModel(
             teamRepository: c.read(),
             authRepository: c.read(),
-            prefs: SharedPreferencesService(),
+            prefs: _devicePrefs(),
           ),
           builder: (_, vm) => HostEventScreen(viewModel: vm),
         ),
@@ -207,3 +207,13 @@ List<GoRoute> hostedTournamentRoutes() => [
     ],
   ),
 ];
+
+/// Device storage for the host picker's remembered choice, or null where it
+/// is not set up (it then keeps the default host).
+SharedPreferencesService? _devicePrefs() {
+  try {
+    return SharedPreferencesService();
+  } catch (_) {
+    return null;
+  }
+}

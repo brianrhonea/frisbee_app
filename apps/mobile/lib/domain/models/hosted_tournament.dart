@@ -1357,6 +1357,10 @@ class TournamentEntry {
 /// The note the server sets when a fee is paid online (packages/shared).
 const paidOnlineNote = 'Paid online through Stall 10';
 
+/// The same note once the server words it with the Hylite name; both are
+/// accepted, as notes already saved keep the old wording.
+const paidOnlineNoteHylite = 'Paid online through Hylite';
+
 class EntryPayment {
   const EntryPayment({
     required this.teamId,
@@ -1384,7 +1388,8 @@ class EntryPayment {
 
   /// Paid online through Stall 10 (the server's note, paidOnlineNote):
   /// refunded through Stall 10, not switched off by hand.
-  bool get paidOnline => paid && note == paidOnlineNote;
+  bool get paidOnline =>
+      paid && (note == paidOnlineNote || note == paidOnlineNoteHylite);
 
   factory EntryPayment.fromMap(String teamId, Map<String, dynamic> map) =>
       EntryPayment(

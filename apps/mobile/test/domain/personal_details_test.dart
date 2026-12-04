@@ -21,7 +21,7 @@ void main() {
     expect(birthDateProblem(DateTime(2014), today), adultOnlyMessage);
     expect(birthDateProblem(DateTime(2008, 11, 21), today), adultOnlyMessage);
     expect(birthDateProblem(DateTime(2008, 11, 20), today), isNull);
-    expect(adultOnlyMessage, 'You must be 18 or older to use Stall 10.');
+    expect(adultOnlyMessage, 'You must be 18 or older to use Hylite.');
     expect(birthDateProblem(DateTime(1890), today), isNotNull);
   });
 

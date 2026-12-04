@@ -9,7 +9,7 @@ const adultAge = 18;
 
 /// The server's own text (`adultOnlyMessage` in
 /// packages/shared/src/account_gate.ts); the website shows the same.
-const adultOnlyMessage = 'You must be $adultAge or older to use Stall 10.';
+const adultOnlyMessage = 'You must be $adultAge or older to use Hylite.';
 
 /// The birth date is saved once (`birthDateLockedMessage` in
 /// packages/shared/src/account_gate.ts).
