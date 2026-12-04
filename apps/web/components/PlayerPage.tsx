@@ -2,7 +2,6 @@
 import { type MemberProfilePage, type ProfilePage, profileStatsChoice, type StatTotals } from "@stall10/shared";
 import { collection, getCountFromServer, limit, orderBy, query, where } from "firebase/firestore";
 import { firestoreDb } from "@/lib/firebase";
-import { SummaryTiles } from "@/components/ui/SummaryTiles";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
@@ -25,6 +24,8 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { RosterSpots } from "./RosterSpots";
+import { ProfileEditor } from "./ProfileEditor";
+import { postCountCap, ProfileStats } from "./ProfileStats";
 import { TeamHistory } from "./TeamHistory";
 
 const statColumns: Array<[keyof StatTotals, string]> = [
@@ -132,9 +133,6 @@ export function LivePlayer({ uid }: { uid: string }) {
   return <PlayerView uid={uid} page={member} locked={member.locked} />;
 }
 
-/** The most posts the rules let one query list (capped(50)), so the most a count can say. */
-const postCountCap = 50;
-
 /**
  * How many posts this member may see of [uid]'s: a Firestore count of the same query the posts list reads
  * (no orderBy, so no index; the posts rule only lists up to 50, so the count stops there and the tile says "50+"), every post for their own page or a private profile they follow, else the
@@ -218,6 +216,10 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   const [shareNote, setShareNote] = useState<string | undefined>();
   const blocking = useBlockPerson(uid, name);
   const [tab, setTab] = useState<"posts" | "media">("posts");
+  // Your own page: the header switches to inline editing in place.
+  const [editing, setEditing] = useState(false);
+  const isMe = user?.uid === uid;
+  const stats = <ProfileStats uid={uid} isMe={isMe} posts={postCount} showPosts={!locked} />;
   const menuItems: CoverMenuItem[] = [
     ...(someoneElse ? [{ id: "report", label: "Report", onSelect: () => setReporting(true) }] : []),
     ...(someoneElse && !blocks.hides(uid) ? [{ id: "block", label: "Block", danger: true, onSelect: () => void blocking.block() }] : []),
@@ -239,7 +241,11 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
     </>
   );
   // Follow and Message, as the app's profile header has them.
-  const actions = (
+  const actions = isMe ? (
+    <Button size="small" onClick={() => setEditing(true)}>
+      Edit profile
+    </Button>
+  ) : (
     <>
       {follow}
       <MessageButton uid={uid} />
@@ -279,7 +285,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   if (locked) {
     return (
       <div className="page page-wide player-page">
-        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} />
+        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
         <EmptyState title="This profile is private">
           {first} shares their stats, teams and posts with the people they approve. Ask to follow, and {first} can accept you.
         </EmptyState>
@@ -301,13 +307,11 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
 
   return (
     <div className="page page-wide player-page">
-      <ProfileCard
-        profile={profile}
-        actions={actions}
-        menu={menu}
-        staff={staff}
-        counts={postCount === null ? undefined : <SummaryTiles label="Activity" items={[{ id: "posts", label: postCount === 1 ? "Post" : "Posts", value: postCount >= postCountCap ? `${postCountCap}+` : postCount }]} />}
-      />
+      {editing && isMe ? (
+        <ProfileEditor username={profile.username} stats={stats} menu={menu} onClose={() => setEditing(false)} />
+      ) : (
+        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
+      )}
       <DashboardLayout side={side}>
         {seasons.length > 0 && profile.visibility?.stats !== false && (
           <div className="card">

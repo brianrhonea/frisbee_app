@@ -23,24 +23,38 @@ export interface CoverHeaderProps {
   menu?: ReactNode;
   /** Heading level of the name; the page's own h1 is the default. */
   as?: "h1" | "h2" | "h3";
+  /** One compact card to the right of the name (it wraps under the name on narrow widths). */
+  stats?: ReactNode;
+  /** Edit mode: buttons over the cover's lower right ("Change cover"). */
+  coverAction?: ReactNode;
+  /** Edit mode: replaces the name and line under it (the inline inputs). */
+  identity?: ReactNode;
   /** Under the name: a bio, a row of SummaryTiles. */
   children?: ReactNode;
 }
 
-export function CoverHeader({ coverUrl, watermark, avatar, title, subtitle, actions, menu, as: Heading = "h1", children }: CoverHeaderProps) {
+export function CoverHeader({ coverUrl, watermark, avatar, title, subtitle, actions, menu, stats, coverAction, identity, as: Heading = "h1", children }: CoverHeaderProps) {
   return (
     <header className="ui-cover">
       <div className={`ui-cover-photo${!coverUrl && watermark ? " ui-cover-default" : ""}`} data-initials={!coverUrl ? watermark : undefined}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a user's uploaded cover, already sized */}
         {coverUrl ? <img src={coverUrl} alt="" loading="lazy" /> : null}
+        {coverAction ? <div className="ui-cover-action">{coverAction}</div> : null}
       </div>
       {menu}
       <div className="ui-cover-body">
         <div className="ui-cover-avatar">{avatar}</div>
         <div className="ui-cover-actions">{actions}</div>
-        <div className="ui-cover-text">
-          <Heading className="ui-cover-title">{title}</Heading>
-          {subtitle ? <p className="ui-cover-sub">{subtitle}</p> : null}
+        <div className="ui-cover-id">
+          {identity ? (
+            <div className="ui-cover-text ui-cover-identity">{identity}</div>
+          ) : (
+            <div className="ui-cover-text">
+              <Heading className="ui-cover-title">{title}</Heading>
+              {subtitle ? <p className="ui-cover-sub">{subtitle}</p> : null}
+            </div>
+          )}
+          {stats ? <div className="ui-cover-stats">{stats}</div> : null}
         </div>
         {children ? <div className="ui-cover-extra">{children}</div> : null}
       </div>

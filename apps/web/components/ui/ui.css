@@ -122,7 +122,8 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 
 /* --- CoverHeader ------------------------------------------------------------ */
 .ui-cover { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.ui-cover-photo { height: 140px; background: linear-gradient(135deg, var(--accent-soft), var(--field)); }
+/* 3:1 at any width, at most 220px tall (wider pages show a centred, shorter strip of the photo: object-fit cover). */
+.ui-cover-photo { position: relative; aspect-ratio: 3 / 1; max-height: 220px; width: 100%; background: linear-gradient(135deg, var(--accent-soft), var(--field)); }
 /* The default band (no cover photo), from tokens only: an accent wash into the band colour, a faint diagonal pattern, and the initials as a watermark. */
 .ui-cover-default {
   position: relative; overflow: hidden;
@@ -138,13 +139,74 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .ui-cover-body {
   display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-lg); padding: 0 var(--space-lg) var(--space-lg);
 }
-.ui-cover-avatar { position: relative; z-index: 1; grid-row: 1 / span 2; margin-top: -44px; align-self: start; padding: 4px; border-radius: 50%; background: var(--card); width: fit-content; }
+/* 120px on a phone, growing with the screen; half of it overlaps the cover, the rest sits below. A ring in the page background colour. */
+.ui-cover-avatar { --pa: clamp(120px, 10vw, 160px); position: relative; z-index: 1; grid-row: 1 / span 2; margin-top: calc(var(--pa) * -0.5); align-self: start; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px var(--bg); width: fit-content; }
+.ui-cover-avatar .profile-avatar > .avatar, .ui-cover-avatar .profile-avatar-btn > .avatar { width: var(--pa) !important; height: var(--pa) !important; font-size: calc(var(--pa) * 0.42) !important; }
 .ui-cover-actions { grid-column: 2; justify-self: end; display: flex; gap: var(--space-sm); padding-top: var(--space-md); min-height: 48px; }
-.ui-cover-text { grid-column: 1 / -1; margin-top: var(--space-sm); min-width: 0; }
+/* The name and the stats card side by side; the card drops under the name when there is no room. */
+.ui-cover-id { grid-column: 1 / -1; margin-top: var(--space-sm); min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-md); }
+.ui-cover-text { flex: 1 1 14rem; min-width: 0; }
+.ui-cover-stats { flex: 0 1 auto; max-width: 100%; }
 .ui-cover-title { margin: 0; font-size: var(--text-heading3-size); font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .ui-cover-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--text-secondary-size); }
 .ui-cover-extra { grid-column: 1 / -1; margin-top: var(--space-md); }
-@media (min-width: 900px) { .ui-cover-photo { height: 200px; } }
+/* Profile header: the stats card, the avatar button and its camera, "Change cover", the inline edit form. */
+.profile-stats { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--card); overflow: hidden; }
+.profile-stats li + li { border-left: 1px solid var(--line); }
+.profile-stats li > a, .profile-stats li > div { display: grid; justify-items: center; gap: 2px; padding: var(--space-sm) var(--space-md); min-width: 4.5rem; color: var(--ink); text-decoration: none; }
+.profile-stats b { font-family: var(--font-score); font-size: var(--text-heading3-size); font-weight: 800; line-height: 1.1; }
+.profile-stats span { color: var(--muted); font-size: var(--text-secondary-size); }
+.profile-stats a:hover { background: var(--field); }
+.profile-stats a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.profile-avatar { position: relative; display: inline-block; line-height: 0; border-radius: 50%; }
+.profile-avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; color: inherit; }
+.profile-avatar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-avatar-camera, .ui-cover-action button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; }
+.profile-avatar-camera { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; border-radius: 50%; }
+.profile-avatar-camera:hover, .ui-cover-action button:hover { background: var(--field); }
+.profile-avatar-camera:focus-visible, .ui-cover-action button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-cover-action { position: absolute; right: var(--space-sm); bottom: var(--space-sm); z-index: 2; display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; }
+.ui-cover-action button { min-height: 40px; padding: 0 var(--space-md); border-radius: var(--radius-control); }
+.ui-cover-identity { display: grid; gap: var(--space-sm); }
+.profile-edit-more { display: grid; gap: var(--space-md); border-top: 1px solid var(--line); padding-top: var(--space-md); }
+.profile-edit-more h2 { margin: 0; font-size: var(--text-body-size); font-weight: 800; }
+.profile-edit-grid { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+.profile-edit-note { color: var(--muted); font-size: var(--text-secondary-size); margin: 0; }
+.profile-edit-handle { display: grid; gap: 2px; }
+.profile-edit-handle b { font-weight: 600; }
+.profile-edit-error { margin: 0; }
+.profile-edit-pictures { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* The cover cropper dialog: a 3:1 frame, the desktop strip guide, the zoom row. */
+dialog.dialog:has(.cropper) { width: min(100% - 32px, 46rem); }
+.cropper { display: grid; gap: var(--space-md); }
+.cropper-frame { position: relative; aspect-ratio: 3 / 1; width: 100%; overflow: hidden; border-radius: var(--radius-control); background: #000; touch-action: none; cursor: grab; user-select: none; }
+.cropper-frame:active { cursor: grabbing; }
+.cropper-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cropper-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.cropper-dim { position: absolute; left: 0; right: 0; background: rgb(0 0 0 / 0.45); pointer-events: none; }
+.cropper-strip { position: absolute; left: 0; right: 0; border-block: 2px dashed #fff; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.cropper-strip span { margin-bottom: 2px; padding: 0 var(--space-sm); border-radius: var(--radius-control); background: rgb(0 0 0 / 0.6); color: #fff; font-size: var(--text-secondary-size); }
+.cropper-note { margin: 0; }
+.cropper-zoom { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: var(--space-sm); }
+.cropper-zoom input[type="range"] { width: 100%; accent-color: var(--accent); }
+.cropper-warn { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--accent-soft); font-weight: 600; }
+
+/* The profile photo viewer: full screen, dark. */
+dialog.dialog:has(.ui-viewer) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; background: rgb(0 0 0 / 0.92); color: #fff; }
+dialog.dialog:has(.ui-viewer)::backdrop { background: rgb(0 0 0 / 0.92); }
+dialog.dialog > .ui-viewer { position: absolute; inset: 0; max-height: none; overflow: hidden; }
+.ui-viewer-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
+.ui-viewer-stage.zoomed { cursor: grab; }
+.ui-viewer-stage.dragging { cursor: grabbing; }
+.ui-viewer-img { max-width: 92%; max-height: 92%; object-fit: contain; transform-origin: center; will-change: transform; border-radius: var(--radius-control); }
+.ui-viewer-bar { position: absolute; left: 50%; bottom: var(--space-lg); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); border-radius: 999px; background: rgb(0 0 0 / 0.6); }
+.ui-viewer-level { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.ui-viewer-btn { color: #fff; background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.3); }
+.ui-viewer-btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.25); }
+.ui-viewer-btn:disabled { opacity: 0.4; }
+.ui-viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ui-viewer-close { position: absolute; top: var(--space-md); right: var(--space-md); }
 /* The "…" menu over the cover's top right (CoverMenu): a solid card-coloured disc so it reads on any photo, a 48px target. */
 .ui-cover-menu { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 3; display: flex; align-items: center; gap: var(--space-sm); }
 .ui-cover-menu-btn {
