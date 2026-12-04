@@ -44,7 +44,9 @@ test("the navigation fits the width and nothing scrolls sideways", async ({ page
     await open(page, path);
     const s = await shell(page);
     expect(s.overflow, `${path} at ${w}`).toBeLessThanOrEqual(0);
-    if (w >= 900) expect(s, `${path} at ${w}`).toMatchObject({ sidebar: true, bottom: false, labels: true, sideWidth: 236 });
+    if (w >= 900) expect(s, `${path} at ${w}`).toMatchObject({ sidebar: true, bottom: false, labels: true });
+    // The sidebar flexes with the window, between 200 and 260 px (clamp(200px, 16vw, 260px)).
+    if (w >= 900) { expect(s.sideWidth, `${path} at ${w}`).toBeGreaterThanOrEqual(200); expect(s.sideWidth, `${path} at ${w}`).toBeLessThanOrEqual(260); }
     else if (w >= 600) expect(s, `${path} at ${w}`).toMatchObject({ sidebar: true, bottom: false, labels: false, sideWidth: 76 });
     else expect(s, `${path} at ${w}`).toMatchObject({ sidebar: false, bottom: true });
     // Exactly one of the two navigations is usable at a time.
@@ -240,7 +242,7 @@ test.describe("breakpoint edges", () => {
       expect(s.bottom).toBe(kind === "bottom");
       expect(s.sidebar).toBe(kind !== "bottom");
       if (kind === "rail") expect(s.sideWidth).toBe(76);
-      if (kind === "side") expect(s.sideWidth).toBe(236);
+      if (kind === "side") { expect(s.sideWidth).toBeGreaterThanOrEqual(200); expect(s.sideWidth).toBeLessThanOrEqual(260); }
       expect(s.aside).toBe(aside);
     });
   }

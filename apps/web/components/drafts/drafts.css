@@ -35,7 +35,7 @@
 .draft-team-list li { display: grid; gap: 2px; }
 
 /* The board: every team side by side on a wide screen. */
-.draft-board { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.draft-board { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
 .draft-team { margin: 0; display: grid; gap: 8px; align-content: start; padding: 14px; }
 .draft-team > p { margin: 0; }
 .draft-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -90,8 +90,8 @@
 .draft-roster select, .draft-pool select { max-width: 45%; height: 34px; }
 .draft-filters { margin: 0; align-items: center; }
 
-.draft-captain-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 12px 0; }
-.draft-setup-form { max-width: 320px; margin-top: 8px; }
+.draft-captain-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); margin: 12px 0; }
+.draft-setup-form { max-width: min(100%, 20rem); margin-top: 8px; }
 .draft-stepper { display: flex; align-items: center; gap: 10px; }
 .draft-stepper b, .draft-stepper strong { font-family: var(--font-score); font-size: 1.4rem; }
 
