@@ -31,6 +31,7 @@ import {
   type SearchKind,
 } from "./model";
 import { enforceAppCheck } from "../options";
+import { hiddenAmong } from "../browse/hidden";
 
 // The word filter's backstop triggers.
 export * from "../moderation/text_filter";
@@ -152,6 +153,8 @@ export const search = onCall(callable, async (req) => {
   const snaps = await Promise.all(queries.map((q) => q.limit(searchLimit).get()));
   const byId = new Map<string, unknown>();
   for (const s of snaps) for (const d of s.docs) byId.set(d.id, plain(d.data()));
+  // A hidden official organization is never found (it has no listing; the team doc is checked in case one is left).
+  if (kind === "teams") for (const id of await hiddenAmong(db, [...byId.keys()])) byId.delete(id);
   return { results: [...byId].map(([id, d]) => ({ id, data: d })) };
 });
 

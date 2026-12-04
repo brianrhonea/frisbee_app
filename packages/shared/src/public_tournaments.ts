@@ -35,6 +35,8 @@ export interface PublicHostedCard {
   hostName: string;
   hostKind: TournamentDoc["hostKind"];
   hostOfficial: boolean;
+  /** Present (true) only for a hidden official host (isHiddenTeam in team.ts): its name is plain text, with no team page to link to. */
+  hostHidden?: boolean;
   name: string;
   startsOn: string;
   /** The earliest game start, kept by the server (the live gate); null/absent on older events: startsOn stands in (effectiveFirstGameAt). */

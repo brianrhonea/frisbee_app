@@ -9,6 +9,7 @@ import {
   type EditTeamInput,
   type GroupLocation,
   isCoverPresetId,
+  isHiddenTeam,
   memberPermsFor,
   optionalTeamSections,
   roleLimits,
@@ -57,6 +58,12 @@ export function kindOf(t: Data): TeamKind {
 }
 export const isGroup = (t: Data) => kindOf(t) !== "team";
 export const isOrg = (t: Data) => kindOf(t) === "organization";
+/**
+ * The hidden official organization (isHiddenTeam in packages/shared): only
+ * the admin scripts set `official` and `hidden`; no API route writes them.
+ * It has no listing and can't be joined, invited to or linked.
+ */
+export const isHidden = (t: Data) => isHiddenTeam(t);
 export const isPrivateGroup = (t: Data) => isGroup(t) && t.requiresApproval === true;
 
 /** "team", "group" or "community", as the app says it (TeamKind.noun). */

@@ -78,7 +78,7 @@ import { ApiError, parseBody } from "../errors.js";
 import { docIdParam, storedId } from "../ids.js";
 import type { DocQueries } from "../queries.js";
 import { type Data, type DocStore, deleteField, serverTime, type Tx } from "../store.js";
-import { can, kindOf, mapOf, strings } from "../teams/access.js";
+import { can, isHidden as isHiddenTeam, kindOf, mapOf, strings } from "../teams/access.js";
 
 
 const p = {
@@ -316,6 +316,8 @@ export class TournamentService {
       hostName: String(host.name ?? "").slice(0, tournamentLimits.hostName),
       hostKind: kindOf(host),
       hostOfficial: host.official === true,
+      // Only for a hidden official organization (isHiddenTeam): stamped here, never taken from the client.
+      ...(isHiddenTeam(host) && { hostHidden: true }),
       name: r.name,
       startsOn: r.startsOn,
       endsOn: r.endsOn,
@@ -529,7 +531,9 @@ export class TournamentService {
         if (problem) throw new ApiError("failed_precondition", `Registration is open, so the event can start at most ${registrationWindowDays} days from now. Move it back to a draft first.`);
       }
       // hostId, createdBy and createdAt stay as they are.
-      tx.update(p.tournament(id), this.hostedFields(host, hostId, kind, entryType, statusOf(t), r, summaries));
+      // The host's hidden flag is re-read: an event made before the host was hidden (or after it was unhidden) is brought in step.
+      const hostHidden = isHiddenTeam(host) ? {} : t.hostHidden !== undefined ? { hostHidden: deleteField } : {};
+      tx.update(p.tournament(id), { ...this.hostedFields(host, hostId, kind, entryType, statusOf(t), r, summaries), ...hostHidden });
       for (const w of writes) w();
       moved = newStart?.getTime() !== dateOf(t.startsOn)?.getTime() || closing.length > 0;
     });

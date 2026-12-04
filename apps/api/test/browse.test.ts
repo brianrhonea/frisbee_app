@@ -690,3 +690,50 @@ describe("ready-made covers on public pages", () => {
     expect((await t.get("/v1/public/teams/club2")).json().team).not.toHaveProperty("coverPreset");
   });
 });
+
+// The hidden official organization (isHiddenTeam): it has no listing, so the
+// public page, the team finder and search never reach it; the team doc is
+// checked too, in case a stale listing is left over.
+describe("a hidden official organization", () => {
+  let t: ReturnType<typeof setup>;
+  beforeEach(() => {
+    t = setup();
+    // Ordinary, official-only, and hidden (with a leftover listing, the worst case).
+    t.repo.listed("plain", { name: "Plain Org", kind: "organization", keywords: ["orgfind"] });
+    t.repo.listed("off", { name: "Official Org", kind: "organization", official: true, keywords: ["orgfind"] }, { kind: "organization", official: true });
+    t.repo.listed("hy1", { name: "Hylite", kind: "organization", official: true, keywords: ["orgfind"] }, { kind: "organization", official: true, hidden: true });
+    t.repo.listed("hy2", { name: "No Listing Org", kind: "organization" });
+    t.repo.listingMap.delete("hy2");
+    t.repo.teamMap.set("hy2", { kind: "organization", official: true, hidden: true });
+  });
+
+  it("its public page is not found, with or without a leftover listing; the others answer", async () => {
+    expect((await t.get("/v1/public/teams/hy1")).statusCode).toBe(404);
+    expect((await t.get("/v1/public/teams/hy2")).statusCode).toBe(404);
+    expect((await t.get("/v1/public/teams/gone")).statusCode).toBe(404);
+    expect((await t.get("/v1/public/teams/plain")).json().team).toMatchObject({ id: "plain", name: "Plain Org" });
+    expect((await t.get("/v1/public/teams/off")).json().team).toMatchObject({ id: "off", name: "Official Org" });
+  });
+
+  it("the team finder and search leave it out and keep the others", async () => {
+    const finder = (await t.get("/v1/public/teams?q=orgfind")).json().teams.map((x: Data) => x.id);
+    expect(finder.sort()).toEqual(["off", "plain"]);
+    const found = (await t.get("/v1/public/search?q=orgfind", member)).json().teams.map((x: Data) => x.id);
+    expect(found.sort()).toEqual(["off", "plain"]);
+  });
+
+  it("hidden means nothing without official: the team stays listed", async () => {
+    t.repo.listed("odd", { name: "Odd", kind: "organization", keywords: ["orgfind"] }, { kind: "organization", hidden: true });
+    expect((await t.get("/v1/public/teams/odd")).statusCode).toBe(200);
+    const finder = (await t.get("/v1/public/teams?q=orgfind")).json().teams.map((x: Data) => x.id);
+    expect(finder).toContain("odd");
+  });
+
+  it("its public events never list (no listing, so a private host)", async () => {
+    t.repo.events = [{ id: "e1", teamId: "hy1", data: { title: "Staff" } }];
+    t.repo.tournaments = [{ id: "hy1_1", data: { groupId: "hy1", name: "Hylite Cup" } }];
+    const body = (await t.get("/v1/public/events")).json();
+    expect(body.events).toEqual([]);
+    expect(body.tournaments).toEqual([]);
+  });
+});

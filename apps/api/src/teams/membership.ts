@@ -43,6 +43,7 @@ import {
   clip,
   editDetails,
   isGroup,
+  isHidden,
   isMember,
   isOrg,
   isOwner,
@@ -87,6 +88,16 @@ const codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 const notFound = (what = "team") => new ApiError("not_found", `That ${what} doesn't exist anymore.`);
+
+/**
+ * A hidden official organization (isHidden) is never joined, requested,
+ * invited to, coded or linked: every such path answers not found, the same
+ * as for a team that doesn't exist, so its existence isn't revealed.
+ */
+const notHidden = (team: Data, what = "team"): Data => {
+  if (isHidden(team)) throw notFound(what);
+  return team;
+};
 
 /**
  * Team membership and management: joining (code or link, open groups,
@@ -172,7 +183,7 @@ export class MembershipService {
         throw new ApiError("failed_precondition", "That invite has expired. Ask for a new code or link.");
       }
       const team = await tx.get(p.team(teamId));
-      if (!team) throw new ApiError("not_found", "No team found for that invite code.");
+      if (!team || isHidden(team)) throw new ApiError("not_found", "No team found for that invite code.");
       // Already in: nothing to do (the rule refuses, so no one's role drops).
       if (isMember(team, caller.uid)) return teamId;
       await this.clubAges.check(team, caller.uid);
@@ -186,7 +197,7 @@ export class MembershipService {
   async joinGroup(caller: Caller, teamId: string): Promise<void> {
     const name = await this.label(caller);
     await this.store.transact(async (tx) => {
-      const team = await this.team(tx, teamId);
+      const team = notHidden(await this.team(tx, teamId));
       if (isMember(team, caller.uid)) return;
       if (!isGroup(team)) throw new ApiError("permission_denied", "Join a team with an invite code or link.");
       if (team.requiresApproval === true) {
@@ -207,7 +218,7 @@ export class MembershipService {
     await this.checkNotMuted(caller.uid);
     const name = await this.label(caller);
     await this.store.transact(async (tx) => {
-      const team = await this.team(tx, teamId);
+      const team = notHidden(await this.team(tx, teamId));
       const existing = await tx.get(p.request(teamId, caller.uid));
       if (!takesRequests(team)) {
         throw new ApiError("failed_precondition", "This doesn't take join requests.");
@@ -240,7 +251,7 @@ export class MembershipService {
    */
   async approveJoinRequest(caller: Caller, teamId: string, uid: string): Promise<void> {
     await this.store.transact(async (tx) => {
-      const team = await this.team(tx, teamId);
+      const team = notHidden(await this.team(tx, teamId));
       const request = await tx.get(p.request(teamId, uid));
       requirePermission(team, caller.uid, "manageMembers", "You can't answer join requests here.");
       if (!isGroup(team) && !takesRequests(team)) {
@@ -267,7 +278,7 @@ export class MembershipService {
     const { uid } = parseBody(inviteToTeamRequestSchema, body);
     const by = await this.label(caller);
     await this.store.transact(async (tx) => {
-      const team = await this.team(tx, teamId);
+      const team = notHidden(await this.team(tx, teamId));
       if (!can(team, caller.uid, "manageMembers") && !(await this.communityInvites(tx, team, teamId, caller.uid))) {
         throw new ApiError("permission_denied", `You can't invite people to this ${nounOf(team)}.`);
       }
@@ -295,6 +306,7 @@ export class MembershipService {
       const team = await tx.get(p.team(teamId));
       if (!invite) throw new ApiError("not_found", "That invite was withdrawn.");
       if (!team) throw notFound();
+      notHidden(team);
       if (!isMember(team, caller.uid)) {
         // Inviting anyone works (their age is private); joining is checked.
         await this.clubAges.check(team, caller.uid);
@@ -318,7 +330,7 @@ export class MembershipService {
    */
   async pendingInvites(caller: Caller, teamId: string): Promise<PendingInvites> {
     const team = await this.store.transact(async (tx) => {
-      const team = await this.team(tx, teamId);
+      const team = notHidden(await this.team(tx, teamId));
       if (!(await this.canInvite(tx, team, teamId, caller.uid))) {
         throw new ApiError("permission_denied", `Only those who invite people see who's invited to this ${nounOf(team)}.`);
       }
@@ -456,8 +468,17 @@ export class MembershipService {
       const team = await this.team(tx, teamId);
       const update = editDetails(team, caller.uid, input);
       tx.update(p.team(teamId), update);
-      tx.set(p.listing(teamId), listingFor({ ...team, ...update }));
+      this.writeListing(tx, teamId, { ...team, ...update });
     });
+  }
+
+  /**
+   * The team's directory listing, rewritten to match [team]; a hidden
+   * official organization has none, so any stale one is deleted instead.
+   */
+  private writeListing(tx: Tx, teamId: string, team: Data) {
+    if (isHidden(team)) tx.delete(p.listing(teamId));
+    else tx.set(p.listing(teamId), listingFor(team));
   }
 
   /** setSections(): the owner switches the team's optional sections. */
@@ -476,7 +497,7 @@ export class MembershipService {
       const team = await this.team(tx, teamId);
       const update = setPublicPage(team, caller.uid, input.public);
       tx.update(p.team(teamId), update);
-      tx.set(p.listing(teamId), listingFor({ ...team, ...update }));
+      this.writeListing(tx, teamId, { ...team, ...update });
     });
   }
 
@@ -494,7 +515,7 @@ export class MembershipService {
       const team = await this.team(tx, teamId);
       const update = setAllowJoinRequests(team, caller.uid, on);
       tx.update(p.team(teamId), update);
-      tx.set(p.listing(teamId), listingFor({ ...team, ...update }));
+      this.writeListing(tx, teamId, { ...team, ...update });
       for (const r of waiting) tx.delete(p.request(teamId, r.id));
     });
   }
@@ -504,7 +525,7 @@ export class MembershipService {
     await this.store.transact(async (tx) => {
       const team = await this.team(tx, teamId);
       requirePermission(team, caller.uid, "manageTeam", `You can't edit this ${nounOf(team)}.`);
-      tx.set(p.listing(teamId), listingFor(team));
+      this.writeListing(tx, teamId, team);
     });
   }
 
@@ -519,6 +540,7 @@ export class MembershipService {
     const { teamId, ttl } = parseBody(createInviteCodeRequestSchema, body);
     const team = await this.store.get(p.team(teamId));
     if (!team) throw notFound();
+    notHidden(team);
     requirePermission(team, caller.uid, "manageMembers", `You can't invite people to this ${nounOf(team)}.`);
     if (kindOf(team) === "community") {
       throw new ApiError("failed_precondition", "Groups don't use invite codes; anyone can find them.");
@@ -544,7 +566,7 @@ export class MembershipService {
   /** The community [orgId], checked editLinks()-style for the caller. */
   private async orgForLinks(tx: Tx, orgId: string, caller: string): Promise<Data> {
     const org = await tx.get(p.team(orgId));
-    if (!org || !isOrg(org)) throw notFound("community");
+    if (!org || !isOrg(org) || isHidden(org)) throw notFound("community");
     requirePermission(org, caller, "manageTeam", "You can't manage this community's teams.");
     return org;
   }
@@ -573,7 +595,7 @@ export class MembershipService {
       const existing = await tx.get(p.linkRequest(orgId, teamId));
       requirePermission(team, caller.uid, "manageTeam", "You can't change this team's community.");
       if (isGroup(team)) throw new ApiError("failed_precondition", "Only a team can join a community.");
-      if (!org || !isOrg(org)) throw notFound("community");
+      if (!org || !isOrg(org) || isHidden(org)) throw notFound("community");
       tx.update(p.team(teamId), { orgId, orgName: clip(String(org.name ?? ""), 80) });
       if (!existing) {
         tx.create(p.linkRequest(orgId, teamId), {
