@@ -14,7 +14,17 @@ import '../testing/app_harness.dart';
 
 void main() {
   const intro = Duration(milliseconds: hyliteIntroMillis);
+  const settle = Duration(milliseconds: 1200);
+  const skipHold = Duration(milliseconds: 400);
   final overlay = find.byKey(HyliteIntroGate.overlayKey);
+
+  /// Plays the animation, the hold and the fade out.
+  Future<void> played(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(intro);
+    await tester.pump(settle + const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+  }
 
   group('the gate', () {
     late ValueNotifier<bool> ready;
@@ -58,6 +68,8 @@ void main() {
 
     testWidgets('plays over the app, then goes', (tester) async {
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       expect(overlay, findsOneWidget);
       // The app is already there underneath.
       expect(find.text('App'), findsOneWidget);
@@ -74,8 +86,7 @@ void main() {
       expect(overlay, findsOneWidget);
       expect(taglineOpacity(tester), greaterThan(0));
 
-      await tester.pump(intro);
-      await tester.pumpAndSettle();
+      await played(tester);
       expect(overlay, findsNothing);
       expect(find.text('App'), findsOneWidget);
     });
@@ -89,8 +100,7 @@ void main() {
       expect(starts, [Duration.zero], reason: 'built in the first frame');
       elapsed += const Duration(milliseconds: 600);
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump(intro);
-      await tester.pumpAndSettle();
+      await played(tester);
       expect(starts, hasLength(1), reason: 'never rebuilt from scratch');
     });
 
@@ -99,10 +109,10 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       expect(find.bySemanticsLabel('App'), findsNothing);
-      await tester.pump(intro);
-      await tester.pumpAndSettle();
-      await tester.pumpAndSettle();
+      await played(tester);
       expect(find.bySemanticsLabel('App'), findsOneWidget);
       handle.dispose();
     });
@@ -110,6 +120,8 @@ void main() {
     testWidgets('waits for the app to know where to go', (tester) async {
       ready.value = false;
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(intro);
       await tester.pump(const Duration(seconds: 2));
       expect(overlay, findsOneWidget, reason: 'animation done, app not ready');
@@ -136,12 +148,132 @@ void main() {
 
     testWidgets('a tap anywhere skips to the end', (tester) async {
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tapAt(const Offset(40, 40));
       await tester.pump();
+      // The finished frame is held briefly, not cut.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(overlay, findsOneWidget);
+      expect(markInOverlay(tester).split, isNull, reason: 'finished frame');
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(overlay, findsNothing);
       expect(find.text('App'), findsOneWidget);
+    });
+
+    testWidgets('holds the finished frame, then fades out over 350 ms', (
+      tester,
+    ) async {
+      await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(intro);
+      // End of the animation: tagline fully shown, still on screen.
+      expect(overlay, findsOneWidget);
+      expect(markInOverlay(tester).split, isNull);
+      expect(taglineOpacity(tester), 1);
+      // Just before the hold ends.
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(overlay, findsOneWidget);
+      expect(taglineOpacity(tester), 1);
+      // Hold over: fading, not yet gone.
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(overlay, findsOneWidget, reason: 'mid-fade');
+      // Gone after the hold plus the fade.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+      expect(find.text('App'), findsOneWidget);
+    });
+
+    testWidgets('a tap during the hold leaves at once', (tester) async {
+      await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(intro);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(overlay);
+      await tester.pump();
+      // Only the fade is left, far short of the 1.2 s hold.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+    });
+
+    testWidgets('a tap during the animation holds the end for ~400 ms', (
+      tester,
+    ) async {
+      await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(overlay);
+      await tester.pump();
+      expect(taglineOpacity(tester), 1, reason: 'jumped to the finished frame');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(overlay, findsOneWidget, reason: 'still held');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+    });
+
+    testWidgets('an app that is ready mid-hold still gets the full hold', (
+      tester,
+    ) async {
+      ready.value = false;
+      await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(intro);
+      ready.value = true;
+      ready.notifyListeners();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(overlay, findsOneWidget, reason: 'ready, but still holding');
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+    });
+
+    testWidgets('after the hold it keeps waiting while the app is not ready', (
+      tester,
+    ) async {
+      ready.value = false;
+      await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(intro);
+      await tester.pump(settle + const Duration(milliseconds: 500));
+      await tester.pump(const Duration(seconds: 1));
+      expect(overlay, findsOneWidget);
+      ready.value = true;
+      ready.notifyListeners();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(overlay, findsNothing);
+    });
+
+    testWidgets('reduced motion: 1.5 s hold, no fade, a tap leaves at once', (
+      tester,
+    ) async {
+      await tester.pumpWidget(gate(reduceMotion: true));
+      await tester.pump(const Duration(milliseconds: 1400));
+      expect(overlay, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump();
+      expect(overlay, findsNothing, reason: 'no fade');
+    });
+
+    testWidgets('reduced motion: a tap during the hold leaves at once', (
+      tester,
+    ) async {
+      await tester.pumpWidget(gate(reduceMotion: true));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(overlay);
+      await tester.pump();
+      expect(overlay, findsNothing);
     });
 
     testWidgets('a tap does not reach the app underneath', (tester) async {
@@ -164,7 +296,10 @@ void main() {
     testWidgets('a tap still waits for the app', (tester) async {
       ready.value = false;
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.tap(overlay);
+      await tester.pump(skipHold + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
       expect(overlay, findsOneWidget);
       ready.value = true;
@@ -183,7 +318,8 @@ void main() {
       expect(taglineOpacity(tester), 1, reason: 'finished frame');
       expect(tester.hasRunningAnimations, isFalse);
 
-      await tester.pump(const Duration(milliseconds: 400));
+      // Long enough to read the tagline.
+      await tester.pump(const Duration(milliseconds: 1400));
       expect(overlay, findsOneWidget);
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pump();
@@ -193,12 +329,16 @@ void main() {
 
     testWidgets('does not run twice when the app rebuilds', (tester) async {
       await tester.pumpWidget(gate());
+      // The first frame only starts the animation's clock.
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 700));
       // Rebuilt mid-way (a theme change, say): carries on, doesn't restart.
       await tester.pumpWidget(gate(child: const Text('App again')));
       await tester.pump(const Duration(milliseconds: 700));
+      expect(overlay, findsOneWidget, reason: 'animation done, holding');
+      await tester.pump(settle + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
-      expect(overlay, findsNothing, reason: 'done 1.4 s after the start');
+      expect(overlay, findsNothing, reason: 'done after the hold');
 
       await tester.pumpWidget(gate(child: const Text('And again')));
       await tester.pump(intro);
@@ -213,8 +353,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(overlay, findsOneWidget);
 
-      await tester.pump(intro);
-      await tester.pumpAndSettle();
+      await played(tester);
       expect(overlay, findsNothing);
       expect(find.byType(SignInScreen), findsOneWidget);
     });
@@ -224,8 +363,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(overlay, findsOneWidget);
 
-      await tester.pump(intro);
-      await tester.pumpAndSettle();
+      await played(tester);
       expect(overlay, findsNothing);
       expect(find.byType(HomeScreen), findsOneWidget);
     });
@@ -236,6 +374,7 @@ void main() {
       await pumpFullApp(tester, signedIn: false, intro: true);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(overlay);
+      await tester.pump(skipHold + const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
       expect(overlay, findsNothing);
       expect(find.byType(SignInScreen), findsOneWidget);
