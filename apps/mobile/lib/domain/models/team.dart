@@ -258,6 +258,7 @@ class Team {
     this.orgMembers = const {},
     this.orgRoles = const {},
     this.official = false,
+    this.hidden = false,
     this.leagueId,
     this.sectionsOff = const {},
     this.publicPage = true,
@@ -294,6 +295,11 @@ class Team {
   /// badge. Set only from the Firebase console or admin tools; the rules
   /// never let the app write it.
   final bool official;
+
+  /// The hidden official organization (`teams/{id}.hidden`): it never shows
+  /// in a public profile's teams or search tags. The member's own Teams tab
+  /// still lists it, as they host from it. Read only; the app never writes it.
+  final bool hidden;
 
   /// Team roles that copy a community role (team role id → community role
   /// id), e.g. Woof Captain. Who has them follows the community: the
@@ -587,6 +593,7 @@ class Team {
           for (final e in m.entries) '${e.key}': '${e.value}',
       },
       official: map['official'] == true,
+      hidden: map['hidden'] == true,
       leagueId: map['leagueId'] as String?,
       sectionsOff: sectionsOffIn(map['sections']),
       publicPage: map['publicPage'] != false,
@@ -660,6 +667,7 @@ class Team {
     orgMembers: orgMembers ?? this.orgMembers,
     orgRoles: orgRoles ?? this.orgRoles,
     official: official,
+    hidden: hidden,
     leagueId: leagueId,
     sectionsOff: sectionsOff ?? this.sectionsOff,
     publicPage: publicPage ?? this.publicPage,
