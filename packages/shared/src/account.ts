@@ -3,22 +3,36 @@
 import { z } from "zod";
 import { clean } from "./word_filter.js";
 import { profileLimits } from "./profile.js";
+import { coverPresetIdSchema } from "./covers.js";
 
 const uploadId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 
 /**
  * `PUT /v1/me/identity`: the name everyone sees, the profile picture and
- * the header photo. Pictures are the caller's finished `avatar` uploads;
- * null removes one; a field left out stays as it is.
+ * the header photo or a ready-made cover design (covers.ts). Pictures are the
+ * caller's finished `avatar` uploads; null removes one; a field left out stays
+ * as it is. `coverPreset` (a design id, or null to clear) and a header photo
+ * are one choice: a design clears the header photo and a header photo clears
+ * the design. Sending a photo and a design together is refused.
  */
 export const identityRequestSchema = z
   .strictObject({
     name: clean(z.string().trim().min(1, "Enter your name.").max(profileLimits.name)).optional(),
     photoUploadId: uploadId.nullable().optional(),
     headerUploadId: uploadId.nullable().optional(),
+    coverPreset: coverPresetIdSchema.nullable().optional(),
   })
-  .refine((b) => b.name !== undefined || b.photoUploadId !== undefined || b.headerUploadId !== undefined, {
-    message: "Nothing to change.",
+  .refine(
+    (b) =>
+      b.name !== undefined ||
+      b.photoUploadId !== undefined ||
+      b.headerUploadId !== undefined ||
+      b.coverPreset !== undefined,
+    { message: "Nothing to change." },
+  )
+  .refine((b) => !(b.headerUploadId && b.coverPreset), {
+    message: "Pick a cover design or a header photo, not both.",
+    path: ["coverPreset"],
   });
 
 /** What `PUT /v1/me/identity` answers: the profile's name and picture URLs now. */
@@ -26,6 +40,8 @@ export interface IdentityResult {
   name: string;
   photoUrl: string | null;
   headerUrl: string | null;
+  /** The chosen ready-made cover design id (covers.ts), or null; never set together with a headerUrl. */
+  coverPreset: string | null;
 }
 
 /** `PUT /v1/me/read-receipts`: whether others see when the caller has read their messages. */

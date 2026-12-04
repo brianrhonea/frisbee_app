@@ -62,3 +62,4 @@ export * from "./team_history.js";
 export * from "./ids.js";
 export * from "./score_posts.js";
 export * from "./tournament_dashboard.js";
+export * from "./covers.js";

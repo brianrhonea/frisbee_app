@@ -5,6 +5,7 @@ import {
   termsVersion,
   type IdentityResult,
   identityRequestSchema,
+  isCoverPresetId,
   mutedConversationKey,
   mutedRoomKey,
   notificationCategoryRequestSchema,
@@ -101,7 +102,14 @@ export class AccountService {
     const before = await this.store.get(p.profile(caller.uid));
     const name = req.name ?? (user?.name?.trim() || str(before?.name) || str(before?.username) || "Player");
     const photo = req.photoUploadId === undefined ? (user?.photoUrl ?? null) : photoUrl;
-    const header = req.headerUploadId === undefined ? str(before?.headerUrl) : headerUrl;
+    // A cover design and a header photo are one choice: a design clears the
+    // photo, a new photo clears the design (the rules refuse both set).
+    const pickedDesign = req.coverPreset != null;
+    const header = pickedDesign ? null : req.headerUploadId === undefined ? str(before?.headerUrl) : headerUrl;
+    const storedDesign = isCoverPresetId(before?.coverPreset) ? before.coverPreset : null;
+    const coverPreset = req.coverPreset !== undefined ? req.coverPreset : req.headerUploadId ? null : storedDesign;
+    const headerChanged = pickedDesign || req.headerUploadId !== undefined;
+    const presetChanged = req.coverPreset !== undefined || Boolean(req.headerUploadId);
 
     await this.users.update(caller.uid, {
       ...(req.name !== undefined && { name }),
@@ -114,7 +122,8 @@ export class AccountService {
         name,
         keywords: profileKeywords(name, str(profile?.username)),
         photoUrl: photo,
-        ...(req.headerUploadId !== undefined && { headerUrl: header ?? deleteField }),
+        ...(headerChanged && { headerUrl: header ?? deleteField }),
+        ...(presetChanged && { coverPreset: coverPreset ?? deleteField }),
         // Server-only (firestore.rules): set from the age claim, never written false (D-1317).
         ...(caller.ageOk === true && { adult: true }),
         updatedAt: serverTime,
@@ -123,9 +132,9 @@ export class AccountService {
     await this.forget(
       caller,
       req.photoUploadId !== undefined && user?.photoUrl !== photo ? (user?.photoUrl ?? null) : null,
-      req.headerUploadId !== undefined && str(before?.headerUrl) !== header ? str(before?.headerUrl) : null,
+      headerChanged && str(before?.headerUrl) !== header ? str(before?.headerUrl) : null,
     );
-    return { name, photoUrl: photo, headerUrl: header };
+    return { name, photoUrl: photo, headerUrl: header, coverPreset };
   }
 
   /** users/{uid}.readReceipts (owner-only in the rules); off hides when they've read messages. */

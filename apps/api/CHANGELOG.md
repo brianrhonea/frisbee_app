@@ -7,6 +7,26 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.60.0 - 2026-12-03
+
+Ready-made cover designs for profiles, teams, groups and clubs (owner-approved 2026-12-03, P1; approved schema change: one new optional field per doc type). No new route.
+
+The designs: 19 ids in a fixed order (`coverPresets` in packages/shared/src/covers.ts), 5 group "scenes" (golden-hour, night-stadium, beach-sunset, misty-morning, disc-closeup), 6 "sport" (sunset-huck, night-game, beach, field-lines, disc-pattern, park), 8 "colors" (grad-indigo, grad-ocean, grad-sunrise, grad-dusk, solid-slate, solid-teal, solid-amber, solid-zinc). Artwork: packages/shared/assets/covers/{id}.svg, {id}.webp (1500x500), {id}.thumb.webp (600x200). With no cover photo and no chosen design, clients draw `defaultCoverPreset(docId)` (FNV-1a 32-bit over the UTF-8 bytes of the doc id, mod 19); nothing is written for that default. `effectiveCover({ headerUrl, coverPreset }, docId)` gives the photo, else the chosen design, else the default. Fixtures: packages/shared/fixtures/cover_presets/cases.json.
+
+New field, `coverPreset` (a design id string; the field is absent when none is chosen, and APIs answer `null` for it):
+
+- Profiles: `profiles/{uid}.coverPreset`, beside `headerUrl`.
+- Teams, groups and clubs (communities and schools, all in `teams/{id}`): `teams/{id}.coverPreset`, copied to `teamDirectory/{id}.coverPreset` by the server on every save (and required to match by the rules). Teams, groups and clubs have no cover photo field today, so a design never has a photo to clear on them.
+
+Endpoints:
+
+- `PUT /v1/me/identity` takes an optional `coverPreset`: a design id to choose it, or `null` to clear it. Left out, it stays. The answer (`IdentityResult`) now also has `coverPreset` (string or null) next to `headerUrl`. Validation: not one of the 19 ids, or not a string, is 400 `invalid_argument`. Sending `headerUploadId` (a photo) and a non-null `coverPreset` together is 400. "Nothing to change" (400) now counts `coverPreset` as a change.
+- The clearing rule, on the server: choosing a design removes `headerUrl` from the profile and deletes the old header file; a new header photo (`headerUploadId` non-null) removes `coverPreset`; removing the photo (`headerUploadId: null`) or renaming leaves the design as it is; `coverPreset: null` clears the design and leaves the photo.
+- `PATCH /v1/teams/:id` takes an optional `coverPreset` (id or `null`; left out it stays), for teams, groups and clubs, by anyone with manageTeam (as every other detail; others get 403, visitors 401). The team doc and its `teamDirectory` listing are written together in the one transaction; null removes the field from both. Unknown id: 400. Existing required fields (name, level for teams) still apply.
+- Public reads (signed out): `GET /v1/public/players/:id` returns `profile.coverPreset` (also on a private profile's card, like `headerUrl`); `GET /v1/public/teams/:id` and the team lists in search and rankings return `coverPreset` on the listing (`PublicListing`). It is only present when a known design is stored (omitted, not null, otherwise; read a missing value as null). Search cards for players (`searchProfileView`) don't carry it. The server drops any stored string that isn't one of the 19 ids.
+
+Firestore rules (firebase/firestore.rules; deploy needed): `profiles/{uid}.coverPreset` must be one of the 19 ids or null, and a profile can't hold both `coverPreset` and `headerUrl` (a write that picks a design while a photo is stored must delete the photo in the same write, and the reverse). On `teams/{id}`, `coverPreset` (id or null) is writable by the same editors as the other details (manageTeam, not on create); `teamDirectory/{id}.coverPreset` must equal the team's. Both lists in the rules are in step with covers.ts. The Cloud Functions browse model (firebase/functions/src/browse/model.ts) carries the field too.
+
 ## 0.59.0 - 2026-12-03
 
 Move a saved calendar event to another calendar (owner-approved 2026-12-03, P1). No new route, no schema or rules change.

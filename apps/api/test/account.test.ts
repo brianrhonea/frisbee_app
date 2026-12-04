@@ -30,7 +30,7 @@ describe("name and pictures", () => {
   it("renames on the account, users doc and profile, with fresh keywords", async () => {
     const res = await s.call("PUT", "/v1/me/identity", { name: "  Amy Kay " });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ name: "Amy Kay", photoUrl: null, headerUrl: null });
+    expect(res.json()).toEqual({ name: "Amy Kay", photoUrl: null, headerUrl: null, coverPreset: null });
     expect(s.users.records.get("amy")?.name).toBe("Amy Kay");
     expect(s.store.doc("users/amy")).toMatchObject({ displayName: "Amy Kay" });
     expect(s.store.doc("profiles/amy")).toMatchObject({ name: "Amy Kay", private: true, bio: "hidden" });

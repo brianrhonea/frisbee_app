@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { clean } from "./word_filter.js";
 import { clientIdSchema } from "./ids.js";
+import { coverPresetIdSchema } from "./covers.js";
 import { competitionLevels, divisions, groupLocationSchema, teamLimits } from "./team.js";
 
 /** Member tiers on the team doc's `members` (TeamRole in the app). */
@@ -129,6 +130,8 @@ export const editTeamRequestSchema = z.strictObject({
   description: clean(z.string().trim().max(teamLimits.description)).optional(),
   requiresApproval: z.boolean().optional(),
   location: groupLocationSchema.nullable().optional(),
+  /** A ready-made cover design id (covers.ts), or null to clear it; left out, it stays as it is. */
+  coverPreset: coverPresetIdSchema.nullable().optional(),
 });
 export type EditTeamRequest = z.input<typeof editTeamRequestSchema>;
 export type EditTeamInput = z.output<typeof editTeamRequestSchema>;

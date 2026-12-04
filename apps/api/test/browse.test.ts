@@ -672,3 +672,21 @@ describe("visitor access to events, the team finder and rosters", () => {
     for (const id of ["a", "b", "c"]) expect((await t.get(`/v1/public/teams/${id}/roster`)).statusCode, id).toBe(404);
   });
 });
+
+describe("ready-made covers on public pages", () => {
+  it("a player's and a team's page carry the chosen design, and nothing unknown", async () => {
+    const t = setup();
+    t.repo.profileMap.set("pub", { name: "Pat", username: "pat", private: false, coverPreset: "grad-ocean" });
+    t.repo.profileMap.set("priv", { name: "Sam", username: "sam", private: true, coverPreset: "park" });
+    t.repo.profileMap.set("bad", { name: "Eve", private: false, coverPreset: "https://evil.test/x.png" });
+    t.repo.profileMap.set("none", { name: "Ann", private: false });
+    expect((await t.get("/v1/public/players/pub", member)).json().profile).toMatchObject({ coverPreset: "grad-ocean" });
+    expect((await t.get("/v1/public/players/priv", member)).json().profile).toEqual({ id: "priv", name: "Sam", username: "sam", coverPreset: "park", private: true });
+    expect((await t.get("/v1/public/players/bad", member)).json().profile).not.toHaveProperty("coverPreset");
+    expect((await t.get("/v1/public/players/none", member)).json().profile).not.toHaveProperty("coverPreset");
+    t.repo.listed("club1", { name: "Haze", level: "club", coverPreset: "night-stadium", keywords: ["haze"] });
+    t.repo.listed("club2", { name: "Plain", level: "club", keywords: ["plain"] });
+    expect((await t.get("/v1/public/teams/club1")).json().team).toMatchObject({ id: "club1", coverPreset: "night-stadium" });
+    expect((await t.get("/v1/public/teams/club2")).json().team).not.toHaveProperty("coverPreset");
+  });
+});

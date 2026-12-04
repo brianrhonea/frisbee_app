@@ -8,6 +8,7 @@ import {
   cleanMemberRoles,
   type EditTeamInput,
   type GroupLocation,
+  isCoverPresetId,
   memberPermsFor,
   optionalTeamSections,
   roleLimits,
@@ -269,6 +270,9 @@ export function listingFor(t: Data): Data {
   if (kind === "team" && t.publicPage === false) listing.publicPage = false;
   // Only when on (setAllowJoinRequests): outsiders' "Request to join" reads it.
   if (kind === "team" && t.allowJoinRequests === true) listing.allowJoinRequests = true;
+  // The chosen ready-made cover (covers.ts), for the public pages and search. A
+  // delete sentinel or an unknown id (an edit in the same merge) is left out.
+  if (isCoverPresetId(t.coverPreset)) listing.coverPreset = t.coverPreset;
   listing.keywords = searchKeywords(`${name} ${city}`);
   return listing;
 }
@@ -299,6 +303,9 @@ export function editDetails(t: Data, caller: string, e: EditTeamInput): Data {
   } else if (groupFields) {
     throw new ApiError("invalid_argument", "Only groups have a description, approval setting or location.");
   }
+  // A ready-made cover design (teams, groups and communities alike); null clears it.
+  // Teams hold no cover photo today, so there is nothing to clear beside it.
+  if (e.coverPreset !== undefined) update.coverPreset = e.coverPreset ?? deleteField;
   return update;
 }
 

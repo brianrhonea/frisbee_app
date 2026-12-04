@@ -207,8 +207,23 @@ service cloud.firestore {
             || googlePhotoOk(v));
     }
 
+    // A ready-made cover design (coverPresets in packages/shared/src/covers.ts,
+    // in the same order): one of these ids, or none. A client can't store any
+    // other string, so a page only ever draws a design that exists.
+    function validCoverPreset(v) {
+      return v == null
+        || (v is string
+            && v in ['golden-hour', 'night-stadium', 'beach-sunset',
+                     'misty-morning', 'disc-closeup', 'sunset-huck',
+                     'night-game', 'beach', 'field-lines', 'disc-pattern',
+                     'park', 'grad-indigo', 'grad-ocean', 'grad-sunrise',
+                     'grad-dusk', 'solid-slate', 'solid-teal', 'solid-amber',
+                     'solid-zinc']);
+    }
+
     function validTeamFields(t) {
-      return t.name is string && t.name.size() > 0 && t.name.size() <= 80
+      return validCoverPreset(t.get('coverPreset', null))
+        && t.name is string && t.name.size() > 0 && t.name.size() <= 80
         // Teams have a division and level; groups have none (hasDivision
         // in packages/shared), though older apps still send them.
         && (isGroup(t)
@@ -708,8 +723,8 @@ service cloud.firestore {
         return can(resource.data, 'manageTeam')
           && changed().hasOnly(isGroup(resource.data)
                ? ['name', 'city', 'description',
-                  'requiresApproval', 'location']
-               : ['name', 'city'])
+                  'requiresApproval', 'location', 'coverPreset']
+               : ['name', 'city', 'coverPreset'])
           && validTeamFields(request.resource.data);
       }
 
@@ -2405,7 +2420,8 @@ service cloud.firestore {
         return d.keys().hasOnly([
                  'name', 'division', 'level', 'city', 'keywords', 'kind',
                  'description', 'requiresApproval', 'location', 'official',
-                 'publicPage', 'allowJoinRequests'])
+                 'publicPage', 'allowJoinRequests', 'coverPreset'])
+          && d.get('coverPreset', null) == team.get('coverPreset', null)
           && d.name == team.name
           && d.get('official', false) == team.get('official', false)
           && d.division == team.division
@@ -2815,6 +2831,9 @@ service cloud.firestore {
             'playingSince', 'visibility',
             'teams', 'stats', 'teamStats', 'games', 'summaryUpdatedAt',
             'username', 'private', 'headerUrl',
+            // A ready-made cover design id (validCoverPreset), instead of a
+            // header photo: never both (checked below).
+            'coverPreset',
             // Server-only (D-1317): set by the API from the age claim. The
             // create and update rules below keep clients from touching it.
             'adult'])
@@ -2827,6 +2846,9 @@ service cloud.firestore {
           && (p.photoUrl == null || ownImageUrl(p.photoUrl))
           && (p.get('headerUrl', null) == null
               || ownImageUrl(p.headerUrl))
+          && validCoverPreset(p.get('coverPreset', null))
+          && (p.get('coverPreset', null) == null
+              || p.get('headerUrl', null) == null)
           && p.get('tags', []) is list
           && p.get('tags', []).size() <= 100
           && validString(p.get('bio', ''), 280)

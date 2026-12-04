@@ -79,6 +79,8 @@ export interface PublicProfile {
   photoUrl?: string;
   /** The wide header photo above the profile picture; shown even on a private profile. */
   headerUrl?: string;
+  /** A ready-made cover design id (covers.ts), drawn when there is no headerUrl; absent when none was chosen. */
+  coverPreset?: string;
   private?: boolean;
   bio?: string;
   pronouns?: string;
@@ -155,6 +157,8 @@ export interface PublicListing {
   description?: string;
   requiresApproval?: boolean;
   location?: { address: string; lat: number; lng: number } | null;
+  /** A ready-made cover design id (covers.ts); absent when none was chosen (draw defaultCoverPreset(id)). */
+  coverPreset?: string;
   /** Present (false) when the team's "Public team page" is off (publicPageOn in team.ts): its card only. */
   publicPage?: false;
   /** Present (true) when a team takes join requests (allowsJoinRequests in team.ts, F26). */

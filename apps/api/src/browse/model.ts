@@ -128,7 +128,27 @@ export function imageUrl(v: unknown): string | undefined {
   }
 }
 
-/** A profile's name, pictures (checked by imageUrl) and username. */
+/**
+ * The ready-made cover designs (coverPresets in packages/shared/src/covers.ts;
+ * a test keeps this list in step). A chosen design is only passed on when it
+ * is one of these, so a stored string can't put anything else on a page.
+ */
+export const coverPresetIds: readonly string[] = [
+  "golden-hour", "night-stadium", "beach-sunset", "misty-morning", "disc-closeup",
+  "sunset-huck", "night-game", "beach", "field-lines", "disc-pattern", "park",
+  "grad-indigo", "grad-ocean", "grad-sunrise", "grad-dusk",
+  "solid-slate", "solid-teal", "solid-amber", "solid-zinc",
+];
+
+/** [card] without a `coverPreset` that isn't one of the designs. */
+function knownCover(card: Data): Data {
+  if ("coverPreset" in card && !(typeof card.coverPreset === "string" && coverPresetIds.includes(card.coverPreset))) {
+    delete card.coverPreset;
+  }
+  return card;
+}
+
+/** A profile's name, pictures (checked by imageUrl), cover design and username. */
 function cardOf(profile: Data, fields: string[]): Data {
   const card = pick(profile, fields);
   for (const k of ["photoUrl", "headerUrl"]) {
@@ -138,7 +158,7 @@ function cardOf(profile: Data, fields: string[]): Data {
       else delete card[k];
     }
   }
-  return card;
+  return knownCover(card);
 }
 
 /**
@@ -147,7 +167,7 @@ function cardOf(profile: Data, fields: string[]): Data {
  * follow the player's own visibility settings.
  */
 export function profileView(profile: Data): Data {
-  const card = cardOf(profile, ["name", "photoUrl", "headerUrl", "username"]);
+  const card = cardOf(profile, ["name", "photoUrl", "headerUrl", "coverPreset", "username"]);
   if (profile.private === true) return { ...card, private: true };
   const visibility = (profile.visibility ?? {}) as Data;
   const shows = (k: string) => visibility[k] !== false;
@@ -169,7 +189,7 @@ export function profileView(profile: Data): Data {
  * team, without a private group's location); search keywords stay behind.
  */
 export function listingView(listing: Data): Data {
-  return pick(listing, [
+  return knownCover(pick(listing, [
     "name",
     "division",
     "level",
@@ -179,7 +199,8 @@ export function listingView(listing: Data): Data {
     "requiresApproval",
     "location",
     "allowJoinRequests",
-  ]);
+    "coverPreset",
+  ]));
 }
 
 /**
