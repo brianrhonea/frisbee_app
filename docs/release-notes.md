@@ -10,6 +10,14 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.101
+
+- **Swipe the Schedule:** swipe left or right on the week, the month or the list to move to the next or previous week or month. The arrows are still there.
+- **Weeks start on Sunday:** the Schedule's week and month views now run Sunday to Saturday, and the week always shows the full week that holds the day you picked.
+- **Tidier week row:** the seven days line up with the Week / Month / List buttons above them.
+- **Coming up on Home:** shows your three nearest events by date, whether team, personal or on a shared calendar. A game far away no longer sits above things happening sooner.
+- **Opening animation stays a little longer:** the logo and tagline hold for about a second more so you can read them, then fade out gently.
+
 ## 0.0.100
 
 - **Light or Dark, nothing else:** the theme choice in Settings now has just Light and Dark. The "System" option is gone. The first time you open this version the app picks Light or Dark to match your phone and remembers it; after that it only changes when you change it.

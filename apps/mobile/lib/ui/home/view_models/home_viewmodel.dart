@@ -127,9 +127,6 @@ class HomeViewModel extends ChangeNotifier {
   final _downloads = <String, Future<Result<Uint8List>>>{};
   late final MySchedule _feed;
 
-  /// Events listed under "Coming up".
-  static const upcomingLimit = 4;
-
   /// Joins by invite code; result value is the team id.
   late final Command1<String, String> joinTeam;
 
@@ -383,19 +380,35 @@ class HomeViewModel extends ChangeNotifier {
   /// tomorrow): shown in place of the next event.
   List<TeamTournamentDay> get tournamentDays => _days?.days ?? const [];
 
-  ScheduleEntry? get nextTeamEvent =>
-      _feed.upcoming(limit: 1, personal: false).firstOrNull;
+  /// How many cards "Coming up" shows in all, tournament-day cards included.
+  static const comingUpLimit = 3;
 
-  /// Upcoming team and personal events after [nextTeamEvent], team events
-  /// first within a day.
-  List<ScheduleEntry> get upcomingEvents {
-    final featured = nextTeamEvent?.event.id;
-    return _feed
-        .prioritized(limit: upcomingLimit + 1)
-        .where((e) => e.event.id != featured)
-        .take(upcomingLimit)
-        .toList();
+  /// The soonest events that haven't ended, across team, personal and
+  /// shared-calendar events, strictly by start time (the event id breaks a
+  /// tie), up to [comingUpLimit] in all. On a tournament day its card takes
+  /// the first spot, so fewer events follow, and that tournament's own
+  /// events are left out. The first one is the "up next" card on wide
+  /// screens; phone and wide use this same list.
+  List<ScheduleEntry> get comingUp {
+    final days = tournamentDays;
+    final inDay = {for (final d in days) d.tournament.id};
+    final list =
+        _feed
+            .upcoming()
+            .where((e) => !inDay.contains(e.event.tournamentId))
+            .toList()
+          ..sort((a, b) {
+            final byStart = a.event.startsAt.compareTo(b.event.startsAt);
+            if (byStart != 0) return byStart;
+            final byId = a.event.id.compareTo(b.event.id);
+            return byId != 0 ? byId : a.key.compareTo(b.key);
+          });
+    final slots = (comingUpLimit - days.length).clamp(0, comingUpLimit);
+    return list.take(slots).toList();
   }
+
+  /// What the "Coming up" badge counts: the cards listed.
+  int get comingUpCount => tournamentDays.length + comingUp.length;
 
   /// [team]'s next event that hasn't ended.
   ScheduleEntry? nextEventFor(Team team) =>

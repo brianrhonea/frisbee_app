@@ -270,8 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 loading: !vm.teamsLoaded,
                 tiles: [
                   SummaryTile(
-                    value:
-                        '${(vm.nextTeamEvent == null ? 0 : 1) + vm.upcomingEvents.length}',
+                    value: '${vm.comingUpCount}',
                     label: 'Coming up',
                     onTap: () => context.go(Routes.schedule),
                   ),
@@ -309,11 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (vm.needsYou.isNotEmpty) _needsYou(),
                             _ComingUp(
                               uid: vm.user?.uid ?? '',
-                              events: [
-                                if (vm.tournamentDays.isEmpty)
-                                  ?vm.nextTeamEvent,
-                                ...vm.upcomingEvents.take(2),
-                              ],
+                              events: vm.comingUp,
                               onAdd: _newEvent,
                             ),
                           ]),
@@ -608,11 +603,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (vm.needsYou.isNotEmpty) _needsYou(),
     if (vm.tournamentDays.isNotEmpty)
       for (final d in vm.tournamentDays) TournamentDayCard(day: d)
-    else if (vm.nextTeamEvent case final next?)
+    else if (vm.comingUp.firstOrNull case final next?)
       _UpNextCard(entry: next),
     _ComingUp(
       uid: vm.user?.uid ?? '',
-      events: vm.upcomingEvents,
+      // The up-next card is the first of the same list; the rest follow.
+      events: vm.tournamentDays.isNotEmpty
+          ? vm.comingUp
+          : vm.comingUp.skip(1).toList(),
       onAdd: _newEvent,
     ),
     const _Footer(),

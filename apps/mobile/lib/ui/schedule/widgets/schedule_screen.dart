@@ -260,7 +260,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.pageEdge,
+                    8,
+                    AppSpace.pageEdge,
+                    4,
+                  ),
                   child: _Segments<ScheduleView>(
                     values: ScheduleView.values,
                     selected: vm.view,
@@ -276,37 +281,41 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   _WeekHeader(viewModel: vm, onPickDay: _pickDay),
                 Expanded(
                   // Team and personal events are live; pulling down
-                  // reloads the other calendars and invites.
-                  child: RefreshIndicator(
-                    onRefresh: vm.refreshCalendars,
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final invite in vm.invites)
-                            _InviteCard(invite: invite, viewModel: vm),
-                          // Week: its seven days. Month and List: the
-                          // month's days that have events (Month scrolls
-                          // to the day picked in the grid).
-                          if (month)
-                            ..._monthList(vm, keyed: true)
-                          else if (list)
-                            ..._monthList(vm)
-                          else
-                            for (final (i, day) in vm.days.indexed)
-                              _DaySection(
-                                key: _dayKeys[i],
-                                day: day,
-                                viewModel: vm,
-                                onSwiped: _onSwiped,
-                              ),
-                          if (vm.hasCalendars) ...[
-                            const SizedBox(height: 16),
-                            _CalendarsCard(calendars: vm.calendars),
+                  // reloads the other calendars and invites. Swiping
+                  // sideways moves the week or month.
+                  child: _PeriodPane(
+                    viewModel: vm,
+                    child: RefreshIndicator(
+                      onRefresh: vm.refreshCalendars,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final invite in vm.invites)
+                              _InviteCard(invite: invite, viewModel: vm),
+                            // Week: its seven days. Month and List: the
+                            // month's days that have events (Month scrolls
+                            // to the day picked in the grid).
+                            if (month)
+                              ..._monthList(vm, keyed: true)
+                            else if (list)
+                              ..._monthList(vm)
+                            else
+                              for (final (i, day) in vm.days.indexed)
+                                _DaySection(
+                                  key: _dayKeys[i],
+                                  day: day,
+                                  viewModel: vm,
+                                  onSwiped: _onSwiped,
+                                ),
+                            if (vm.hasCalendars) ...[
+                              const SizedBox(height: 16),
+                              _CalendarsCard(calendars: vm.calendars),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -315,6 +324,122 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// A horizontal swipe on [child] moves the period (left: next, right:
+/// previous) through the same view-model methods as the arrows, and the
+/// new period slides in from the direction of travel.
+///
+/// Only a clearly horizontal swipe counts (further sideways than 1.5x
+/// the vertical travel, and past [minDistance] or [minVelocity]), so
+/// vertical scrolling is untouched. It uses the gesture arena, so taps
+/// and a card's own swipe-to-delete (deeper in the tree) win first.
+class _PeriodPane extends StatefulWidget {
+  const _PeriodPane({required this.viewModel, required this.child});
+
+  final ScheduleViewModel viewModel;
+  final Widget child;
+
+  static const minDistance = 60.0;
+  static const minVelocity = 700.0;
+  static const horizontalBias = 1.5;
+
+  /// The slide-in; under the 250 ms ceiling.
+  static const slide = AppMotion.base;
+
+  @override
+  State<_PeriodPane> createState() => _PeriodPaneState();
+}
+
+class _PeriodPaneState extends State<_PeriodPane>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: _PeriodPane.slide,
+    value: 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppMotion.easing,
+  );
+
+  /// Pointer travel since the touch began, both axes (a horizontal drag
+  /// reports only its own axis).
+  Offset _travel = Offset.zero;
+  int _direction = 1;
+
+  ScheduleViewModel get vm => widget.viewModel;
+
+  /// The view and the first day of what it shows.
+  (ScheduleView, DateTime) get _period =>
+      (vm.view, vm.view == ScheduleView.week ? vm.weekStart : vm.monthStart);
+
+  late (ScheduleView, DateTime) _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = _period;
+  }
+
+  @override
+  void didUpdateWidget(_PeriodPane old) {
+    super.didUpdateWidget(old);
+    final now = _period;
+    if (now == _shown) return;
+    final sameView = now.$1 == _shown.$1;
+    _direction = now.$2.isAfter(_shown.$2) ? 1 : -1;
+    _shown = now;
+    if (sameView && !MediaQuery.disableAnimationsOf(context)) {
+      _controller.forward(from: 0);
+    } else {
+      _controller.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _end(DragEndDetails details) {
+    final d = _travel;
+    if (d.dx.abs() <= d.dy.abs() * _PeriodPane.horizontalBias) return;
+    final v = details.velocity.pixelsPerSecond.dx;
+    final far = d.dx.abs() >= _PeriodPane.minDistance;
+    final fast = v.abs() >= _PeriodPane.minVelocity && v.sign == d.dx.sign;
+    if (!far && !fast) return;
+    final week = vm.view == ScheduleView.week;
+    if (d.dx < 0) {
+      week ? vm.nextWeek() : vm.nextMonth();
+    } else {
+      week ? vm.previousWeek() : vm.previousMonth();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _travel = Offset.zero,
+      onPointerMove: (e) => _travel += e.delta,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: _end,
+        child: ClipRect(
+          child: AnimatedBuilder(
+            animation: _curve,
+            child: widget.child,
+            builder: (context, child) => FractionalTranslation(
+              translation: Offset(_direction * 0.15 * (1 - _curve.value), 0),
+              child: Opacity(opacity: 0.4 + 0.6 * _curve.value, child: child),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -335,7 +460,6 @@ class _WeekHeader extends StatelessWidget {
         '${DateFormat.MMMd().format(days.first)} – '
         '${DateFormat.MMMd().format(days.last)}';
     return Padding(
-      // The day strip runs edge to edge, so each day is a 48 px target.
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -375,13 +499,19 @@ class _WeekHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+          // Swiping the tiles moves the week. Same side padding as the
+          // Week / Month / List chips above, so their edges line up.
+          _PeriodPane(
+            viewModel: vm,
             child: Padding(
-              padding: EdgeInsets.zero,
+              key: const ValueKey('week-tiles'),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.pageEdge,
+                vertical: AppSpace.xs,
+              ),
               child: Row(
                 children: [
-                  for (var i = 0; i < days.length; i++) ...[
+                  for (var i = 0; i < days.length; i++)
                     Expanded(
                       child: WeekDayCell(
                         day: days[i],
@@ -392,7 +522,6 @@ class _WeekHeader extends StatelessWidget {
                         onTap: () => onPickDay(i),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -418,7 +547,7 @@ class _MonthHeader extends StatelessWidget {
   final ScheduleViewModel viewModel;
   final ValueChanged<DateTime> onPickDay;
 
-  static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const _weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
   @override
   Widget build(BuildContext context) {
@@ -433,10 +562,10 @@ class _MonthHeader extends StatelessWidget {
           _MonthNav(viewModel: vm),
           const SizedBox(height: 6),
           // No box around the grid: the days sit on the page.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
+          _PeriodPane(
+            viewModel: vm,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
               child: Column(
                 children: [
                   Row(

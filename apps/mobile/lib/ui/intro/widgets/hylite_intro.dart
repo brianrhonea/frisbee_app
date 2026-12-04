@@ -15,8 +15,13 @@ import '../../core/ui/hylite_lockup.dart';
 /// app's own loading screen takes over.
 ///
 /// It plays once for the life of this widget's state: rebuilding the app
-/// doesn't replay it. Tapping skips the animation. When the system asks for
-/// less motion it shows the finished frame for [reducedMotionHold] instead.
+/// doesn't replay it. When the animation ends the finished frame stays for
+/// [settleHold] so the tagline can be read, then the intro fades out over
+/// 350 ms (1.4 s + 1.2 s + 0.35 s, well inside [maxWait]). Tapping during
+/// the animation jumps to the finished frame and holds it for [skipHold];
+/// tapping during a hold leaves at once. When the system asks for less
+/// motion it shows the finished frame for [reducedMotionHold] instead, with
+/// no fade.
 class HyliteIntroGate extends StatefulWidget {
   const HyliteIntroGate({
     super.key,
@@ -24,7 +29,9 @@ class HyliteIntroGate extends StatefulWidget {
     required this.isReady,
     required this.child,
     this.maxWait = const Duration(seconds: 6),
-    this.reducedMotionHold = const Duration(milliseconds: 500),
+    this.reducedMotionHold = const Duration(milliseconds: 1500),
+    this.settleHold = const Duration(milliseconds: 1200),
+    this.skipHold = const Duration(milliseconds: 400),
   });
 
   /// Notifies when [isReady] may have changed (the auth repository).
@@ -37,6 +44,12 @@ class HyliteIntroGate extends StatefulWidget {
   final Duration maxWait;
   final Duration reducedMotionHold;
 
+  /// How long the finished frame stays after the animation completes.
+  final Duration settleHold;
+
+  /// How long the finished frame stays after a tap skips the animation.
+  final Duration skipHold;
+
   /// The intro's overlay, for tests.
   static const overlayKey = ValueKey('hylite-intro');
 
@@ -46,7 +59,7 @@ class HyliteIntroGate extends StatefulWidget {
 
 class _HyliteIntroGateState extends State<HyliteIntroGate>
     with SingleTickerProviderStateMixin {
-  static const _fadeOut = Duration(milliseconds: 180);
+  static const _fadeOut = Duration(milliseconds: 350);
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -57,7 +70,10 @@ class _HyliteIntroGateState extends State<HyliteIntroGate>
   bool _started = false;
   bool _reduceMotion = false;
 
-  /// The animation (or the reduced-motion hold) is over.
+  /// The animation is over and the finished frame is being held.
+  bool _holding = false;
+
+  /// The animation and its hold are over.
   bool _played = false;
 
   /// The intro is fading out.
@@ -93,10 +109,17 @@ class _HyliteIntroGateState extends State<HyliteIntroGate>
     _giveUpTimer = Timer(widget.maxWait, _leave);
     if (_reduceMotion) {
       _controller.value = 1;
-      _holdTimer = Timer(widget.reducedMotionHold, _finishPlaying);
+      _hold(widget.reducedMotionHold);
     } else {
-      _controller.forward().whenComplete(_finishPlaying);
+      _controller.forward().whenComplete(() => _hold(widget.settleHold));
     }
+  }
+
+  /// Keeps the finished frame up for [duration], then counts as played.
+  void _hold(Duration duration) {
+    if (!mounted || _holding || _played) return;
+    _holding = true;
+    _holdTimer = Timer(duration, _finishPlaying);
   }
 
   void _finishPlaying() {
@@ -119,8 +142,14 @@ class _HyliteIntroGateState extends State<HyliteIntroGate>
 
   void _skip() {
     if (_played) return;
-    _controller.stop();
-    _controller.value = 1;
+    if (!_holding) {
+      // Mid-animation: jump to the finished frame, held briefly.
+      _controller.stop();
+      _controller.value = 1;
+      _hold(widget.skipHold);
+      return;
+    }
+    // Already holding: leave at once.
     _finishPlaying();
   }
 
