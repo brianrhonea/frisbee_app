@@ -86,8 +86,8 @@ export function calendarRoutes(app: FastifyInstance, calendar: CalendarService, 
     reply.header("cache-control", noStore).send(await calendar.event(requireCaller(req), req.params.id, req.params.eventId)),
   );
   app.patch<IdEvent>("/v1/calendars/:id/events/:eventId", async (req, reply) => {
-    await calendar.updateEvent(requireCaller(req), req.params.id, req.params.eventId, req.body, req.query);
-    return reply.status(204).send();
+    const moved = await calendar.updateEvent(requireCaller(req), req.params.id, req.params.eventId, req.body, req.query);
+    return moved ? reply.status(200).send(moved) : reply.status(204).send();
   });
   app.delete<IdEvent>("/v1/calendars/:id/events/:eventId", async (req, reply) => {
     await calendar.removeEvent(requireCaller(req), req.params.id, req.params.eventId, req.query);

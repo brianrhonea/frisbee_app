@@ -12,6 +12,7 @@ import {
   type CalendarsResponse,
   calendarColors,
   calendarEventSchema,
+  calendarEventScopeSchema,
   calendarEventsMax,
   calendarInviteRequestSchema,
   calendarPatchSchema,
@@ -23,13 +24,15 @@ import {
   type EventType,
   eventTypes,
   type IcsEvent,
+  type MoveEventResult,
   icsCalendar,
+  occurrenceId,
   ownedCalendarsMax,
   type ShareRole,
   shareRoles,
 } from "@stall10/shared";
 import type { Caller, UserLookup } from "../auth.js";
-import { ApiError, fromZod } from "../errors.js";
+import { ApiError, fromZod, parseBody } from "../errors.js";
 import { docIdParam, sameIdOnly } from "../ids.js";
 import { checkNotMuted, nameMax, text } from "../posts/author.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
@@ -552,6 +555,7 @@ export class CalendarService {
    */
   async addEvent(caller: Caller, rawId: unknown, body: unknown): Promise<CalendarEventResult> {
     const { req, data } = this.record(body);
+    if (req.calendarId !== undefined) throw new ApiError("invalid_argument", "A new event goes on the calendar in the address.");
     if (rawId === caller.uid) await this.ensureDefault(caller.uid);
     const cal = await this.editable(caller, rawId);
     await checkNotMuted(this.store, caller.uid, this.now());
@@ -580,11 +584,20 @@ export class CalendarService {
    * `?scope=following` in a series, also every later event's, each moved
    * by the same change of date and time.
    */
-  async updateEvent(caller: Caller, rawId: unknown, rawEventId: unknown, body: unknown, query?: unknown): Promise<void> {
+  async updateEvent(
+    caller: Caller,
+    rawId: unknown,
+    rawEventId: unknown,
+    body: unknown,
+    query?: unknown,
+  ): Promise<MoveEventResult | void> {
     const eventId = docIdParam(rawEventId);
-    const scope = scopeOf(query);
     const { req, data } = this.record(body);
     if (req.id !== undefined && req.id !== eventId) throw new ApiError("invalid_argument", "An event's id can't be changed.");
+    if (req.calendarId !== undefined && req.calendarId !== rawId) {
+      return this.moveEvent(caller, rawId, eventId, req.calendarId, data, req.timeZone, query);
+    }
+    const scope = scopeOf(query);
     const cal = await this.editable(caller, rawId);
     const path = (id: string) => `${eventsOf(cal)}/${id}`;
     const current = scope === "following" ? await this.store.get(path(eventId)) : null;
@@ -599,6 +612,64 @@ export class CalendarService {
         if (stored) tx.update(path(later[i]!), { ...data, ...move(stored), updatedAt: serverTime });
       });
     });
+  }
+
+  /**
+   * `PATCH /v1/calendars/:id/events/:eventId` with another `calendarId`: the edits and the move in one
+   * transaction. Both calendars must be ones the caller can edit (editable: owner or Can edit; a team, a
+   * stranger's calendar or an unknown id is not_found). `one` moves just this event, detached from its series
+   * (the others stay); `following` this and the later ones, `all` the whole series, each still a series at the
+   * destination, shifted like a same-calendar edit. Ids are kept; any already at the destination is a 409 and
+   * nothing is written. Replayed once the event has left: not_found.
+   */
+  private async moveEvent(
+    caller: Caller,
+    rawId: unknown,
+    eventId: string,
+    rawDest: string,
+    data: Data & { startsAt: Date; endsAt: Date | null },
+    timeZone: string | undefined,
+    query: unknown,
+  ): Promise<MoveEventResult> {
+    const scope = parseBody(calendarEventScopeSchema, query ?? {}).scope;
+    if (rawId === caller.uid) await this.ensureDefault(caller.uid);
+    const from = await this.editable(caller, rawId);
+    if (rawDest === caller.uid) await this.ensureDefault(caller.uid);
+    const to = await this.editable(caller, rawDest);
+    if (eventsOf(from) === eventsOf(to)) throw new ApiError("invalid_argument", "That is the calendar it's on.");
+    if (to.id !== caller.uid) await checkNotMuted(this.store, caller.uid, this.now());
+    const src = (id: string) => `${eventsOf(from)}/${id}`;
+    const dst = (id: string) => `${eventsOf(to)}/${id}`;
+    const current = scope === "one" ? null : await this.store.get(src(eventId));
+    const series = seriesOf(current);
+    const others: string[] =
+      scope === "following" && current
+        ? laterIds(current)
+        : scope === "all" && series
+          ? Array.from({ length: Math.min(series.count, 100) }, (_, i) => occurrenceId(series.id, i)).filter((id) => id !== eventId)
+          : [];
+    const ids = [eventId, ...others];
+    await this.store.transact(async (tx) => {
+      const stored = await Promise.all(ids.map((id) => tx.get(src(id))));
+      const existing = await Promise.all(ids.map((id) => tx.get(dst(id))));
+      const event = stored[0];
+      if (!event) throw noEvent();
+      if (existing.some((d) => d)) throw new ApiError("already_exists", "An event with the same id is already on that calendar.");
+      const move = others.length ? moveLater(event, data, timeZone) : null;
+      ids.forEach((id, i) => {
+        const doc = stored[i];
+        if (!doc) return;
+        const { series: _detached, ...single } = doc;
+        tx.set(dst(id), {
+          ...(scope === "one" ? single : doc),
+          ...data,
+          ...(i > 0 && move!(doc)),
+          updatedAt: serverTime,
+        });
+        tx.delete(src(id));
+      });
+    });
+    return { calendarId: to.id, id: eventId };
   }
 
   /** `DELETE /v1/calendars/:id/events/:eventId`; `?scope=following` also deletes the series' later events. Already gone is fine. */
