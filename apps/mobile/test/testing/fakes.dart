@@ -1572,7 +1572,7 @@ class FakeEventRepository implements EventRepository {
 }
 
 class FakeThemeRepository extends ThemeRepository {
-  ThemeMode _mode = ThemeMode.system;
+  ThemeMode _mode = ThemeMode.light;
 
   @override
   ThemeMode get themeMode => _mode;

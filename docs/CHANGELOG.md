@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.100 | 2026-12-03 | `feature/theme-two-choices-app`             |                     |
 | 0.0.99  | 2026-12-03 | `feature/profile-header-app`                |                     |
 | 0.0.98  | 2026-12-03 | `fix/td-app-parity`                         |                     |
 | 0.0.97  | 2026-12-03 | `feature/td-app-wave4`                      |                     |
@@ -112,6 +113,14 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.100 — Theme: Light and Dark only (app)
+
+Counterpart: the website's two-choice theme task (apps/web).
+
+- The "System" theme choice is gone. Settings > General shows only Light and Dark. `MaterialApp.themeMode` is never `ThemeMode.system`.
+- `ThemeRepositoryPrefs.load` (key `themeMode` unchanged): with no saved value, a legacy `system` or an invalid value, it resolves once from `PlatformDispatcher.instance.platformBrightness` (injectable as `platformBrightness`) and saves `light` or `dark`. After that only the saved choice counts, so a later device change does not change the app. `setThemeMode(ThemeMode.system)` is ignored.
+- Tests: `test/data/theme_repository_test.dart` (rewritten), `test/ui/theme_choice_test.dart`; `FakeThemeRepository` starts at light; goldens `settings_h9` and `update_required` regenerated (the latter shows the version).
 
 ## 0.0.99 — Profile header redesign, in-place editing, cover crop, photo viewer (app)
 

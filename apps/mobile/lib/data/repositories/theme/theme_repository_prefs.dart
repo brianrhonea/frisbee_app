@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 
@@ -14,14 +16,37 @@ class ThemeRepositoryPrefs extends ThemeRepository {
 
   /// Reads the saved preference first, so the app opens in the right theme
   /// instead of flashing the default.
+  ///
+  /// With nothing saved (or a legacy "system" or invalid value) the theme is
+  /// resolved once from [platformBrightness] and saved as light or dark. After
+  /// that only the saved choice counts.
   static Future<ThemeRepositoryPrefs> load(
-    SharedPreferencesService prefs,
-  ) async {
-    var mode = ThemeMode.system;
+    SharedPreferencesService prefs, {
+    Brightness Function()? platformBrightness,
+  }) async {
+    ThemeMode? saved;
     try {
-      mode = ThemeMode.values.asNameMap()[await prefs.getString(_key)] ?? mode;
+      final raw = await prefs.getString(_key);
+      saved = switch (raw) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => null,
+      };
     } on Exception catch (e) {
       _log.warning('Theme preference failed to load', e);
+    }
+    if (saved != null) return ThemeRepositoryPrefs._(prefs, saved);
+
+    final brightness =
+        (platformBrightness ??
+        () => PlatformDispatcher.instance.platformBrightness)();
+    final mode = brightness == Brightness.dark
+        ? ThemeMode.dark
+        : ThemeMode.light;
+    try {
+      await prefs.setString(_key, mode.name);
+    } on Exception catch (e) {
+      _log.warning('Theme preference failed to save', e);
     }
     return ThemeRepositoryPrefs._(prefs, mode);
   }
@@ -34,6 +59,8 @@ class ThemeRepositoryPrefs extends ThemeRepository {
 
   @override
   Future<Result<void>> setThemeMode(ThemeMode mode) async {
+    // There is no "system" choice; treat it as the current look.
+    if (mode == ThemeMode.system) return const Result.ok(null);
     _themeMode = mode;
     notifyListeners();
     try {
