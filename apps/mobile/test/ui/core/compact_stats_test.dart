@@ -156,6 +156,35 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('six-digit counts do not overflow or squeeze the name', (
+    t,
+  ) async {
+    await loadAppFonts(t);
+    for (final w in [320.0, 360.0, 390.0]) {
+      await pumpInApp(
+        t,
+        SingleChildScrollView(
+          child: CoverHeader(
+            title: 'Alexandria Montgomery',
+            subtitle: '@alexandriamontgomery',
+            avatarSize: 120,
+            avatar: const Avatar(name: 'A M', size: 120),
+            trailingWidth: CompactStats.estimatedWidth(3),
+            trailing: const CompactStats(
+              stats: [
+                CompactStat(value: '123456', label: 'Posts'),
+                CompactStat(value: '654321', label: 'Followers'),
+                CompactStat(value: '999999', label: 'Following'),
+              ],
+            ),
+          ),
+        ),
+        width: w,
+      );
+      expect(t.takeException(), isNull, reason: 'width $w');
+    }
+  });
+
   testWidgets('two cells when there are no posts to count', (t) async {
     await loadAppFonts(t);
     await pumpInApp(t, _header(cells: 2));

@@ -621,6 +621,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
       notifyListeners();
       return Result.error(Exception('Fix the highlighted fields'));
     }
+    var renamed = false;
     if (f.nameChanged) {
       final r = await _auth.updateDisplayName(f.name);
       if (r is Error<void>) {
@@ -629,10 +630,14 @@ class PlayerProfileViewModel extends ChangeNotifier {
         return r;
       }
       f.baseName = f.name;
+      renamed = true;
     }
     if (f.detailsChanged) {
       final d = f.details;
-      final r = await _saveDetails(d);
+      final r = await _saveDetails(
+        d,
+        displayName: renamed ? f.name.trim() : null,
+      );
       if (r is Error<void>) {
         _saveError = errorMessage(r.error);
         notifyListeners();
@@ -727,9 +732,23 @@ class PlayerProfileViewModel extends ChangeNotifier {
                 return r;
               });
 
-  Future<Result<void>> _saveDetails(ProfileDetails d) async {
-    final user = _auth.currentUser;
+  Future<Result<void>> _saveDetails(
+    ProfileDetails d, {
+    String? displayName,
+  }) async {
+    var user = _auth.currentUser;
     if (user == null) return Result.error(Exception('Not signed in'));
+    // Just renamed: the account's change can reach us a moment later, and
+    // the profile must be written with the new name, not the old one.
+    if (displayName != null) {
+      user = AppUser(
+        uid: user.uid,
+        email: user.email,
+        displayName: displayName,
+        photoUrl: user.photoUrl,
+        username: user.username,
+      );
+    }
     if ((user.displayName?.trim() ?? '').isEmpty) {
       return Result.error(
         Exception('Set a display name first, in Settings below.'),

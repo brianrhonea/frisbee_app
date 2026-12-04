@@ -828,7 +828,9 @@ Future<Result<List<NewAttachment>>> pickPostImages(
   final tooLarge = <String>[];
   for (final f in picked) {
     final a = await readAttachment(picker, f, compress: compress);
-    if (a == null || a.tooLarge || !a.isImage) {
+    // Unshrunk (a cover to crop): readAttachment already refused anything
+    // past the picker's own limit, and what uploads is the small crop.
+    if (a == null || (compress && a.tooLarge) || !a.isImage) {
       tooLarge.add(f.name);
     } else {
       images.add(a);

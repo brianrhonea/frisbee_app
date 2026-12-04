@@ -13,6 +13,8 @@ import 'package:frisbee_app/ui/profile/view_models/profile_edit_form.dart';
 import 'package:frisbee_app/data/repositories/profile/profile_repository.dart';
 import 'package:frisbee_app/data/services/image_compressor.dart';
 
+import 'package:frisbee_app/utils/result.dart';
+
 import '../testing/fakes.dart';
 import '../ui_harness/harness.dart';
 
@@ -252,6 +254,29 @@ void main() {
       expect(vm.fieldErrors[ProfileField.name], isNotNull);
       expect(profiles.detailsSaves, 0);
     });
+
+    test(
+      'a rename is written to the profile even if the account lags',
+      () async {
+        final lagging = _LaggingAuth(me);
+        auth = lagging;
+        final vm = vmOf('u1');
+        await pumpEventQueue();
+        vm.startEditing();
+        vm.edit((f) {
+          f
+            ..name = 'Alex S. Smith'
+            ..bio = 'Deep cutter.';
+        });
+        await vm.saveEdit.execute();
+        expect(vm.editing, isFalse);
+        // The account still reports the old name, yet the profile gets the
+        // new one.
+        expect(lagging.currentUser?.displayName, 'Alex Smith');
+        expect(profiles.profiles['u1']!.name, 'Alex S. Smith');
+        expect(profiles.profiles['u1']!.details.bio, 'Deep cutter.');
+      },
+    );
 
     test('the username is locked', () async {
       final vm = vmOf('u1');
@@ -681,4 +706,13 @@ void main() {
       expect(find.byType(PhotoViewer), findsNothing);
     });
   });
+}
+
+/// An account whose display-name change reaches `currentUser` late.
+class _LaggingAuth extends FakeAuthRepository {
+  _LaggingAuth(AppUser user) : super(user: user);
+
+  @override
+  Future<Result<void>> updateDisplayName(String name) async =>
+      const Result.ok(null);
 }

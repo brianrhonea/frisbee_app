@@ -162,6 +162,60 @@ void main() {
     },
   );
 
+  test(
+    'a big header photo (over the 10 MB upload limit) still reaches the crop',
+    () async {
+      final vm = profileOf(testUser.uid);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      const twelveMb = 12 * 1024 * 1024;
+      picker.next = [FakeFilePickerService.file('raw.jpg', twelveMb)];
+      int? seen;
+      vm.headerEditor = (picked) async {
+        seen = picked.bytes.length;
+        return NewAttachment(name: 'cover.jpg', bytes: Uint8List(9));
+      };
+      await vm.changeImage.execute((ProfileImage.header, camera: false));
+      expect(vm.changeImage.completed, isTrue);
+      expect(seen, twelveMb);
+      // What uploads is the small crop.
+      expect(profiles.uploads.single.$2, 'cover.jpg');
+    },
+  );
+
+  test(
+    'a header past the picker limit (50 MB) is refused before cropping',
+    () async {
+      final vm = profileOf(testUser.uid);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      var asked = 0;
+      vm.headerEditor = (_) async {
+        asked++;
+        return null;
+      };
+      picker.next = [FakeFilePickerService.file('huge.jpg', 51 * 1024 * 1024)];
+      await vm.changeImage.execute((ProfileImage.header, camera: false));
+      expect(vm.changeImage.error, isTrue);
+      expect(asked, 0);
+      expect(profiles.uploads, isEmpty);
+    },
+  );
+
+  test(
+    'a big profile photo is still held to the 10 MB limit unless shrunk',
+    () async {
+      final vm = profileOf(testUser.uid);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      // The compressor is off in this test, so nothing shrinks it.
+      picker.next = [FakeFilePickerService.file('raw.jpg', 12 * 1024 * 1024)];
+      await vm.changeImage.execute((ProfileImage.photo, camera: false));
+      expect(vm.changeImage.error, isTrue);
+      expect(profiles.uploads, isEmpty);
+    },
+  );
+
   test("someone else's pictures can't be changed", () async {
     final vm = profileOf('p2');
     addTearDown(vm.dispose);
