@@ -688,3 +688,230 @@ describe("a calendars/{uid} document someone else made (a squat) is never My cal
     expect([...s.store.docs.keys()].filter((k) => k.startsWith("calendars/pat/"))).toEqual([]);
   });
 });
+
+describe("moving an event to another calendar (PATCH with calendarId)", () => {
+  const url = (cal: string, id: string, q = "") => `/v1/calendars/${cal}/events/${id}${q}`;
+  const edited = { ...event, title: "Renamed", notes: "new notes" };
+
+  async function add(cal: string, body: object = event, uid = "me"): Promise<string> {
+    const res = await s.call("POST", `/v1/calendars/${cal}/events`, body, uid);
+    expect(res.statusCode).toBe(201);
+    return res.json().id;
+  }
+  async function editorOn(id: string, who = "pat") {
+    await invite(id, who, "edit");
+    await s.call("POST", `/v1/me/calendar-invites/${id}/accept`, undefined, who);
+  }
+  const at = (cal: string, id: string) => s.store.doc(`${cal === "me" ? "users/me" : `calendars/${cal}`}/events/${id}`);
+  /** A daily series of 4 events (Nov 15..18) on [cal]. */
+  async function series(cal: string) {
+    const first = await add(cal, { ...event, repeat: { freq: "daily", until: "2026-11-18" }, timeZone: "Europe/London" });
+    return { first, occ: (i: number) => first.replace(/_0$/, `_${i}`) };
+  }
+
+  it("moves My calendar to a shared calendar with the edits applied, in one answer", async () => {
+    const id = await newCalendar();
+    const e = await add("me");
+    const res = await s.call("PATCH", url("me", e), { ...edited, calendarId: id });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ calendarId: id, id: e });
+    expect(at("me", e)).toBeUndefined();
+    expect(at(id, e)).toMatchObject({ title: "Renamed", notes: "new notes", poll: null });
+    expect((at(id, e)!.startsAt as Date).toISOString()).toBe(event.startsAt);
+  });
+
+  it("moves a shared calendar's event to My calendar, and shared to shared", async () => {
+    const a = await newCalendar("A");
+    const b = await newCalendar("B");
+    const e = await add(a);
+    const toB = await s.call("PATCH", url(a, e), { ...edited, calendarId: b });
+    expect(toB.json()).toEqual({ calendarId: b, id: e });
+    expect(at(a, e)).toBeUndefined();
+    expect(at(b, e)!.title).toBe("Renamed");
+    const home = await s.call("PATCH", url(b, e), { ...event, calendarId: "me" });
+    expect(home.json()).toEqual({ calendarId: "me", id: e });
+    expect(at(b, e)).toBeUndefined();
+    expect(at("me", e)!.title).toBe("Track session");
+    const listed = (await s.call("GET", `/v1/me/calendar-events?${week}`)).json().events;
+    expect(listed.map((x: { calendarId: string }) => x.calendarId)).toEqual(["me"]);
+  });
+
+  it("lets an editor move between calendars they can edit, and keeps the event's created time", async () => {
+    const id = await newCalendar();
+    await editorOn(id);
+    s.store.put("users/pat/events/x1", {
+      title: "Mine",
+      type: "other",
+      startsAt: new Date(event.startsAt),
+      endsAt: null,
+      location: "",
+      notes: "",
+      poll: null,
+      createdAt: new Date(now - 1000),
+    });
+    const res = await s.call("PATCH", url("pat", "x1"), { ...event, calendarId: id }, "pat");
+    expect(res.json()).toEqual({ calendarId: id, id: "x1" });
+    expect((at(id, "x1")!.createdAt as Date).getTime()).toBe(now - 1000);
+  });
+
+  it("is a normal edit (204) when calendarId is absent or the same", async () => {
+    const id = await newCalendar();
+    const e = await add(id);
+    expect((await s.call("PATCH", url(id, e), edited)).statusCode).toBe(204);
+    expect((await s.call("PATCH", url(id, e), { ...edited, title: "Same", calendarId: id })).statusCode).toBe(204);
+    expect(at(id, e)!.title).toBe("Same");
+    const m = await add("me");
+    expect((await s.call("PATCH", url("me", m), { ...edited, calendarId: "me" })).statusCode).toBe(204);
+  });
+
+  it("refuses without edit rights at the destination or the source, writing nothing", async () => {
+    const mine = await newCalendar("Mine");
+    const theirs = await newCalendar("Theirs", "pat");
+    await s.call("POST", `/v1/calendars/${theirs}/invites`, { uid: "me", role: "view" }, "pat");
+    await s.call("POST", `/v1/me/calendar-invites/${theirs}/accept`, undefined, "me");
+    const e = await add(mine);
+    // Viewer at the destination.
+    expect((await s.call("PATCH", url(mine, e), { ...edited, calendarId: theirs })).statusCode).toBe(403);
+    // Someone else's My calendar, an unaccepted invite, and a stranger's calendar.
+    expect((await s.call("PATCH", url(mine, e), { ...edited, calendarId: "pat" })).statusCode).toBe(404);
+    const other = await newCalendar("Other", "sam");
+    expect((await s.call("PATCH", url(mine, e), { ...edited, calendarId: other })).statusCode).toBe(404);
+    await s.call("POST", `/v1/calendars/${other}/invites`, { uid: "me", role: "edit" }, "sam");
+    expect((await s.call("PATCH", url(mine, e), { ...edited, calendarId: other })).statusCode).toBe(404);
+    expect(at(mine, e)!.title).toBe("Track session");
+    // Viewer at the source.
+    const v = await add(theirs, event, "pat");
+    expect((await s.call("PATCH", url(theirs, v), { ...edited, calendarId: mine })).statusCode).toBe(403);
+    expect(at(theirs, v)).toBeDefined();
+    expect(at(mine, v)).toBeUndefined();
+    // A stranger can't move it out of a calendar they aren't on.
+    expect((await s.call("PATCH", url(mine, e), { ...edited, calendarId: "sam" }, "sam")).statusCode).toBe(404);
+    expect(at(mine, e)).toBeDefined();
+  });
+
+  it("refuses a team, an unknown calendar and a muted mover, and never writes to a team schedule", async () => {
+    const id = await newCalendar();
+    const e = await add(id);
+    s.store.put("teams/t1", { name: "Team", ownerId: "me", members: { me: "owner" } });
+    for (const dest of ["t1", "team:t1", "nope"]) {
+      expect((await s.call("PATCH", url(id, e), { ...edited, calendarId: dest })).statusCode).toBe(404);
+    }
+    expect((await s.call("PATCH", url(id, e), { ...edited, calendarId: "a/b" })).statusCode).toBe(400);
+    expect(s.store.doc(`teams/t1/events/${e}`)).toBeUndefined();
+    // A team's own events aren't reachable through the calendar route.
+    s.store.put("teams/t1/events/te", { title: "Team game", startsAt: new Date(event.startsAt) });
+    expect((await s.call("PATCH", url("t1", "te"), { ...event, calendarId: id })).statusCode).toBe(404);
+    expect(s.store.doc("teams/t1/events/te")).toBeDefined();
+    const other = await newCalendar("Other");
+    s.store.put("limits/me", { mutedUntil: new Date(now + 60_000) });
+    expect((await s.call("PATCH", url(id, e), { ...edited, calendarId: other })).statusCode).toBe(429);
+    expect(at(id, e)).toBeDefined();
+  });
+
+  it("refuses a bad calendarId, a new event carrying one, and scope=all without a move", async () => {
+    const id = await newCalendar();
+    const e = await add(id);
+    for (const bad of [5, "", "x".repeat(129), null, ["a"]]) {
+      expect((await s.call("PATCH", url(id, e), { ...edited, calendarId: bad })).statusCode).toBe(400);
+    }
+    expect((await s.call("POST", `/v1/calendars/${id}/events`, { ...event, calendarId: "me" })).statusCode).toBe(400);
+    expect((await s.call("PATCH", url(id, e, "?scope=all"), edited)).statusCode).toBe(400);
+    expect((await s.call("PATCH", url(id, e, "?scope=bogus"), { ...edited, calendarId: "me" })).statusCode).toBe(400);
+    expect(at(id, e)!.title).toBe("Track session");
+  });
+
+  it("scope one takes one occurrence out of the series, as a single event at the destination", async () => {
+    const a = await newCalendar("A");
+    const { occ } = await series(a);
+    const dest = await newCalendar("B");
+    const res = await s.call("PATCH", url(a, occ(2)), {
+      ...event,
+      startsAt: "2026-11-17T17:00:00.000Z",
+      endsAt: null,
+      calendarId: dest,
+    });
+    expect(res.json()).toEqual({ calendarId: dest, id: occ(2) });
+    expect([0, 1, 3].map((i) => at(a, occ(i)) !== undefined)).toEqual([true, true, true]);
+    expect(at(a, occ(2))).toBeUndefined();
+    expect(at(dest, occ(2))).toBeDefined();
+    expect(at(dest, occ(2))!.series).toBeUndefined();
+    expect(at(a, occ(3))!.series).toMatchObject({ index: 3, count: 4 });
+  });
+
+  it("scope following moves this and later events, shifted like an edit, still a series", async () => {
+    const a = await newCalendar("A");
+    const { occ } = await series(a);
+    const dest = await newCalendar("B");
+    const res = await s.call("PATCH", url(a, occ(2), "?scope=following"), {
+      ...event,
+      title: "Moved",
+      startsAt: "2026-11-17T18:30:00.000Z",
+      endsAt: "2026-11-17T19:00:00.000Z",
+      timeZone: "Europe/London",
+      calendarId: dest,
+    });
+    expect(res.json()).toEqual({ calendarId: dest, id: occ(2) });
+    expect([0, 1].map((i) => at(a, occ(i)) !== undefined)).toEqual([true, true]);
+    expect([2, 3].map((i) => at(a, occ(i)))).toEqual([undefined, undefined]);
+    expect(at(dest, occ(0))).toBeUndefined();
+    expect(at(a, occ(1))!.title).toBe("Track session");
+    expect([2, 3].map((i) => (at(dest, occ(i))!.startsAt as Date).toISOString())).toEqual([
+      "2026-11-17T18:30:00.000Z",
+      "2026-11-18T18:30:00.000Z",
+    ]);
+    expect(at(dest, occ(3))).toMatchObject({ title: "Moved" });
+    expect(at(dest, occ(3))!.series).toMatchObject({ index: 3, count: 4, freq: "daily" });
+    const listed = (await s.call("GET", `/v1/me/calendar-events?${week}`)).json().events;
+    expect(listed.filter((x: { calendarId: string }) => x.calendarId === dest)).toHaveLength(2);
+  });
+
+  it("scope all moves every event, earlier ones too, to the destination", async () => {
+    const a = await newCalendar("A");
+    const { occ } = await series(a);
+    const dest = await newCalendar("B");
+    const res = await s.call("PATCH", url(a, occ(2), "?scope=all"), {
+      ...event,
+      title: "All moved",
+      startsAt: "2026-11-17T18:30:00.000Z",
+      endsAt: "2026-11-17T19:30:00.000Z",
+      timeZone: "Europe/London",
+      calendarId: dest,
+    });
+    expect(res.json()).toEqual({ calendarId: dest, id: occ(2) });
+    expect([0, 1, 2, 3].map((i) => at(a, occ(i)))).toEqual([undefined, undefined, undefined, undefined]);
+    expect([0, 1, 2, 3].map((i) => (at(dest, occ(i))!.startsAt as Date).toISOString())).toEqual([
+      "2026-11-15T18:30:00.000Z",
+      "2026-11-16T18:30:00.000Z",
+      "2026-11-17T18:30:00.000Z",
+      "2026-11-18T18:30:00.000Z",
+    ]);
+    expect([0, 1, 2, 3].map((i) => at(dest, occ(i))!.title)).toEqual(Array(4).fill("All moved"));
+    expect(at(dest, occ(0))!.series).toMatchObject({ index: 0, count: 4 });
+  });
+
+  it("answers 409 and writes nothing when an id is already at the destination", async () => {
+    const a = await newCalendar("A");
+    const { occ } = await series(a);
+    const dest = await newCalendar("B");
+    s.store.put(`calendars/${dest}/events/${occ(3)}`, { title: "Squatter", startsAt: new Date(event.startsAt) });
+    const before = JSON.stringify([...s.store.docs.entries()]);
+    const res = await s.call("PATCH", url(a, occ(1), "?scope=following"), { ...edited, calendarId: dest, timeZone: "Europe/London" });
+    expect(res.statusCode).toBe(409);
+    expect(JSON.stringify([...s.store.docs.entries()])).toBe(before);
+    const single = await add(a);
+    s.store.put(`calendars/${dest}/events/${single}`, { title: "Same id", startsAt: new Date(event.startsAt) });
+    expect((await s.call("PATCH", url(a, single), { ...edited, calendarId: dest })).statusCode).toBe(409);
+    expect(at(a, single)).toBeDefined();
+  });
+
+  it("answers 404 to a replay once the event has left, without duplicating it", async () => {
+    const id = await newCalendar();
+    const e = await add("me");
+    const body = { ...edited, calendarId: id };
+    expect((await s.call("PATCH", url("me", e), body)).statusCode).toBe(200);
+    const again = await s.call("PATCH", url("me", e), body);
+    expect(again.statusCode).toBe(404);
+    expect(at(id, e)!.title).toBe("Renamed");
+    expect(at("me", e)).toBeUndefined();
+  });
+});

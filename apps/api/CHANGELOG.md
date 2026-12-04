@@ -7,6 +7,20 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.59.0 - 2026-12-03
+
+Move a saved calendar event to another calendar (owner-approved 2026-12-03, P1). No new route, no schema or rules change.
+
+- `PATCH /v1/calendars/:id/events/:eventId[?scope=one|following|all]` accepts an optional `calendarId` (string, 1 to 128 characters) in the body (`calendarEventSchema` in packages/shared). Absent, or equal to `:id`, it is the unchanged edit: 204.
+- When it differs, the server applies the body's field edits and moves the scoped events from `:id` to `calendarId` in one Firestore transaction, and answers 200 `MoveEventResult` = `{ calendarId, id }`: the destination calendar's id (My calendar's id is the caller's uid) and the opened event's id. Ids are never changed (`{seriesId}_{index}`), so `id` equals `:eventId`.
+- Moves go between "My calendar" (users/{uid}/events) and shared calendars (calendars/{id}/events) in any direction. Team events (teams/{id}/events) are not reachable: a team id, a `team:` id or an unknown id as `calendarId` is 404, and nothing moves onto a team schedule. A `calendarId` containing `/` is 400.
+- Authorization: the caller must be owner or Can edit on both calendars. Can view at either end is 403; not on the calendar (an unaccepted invite, someone else's My calendar, a stranger's calendar) is 404. A moved-to calendar other than the caller's own refuses a muted caller (429), as adding an event does.
+- Scope on a move: `one` (default) moves that one event; if it is in a series it leaves the series at the source (the rest stay, unchanged) and lands at the destination as a single event with no `series`. `following` moves it and the later events (`laterIds`), `all` moves every event of the series, earlier ones too. In both, events keep `series` (and so stay a series at the destination) and each other event shifts by the same change of date and time of day as the edited one, using `timeZone` (as a same-calendar `following` edit does; send it with `following` and `all`). Events already deleted are skipped. The source keeps its remaining events' `series` unchanged (as after a delete of the later ones).
+- `scope=all` is new, and only a move accepts it: a plain edit with `scope=all` is 400, as is any other unknown scope. (`SeriesScope` in recurrence.ts, used by team events, is unchanged; the calendar PATCH parses `calendarEventScopeSchema`.)
+- 409 `already_exists`: an event with the same id (any of the events being moved) is already at the destination; nothing is written. 404: the opened event isn't at the source (a replay of a successful move answers this; the destination keeps its one copy). `createdAt` is kept; `updatedAt` is set.
+- `POST /v1/calendars/:id/events` with a `calendarId` in the body is 400.
+- Side data: shared-event posts keep only a copy of the details and the event id (no calendar id), so they need no change. The ICS feed's UID is `{calendarId}-{eventId}@stall10.app`, so subscribed apps see a moved event as removed from one calendar and new on the other, which is right. Calendar invites are per calendar, not per event. Event reminders (functions, `sentReminders` keyed by the event's path and start) treat the moved event as new: an event within the reminder window that already had its reminder may be reminded once more, and the new calendar's members are the recipients.
+
 ## 0.58.0 - 2026-12-03
 
 Tournament dashboard package (owner-approved 2026-12-03; docs/specifications/tournament-dashboard-plan.md): nothing goes live before the first game, and automatic score posts.

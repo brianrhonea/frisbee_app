@@ -150,6 +150,11 @@ export const calendarEventSchema = z
     // New events only: write a series, at the same wall-clock time in [timeZone].
     repeat: repeatSchema.optional(),
     timeZone: z.string().min(1).max(64).optional(),
+    /**
+     * PATCH only: move the event to this calendar (My calendar's id is the caller's uid) in the
+     * same save. Absent or the same as the URL's calendar is a plain edit. Refused on POST.
+     */
+    calendarId: z.string().min(1).max(128).optional(),
   })
   .refine((e) => e.endsAt === null || Date.parse(e.endsAt) >= Date.parse(e.startsAt), {
     message: "It can't end before it starts.",
@@ -161,6 +166,23 @@ export const calendarEventSchema = z
 export interface CalendarEventResult {
   id: string;
 }
+
+/**
+ * `PATCH /v1/calendars/:id/events/:eventId` with a different `calendarId` in the body: 200 with where the
+ * opened event now is. The id is kept (a series' events stay `{id}_{index}`), so it is the `:eventId` sent.
+ */
+export interface MoveEventResult {
+  calendarId: string;
+  id: string;
+}
+
+/**
+ * `?scope=` on a calendar event's PATCH: `one` or `following` as for any series (recurrence.ts), and `all`
+ * (every event of the series, earlier ones too), which only a move to another calendar accepts.
+ */
+export const calendarEventScopes = ["one", "following", "all"] as const;
+export type CalendarEventScope = (typeof calendarEventScopes)[number];
+export const calendarEventScopeSchema = z.object({ scope: z.enum(calendarEventScopes).default("one") });
 
 /** An event on one of the caller's calendars. [notes] is left out for viewers. */
 export interface CalendarEvent {

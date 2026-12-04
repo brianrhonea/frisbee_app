@@ -102,3 +102,48 @@ describe("calendars (emulator)", () => {
     expect(res.body).not.toContain("private");
   });
 });
+
+describe("moving an event between calendars (emulator transaction)", () => {
+  const patch = (url: string, uid: string, body: object) =>
+    app.inject({ method: "PATCH", url, payload: body, headers: { authorization: `Bearer token:${uid}` } });
+  const base = { title: "Move me", type: "practice", startsAt: "2026-12-05T17:00:00.000Z", endsAt: null };
+
+  it("moves My calendar's series to a shared calendar and back, keeping real Timestamps", async () => {
+    const dest = (await call("POST", "/v1/me/calendars", "owner", { name: "Moves" })).json().id as string;
+    const created = await call("POST", "/v1/calendars/owner/events", "owner", {
+      ...base,
+      repeat: { freq: "daily", until: "2026-12-07" },
+      timeZone: "UTC",
+    });
+    const first = created.json().id as string;
+    const occ = (i: number) => first.replace(/_0$/, `_${i}`);
+    const res = await patch(`/v1/calendars/owner/events/${occ(1)}?scope=following`, "owner", {
+      ...base,
+      title: "Moved",
+      startsAt: "2026-12-06T17:00:00.000Z",
+      timeZone: "UTC",
+      calendarId: dest,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ calendarId: dest, id: occ(1) });
+    expect((await db.doc(`users/owner/events/${occ(0)}`).get()).exists).toBe(true);
+    expect((await db.doc(`users/owner/events/${occ(1)}`).get()).exists).toBe(false);
+    expect((await db.doc(`users/owner/events/${occ(2)}`).get()).exists).toBe(false);
+    const moved = (await db.doc(`calendars/${dest}/events/${occ(2)}`).get()).data()!;
+    expect(moved.title).toBe("Moved");
+    expect(moved.startsAt).toBeInstanceOf(Timestamp);
+    expect(moved.series.index).toBe(2);
+
+    // A replay finds the event gone; a collision is 409 and leaves both sides as they were.
+    expect((await patch(`/v1/calendars/owner/events/${occ(1)}?scope=following`, "owner", { ...base, calendarId: dest })).statusCode).toBe(404);
+    const back = await patch(`/v1/calendars/${dest}/events/${occ(1)}?scope=all`, "owner", { ...base, calendarId: "owner", timeZone: "UTC" });
+    expect(back.statusCode).toBe(409);
+    expect((await db.doc(`calendars/${dest}/events/${occ(1)}`).get()).exists).toBe(true);
+    // Moving just the later ones back works (no collision with occ(0)).
+    const part = await patch(`/v1/calendars/${dest}/events/${occ(1)}?scope=following`, "owner", { ...base, calendarId: "owner", timeZone: "UTC" });
+    expect(part.statusCode).toBe(200);
+    expect((await db.doc(`users/owner/events/${occ(2)}`).get()).exists).toBe(true);
+    // A Can view member (accepted in the first test) can't move it.
+    expect((await patch(`/v1/calendars/owner/events/${occ(0)}`, "viewer", { ...base, calendarId: dest })).statusCode).toBe(403);
+  });
+});
