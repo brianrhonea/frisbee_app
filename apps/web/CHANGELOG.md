@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.89.0 — 2026-12-03
+
+Move an event to another calendar (owner-approved P1; the Flutter app gets the same change in a parallel task, exact parity). Needs API 0.59.0.
+
+- Event editor: for an existing calendar event the Calendar picker is enabled and lists My calendar and the shared calendars you own or can edit (no team schedules, no "New shared calendar"). Picking another shows "Moves to <name> when you save." and, for a shared calendar, "Its members will see it."
+- Save with a changed calendar sends `PATCH /v1/calendars/:from/events/:id?scope=` with `calendarId` (the destination) in the body, then refreshes the schedule and closes. A repeating event asks "Move this event / this and following events / all events" (All events is offered only when moving; plain edits are unchanged).
+- Errors: 403 "You can't edit one of these calendars.", 404 "This event was already moved or deleted. Refresh and try again.", 409 "An event with the same id is already on that calendar.", 429 "You can't add events to that calendar right now."; the editor stays open.
+- A team event (`teamEvent` prop) keeps the picker locked with "Team events stay on their team's schedule." Team events open their own editor today, so this is for when one is opened here.
+- New events and the share flow are unchanged. `useSeriesScope().ask` takes `{ all: true }`; `scopeQuery` handles `all`.
+- Tests: `tests/unit/EventMove.test.tsx`.
+
 ## 0.88.0 — 2026-12-03
 
 Profile header redesign (owner-approved P1; the Flutter app gets the same work in a parallel task, same features in its own design).
