@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/discover/discover_repository.dart';
+import '../data/services/shared_preferences_service.dart';
 import '../domain/models/hosted_tournament.dart' show HostedType;
 import '../ui/core/ui/view_model_host.dart';
 import '../ui/tournaments/view_models/hosted_tournament_form_viewmodel.dart';
@@ -45,6 +46,7 @@ List<GoRoute> hostedTournamentRoutes() => [
           create: (c) => HostEventViewModel(
             teamRepository: c.read(),
             authRepository: c.read(),
+            prefs: SharedPreferencesService(),
           ),
           builder: (_, vm) => HostEventScreen(viewModel: vm),
         ),

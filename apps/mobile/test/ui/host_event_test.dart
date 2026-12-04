@@ -49,8 +49,8 @@ void main() {
     );
     await pumpEventQueue();
     expect(vm.loaded, isTrue);
-    // Clubs and groups come first, and only the user's own.
-    expect(vm.hosts.map((t) => t.id), ['club', 'squad']);
+    // Teams first, then clubs, and only the user's own.
+    expect(vm.hosts.map((t) => t.id), ['squad', 'club']);
     vm.dispose();
   });
 
@@ -74,12 +74,12 @@ void main() {
       await pumpEventQueue();
       expect(vm.sections.map((s) => s.kind), [
         HostSectionKind.official,
+        HostSectionKind.teams,
         HostSectionKind.organizations,
         HostSectionKind.groups,
-        HostSectionKind.teams,
       ]);
       expect(vm.sections.first.teams.single.id, 'stall10');
-      expect(vm.hosts.map((t) => t.id), ['stall10', 'club', 'group', 'squad']);
+      expect(vm.hosts.map((t) => t.id), ['stall10', 'squad', 'club', 'group']);
       vm.dispose();
     },
   );
@@ -141,7 +141,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // The only host is the one on the Host as row.
     expect(find.text('Org club'), findsOneWidget);
+    expect(find.text('School or club'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     vm.dispose();
   });
