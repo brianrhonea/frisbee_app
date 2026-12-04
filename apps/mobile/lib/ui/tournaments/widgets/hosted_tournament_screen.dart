@@ -3256,7 +3256,9 @@ class _NewsTab extends StatelessWidget {
                       loadImage: vm.loadImage,
                       teamName: t.hostName,
                       teamId: t.hostId,
-                      onOpenTeam: () => context.push(Routes.teamOver(t.hostId)),
+                      onOpenTeam: t.hostHidden
+                          ? null
+                          : () => context.push(Routes.teamOver(t.hostId)),
                     ),
                 ],
               ),

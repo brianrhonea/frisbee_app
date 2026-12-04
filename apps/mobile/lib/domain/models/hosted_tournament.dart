@@ -357,6 +357,7 @@ class HostedTournament {
     required this.startsOn,
     this.hostKind = TeamKind.community,
     this.hostOfficial = false,
+    this.hostHidden = false,
     this.endsOn,
     this.description = '',
     this.location = '',
@@ -437,6 +438,11 @@ class HostedTournament {
   /// Hosted by an official organizer ([Team.official]), e.g. Stall 10.
   /// The rules only allow it when the host team is official.
   final bool hostOfficial;
+
+  /// The host is the hidden official organization (the API sets it): show
+  /// its name and verified badge as plain text, with no link to its page.
+  /// Read only: toMap leaves it out.
+  final bool hostHidden;
   final String name;
   final DateTime startsOn;
   final DateTime? endsOn;
@@ -552,6 +558,7 @@ class HostedTournament {
     String? name,
     String? hostName,
     bool? hostOfficial,
+    bool? hostHidden,
     DateTime? startsOn,
     DateTime? Function()? endsOn,
     String? description,
@@ -575,6 +582,7 @@ class HostedTournament {
     hostName: hostName ?? this.hostName,
     hostKind: hostKind,
     hostOfficial: hostOfficial ?? this.hostOfficial,
+    hostHidden: hostHidden ?? this.hostHidden,
     name: name ?? this.name,
     startsOn: startsOn ?? this.startsOn,
     endsOn: endsOn != null ? endsOn() : this.endsOn,
@@ -610,6 +618,7 @@ class HostedTournament {
     hostName: map['hostName'] as String? ?? '',
     hostKind: enumByName(TeamKind.values, map['hostKind'], TeamKind.community),
     hostOfficial: map['hostOfficial'] == true,
+    hostHidden: map['hostHidden'] == true,
     name: map['name'] as String? ?? '',
     startsOn: parseDate(map['startsOn']) ?? DateTime(2000),
     endsOn: parseDate(map['endsOn']),
