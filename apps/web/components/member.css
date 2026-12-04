@@ -133,6 +133,7 @@
 .schedule-page .sched-month-head small { font-size: var(--text-caption-size); }
 .schedule-page .sched-month-head .btn { min-width: 36px; font-size: 1.1rem; line-height: 1; }
 .schedule-page .sched-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.schedule-page .sched-month-row { display: contents; }
 .schedule-page .sched-month-dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
 .schedule-page .sched-month-day {
   display: grid; justify-items: center; align-content: center; gap: 3px; height: 50px; padding: 0;
@@ -148,6 +149,16 @@
 .schedule-page .sched-month-day.today b { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 800; }
 .schedule-page .sched-month-dots { display: flex; gap: 3px; height: 5px; }
 .schedule-page .sched-month-dots i { width: 5px; height: 5px; border-radius: 50%; }
+/* Swiping the week, month or list: a touch swipe sideways pages it (useSwipe); `pan-y` leaves vertical scrolling to
+   the browser. The new period slides in from the side it came from, short, and not at all with reduced motion. */
+.schedule-page .sched-swipe { touch-action: pan-y; }
+.schedule-page .sched-swipe-body { display: grid; gap: var(--space-lg); }
+@keyframes sched-slide-next { from { opacity: 0.4; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes sched-slide-prev { from { opacity: 0.4; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .schedule-page .sched-slide-next { animation: sched-slide-next 200ms ease-out; }
+  .schedule-page .sched-slide-prev { animation: sched-slide-prev 200ms ease-out; }
+}
 .schedule-page .schedule-meeting-live { color: var(--live-ink); font-weight: 700; }
 
 /* --- Inbox (Messages.tsx) ------------------------------------------------- */

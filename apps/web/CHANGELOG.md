@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.92.0 — 2026-12-03
+
+Schedule: swipe to change the period, weeks start on Sunday (owner-approved P1; the Flutter app gets the same changes in a parallel task, exact parity).
+
+- Swipe: on a touch screen or with a pen, a horizontal swipe on the week (tiles and day), the month (grid and list) or the List pages it: left goes on, right goes back, by a week or a month. It counts when the move is mostly sideways (more than 1.5 times the vertical) and past about 50 px, or a quick shorter fling. `touch-action: pan-y` keeps vertical scrolling native, a mouse drag does nothing, and taps and clicks on days and events are not swallowed. The new period slides in from the side it came from (200 ms; none with reduced motion). The arrows and Today stay.
+- Weeks start on Sunday: the month grid, the week strip and the header (S M T W T F S) are Sunday-first (`monthGrid` and `weekOf` in shared). The week view shows the Sunday-to-Saturday week of the picked day; it opens on the current week with today picked. Next and previous move 7 days: today is picked when it is in that week, else the same weekday as before. Days are calendar dates, so a daylight-saving change cannot shift one.
+- List pages by month too, as the app's: it shows the upcoming run for this month and, on another month, that month's days that have entries, under the same header with the arrows.
+- The day grid now has `row` elements (they take no space), which fixes the axe errors `aria-required-children` and `aria-required-parent` on the Month and Week grids.
+- Spacing: the week tiles' left and right edges already line up with the header and the chips at 390 and 1440 px; a test keeps it so.
+- Tests: `tests/unit/ScheduleSwipe.test.tsx`, `tests/e2e/schedule-swipe.world.spec.ts` (touch swipe, 390 px pictures in light and dark, axe), shared `schedule.test.ts` (Sunday-first, month starting Sunday or Saturday, leap February, DST).
+
 ## 0.91.0 — 2026-12-03
 
 Host an event, redesigned as one simple page (owner-approved P1, "Option A"; the Flutter app gets the same change in a parallel task, exact parity).

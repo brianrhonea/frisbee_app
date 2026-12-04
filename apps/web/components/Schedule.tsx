@@ -45,6 +45,7 @@ import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
 import { type ShareChoice, ShareEventField, shareEvent } from "./team/ShareEvent";
 import { fromLocalInput, startOfToday, toLocalInput } from "@/lib/dates";
 import { useMyTeams } from "./useMyTeams";
+import { useSwipe } from "./useSwipe";
 import { browserTimeZone, RepeatField, RepeatNote, repeatFormProblem, scopeQuery, useSeriesScope } from "./Repeat";
 import { type PickedPerson, PersonPicker } from "./PersonPicker";
 import { ColorPicker } from "./settings/CalendarSettings";
@@ -155,6 +156,8 @@ export function Schedule() {
   const [view, setView] = useState<ScheduleView>("list");
   const [month, setMonth] = useState(() => firstOfMonth(new Date()));
   const [picked, setPicked] = useState(() => startOfToday());
+  // Which way the last move went, for the slide (null until one: nothing slides on open).
+  const [slide, setSlide] = useState<"next" | "prev" | null>(null);
   // "This event or this and following" for deleting a repeating event.
   const scope = useSeriesScope();
   useEffect(() => setView(loadView()), []);
@@ -162,11 +165,14 @@ export function Schedule() {
   const monthView = view !== "list";
   const weekView = view === "week";
   const grid = monthGrid(month);
+  // The List pages by month too: on another month than this one it lists that month's days, read like the Month view.
+  const listMonth = !monthView && !sameMonth(month, new Date());
+  const monthRead = monthView || listMonth;
   // Calendars are read for the list's window, or the month's whole grid.
-  const rangeFrom = monthView ? grid[0].getTime() : startOfToday().getTime() - dayMs;
-  const rangeTo = monthView ? grid[grid.length - 1].getTime() + dayMs : rangeFrom + (calendarWindowDays - 1) * dayMs;
+  const rangeFrom = monthRead ? grid[0].getTime() : startOfToday().getTime() - dayMs;
+  const rangeTo = monthRead ? grid[grid.length - 1].getTime() + dayMs : rangeFrom + (calendarWindowDays - 1) * dayMs;
   // Team events are read from a week back, or from the grid's first day for a past month.
-  const feedLookBack = monthView
+  const feedLookBack = monthRead
     ? Math.max(lookBackDays, Math.ceil((startOfToday().getTime() - grid[0].getTime()) / dayMs))
     : lookBackDays;
 
@@ -228,7 +234,7 @@ export function Schedule() {
         (e): Row => ({ kind: "event", key: `${t.id}/${e.id}`, teamId: t.id, startsAt: e.startsAt, endsAt: e.endsAt, team: t, event: e }),
       ),
       // The month shows past days too: every meeting that hasn't ended, as the app's MySchedule.
-      ...[...scheduleMeetings(feeds[t.id]?.meetings, false), ...(monthView ? scheduleMeetings(feeds[t.id]?.meetings, true) : [])].map(
+      ...[...scheduleMeetings(feeds[t.id]?.meetings, false), ...(monthRead ? scheduleMeetings(feeds[t.id]?.meetings, true) : [])].map(
         (m): Row => ({
           kind: "meeting",
           key: `${t.id}/meeting-${m.id}`,
@@ -248,6 +254,12 @@ export function Schedule() {
   // The month view: each day's entries (the app's eventsOn), the picked day's week listed below the grid.
   const onDay = (d: Date) => scheduleOnDay(rows, d, { filter, hiddenCalendars: hidden });
   const pickedWeek = weekOf(picked);
+  const monthLabel = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  // The month's days that have entries, for the List on another month.
+  const monthDays = grid
+    .filter((d) => d.getMonth() === month.getMonth())
+    .map((d) => ({ day: d, items: onDay(d) }))
+    .filter((x) => x.items.length > 0);
   const pickedItems = onDay(picked);
   const weekCount = pickedWeek.reduce((n, d) => n + onDay(d).length, 0);
   const monthCount = grid.filter((d) => d.getMonth() === month.getMonth()).reduce((n, d) => n + onDay(d).length, 0);
@@ -267,27 +279,43 @@ export function Schedule() {
   function chooseView(v: ScheduleView) {
     setView(v);
     saveView(v);
+    setSlide(null);
   }
   function moveMonth(by: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + by, 1);
+    setSlide(by > 0 ? "next" : "prev");
     setMonth(next);
     // Today when it's in that month, otherwise the 1st.
     setPicked(sameMonth(next, new Date()) ? startOfToday() : next);
   }
   function pickDay(d: Date) {
+    setSlide(null);
     setPicked(d);
     if (!sameMonth(d, month)) setMonth(firstOfMonth(d));
   }
+  /** A week on: today when it is in that week, otherwise the same weekday as before (calendar dates, so DST can't shift it). */
   function moveWeek(by: number) {
-    const next = new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + by * 7);
+    let next = new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + by * 7);
+    const today = startOfToday();
+    if (weekOf(next).some((d) => sameDay(d, today))) next = today;
+    setSlide(by > 0 ? "next" : "prev");
     setPicked(next);
     setMonth(firstOfMonth(next));
   }
   function goToToday() {
+    const today = startOfToday();
+    // Slides the way today lies from what is shown.
+    setSlide(today.getTime() < (weekView ? weekOf(picked)[0].getTime() : month.getTime()) ? "prev" : "next");
     setMonth(firstOfMonth(new Date()));
-    setPicked(startOfToday());
+    setPicked(today);
   }
   const atToday = sameMonth(month, new Date()) && sameDay(picked, new Date());
+  // One step back or on in whatever the view pages by: a week, or a month.
+  const step = (by: number) => (weekView ? moveWeek(by) : moveMonth(by));
+  const swipe = useSwipe({ onPrev: () => step(-1), onNext: () => step(1) });
+  const slideClass = slide ? ` sched-slide-${slide}` : "";
+  /** The part that follows a swipe and slides: keyed by the period so a move replays the slide. */
+  const periodKey = weekView ? weekOf(picked)[0].getTime() : month.getTime();
 
   /** One entry on the list or under the picked day: an event card (C8), with its actions under it. */
   function renderRow(x: Row) {
@@ -414,102 +442,128 @@ export function Schedule() {
             </button>
           </ErrorNote>
         )}
-        {monthView ? (
-          <>
-            <div className="sched-month-head">
-              <button type="button" className="btn btn-small btn-quiet" aria-label={weekView ? "Previous week" : "Previous month"} onClick={() => (weekView ? moveWeek(-1) : moveMonth(-1))}>
-                ‹
-              </button>
-              <p>
-                <b>{weekView ? weekRangeLabel(pickedWeek) : month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</b>
-                <small className="muted">
-                  {weekView
-                    ? `${weekCount === 1 ? "1 event" : `${weekCount} events`} this week`
-                    : monthCount === 1
-                      ? "1 event"
-                      : `${monthCount} events`}
-                </small>
-              </p>
-              <button type="button" className="btn btn-small btn-quiet" aria-label={weekView ? "Next week" : "Next month"} onClick={() => (weekView ? moveWeek(1) : moveMonth(1))}>
-                ›
-              </button>
-              {!atToday && (
-                <button type="button" className="text-btn" onClick={goToToday}>
-                  Today
-                </button>
+        <div className="sched-month-head">
+          <button type="button" className="btn btn-small btn-quiet" aria-label={weekView ? "Previous week" : "Previous month"} onClick={() => step(-1)}>
+            ‹
+          </button>
+          <p>
+            <b>{weekView ? weekRangeLabel(pickedWeek) : monthLabel}</b>
+            <small className="muted">
+              {weekView
+                ? `${weekCount === 1 ? "1 event" : `${weekCount} events`} this week`
+                : !monthRead
+                  ? "Upcoming"
+                  : monthCount === 1
+                    ? "1 event"
+                    : `${monthCount} events`}
+            </small>
+          </p>
+          <button type="button" className="btn btn-small btn-quiet" aria-label={weekView ? "Next week" : "Next month"} onClick={() => step(1)}>
+            ›
+          </button>
+          {!atToday && (
+            <button type="button" className="text-btn" onClick={goToToday}>
+              Today
+            </button>
+          )}
+        </div>
+        {/* What swipes: left goes on a week or month, right back. `pan-y` keeps vertical scrolling native. */}
+        <div className="sched-swipe" {...swipe}>
+          {monthView ? (
+            <div key={periodKey} className={`sched-swipe-body${slideClass}`}>
+              <div className={`sched-month${weekView ? " week" : ""}`} role="grid" aria-label={weekView ? weekRangeLabel(pickedWeek) : monthLabel}>
+                {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                  <span key={i} className="sched-month-dow" aria-hidden>
+                    {d}
+                  </span>
+                ))}
+                {Array.from({ length: Math.ceil((weekView ? pickedWeek : grid).length / 7) }, (_, w) => (weekView ? pickedWeek : grid).slice(w * 7, w * 7 + 7)).map((row) => (
+                  /* Rows are for assistive tech (a grid needs them); they take no space of their own. */
+                  <div key={row[0].getTime()} role="row" className="sched-month-row">
+                    {row.map((d) => {
+                      const marks = marksOn(d);
+                      const today = sameDay(d, new Date());
+                      const on = sameDay(d, picked);
+                      return (
+                        <button
+                          key={d.getTime()}
+                          type="button"
+                          role="gridcell"
+                          aria-selected={on}
+                          aria-label={d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                          className={`sched-month-day${!weekView && d.getMonth() !== month.getMonth() ? " out" : ""}${today ? " today" : ""}${on ? " on" : ""}`}
+                          onClick={() => pickDay(d)}
+                        >
+                          <b>{d.getDate()}</b>
+                          <span className="sched-month-dots" aria-hidden>
+                            {marks.team && <i style={{ background: teamColor }} />}
+                            {marks.personal && <i style={{ background: "var(--personal)" }} />}
+                            {marks.needs && <i style={{ background: "var(--disc)" }} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+              {weekView ? (
+                /* Week: the picked day's events. */
+                <section className="sched-day picked" aria-label={dayLabelOf(picked)}>
+                  <h3 className="sched-day-head">{dayLabelOf(picked)}</h3>
+                  {pickedItems.length === 0 ? <p className="muted small">Nothing scheduled</p> : <ul className="sched-list">{pickedItems.map(renderRow)}</ul>}
+                </section>
+              ) : (
+                /* Month: the whole month as a scrollable list by day; the grid scrolls it to a day. */
+                <ScheduleMonthList
+                  label={dayLabelOf}
+                  days={grid
+                    .filter((d) => d.getMonth() === month.getMonth())
+                    .map((d) => ({ day: d, items: onDay(d) }))
+                    .filter((x) => x.items.length > 0)}
+                  picked={picked}
+                  renderRow={renderRow}
+                />
               )}
             </div>
-            <div className={`sched-month${weekView ? " week" : ""}`} role="grid" aria-label={weekView ? weekRangeLabel(pickedWeek) : month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}>
-              {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-                <span key={i} className="sched-month-dow" aria-hidden>
-                  {d}
-                </span>
-              ))}
-              {(weekView ? pickedWeek : grid).map((d) => {
-                const marks = marksOn(d);
-                const today = sameDay(d, new Date());
-                const on = sameDay(d, picked);
-                return (
-                  <button
-                    key={d.getTime()}
-                    type="button"
-                    role="gridcell"
-                    aria-selected={on}
-                    aria-label={d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-                    className={`sched-month-day${!weekView && d.getMonth() !== month.getMonth() ? " out" : ""}${today ? " today" : ""}${on ? " on" : ""}`}
-                    onClick={() => pickDay(d)}
-                  >
-                    <b>{d.getDate()}</b>
-                    <span className="sched-month-dots" aria-hidden>
-                      {marks.team && <i style={{ background: teamColor }} />}
-                      {marks.personal && <i style={{ background: "var(--personal)" }} />}
-                      {marks.needs && <i style={{ background: "var(--disc)" }} />}
-                    </span>
-                  </button>
-                );
-              })}
+          ) : (
+            <div key={periodKey} className={`sched-swipe-body${slideClass}`}>
+              {!data && !error ? (
+                <p className="muted">Loading…</p>
+              ) : listMonth ? (
+                /* Another month than this one: its days that have entries. */
+                monthDays.length === 0 ? (
+                  <p className="muted small">Nothing scheduled this month</p>
+                ) : (
+                  <div className="sched-days">
+                    {monthDays.map(({ day, items }) => (
+                      <section key={day.getTime()} className="sched-day" aria-label={dayLabelOf(day)}>
+                        <h3 className="sched-day-head">{dayLabelOf(day)}</h3>
+                        <ul className="sched-list">{items.map(renderRow)}</ul>
+                      </section>
+                    ))}
+                  </div>
+                )
+              ) : data && upcoming.length === 0 ? (
+                <p className="muted small">
+                  {filter !== "team"
+                    ? "Nothing coming up. Add a workout, a pickup game or anything else you're doing."
+                    : teamsLive.data !== undefined && teams.length === 0
+                      ? "You're not on a team yet."
+                      : "Nothing coming up on your teams."}
+                </p>
+              ) : (
+                <div className="sched-days">
+                  {byDay(upcoming).map(([day, items]) => (
+                    <section key={day} className="sched-day" aria-label={day}>
+                      <h3 className="sched-day-head">{day}</h3>
+                      <ul className="sched-list">{items.map(renderRow)}</ul>
+                    </section>
+                  ))}
+                </div>
+              )}
             </div>
-            {weekView ? (
-              /* Week: the picked day's events. */
-              <section className="sched-day picked" aria-label={dayLabelOf(picked)}>
-                <h3 className="sched-day-head">{dayLabelOf(picked)}</h3>
-                {pickedItems.length === 0 ? <p className="muted small">Nothing scheduled</p> : <ul className="sched-list">{pickedItems.map(renderRow)}</ul>}
-              </section>
-            ) : (
-              /* Month: the whole month as a scrollable list by day; the grid scrolls it to a day. */
-              <ScheduleMonthList
-                label={dayLabelOf}
-                days={grid
-                  .filter((d) => d.getMonth() === month.getMonth())
-                  .map((d) => ({ day: d, items: onDay(d) }))
-                  .filter((x) => x.items.length > 0)}
-                picked={picked}
-                renderRow={renderRow}
-              />
-            )}
-          </>
-        ) : !data && !error ? (
-          <p className="muted">Loading…</p>
-        ) : data && upcoming.length === 0 ? (
-          <p className="muted small">
-            {filter !== "team"
-              ? "Nothing coming up. Add a workout, a pickup game or anything else you're doing."
-              : teamsLive.data !== undefined && teams.length === 0
-                ? "You're not on a team yet."
-                : "Nothing coming up on your teams."}
-          </p>
-        ) : (
-          <div className="sched-days">
-            {byDay(upcoming).map(([day, items]) => (
-              <section key={day} className="sched-day" aria-label={day}>
-                <h3 className="sched-day-head">{day}</h3>
-                <ul className="sched-list">
-                  {items.map(renderRow)}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {data && (
         <div className="card">

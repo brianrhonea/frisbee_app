@@ -87,26 +87,66 @@ describe("scheduleTeamLabel", () => {
 });
 
 describe("month view", () => {
-  it("weekOf is the picked day's Monday-to-Sunday row", () => {
+  it("weekOf is the picked day's Sunday-to-Saturday row", () => {
     // Wednesday 2026-11-18.
     const week = weekOf(new Date(2026, 10, 18, 15));
-    expect(week[0]).toEqual(new Date(2026, 10, 16));
-    expect(week[6]).toEqual(new Date(2026, 10, 22));
-    // A Sunday stays in the week that started the Monday before, across a month.
-    expect(weekOf(new Date(2026, 10, 1))[0]).toEqual(new Date(2026, 9, 26));
+    expect(week[0]).toEqual(new Date(2026, 10, 15));
+    expect(week[0].getDay()).toBe(0);
+    expect(week[6]).toEqual(new Date(2026, 10, 21));
+    // A Sunday starts its own week; a Saturday ends it.
+    expect(weekOf(new Date(2026, 10, 15, 23))[0]).toEqual(new Date(2026, 10, 15));
+    expect(weekOf(new Date(2026, 10, 21))[0]).toEqual(new Date(2026, 10, 15));
+    // Across a month and a year.
+    expect(weekOf(new Date(2026, 10, 1))[0]).toEqual(new Date(2026, 10, 1));
+    expect(weekOf(new Date(2026, 11, 2))[0]).toEqual(new Date(2026, 10, 29));
+    expect(weekOf(new Date(2027, 0, 1))[0]).toEqual(new Date(2026, 11, 27));
+    expect(weekOf(new Date(2027, 0, 1))[6]).toEqual(new Date(2027, 0, 2));
     expect(weekOf(new Date(2026, 10, 1))).toHaveLength(7);
   });
 
-  it("monthGrid runs Monday to Sunday around the month", () => {
+  it("weekOf keeps seven calendar days across a DST change", () => {
+    // US spring forward is Sunday 2026-03-08 and fall back Sunday 2026-11-01 (a 23- and a 25-hour day
+    // where the tests run in such a zone); every day is still local midnight and one calendar day on.
+    for (const [y, m, d] of [[2026, 2, 8], [2026, 2, 11], [2026, 10, 1], [2026, 10, 4], [2026, 2, 28]]) {
+      const week = weekOf(new Date(y, m, d, 12));
+      expect(week).toHaveLength(7);
+      week.forEach((day, i) => {
+        expect(day.getHours()).toBe(0);
+        expect(day.getDay()).toBe(i);
+        if (i > 0) expect(day.getDate() - week[i - 1].getDate() === 1 || day.getDate() === 1).toBe(true);
+      });
+    }
+  });
+
+  it("monthGrid runs Sunday to Saturday around the month", () => {
+    // November 2026 starts on a Sunday and ends on a Monday: it starts on the 1st, ends Sat Dec 5.
     const nov = monthGrid(new Date(2026, 10, 1));
-    expect(nov[0]).toEqual(new Date(2026, 9, 26));
-    expect(nov[nov.length - 1]).toEqual(new Date(2026, 11, 6));
-    expect(nov).toHaveLength(42);
-    // February 2027 starts on a Monday and ends on a Sunday: four weeks.
-    const feb = monthGrid(new Date(2027, 1, 15));
-    expect(feb[0]).toEqual(new Date(2027, 1, 1));
+    expect(nov[0]).toEqual(new Date(2026, 10, 1));
+    expect(nov[nov.length - 1]).toEqual(new Date(2026, 11, 5));
+    expect(nov).toHaveLength(35);
+    // March 2025 starts on a Saturday: the grid starts the Sunday before.
+    const mar = monthGrid(new Date(2025, 2, 10));
+    expect(new Date(2025, 2, 1).getDay()).toBe(6);
+    expect(mar[0]).toEqual(new Date(2025, 1, 23));
+    expect(mar[mar.length - 1]).toEqual(new Date(2025, 3, 5));
+    expect(mar).toHaveLength(42);
+    // February 2026 starts on a Sunday and ends on a Saturday: four weeks.
+    const feb = monthGrid(new Date(2026, 1, 15));
+    expect(feb[0]).toEqual(new Date(2026, 1, 1));
+    expect(feb[feb.length - 1]).toEqual(new Date(2026, 1, 28));
     expect(feb).toHaveLength(28);
-    expect(feb.every((d) => d.getHours() === 0)).toBe(true);
+    // Leap February 2028 (29 days) starts on a Tuesday and ends on a Tuesday.
+    const leap = monthGrid(new Date(2028, 1, 1));
+    expect(leap[0]).toEqual(new Date(2028, 0, 30));
+    expect(leap.some((d) => d.getTime() === new Date(2028, 1, 29).getTime())).toBe(true);
+    expect(leap[leap.length - 1]).toEqual(new Date(2028, 2, 4));
+    expect(leap).toHaveLength(35);
+    for (const g of [nov, mar, feb, leap]) {
+      expect(g.every((d) => d.getHours() === 0)).toBe(true);
+      expect(g.length % 7).toBe(0);
+      expect(g[0].getDay()).toBe(0);
+      expect(g[g.length - 1].getDay()).toBe(6);
+    }
   });
 
   it("scheduleOnDay keeps a day's entries, finished or not, filtered and once each", () => {

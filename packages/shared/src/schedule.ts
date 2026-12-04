@@ -95,28 +95,28 @@ export function scheduleTeamLabel(teamName: string | undefined, teamCount: numbe
 // Month view (F16) ------------------------------------------------------------
 
 /**
- * The days of [month]'s grid, Monday first, at local midnight: from the
- * Monday on or before the 1st to the Sunday on or after the last day
- * (the app's monthGrid).
+ * The days of [month]'s grid, Sunday first, at local midnight: from the
+ * Sunday on or before the 1st to the Saturday on or after the last day
+ * (the app's monthGrid). Days are calendar dates, so a DST change inside
+ * the grid never shifts one.
  */
 export function monthGrid(month: Date): Date[] {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const mondayIndex = (d: Date) => (d.getDay() + 6) % 7;
-  const start = new Date(first.getFullYear(), first.getMonth(), 1 - mondayIndex(first));
-  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + (6 - mondayIndex(last)));
+  const start = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay());
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + (6 - last.getDay()));
   const out: Date[] = [];
   for (let d = start; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) out.push(d);
   return out;
 }
 
 /**
- * The Monday-first week [day] is in, local midnights: its row of the
- * month grid (the app's weekOf).
+ * The Sunday-first week [day] is in (Sunday to Saturday), local midnights:
+ * its row of the month grid (the app's weekOf).
  */
 export function weekOf(day: Date): Date[] {
-  const monday = new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7));
-  return Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
+  const sunday = new Date(day.getFullYear(), day.getMonth(), day.getDate() - day.getDay());
+  return Array.from({ length: 7 }, (_, i) => new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i));
 }
 
 /** Whether [a] and [b] fall on the same local day. */
