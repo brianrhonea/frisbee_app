@@ -231,7 +231,7 @@ void main() {
       await open(tester, view: ScheduleView.month);
       final header = [
         for (final t in tester.widgetList<Text>(find.byType(Text)))
-          if (t.data case final d? when d.length == 1) d,
+          if ((t.data ?? '').length == 1) t.data!,
       ];
       expect(header.take(7), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
       // Nov 1 2026 is a Sunday: it is the first cell.

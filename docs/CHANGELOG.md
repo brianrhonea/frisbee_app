@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.101 | 2026-12-03 | `feature/schedule-swipe-app`                |                     |
 | 0.0.100 | 2026-12-03 | `feature/theme-two-choices-app`             |                     |
 | 0.0.99  | 2026-12-03 | `feature/profile-header-app`                |                     |
 | 0.0.98  | 2026-12-03 | `fix/td-app-parity`                         |                     |
@@ -113,6 +114,17 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.101 — Schedule swipe and Sunday weeks, Home Coming up, intro hold (app)
+
+Counterparts: the website's schedule and Home lanes (apps/web, packages/shared `monthGrid`/`weekOf`).
+
+- Schedule: a horizontal swipe changes the period (left next, right previous): on the week's day tiles and content it moves a week, on the month grid and the list it moves a month. It calls the same view-model methods as the arrows, which stay. Only clearly horizontal gestures count (more than 1.5x the vertical travel, and 60 px or 700 px/s); a Listener tracks both axes and a GestureDetector joins the arena, so vertical scrolling, taps and a card's own swipe-to-delete are unaffected. The new period slides in over 200 ms; none with `MediaQuery.disableAnimations`.
+- Weeks start on Sunday. `weekOf` and `monthGrid` are Sunday-first and the month header reads S M T W T F S. The week view is the Sunday-to-Saturday week containing the picked day (`weekStart` is derived; no rolling from today); `isCurrentWeek` is the week containing today. Next/previous move 7 days: the picked day becomes today if today is in the new week, otherwise the same weekday. Calendar-date arithmetic, so DST weeks stay 7 dates. Home's weekly view is unchanged.
+- Week tiles now use the same 16 px side padding (`AppSpace.pageEdge`) as the Week / Month / List chips, so their edges line up. Tiles are 46.9 px wide at 360 and 41 px at 320 (the 44 px target is met in height at 320); at large text their labels scale down instead of overflowing. The Week accessibility test uses the 44 px guideline (`expectAccessible(minTap44:)`); the other screens keep 48.
+- Home Coming up: `HomeViewModel.comingUp` is the 3 soonest events that have not ended across team, personal and shared calendars, strictly by start time with the event id as tie-break; no team pinning. Phone and wide use it (wide: the up-next card is the first, the list holds the rest). A tournament-day card takes the first spot, so fewer events follow (3 cards in all) and that tournament's own events are left out. The badge is `comingUpCount`. `nextTeamEvent`, `upcomingEvents` and `upcomingLimit` are removed (no other users).
+- Intro (`HyliteIntroGate`): the finished frame is held 1200 ms (`settleHold`) before it counts as played, the fade is 350 ms, the reduced-motion hold is 1500 ms (no fade). A tap during the animation jumps to the end and holds 400 ms (`skipHold`); a tap during a hold leaves at once. Still waits for `isReady`; `maxWait` stays 6 s (1.4 + 1.2 + 0.35 s fits well inside).
+- Tests: `test/ui/schedule_swipe_test.dart`, `test/ui/home_coming_up_test.dart`, updated `schedule_month_test`, `home_test`, `hylite_intro_test`; goldens `schedule_h2_*`, `home_h1`, `update_required` regenerated.
 
 ## 0.0.100 — Theme: Light and Dark only (app)
 
