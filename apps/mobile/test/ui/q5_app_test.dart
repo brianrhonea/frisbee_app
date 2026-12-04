@@ -11,7 +11,7 @@ import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/avatar.dart';
 import 'package:frisbee_app/ui/core/ui/cover_header.dart';
-import 'package:frisbee_app/ui/core/ui/summary_tiles.dart';
+import 'package:frisbee_app/ui/core/ui/compact_stats.dart';
 import 'package:frisbee_app/ui/profile/view_models/player_profile_viewmodel.dart';
 import 'package:frisbee_app/ui/profile/widgets/profile_screen.dart';
 
@@ -151,7 +151,7 @@ void main() {
       final vm = profileOf('p2', _FailingPosts());
       await show(t, vm);
       expect(vm.postCountLabel, isNull);
-      expect(find.byType(SummaryTiles), findsOneWidget);
+      expect(find.byType(CompactStats), findsOneWidget);
       expect(find.bySemanticsLabel(tileLabel), findsNothing);
       h.dispose();
     });

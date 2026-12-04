@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:frisbee_app/ui/core/ui/compact_stats.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/follow/follow_repository.dart';
 import 'package:frisbee_app/data/repositories/user_post/user_post_repository.dart';
@@ -406,9 +407,17 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Sam Lee'), findsWidgets);
-      // The counts are summary tiles: a number over its label.
-      expect(find.text('FOLLOWERS'), findsOneWidget);
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      // The counts are one compact card: a number over its label.
+      for (final label in ['Followers', 'Following']) {
+        expect(
+          find.descendant(
+            of: find.byType(CompactStats),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
       expect(find.text('Message'), findsOneWidget);
 
       await tester.tap(find.text('Posts'));
@@ -418,16 +427,14 @@ void main() {
       await tester.tap(find.text('Follow'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Following'), findsOneWidget);
-      expect(find.text('FOLLOWER'), findsOneWidget);
-      // The Followers tile counts one (the Posts tile has a count too).
+      // The button says Following, and so does the card's label.
+      expect(find.text('Following'), findsNWidgets(2));
+      // The Followers cell counts one.
+      expect(find.bySemanticsLabel('1, Follower'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.ancestor(
-            of: find.text('FOLLOWER'),
-            matching: find.byType(Card),
-          ),
-          matching: find.text('1'),
+          of: find.byType(CompactStats),
+          matching: find.text('Follower'),
         ),
         findsOneWidget,
       );

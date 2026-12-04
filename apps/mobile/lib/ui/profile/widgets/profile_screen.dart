@@ -34,7 +34,10 @@ import '../../core/ui/avatar.dart';
 import '../../core/ui/cover_header.dart';
 import '../../core/ui/cover_menu_button.dart';
 import '../../core/ui/segmented_tabs.dart';
-import '../../core/ui/summary_tiles.dart';
+import '../../core/ui/compact_stats.dart';
+import '../../core/ui/cover_crop_screen.dart';
+import '../../core/ui/photo_viewer.dart';
+import '../view_models/profile_edit_form.dart';
 
 enum _Tab { overview, posts, media, stats, teams }
 
@@ -67,7 +70,13 @@ class PlayerProfileScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.share = shareProfile,
+    this.cropCover = showCoverCrop,
   });
+
+  /// Opens the cover crop for a picked header photo and returns the cropped
+  /// JPEG, or null if cancelled. Tests pass their own.
+  final Future<Uint8List?> Function(BuildContext context, Uint8List photo)
+  cropCover;
 
   final PlayerProfileViewModel viewModel;
 
@@ -81,6 +90,7 @@ class PlayerProfileScreen extends StatefulWidget {
 class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   PlayerProfileViewModel get vm => widget.viewModel;
   var _tab = _Tab.overview;
+  final _photoMenu = GlobalKey<PopupMenuButtonState<_ImageAction>>();
 
   late final List<Command<void>> _commands = [
     vm.saveDetails,
@@ -97,6 +107,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       c.addListener(_onCommand);
     }
     vm.message.addListener(_onMessage);
+    vm.saveEdit.addListener(_onSaveEdit);
+    vm.headerEditor = _cropHeader;
   }
 
   @override
@@ -105,8 +117,67 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       c.removeListener(_onCommand);
     }
     vm.message.removeListener(_onMessage);
+    vm.saveEdit.removeListener(_onSaveEdit);
+    vm.headerEditor = null;
     super.dispose();
   }
+
+  /// A picked header photo goes through the cover crop before it uploads.
+  Future<NewAttachment?> _cropHeader(NewAttachment picked) async {
+    if (!mounted) return null;
+    final out = await widget.cropCover(context, picked.bytes);
+    return out == null ? null : NewAttachment(name: 'cover.jpg', bytes: out);
+  }
+
+  void _onSaveEdit() {
+    // Errors show inline in the form, not as a snackbar.
+    if (vm.saveEdit.error) vm.saveEdit.clearResult();
+    if (vm.saveEdit.completed) {
+      vm.saveEdit.clearResult();
+      showSnackBar(context, 'Profile saved');
+    }
+  }
+
+  /// Asks before dropping edits; true when it's fine to leave edit mode.
+  Future<bool> _confirmDiscard() async {
+    if (!vm.editDirty) return true;
+    return confirmDialog(
+      context,
+      title: 'Discard changes?',
+      message: 'Your edits to your profile will be lost.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    );
+  }
+
+  Future<void> _cancelEdit() async {
+    if (await _confirmDiscard()) vm.discardEditing();
+  }
+
+  PreferredSizeWidget _editBar() => AppBar(
+    automaticallyImplyLeading: false,
+    title: const Text('Edit profile'),
+    actions: [
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+        onPressed: vm.saveEdit.running ? null : _cancelEdit,
+        child: const Text('Cancel'),
+      ),
+      const SizedBox(width: AppSpace.xs),
+      FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size(72, 44)),
+        onPressed: vm.saveEdit.running ? null : vm.saveEdit.execute,
+        child: vm.saveEdit.running
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('Save'),
+      ),
+      const SizedBox(width: AppSpace.md),
+    ],
+  );
 
   void _onCommand() {
     for (final c in _commands) {
@@ -146,18 +217,6 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     }
   }
 
-  Future<void> _edit() async {
-    final details = await showDialog<ProfileDetails>(
-      context: context,
-      animationStyle: AppMotion.dialogStyle(context),
-      builder: (_) => EditProfileDialog(
-        initial: vm.details,
-        images: vm.canEditImages ? vm : null,
-      ),
-    );
-    if (details != null) vm.saveDetails.execute(details);
-  }
-
   @override
   Widget build(BuildContext context) {
     final mobile = ScreenSize.of(context).isMobile;
@@ -166,8 +225,36 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     // Report and Block live in the menu over the cover. A blocked profile
     // has no cover, so its top bar keeps Report and Unblock.
     final blockedView = !vm.isMe && vm.loaded && blocks.hides(vm.uid);
+    return ListenableBuilder(
+      listenable: Listenable.merge([vm, vm.saveEdit]),
+      builder: (context, _) => PopScope(
+        // Back while editing asks before dropping unsaved edits.
+        canPop: !(vm.editing && vm.editDirty),
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (await _confirmDiscard() && mounted) {
+            vm.discardEditing();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) Navigator.of(context).maybePop();
+            });
+          }
+        },
+        child: _scaffold(context, mobile, blocks, safety, blockedView),
+      ),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    bool mobile,
+    BlockList blocks,
+    bool safety,
+    bool blockedView,
+  ) {
     return Scaffold(
-      appBar: mobile || !vm.isMe
+      appBar: vm.editing
+          ? _editBar()
+          : mobile || !vm.isMe
           ? AppBar(
               title: Text(vm.isMe ? 'My profile' : 'Player profile'),
               actions: [
@@ -248,13 +335,19 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             children: [
               _Hero(
                 viewModel: vm,
-                onEdit: _edit,
+                onEdit: vm.startEditing,
                 tab: _tab,
                 onTab: (t) => setState(() => _tab = t),
-                menu: _coverMenu(blocks),
+                photoMenu: _photoMenu,
+                menu: vm.editing ? null : _coverMenu(blocks),
               ),
               const SizedBox(height: 16),
-              if (vm.locked) _PrivateNotice(name: vm.name) else ..._body(),
+              if (vm.editing)
+                const SizedBox.shrink()
+              else if (vm.locked)
+                _PrivateNotice(name: vm.name)
+              else
+                ..._body(),
             ],
           );
         },
@@ -490,14 +583,21 @@ class _Hero extends StatelessWidget {
     required this.onEdit,
     required this.tab,
     required this.onTab,
+    required this.photoMenu,
     this.menu,
   });
+
+  /// Opens the profile photo's Change photo menu (tapping the photo).
+  final GlobalKey<PopupMenuButtonState<_ImageAction>> photoMenu;
 
   final PlayerProfileViewModel viewModel;
   final VoidCallback onEdit;
   final _Tab tab;
   final ValueChanged<_Tab> onTab;
   final Widget? menu;
+
+  /// The profile photo's diameter.
+  static const photoSize = 120.0;
 
   @override
   Widget build(BuildContext context) {
@@ -506,6 +606,7 @@ class _Hero extends StatelessWidget {
     final mobile = ScreenSize.of(context).isMobile;
     final d = vm.details;
     final primary = vm.primaryTeam;
+    final editing = vm.editing;
     // The buttons: beside the name on wide screens, under it on phones
     // (where Settings is in the top bar).
     final buttons = <Widget>[
@@ -541,6 +642,56 @@ class _Hero extends StatelessWidget {
       if (d.pronouns.isNotEmpty) d.pronouns,
     ].join(' · ');
     void openFollowing() => context.push(Routes.following);
+    final stats = <CompactStat>[
+      if (vm.postCountLabel case final n?)
+        CompactStat(value: n, label: vm.postCountCaption),
+      CompactStat(
+        value: '${vm.followers}',
+        label: vm.followers == 1 ? 'Follower' : 'Followers',
+        onTap: vm.isMe ? openFollowing : null,
+      ),
+      CompactStat(
+        value: '${vm.following}',
+        label: 'Following',
+        onTap: vm.isMe ? openFollowing : null,
+      ),
+    ];
+    final hasPhoto = (vm.photoUrl ?? '').isNotEmpty;
+    final avatar = Avatar(
+      name: vm.name,
+      imageUrl: vm.photoUrl,
+      size: photoSize,
+      decorative: true,
+    );
+    final canEditImages = editing && vm.canEditImages;
+    Widget face = avatar;
+    if (canEditImages) {
+      // Editing: the photo offers Change photo, like its camera badge.
+      face = GestureDetector(
+        onTap: () => photoMenu.currentState?.showButtonMenu(),
+        child: avatar,
+      );
+    } else if (hasPhoto) {
+      final label = 'Profile photo of ${vm.name}';
+      final tag = 'profile-photo-${vm.uid}';
+      void open() => showPhotoViewer(
+        context,
+        url: vm.photoUrl!,
+        label: label,
+        heroTag: tag,
+      );
+      face = Semantics(
+        button: true,
+        label: label,
+        hint: 'Opens the photo full screen',
+        excludeSemantics: true,
+        onTap: open,
+        child: GestureDetector(
+          onTap: open,
+          child: Hero(tag: tag, child: avatar),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -549,14 +700,32 @@ class _Hero extends StatelessWidget {
           subtitle: handle.isEmpty ? null : handle,
           coverUrl: vm.headerUrl,
           watermark: initialsOfName(vm.name),
-          avatar: Avatar(
-            name: vm.name,
-            imageUrl: vm.photoUrl,
-            size: 72,
-            decorative: true,
-          ),
-          actions: mobile ? const [] : buttons,
+          avatar: face,
+          avatarSize: photoSize,
+          avatarGap: 6,
+          actions: editing || mobile ? const [] : buttons,
           menu: menu,
+          trailing: editing || !vm.social || stats.isEmpty
+              ? null
+              : CompactStats(stats: stats),
+          trailingWidth: CompactStats.estimatedWidth(stats.length),
+          body: editing ? _EditNameFields(viewModel: vm) : null,
+          coverAction: canEditImages
+              ? _ImageMenu(
+                  viewModel: vm,
+                  kind: ProfileImage.header,
+                  icon: Icons.photo_camera_outlined,
+                  label: 'Change cover',
+                )
+              : null,
+          avatarBadge: canEditImages
+              ? _ImageMenu(
+                  menuKey: photoMenu,
+                  viewModel: vm,
+                  kind: ProfileImage.photo,
+                  icon: Icons.photo_camera_outlined,
+                )
+              : null,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
@@ -585,51 +754,37 @@ class _Hero extends StatelessWidget {
                   ],
                 ),
               ],
-              if (d.bio.isNotEmpty) ...[
+              if (editing) ...[
                 const SizedBox(height: AppSpace.md),
-                Text(d.bio, style: AppText.body.copyWith(color: c.ink)),
-              ],
-              if (meta.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  meta.join(' · '),
-                  style: AppText.secondary.copyWith(color: c.muted),
-                ),
-              ],
-              if (vm.social) ...[
-                const SizedBox(height: AppSpace.md),
-                SummaryTiles(
-                  tiles: [
-                    if (vm.postCountLabel case final n?)
-                      SummaryTile(value: n, label: vm.postCountCaption),
-                    SummaryTile(
-                      value: '${vm.followers}',
-                      label: vm.followers == 1 ? 'Follower' : 'Followers',
-                      onTap: vm.isMe ? openFollowing : null,
-                    ),
-                    SummaryTile(
-                      value: '${vm.following}',
-                      label: 'Following',
-                      onTap: vm.isMe ? openFollowing : null,
-                    ),
-                  ],
-                ),
-              ],
-              if (mobile) ...[
-                const SizedBox(height: AppSpace.md),
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
-                  children: buttons,
-                ),
-              ],
-              if (!vm.locked) ...[
-                const SizedBox(height: AppSpace.md),
-                SegmentedTabs(
-                  labels: [for (final t in tabs) t.label],
-                  selected: tabs.contains(tab) ? tabs.indexOf(tab) : 0,
-                  onSelect: (i) => onTab(tabs[i]),
-                ),
+                _EditDetailFields(viewModel: vm),
+              ] else ...[
+                if (d.bio.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.md),
+                  Text(d.bio, style: AppText.body.copyWith(color: c.ink)),
+                ],
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    meta.join(' · '),
+                    style: AppText.secondary.copyWith(color: c.muted),
+                  ),
+                ],
+                if (mobile) ...[
+                  const SizedBox(height: AppSpace.md),
+                  Wrap(
+                    spacing: AppSpace.sm,
+                    runSpacing: AppSpace.sm,
+                    children: buttons,
+                  ),
+                ],
+                if (!vm.locked) ...[
+                  const SizedBox(height: AppSpace.md),
+                  SegmentedTabs(
+                    labels: [for (final t in tabs) t.label],
+                    selected: tabs.contains(tab) ? tabs.indexOf(tab) : 0,
+                    onSelect: (i) => onTab(tabs[i]),
+                  ),
+                ],
               ],
             ],
           ),
@@ -708,107 +863,119 @@ class _MediaFallback extends StatelessWidget {
   );
 }
 
-/// The header photo, or [fallback] (the default banner) when there's none
-/// or it can't load.
-class _Banner extends StatelessWidget {
-  const _Banner({required this.url, required this.fallback});
-
-  final String? url;
-  final Widget fallback;
-
-  @override
-  Widget build(BuildContext context) => switch (url) {
-    final url? => Image.network(
-      url,
-      fit: BoxFit.cover,
-      semanticLabel: 'Header photo',
-      errorBuilder: (_, _, _) => fallback,
-    ),
-    null => fallback,
-  };
-}
-
 enum _ImageAction { choose, camera, remove }
 
-/// Changes the profile picture or header photo on the user's own profile:
-/// pick one, take one, or remove it.
+/// Changes the profile picture or cover on the user's own profile: choose
+/// one, take one, or remove it. The picture is a round camera badge; the
+/// cover (with a [label]) is a "Change cover" pill. Pass a [key] to open the
+/// menu from elsewhere (tapping the photo itself).
 class _ImageMenu extends StatelessWidget {
   const _ImageMenu({
     required this.viewModel,
     required this.kind,
     required this.icon,
+    this.menuKey,
+    this.label,
   });
 
   final PlayerProfileViewModel viewModel;
   final ProfileImage kind;
   final IconData icon;
+  final GlobalKey<PopupMenuButtonState<_ImageAction>>? menuKey;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final vm = viewModel;
-    final scheme = Theme.of(context).colorScheme;
+    final c = AppColors.of(context);
+    final isCover = kind == ProfileImage.header;
     final hasImage = switch (kind) {
       ProfileImage.photo => vm.photoUrl != null,
       ProfileImage.header => vm.headerUrl != null,
     };
-    const size = 20.0;
     return ListenableBuilder(
       listenable: Listenable.merge([vm.changeImage, vm.removeImage]),
-      builder: (context, _) => Material(
-        color: scheme.surface.withValues(alpha: 0.9),
-        shape: const CircleBorder(),
-        elevation: 1,
-        child: vm.changeImage.running || vm.removeImage.running
-            ? Padding(
-                padding: const EdgeInsets.all(10),
-                child: SizedBox.square(
-                  dimension: size,
-                  child: const CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            : PopupMenuButton<_ImageAction>(
-                tooltip: 'Change ${kind.label}',
-                iconSize: size,
-                padding: const EdgeInsets.all(AppSpace.sm),
-                icon: Icon(icon),
-                onSelected: (a) => switch (a) {
-                  _ImageAction.choose => vm.changeImage.execute((
-                    kind,
-                    camera: false,
-                  )),
-                  _ImageAction.camera => vm.changeImage.execute((
-                    kind,
-                    camera: true,
-                  )),
-                  _ImageAction.remove => vm.removeImage.execute(kind),
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: _ImageAction.choose,
-                    child: ListTile(
-                      leading: Icon(Icons.photo_library_outlined),
-                      title: Text('Choose photo'),
+      builder: (context, _) {
+        final busy = vm.changeImage.running || vm.removeImage.running;
+        final face = ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : 14),
+            child: busy
+                ? const Center(
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 20, color: c.ink),
+                      if (label case final l?) ...[
+                        const SizedBox(width: 8),
+                        Text(l, style: AppText.label.copyWith(color: c.ink)),
+                      ],
+                    ],
                   ),
-                  if (vm.canUseCamera)
+          ),
+        );
+        return Material(
+          color: c.card,
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
+          shape: label == null
+              ? CircleBorder(side: BorderSide(color: c.border))
+              : StadiumBorder(side: BorderSide(color: c.border)),
+          child: busy
+              ? face
+              : PopupMenuButton<_ImageAction>(
+                  key: menuKey,
+                  tooltip: isCover
+                      ? 'Change cover photo'
+                      : 'Change ${kind.label}',
+                  padding: EdgeInsets.zero,
+                  onSelected: (a) => switch (a) {
+                    _ImageAction.choose => vm.changeImage.execute((
+                      kind,
+                      camera: false,
+                    )),
+                    _ImageAction.camera => vm.changeImage.execute((
+                      kind,
+                      camera: true,
+                    )),
+                    _ImageAction.remove => vm.removeImage.execute(kind),
+                  },
+                  itemBuilder: (_) => [
                     const PopupMenuItem(
-                      value: _ImageAction.camera,
+                      value: _ImageAction.choose,
                       child: ListTile(
-                        leading: Icon(Icons.photo_camera_outlined),
-                        title: Text('Take photo'),
+                        leading: Icon(Icons.photo_library_outlined),
+                        title: Text('Choose photo'),
                       ),
                     ),
-                  if (hasImage)
-                    PopupMenuItem(
-                      value: _ImageAction.remove,
-                      child: ListTile(
-                        leading: const Icon(Icons.delete_outline),
-                        title: Text('Remove ${kind.label}'),
+                    if (vm.canUseCamera)
+                      const PopupMenuItem(
+                        value: _ImageAction.camera,
+                        child: ListTile(
+                          leading: Icon(Icons.photo_camera_outlined),
+                          title: Text('Take photo'),
+                        ),
                       ),
-                    ),
-                ],
-              ),
-      ),
+                    if (hasImage)
+                      PopupMenuItem(
+                        value: _ImageAction.remove,
+                        child: ListTile(
+                          leading: const Icon(Icons.delete_outline),
+                          title: Text('Remove ${kind.label}'),
+                        ),
+                      ),
+                  ],
+                  child: face,
+                ),
+        );
+      },
     );
   }
 }
@@ -1453,197 +1620,260 @@ class _RosterSpotsCard extends StatelessWidget {
 
 // Editing ----------------------------------------------------------------
 
-/// Edits the user's profile details and what others see; pops with the
-/// new details or null. With [images], it also changes the profile
-/// picture and header photo (those save straight away).
-class EditProfileDialog extends StatefulWidget {
-  const EditProfileDialog({super.key, required this.initial, this.images});
+/// A labelled text field of the in-place editor: the label stays above the
+/// field, the error (if any) under it.
+class _EditField extends StatelessWidget {
+  const _EditField({
+    required this.controller,
+    required this.label,
+    required this.onChanged,
+    this.error,
+    this.maxLength = 60,
+    this.maxLines = 1,
+    this.keyboard,
+    this.formatters,
+    this.capitalization = TextCapitalization.sentences,
+    this.enabled = true,
+    this.helper,
+    this.prefix,
+  });
 
-  final ProfileDetails initial;
-
-  /// The user's own profile, whose pictures this changes.
-  final PlayerProfileViewModel? images;
+  final TextEditingController controller;
+  final String label;
+  final ValueChanged<String> onChanged;
+  final String? error;
+  final int maxLength;
+  final int maxLines;
+  final TextInputType? keyboard;
+  final List<TextInputFormatter>? formatters;
+  final TextCapitalization capitalization;
+  final bool enabled;
+  final String? helper;
+  final String? prefix;
 
   @override
-  State<EditProfileDialog> createState() => _EditProfileDialogState();
-}
-
-class _EditProfileDialogState extends State<EditProfileDialog> {
-  late final _bio = TextEditingController(text: widget.initial.bio);
-  late final _pronouns = TextEditingController(text: widget.initial.pronouns);
-  late final _hometown = TextEditingController(text: widget.initial.hometown);
-  late final _school = TextEditingController(text: widget.initial.school);
-  late final _since = TextEditingController(
-    text: widget.initial.playingSince?.toString() ?? '',
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.md),
+    child: TextField(
+      controller: controller,
+      enabled: enabled,
+      maxLength: maxLength,
+      maxLines: maxLines,
+      minLines: 1,
+      keyboardType: keyboard,
+      inputFormatters: formatters,
+      textCapitalization: capitalization,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        counterText: '',
+        errorText: error,
+        helperText: helper,
+        helperMaxLines: 2,
+        prefixText: prefix,
+      ),
+    ),
   );
-  late ThrowingHand? _hand = widget.initial.throwingHand;
-
-  @override
-  void dispose() {
-    for (final c in [_bio, _pronouns, _hometown, _school, _since]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _save() {
-    final year = int.tryParse(_since.text);
-    final now = DateTime.now().year;
-    Navigator.pop(
-      context,
-      ProfileDetails(
-        bio: _bio.text,
-        pronouns: _pronouns.text,
-        hometown: _hometown.text,
-        school: _school.text,
-        throwingHand: _hand,
-        playingSince: year != null && year >= 1960 && year <= now ? year : null,
-        // Set in Settings → Privacy.
-        visibility: widget.initial.visibility,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    Widget field(
-      TextEditingController controller,
-      String label, {
-      int maxLength = 60,
-      int maxLines = 1,
-      TextInputType? keyboard,
-      List<TextInputFormatter>? formatters,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: controller,
-        maxLength: maxLength,
-        maxLines: maxLines,
-        minLines: 1,
-        keyboardType: keyboard,
-        inputFormatters: formatters,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: InputDecoration(labelText: label, counterText: ''),
-      ),
-    );
-    return AlertDialog(
-      title: const Text('Edit profile'),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.images case final vm?) ...[
-                _EditImages(viewModel: vm),
-                const SizedBox(height: 12),
-              ],
-              field(_bio, 'Bio', maxLength: ProfileDetails.maxBio, maxLines: 4),
-              field(_pronouns, 'Pronouns', maxLength: 30),
-              field(_hometown, 'Based in (city)'),
-              field(_school, 'School'),
-              field(
-                _since,
-                'Playing since (year)',
-                maxLength: 4,
-                keyboard: TextInputType.number,
-                formatters: [FilteringTextInputFormatter.digitsOnly],
-              ),
-              Text(
-                'Throwing hand',
-                style: AppText.caption.copyWith(color: c.muted),
-              ),
-              const SizedBox(height: 6),
-              AppSegmentedButton<ThrowingHand?>(
-                showSelectedIcon: false,
-                segments: [
-                  const ButtonSegment(value: null, label: Text('–')),
-                  for (final h in ThrowingHand.values)
-                    ButtonSegment(value: h, label: Text(h.label)),
-                ],
-                selected: {_hand},
-                onSelectionChanged: (s) => setState(() => _hand = s.first),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Choose who sees your stats, games and teams in Settings → '
-                'Privacy.',
-                style: AppText.caption.copyWith(color: c.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
-      ],
-    );
-  }
 }
 
-/// The profile picture and header photo at the top of Edit profile, each
-/// with a menu to choose, take or remove one.
-class _EditImages extends StatelessWidget {
-  const _EditImages({required this.viewModel});
+/// Name and username, in place of the title block while editing. The name
+/// saves to the account (as Settings → Display name did); the username
+/// can't change once claimed.
+class _EditNameFields extends StatefulWidget {
+  const _EditNameFields({required this.viewModel});
 
   final PlayerProfileViewModel viewModel;
 
   @override
+  State<_EditNameFields> createState() => _EditNameFieldsState();
+}
+
+class _EditNameFieldsState extends State<_EditNameFields> {
+  late final _name = TextEditingController(
+    text: widget.viewModel.form?.name ?? '',
+  );
+  late final _username = TextEditingController(
+    text: widget.viewModel.username ?? '',
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _username.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final vm = viewModel;
+    final vm = widget.viewModel;
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: PersonAvatar(
-              name: vm.name,
-              photoUrl: vm.photoUrl,
-              radius: 22,
-            ),
-            title: const Text('Profile picture'),
-            trailing: _ImageMenu(
-              viewModel: vm,
-              kind: ProfileImage.photo,
-              icon: Icons.photo_camera_outlined,
-            ),
+          const SizedBox(height: AppSpace.md),
+          _EditField(
+            controller: _name,
+            label: 'Name',
+            maxLength: ProfileEditForm.maxName,
+            capitalization: TextCapitalization.words,
+            error: vm.fieldErrors[ProfileField.name],
+            onChanged: (v) => vm.edit((f) => f.name = v, ProfileField.name),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                width: 64,
-                height: 36,
-                child: _Banner(
-                  url: vm.headerUrl,
-                  fallback: ColoredBox(color: c.feature),
-                ),
-              ),
+          if (vm.username != null)
+            _EditField(
+              controller: _username,
+              label: 'Username',
+              prefix: '@',
+              enabled: false,
+              helper: "Usernames can't be changed.",
+              onChanged: (_) {},
             ),
-            title: const Text('Header photo'),
-            trailing: _ImageMenu(
-              viewModel: vm,
-              kind: ProfileImage.header,
-              icon: Icons.add_a_photo_outlined,
-            ),
-          ),
-          Text(
-            'Photo changes save right away.',
-            style: AppText.caption.copyWith(color: c.muted),
-          ),
-          const Divider(height: 24),
         ],
       ),
+    );
+  }
+}
+
+/// Bio and location where they show on the profile, then a "More details"
+/// section with the rest of what the old Edit profile dialog had: pronouns,
+/// school, playing since and throwing hand.
+class _EditDetailFields extends StatefulWidget {
+  const _EditDetailFields({required this.viewModel});
+
+  final PlayerProfileViewModel viewModel;
+
+  @override
+  State<_EditDetailFields> createState() => _EditDetailFieldsState();
+}
+
+class _EditDetailFieldsState extends State<_EditDetailFields> {
+  late final _bio = TextEditingController(
+    text: widget.viewModel.form?.bio ?? '',
+  );
+  late final _location = TextEditingController(
+    text: widget.viewModel.form?.location ?? '',
+  );
+  late final _pronouns = TextEditingController(
+    text: widget.viewModel.form?.pronouns ?? '',
+  );
+  late final _school = TextEditingController(
+    text: widget.viewModel.form?.school ?? '',
+  );
+  late final _since = TextEditingController(
+    text: widget.viewModel.form?.since ?? '',
+  );
+
+  @override
+  void dispose() {
+    for (final c in [_bio, _location, _pronouns, _school, _since]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.viewModel;
+    final c = AppColors.of(context);
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final err = vm.fieldErrors;
+        final form = vm.form;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (vm.saveError case final e?)
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: AppSpace.md),
+                  padding: const EdgeInsets.all(AppSpace.md),
+                  decoration: BoxDecoration(
+                    color: c.errorSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                  ),
+                  child: Text(
+                    e,
+                    style: AppText.secondary.copyWith(color: c.error),
+                  ),
+                ),
+              ),
+            _EditField(
+              controller: _bio,
+              label: 'Bio',
+              maxLength: ProfileDetails.maxBio,
+              maxLines: 4,
+              error: err[ProfileField.bio],
+              onChanged: (v) => vm.edit((f) => f.bio = v, ProfileField.bio),
+            ),
+            _EditField(
+              controller: _location,
+              label: 'Location',
+              error: err[ProfileField.location],
+              onChanged: (v) =>
+                  vm.edit((f) => f.location = v, ProfileField.location),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Semantics(
+              header: true,
+              child: Text(
+                'More details',
+                style: AppText.bodyStrong.copyWith(color: c.ink),
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            _EditField(
+              controller: _pronouns,
+              label: 'Pronouns',
+              maxLength: ProfileEditForm.maxPronouns,
+              error: err[ProfileField.pronouns],
+              onChanged: (v) =>
+                  vm.edit((f) => f.pronouns = v, ProfileField.pronouns),
+            ),
+            _EditField(
+              controller: _school,
+              label: 'School',
+              error: err[ProfileField.school],
+              onChanged: (v) =>
+                  vm.edit((f) => f.school = v, ProfileField.school),
+            ),
+            _EditField(
+              controller: _since,
+              label: 'Playing since (year)',
+              maxLength: 4,
+              keyboard: TextInputType.number,
+              formatters: [FilteringTextInputFormatter.digitsOnly],
+              error: err[ProfileField.since],
+              onChanged: (v) => vm.edit((f) => f.since = v, ProfileField.since),
+            ),
+            Text(
+              'Throwing hand',
+              style: AppText.caption.copyWith(color: c.muted),
+            ),
+            const SizedBox(height: 6),
+            AppSegmentedButton<ThrowingHand?>(
+              showSelectedIcon: false,
+              segments: [
+                const ButtonSegment(value: null, label: Text('–')),
+                for (final h in ThrowingHand.values)
+                  ButtonSegment(value: h, label: Text(h.label)),
+              ],
+              selected: {form?.hand},
+              onSelectionChanged: (s) => vm.edit((f) => f.hand = s.first),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              'Photo changes save right away. Choose who sees your stats, '
+              'games and teams in Settings → Privacy.',
+              style: AppText.caption.copyWith(color: c.muted),
+            ),
+            const SizedBox(height: AppSpace.lg),
+          ],
+        );
+      },
     );
   }
 }

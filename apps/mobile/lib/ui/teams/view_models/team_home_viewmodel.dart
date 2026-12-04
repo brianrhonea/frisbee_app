@@ -814,6 +814,7 @@ class TeamHomeViewModel extends ChangeNotifier {
 Future<Result<List<NewAttachment>>> pickPostImages(
   FilePickerService picker, {
   bool camera = false,
+  bool compress = true,
 }) async {
   final List<PickedFile> picked;
   try {
@@ -826,8 +827,10 @@ Future<Result<List<NewAttachment>>> pickPostImages(
   final images = <NewAttachment>[];
   final tooLarge = <String>[];
   for (final f in picked) {
-    final a = await readAttachment(picker, f);
-    if (a == null || a.tooLarge || !a.isImage) {
+    final a = await readAttachment(picker, f, compress: compress);
+    // Unshrunk (a cover to crop): readAttachment already refused anything
+    // past the picker's own limit, and what uploads is the small crop.
+    if (a == null || (compress && a.tooLarge) || !a.isImage) {
       tooLarge.add(f.name);
     } else {
       images.add(a);

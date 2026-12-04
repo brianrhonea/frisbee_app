@@ -3071,6 +3071,10 @@ class FakeProfileRepository implements ProfileRepository {
   final uploads = <(ProfileImage, String)>[];
   final deleted = <String>[];
 
+  /// How many times [saveDetails] was called, and an error for the next.
+  var detailsSaves = 0;
+  Exception? nextSaveError;
+
   @override
   Future<Result<String>> uploadImage(
     AppUser user,
@@ -3190,6 +3194,11 @@ class FakeProfileRepository implements ProfileRepository {
     ProfileDetails details, {
     required List<String> tags,
   }) async {
+    detailsSaves++;
+    if (nextSaveError case final e?) {
+      nextSaveError = null;
+      return Result.error(e);
+    }
     final old = profiles[user.uid];
     put(
       PlayerProfile(

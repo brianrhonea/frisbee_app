@@ -164,14 +164,16 @@ class FilePickerService {
 /// [ImageCompressor]. Null when the file is too big to even read.
 Future<NewAttachment?> readAttachment(
   FilePickerService picker,
-  PickedFile file,
-) async {
+  PickedFile file, {
+  bool compress = true,
+}) async {
   final type = contentTypeFor(file.name);
   final isImage = type.startsWith('image/');
   final limit = isImage ? maxPickedImageBytes : maxBytesFor(type);
   if ((file.size ?? 0) > limit) return null;
   final bytes = await file.read();
   if (!isImage) return NewAttachment(name: file.name, bytes: bytes);
+  if (!compress) return NewAttachment(name: file.name, bytes: bytes);
   final shrunk = await picker.compressor.shrink(file.name, bytes);
   return NewAttachment(name: shrunk.name, bytes: shrunk.bytes);
 }
