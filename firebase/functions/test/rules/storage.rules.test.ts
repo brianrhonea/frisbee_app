@@ -469,3 +469,41 @@ describe("native video upload flag (meta/flags.videoUploads)", () => {
     await assertFails(setDoc(doc(env.authenticatedContext(OWNER).firestore(), "meta", "flags"), { videoUploads: true }));
   });
 });
+
+describe("ready-made cover designs (covers/)", () => {
+  const cover = (ctx: ReturnType<RulesTestEnvironment["unauthenticatedContext"]>, path = "covers/v1/beach.webp") =>
+    ctx.storage().ref(path);
+  const seedCover = (path = "covers/v1/beach.webp") =>
+    env.withSecurityRulesDisabled((ctx) => ctx.storage().ref(path).put(bytes(10), { contentType: "image/webp" }).then());
+
+  it("anyone, signed out too, can read them", async () => {
+    await seedCover();
+    await seedCover("covers/v1/beach.thumb.webp");
+    await assertSucceeds(cover(env.unauthenticatedContext()).getMetadata());
+    await assertSucceeds(cover(env.unauthenticatedContext(), "covers/v1/beach.thumb.webp").getMetadata());
+    await assertSucceeds(cover(env.authenticatedContext(PLAYER, COMPLETE)).getMetadata());
+  });
+
+  it("nobody writes them from a client: signed out, signed in, a team owner", async () => {
+    for (const ctx of [env.unauthenticatedContext(), env.authenticatedContext(PLAYER, COMPLETE), env.authenticatedContext(OWNER, COMPLETE)]) {
+      await assertFails(cover(ctx, "covers/v1/new.webp").put(bytes(10), { contentType: "image/webp" }).then());
+      await assertFails(cover(ctx, "covers/v2/new.webp").put(bytes(10), { contentType: "image/webp" }).then());
+    }
+  });
+
+  it("nobody overwrites or deletes an existing one", async () => {
+    await seedCover();
+    for (const ctx of [env.unauthenticatedContext(), env.authenticatedContext(PLAYER, COMPLETE)]) {
+      await assertFails(cover(ctx).put(bytes(10), { contentType: "image/webp" }).then());
+      await assertFails(cover(ctx).delete());
+    }
+  });
+
+  it("leaves every other path as it was: a profile folder is still not public", async () => {
+    await env.withSecurityRulesDisabled((ctx) =>
+      ctx.storage().ref(`users/${PLAYER}/profile/p.png`).put(bytes(10), { contentType: "image/png" }).then(),
+    );
+    await assertFails(env.unauthenticatedContext().storage().ref(`users/${PLAYER}/profile/p.png`).getMetadata());
+    await assertFails(env.unauthenticatedContext().storage().ref("elsewhere/x.webp").getMetadata());
+  });
+});

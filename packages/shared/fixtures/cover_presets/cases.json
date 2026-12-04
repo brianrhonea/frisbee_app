@@ -1,209 +1,298 @@
 {
-  "about": "Ready-made covers (covers.ts): the ordered list, the default design per doc id (FNV-1a 32-bit over the UTF-8 bytes, mod 19), and effectiveCover. Written by an independent implementation; the app's Dart port tests against it.",
+  "about": "Ready-made covers (covers.ts): the ordered list with fallback colours, the frozen default pool, the default design per doc id (FNV-1a 32-bit over the UTF-8 bytes, mod pool length 26), effectiveCover (known and unknown well-formed ids), the well-formed id check, Storage paths and URLs. Written by an independent implementation; the app's Dart port tests against it.",
   "cases": [
     {
       "presets": [
         {
           "id": "golden-hour",
           "name": "Golden hour",
-          "group": "scenes"
+          "group": "scenes",
+          "fallback": "#738860"
         },
         {
           "id": "night-stadium",
           "name": "Night stadium",
-          "group": "scenes"
+          "group": "scenes",
+          "fallback": "#2b4a35"
         },
         {
           "id": "beach-sunset",
           "name": "Beach sunset",
-          "group": "scenes"
+          "group": "scenes",
+          "fallback": "#b17f7e"
         },
         {
           "id": "misty-morning",
           "name": "Misty morning",
-          "group": "scenes"
+          "group": "scenes",
+          "fallback": "#809887"
         },
         {
           "id": "disc-closeup",
           "name": "Disc in the grass",
-          "group": "scenes"
+          "group": "scenes",
+          "fallback": "#7ea052"
         },
         {
           "id": "sunset-huck",
           "name": "Sunset huck",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#a453a2"
         },
         {
           "id": "night-game",
           "name": "Night game",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#13242d"
         },
         {
           "id": "beach",
           "name": "Beach",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#a2d3c7"
         },
         {
           "id": "field-lines",
           "name": "Field lines",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#21974c"
         },
         {
           "id": "disc-pattern",
           "name": "Disc pattern",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#463cca"
         },
         {
           "id": "park",
           "name": "Pickup park",
-          "group": "sport"
+          "group": "sport",
+          "fallback": "#83aa97"
         },
         {
           "id": "grad-indigo",
           "name": "Indigo",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#7547e1"
         },
         {
           "id": "grad-ocean",
           "name": "Ocean",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#0fafb5"
         },
         {
           "id": "grad-sunrise",
           "name": "Sunrise",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#f7593a"
         },
         {
           "id": "grad-dusk",
           "name": "Dusk",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#6e1a54"
         },
         {
           "id": "solid-slate",
           "name": "Slate",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#324155"
         },
         {
           "id": "solid-teal",
           "name": "Teal",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#0e766e"
         },
         {
           "id": "solid-amber",
           "name": "Amber",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#d87706"
         },
         {
           "id": "solid-zinc",
           "name": "Light gray",
-          "group": "colors"
+          "group": "colors",
+          "fallback": "#e4e4e6"
+        },
+        {
+          "id": "aerial-field",
+          "name": "Aerial Field",
+          "group": "scenes",
+          "fallback": "#456515"
+        },
+        {
+          "id": "golden-hour-disc",
+          "name": "Golden Hour Disc",
+          "group": "scenes",
+          "fallback": "#776e40"
+        },
+        {
+          "id": "sunset-stadium",
+          "name": "Sunset Stadium",
+          "group": "scenes",
+          "fallback": "#7b4635"
+        },
+        {
+          "id": "twilight-flight",
+          "name": "Twilight Flight",
+          "group": "sport",
+          "fallback": "#254370"
+        },
+        {
+          "id": "field-motion",
+          "name": "Field Motion",
+          "group": "sport",
+          "fallback": "#276a49"
+        },
+        {
+          "id": "neon-flight",
+          "name": "Neon Flight",
+          "group": "sport",
+          "fallback": "#2d2e3b"
+        },
+        {
+          "id": "summer-flight",
+          "name": "Summer Flight",
+          "group": "sport",
+          "fallback": "#56a97a"
         }
+      ],
+      "pool": [
+        "golden-hour",
+        "night-stadium",
+        "beach-sunset",
+        "misty-morning",
+        "disc-closeup",
+        "sunset-huck",
+        "night-game",
+        "beach",
+        "field-lines",
+        "disc-pattern",
+        "park",
+        "grad-indigo",
+        "grad-ocean",
+        "grad-sunrise",
+        "grad-dusk",
+        "solid-slate",
+        "solid-teal",
+        "solid-amber",
+        "solid-zinc",
+        "aerial-field",
+        "golden-hour-disc",
+        "sunset-stadium",
+        "twilight-flight",
+        "field-motion",
+        "neon-flight",
+        "summer-flight"
       ],
       "defaults": [
         {
           "docId": "",
           "hash": 2166136261,
-          "id": "grad-ocean"
+          "id": "misty-morning"
         },
         {
           "docId": "a",
           "hash": 3826002220,
-          "id": "solid-amber"
+          "id": "grad-dusk"
         },
         {
           "docId": "abc",
           "hash": 440920331,
-          "id": "disc-closeup"
+          "id": "beach"
         },
         {
           "docId": "uid_123",
           "hash": 2253072882,
-          "id": "sunset-huck"
+          "id": "field-lines"
         },
         {
           "docId": "KxP9mQ2vR7sT4uW1yZ3aB5cD8eF0",
           "hash": 1748024180,
-          "id": "grad-ocean"
+          "id": "night-game"
         },
         {
           "docId": "demo-team-1",
           "hash": 2814403954,
-          "id": "solid-amber"
+          "id": "neon-flight"
         },
         {
           "docId": "league_t1_d2",
           "hash": 4176989237,
-          "id": "solid-slate"
+          "id": "sunset-huck"
         },
         {
           "docId": "Zm9v",
           "hash": 2657500311,
-          "id": "field-lines"
+          "id": "grad-indigo"
         },
         {
           "docId": "user-0001",
           "hash": 3190679434,
-          "id": "park"
+          "id": "golden-hour-disc"
         },
         {
           "docId": "user-0002",
           "hash": 3173901815,
-          "id": "solid-zinc"
+          "id": "aerial-field"
         },
         {
           "docId": "user-0003",
           "hash": 3157124196,
-          "id": "beach"
+          "id": "solid-zinc"
         },
         {
           "docId": "team-alpha",
           "hash": 1567866677,
-          "id": "solid-slate"
+          "id": "grad-sunrise"
         },
         {
           "docId": "team-beta",
           "hash": 2731657289,
-          "id": "sunset-huck"
+          "id": "field-motion"
         },
         {
           "docId": "org_west_end",
           "hash": 813278351,
-          "id": "grad-dusk"
+          "id": "solid-slate"
         },
         {
           "docId": "héllo",
           "hash": 1252296000,
-          "id": "solid-slate"
+          "id": "golden-hour-disc"
         },
         {
           "docId": "日本語チーム",
           "hash": 1207245240,
-          "id": "misty-morning"
+          "id": "night-game"
         },
         {
           "docId": "🥏",
           "hash": 3541172960,
-          "id": "disc-closeup"
+          "id": "golden-hour"
         },
         {
           "docId": "ünïcödé-ñ",
           "hash": 1224222785,
-          "id": "misty-morning"
+          "id": "aerial-field"
         },
         {
           "docId": "0",
           "hash": 890022063,
-          "id": "disc-pattern"
+          "id": "sunset-stadium"
         },
         {
           "docId": "1234567890",
           "hash": 1627973700,
-          "id": "night-game"
+          "id": "beach-sunset"
         },
         {
           "docId": "a-b_c",
           "hash": 1885771061,
-          "id": "disc-pattern"
+          "id": "sunset-huck"
         }
       ],
       "effectiveCover": [
@@ -231,7 +320,8 @@
           "docId": "d1",
           "expected": {
             "kind": "preset",
-            "id": "beach"
+            "id": "beach",
+            "known": true
           }
         },
         {
@@ -240,7 +330,8 @@
           "docId": "d2",
           "expected": {
             "kind": "preset",
-            "id": "solid-zinc"
+            "id": "solid-zinc",
+            "known": true
           }
         },
         {
@@ -249,14 +340,16 @@
           "docId": "d1",
           "expected": {
             "kind": "preset",
-            "id": "solid-teal"
+            "id": "golden-hour",
+            "known": true
           }
         },
         {
           "docId": "d1",
           "expected": {
             "kind": "preset",
-            "id": "solid-teal"
+            "id": "golden-hour",
+            "known": true
           }
         },
         {
@@ -265,7 +358,8 @@
           "docId": "uid_123",
           "expected": {
             "kind": "preset",
-            "id": "sunset-huck"
+            "id": "field-lines",
+            "known": true
           }
         },
         {
@@ -274,7 +368,8 @@
           "docId": "uid_123",
           "expected": {
             "kind": "preset",
-            "id": "park"
+            "id": "park",
+            "known": true
           }
         },
         {
@@ -283,7 +378,8 @@
           "docId": "uid_123",
           "expected": {
             "kind": "preset",
-            "id": "sunset-huck"
+            "id": "not-a-design",
+            "known": false
           }
         },
         {
@@ -292,8 +388,291 @@
           "docId": "日本語チーム",
           "expected": {
             "kind": "preset",
-            "id": "misty-morning"
+            "id": "night-game",
+            "known": true
           }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "aerial-field",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "aerial-field",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "future-design-2027",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "future-design-2027",
+            "known": false
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "a",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "a",
+            "known": false
+          }
+        },
+        {
+          "headerUrl": "https://x.test/p.jpg",
+          "coverPreset": "future-design",
+          "docId": "d1",
+          "expected": {
+            "kind": "photo",
+            "url": "https://x.test/p.jpg"
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "Beach",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "beach ",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "../beach",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "-beach",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "beach-",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "bea--ch",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "bea_ch",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "beach/../x",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "beach.webp",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "%2e%2e",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "été",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "golden-hour",
+            "known": true
+          }
+        },
+        {
+          "headerUrl": null,
+          "coverPreset": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "docId": "d1",
+          "expected": {
+            "kind": "preset",
+            "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "known": false
+          }
+        }
+      ],
+      "wellFormed": [
+        {
+          "id": "beach",
+          "ok": true
+        },
+        {
+          "id": "a",
+          "ok": true
+        },
+        {
+          "id": "a1",
+          "ok": true
+        },
+        {
+          "id": "a-b-c",
+          "ok": true
+        },
+        {
+          "id": "grad-indigo",
+          "ok": true
+        },
+        {
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ok": true
+        },
+        {
+          "id": "0-9",
+          "ok": true
+        },
+        {
+          "id": "future-design-2027",
+          "ok": true
+        },
+        {
+          "id": "",
+          "ok": false
+        },
+        {
+          "id": "Beach",
+          "ok": false
+        },
+        {
+          "id": "beach ",
+          "ok": false
+        },
+        {
+          "id": "-a",
+          "ok": false
+        },
+        {
+          "id": "a-",
+          "ok": false
+        },
+        {
+          "id": "a--b",
+          "ok": false
+        },
+        {
+          "id": "a_b",
+          "ok": false
+        },
+        {
+          "id": "../a",
+          "ok": false
+        },
+        {
+          "id": "a/b",
+          "ok": false
+        },
+        {
+          "id": "a.b",
+          "ok": false
+        },
+        {
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ok": false
+        },
+        {
+          "id": "é",
+          "ok": false
+        }
+      ],
+      "paths": [
+        {
+          "id": "beach",
+          "full": "covers/v1/beach.webp",
+          "thumb": "covers/v1/beach.thumb.webp"
+        },
+        {
+          "id": "aerial-field",
+          "full": "covers/v1/aerial-field.webp",
+          "thumb": "covers/v1/aerial-field.thumb.webp"
+        },
+        {
+          "id": "solid-zinc",
+          "full": "covers/v1/solid-zinc.webp",
+          "thumb": "covers/v1/solid-zinc.thumb.webp"
+        }
+      ],
+      "urls": [
+        {
+          "bucket": "frisbee-app-brianrhonea-dev.firebasestorage.app",
+          "id": "aerial-field",
+          "size": "full",
+          "url": "https://firebasestorage.googleapis.com/v0/b/frisbee-app-brianrhonea-dev.firebasestorage.app/o/covers%2Fv1%2Faerial-field.webp?alt=media"
+        },
+        {
+          "bucket": "frisbee-app-brianrhonea-dev.firebasestorage.app",
+          "id": "aerial-field",
+          "size": "thumb",
+          "url": "https://firebasestorage.googleapis.com/v0/b/frisbee-app-brianrhonea-dev.firebasestorage.app/o/covers%2Fv1%2Faerial-field.thumb.webp?alt=media"
         }
       ]
     }

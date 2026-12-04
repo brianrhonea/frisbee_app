@@ -133,6 +133,8 @@ export const coverPresetIds: readonly string[] = [
   "sunset-huck", "night-game", "beach", "field-lines", "disc-pattern", "park",
   "grad-indigo", "grad-ocean", "grad-sunrise", "grad-dusk",
   "solid-slate", "solid-teal", "solid-amber", "solid-zinc",
+  "aerial-field", "golden-hour-disc", "sunset-stadium",
+  "twilight-flight", "field-motion", "neon-flight", "summer-flight",
 ];
 
 /** [card] without a `coverPreset` that isn't one of the designs. */

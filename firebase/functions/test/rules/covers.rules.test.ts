@@ -60,7 +60,7 @@ describe("profile coverPreset", () => {
   });
 
   it("accepts every design id and clears with null or by leaving it out", async () => {
-    expect(fixtureIds).toHaveLength(19);
+    expect(fixtureIds).toHaveLength(26);
     for (const id of fixtureIds) await assertSucceeds(setDoc(ref(), profile({ coverPreset: id })));
     await assertSucceeds(setDoc(ref(), profile({ coverPreset: null })));
     await assertSucceeds(setDoc(ref(), profile()));

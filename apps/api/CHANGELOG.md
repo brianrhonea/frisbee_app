@@ -7,6 +7,18 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.61.0 - 2026-12-03
+
+Cover designs are hosted in Firebase Storage, 7 designs are added, and the client contract is now frozen (owner-approved 2026-12-03). No new route; the API accepts the 7 new ids. Nothing of 0.60.0 was deployed, so the 19 old ids and these 7 ship together. Deploy needed: firestore.rules (new ids), storage.rules (new `covers/` path), then the upload script (dev).
+
+- New designs (appended; 26 in all): scenes `aerial-field`, `golden-hour-disc`, `sunset-stadium`; sport `twilight-flight`, `field-motion`, `neon-flight`, `summer-flight`. The picker order is `coverPresets` in packages/shared/src/covers.ts, ids are append-only (a test pins the list). Sources: packages/shared/assets/covers/sources/<id>.webp (3000x1000 masters), rendered to 1500x500 and 600x200 by scripts/render-covers.mjs.
+- `fallback`: every design has `fallback: "#rrggbb"`, its average colour, computed by the render script (assets/covers/fallbacks.json) and stored in the list. Clients paint it while the image loads or when offline.
+- Frozen default pool: `defaultCoverPool` is an explicit, ordered list of the 26 ids and must never change. `defaultCoverPreset(docId)` is FNV-1a 32-bit over the UTF-8 bytes of the doc id, mod 26, indexed into that pool (it was mod 19 over the old list; the defaults of pages that rely on it therefore differ from the 0.60.0 fixture; nothing was deployed). Later designs join `coverPresets` only.
+- Hosting and paths: `covers/v1/<id>.webp` (1500x500) and `covers/v1/<id>.thumb.webp` (600x200) in the Storage bucket, public read, no client write (storage.rules `match /covers/{version}/{file}`). Helpers: `coverPresetPath(id, "full" | "thumb")`, `coverPresetUrl(bucket, id, size)` = `https://firebasestorage.googleapis.com/v0/b/<bucket>/o/<urlencoded path>?alt=media` (no token; the same host and shape as other Storage URLs). `isWellFormedCoverId(s)`: `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`, at most 40 characters. Objects are uploaded once with Cache-Control `public, max-age=31536000, immutable` and never overwritten; a changed design is a new id or `covers/v2/`.
+- Client rendering rule: `effectiveCover` returns `{ kind: "preset", id, known }`. A `coverPreset` in the client's list is `known: true`; a well-formed id the client does not list (a design added after that app version) is still returned with `known: false`, to be drawn from Storage with a neutral fallback colour; a malformed or non-string id falls back to the default design (`known: true`). The photo (`headerUrl`) still wins.
+- The server stays strict: the API (zod `coverPresetIdSchema`), the Firestore rules (`validCoverPreset`) and the public browse allow-lists (API and Cloud Functions) accept exactly the 26 ids. Fixtures: packages/shared/fixtures/cover_presets/cases.json.
+- Upload script: firebase/functions/scripts/upload-covers.ts (dev project only, `--project` required, dry run unless `--apply`, skips existing objects).
+
 ## 0.60.0 - 2026-12-03
 
 Ready-made cover designs for profiles, teams, groups and clubs (owner-approved 2026-12-03, P1; approved schema change: one new optional field per doc type). No new route.
