@@ -142,27 +142,22 @@ void main() {
   }
 
   group('HomeViewModel', () {
-    test('features the next team event and lists the rest', () async {
+    test('Coming up is the 3 soonest events, strictly by start time', () async {
       final vm = await load(withPersonal: true);
       expect(vm.firstName, 'Alex');
-      expect(vm.nextTeamEvent?.event.id, 'prac');
-      expect(vm.nextTeamEvent?.team?.id, 't1');
-      // Team events lead each day; personal ones follow.
-      expect(vm.upcomingEvents.map((e) => e.event.id), [
-        'run',
-        'regs',
-        'lift',
-        'far',
-      ]);
+      // Team and personal mixed by date: no team pinning, no team-first
+      // within a day (Lift 7:00 is before Regionals 10:00 on the 31st).
+      expect(vm.comingUp.map((e) => e.event.id), ['prac', 'run', 'lift']);
+      expect(vm.comingUp.first.team?.id, 't1');
+      expect(vm.comingUpCount, 3);
       expect(vm.nextEventFor(vm.teams.single)?.event.id, 'prac');
     });
 
     test('personal events show without a team', () async {
       final vm = await load(withTeam: false, withPersonal: true);
       expect(vm.teamsLoaded, isTrue);
-      expect(vm.nextTeamEvent, isNull);
-      expect(vm.upcomingEvents.map((e) => e.event.id), ['run']);
-      expect(vm.upcomingEvents.single.isPersonal, isTrue);
+      expect(vm.comingUp.map((e) => e.event.id), ['run']);
+      expect(vm.comingUp.single.isPersonal, isTrue);
       expect(vm.postsLoaded, isTrue);
       expect(vm.posts, isEmpty);
     });
