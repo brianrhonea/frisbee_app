@@ -1,3 +1,4 @@
+import { isHiddenTeam } from "@stall10/shared";
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
 import { type Data, type Doc, plain } from "../browse/repository.js";
 
@@ -40,6 +41,8 @@ export interface MeRepository {
    * tagged with followed tournaments.
    */
   followedTournaments?(uid: string): Promise<string[]>;
+  /** Of [ids], the hidden official organizations (masked team reads). Optional: without it nothing is dropped. */
+  hiddenTeams?(ids: string[]): Promise<Set<string>>;
   /**
    * Newest posts whose [field] is one of [values] (the app's HomeFeed
    * sources: tournamentKey, or event.teamId for events shared from the
@@ -112,6 +115,13 @@ export class FirestoreMeRepository implements MeRepository {
   async followedTournaments(uid: string) {
     const snap = await this.db.collection(`users/${uid}/follows`).where("type", "==", "tournament").limit(followReadLimit).get();
     return snap.docs.map((d) => d.get("key") ?? d.id).filter((k): k is string => typeof k === "string" && k.startsWith("tournament_"));
+  }
+
+  async hiddenTeams(ids: string[]) {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Set<string>();
+    const snaps = await this.db.getAll(...unique.map((id) => this.db.doc(`teams/${id}`)), { fieldMask: ["official", "hidden"] });
+    return new Set(snaps.filter((s) => s.exists && isHiddenTeam(s.data())).map((s) => s.id));
   }
 
   postsBy(authors: string[], before: number | null, limit: number) {

@@ -95,26 +95,25 @@
   {
     "case": "official team without a city",
     "team": {
-      "name": "Stall 10",
+      "name": "Hylite",
       "division": "mixed",
       "level": "league",
       "official": true
     },
     "listing": {
-      "name": "Stall 10",
+      "name": "Hylite",
       "division": "mixed",
       "level": "league",
       "city": "",
       "official": true,
       "keywords": [
-        "s",
-        "st",
-        "sta",
-        "stal",
-        "stall",
-        "1",
-        "10"
-      ]
+          "h",
+          "hy",
+          "hyl",
+          "hyli",
+          "hylit",
+          "hylite"
+        ]
     }
   },
   {

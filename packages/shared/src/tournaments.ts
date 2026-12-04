@@ -228,7 +228,7 @@ const feeSchema = z.strictObject({
   instructions: z.string().trim().max(tournamentLimits.feeInstructions).default(""),
   dueAt: isoDate.nullable().default(null),
   /**
-   * Unused: paid online, the payer always pays Stripe's and Stall 10's
+   * Unused: paid online, the payer always pays Stripe's and Hylite's
    * fees on top (onlineCharge). Kept so older events' fees still parse.
    */
   payerCoversFees: z.boolean().default(false),
@@ -268,7 +268,7 @@ export const formatSchema = z.strictObject({
 
 /**
  * The tournament director: the main contact for questions and logistics.
- * A Stall 10 member (uid, with their name copied for display) or anyone,
+ * A Hylite member (uid, with their name copied for display) or anyone,
  * by name with an optional email and phone. Not an organizer: they get no
  * rights over the event unless they also manage it.
  */
@@ -887,7 +887,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 /**
  * Registration (entries, signups and paying fees) opens at most this many
- * days before an event starts, so Stall 10 never holds fees for long. The
+ * days before an event starts, so Hylite never holds fees for long. The
  * event can be a draft before then; its location can be added later.
  */
 export const registrationWindowDays = 60;

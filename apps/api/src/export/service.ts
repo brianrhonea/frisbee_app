@@ -1,4 +1,4 @@
-// "Download your data" (`GET /v1/me/export`): everything Stall 10 keeps
+// "Download your data" (`GET /v1/me/export`): everything Hylite keeps
 // about the caller, as one JSON file (DataExport in packages/shared). The
 // caller's own content in full; other people only as far as needed to read
 // it (a team's name, the names in a conversation), never their messages,

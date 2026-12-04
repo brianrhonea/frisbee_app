@@ -1,7 +1,7 @@
 # App Check and abuse protection
 
 Paths are relative to `firebase/` unless they start with `apps/`. The
-Stall 10 API (`apps/api`) checks App Check the same way, with the same
+Hylite API (`apps/api`) checks App Check the same way, with the same
 `ENFORCE_APP_CHECK` switch.
 
 ## What protects what

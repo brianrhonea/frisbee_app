@@ -302,11 +302,11 @@ describe("it still hosts events", () => {
     await assertFails(setDoc(tRef(OWNER), event({ hostHidden: false })));
     await assertFails(setDoc(tRef(OWNER), event({ hostHidden: "yes" })));
     // On an ordinary organization and on an official one that isn't hidden.
-    await assertFails(setDoc(tRef(OWNER), event({ hostId: PLAIN, hostOfficial: false })));
-    await assertFails(setDoc(tRef(OWNER), event({ hostId: OFFICIAL })));
+    await assertFails(setDoc(tRef(OWNER), event({ hostId: PLAIN, hostName: "Plain Org", hostKind: "organization", hostOfficial: false })));
+    await assertFails(setDoc(tRef(OWNER), event({ hostId: OFFICIAL, hostName: "Official Org" })));
     // Controls: those hosts create events without it.
-    await assertSucceeds(setDoc(tRef(OWNER), event({ hostId: PLAIN, hostOfficial: false, hostHidden: undefined })));
-    await assertSucceeds(setDoc(tRef(OWNER, "t3"), event({ hostId: OFFICIAL, hostHidden: undefined })));
+    await assertSucceeds(setDoc(tRef(OWNER), event({ hostId: PLAIN, hostName: "Plain Org", hostKind: "organization", hostOfficial: false, hostHidden: undefined })));
+    await assertSucceeds(setDoc(tRef(OWNER, "t3"), event({ hostId: OFFICIAL, hostName: "Official Org", hostHidden: undefined })));
   });
 
   it("an edit keeps the marker: it can't be dropped, flipped or added", async () => {
@@ -318,10 +318,59 @@ describe("it still hosts events", () => {
     await assertFails(updateDoc(tRef(OWNER), { hostHidden: deleteField() }));
     await assertFails(updateDoc(tRef(STAFF), { hostHidden: false }));
     await env.withSecurityRulesDisabled((ctx) =>
-      setDoc(doc(ctx.firestore(), "tournaments", "t4"), event({ hostId: PLAIN, hostOfficial: false, hostHidden: undefined, createdAt: new Date() })),
+      setDoc(doc(ctx.firestore(), "tournaments", "t4"), event({ hostId: PLAIN, hostName: "Plain Org", hostKind: "organization", hostOfficial: false, hostHidden: undefined, createdAt: new Date() })),
     );
     await assertSucceeds(updateDoc(tRef(OWNER, "t4"), { name: "Plain event" }));
     await assertFails(updateDoc(tRef(OWNER, "t4"), { hostHidden: true }));
+  });
+});
+
+describe("a host's name and kind are its team's own (impersonation)", () => {
+  const ev = (extra: Record<string, unknown> = {}) => ({
+    hostId: PLAIN, hostName: "Plain Org", hostKind: "organization", hostOfficial: false,
+    name: "Open", startsOn: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), endsOn: null, description: "",
+    location: "Park", visibility: "public", entryType: "teams", status: "draft", bidFee: null, divisions: [],
+    createdBy: OWNER, createdAt: serverTimestamp(), ...extra,
+  });
+  const tRef = (uid: string, id = T) => doc(db(uid), "tournaments", id);
+
+  it("create: another team can't claim the name Hylite or the wrong kind; its own name and kind are accepted", async () => {
+    await assertFails(setDoc(tRef(OWNER), ev({ hostName: "Hylite" })));
+    await assertFails(setDoc(tRef(OWNER), ev({ hostName: "Hylite", hostOfficial: true })));
+    await assertFails(setDoc(tRef(OWNER), ev({ hostKind: "team" })));
+    await assertSucceeds(setDoc(tRef(OWNER), ev()));
+  });
+
+  it("update: changing hostName or hostKind must match the team; other edits are unaffected", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "tournaments", T), ev({ createdAt: new Date() })));
+    await assertFails(updateDoc(tRef(OWNER), { hostName: "Hylite" }));
+    await assertFails(updateDoc(tRef(OWNER), { hostKind: "team" }));
+    await assertSucceeds(updateDoc(tRef(OWNER), { name: "Open 2027" }));
+    await assertSucceeds(updateDoc(tRef(OWNER), { hostName: "Plain Org" }));
+  });
+
+  it("an event saved after a team rename with an older name still saves while the name isn't touched", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "tournaments", T), ev({ hostName: "Old Name", createdAt: new Date() }));
+    });
+    await assertSucceeds(updateDoc(tRef(OWNER), { description: "now" }));
+  });
+});
+
+describe("following a hidden organization directly", () => {
+  const follow = (uid: string, teamId: string) =>
+    setDoc(doc(db(uid), "users", uid, "follows", `team_${teamId}`), {
+      key: `team_${teamId}`, type: "team", targetId: teamId, name: "Team", notify: true, createdAt: serverTimestamp(),
+    });
+
+  it("is denied for a hidden organization and allowed for an ordinary one", async () => {
+    await assertFails(follow(OUTSIDER, HIDDEN));
+    await assertSucceeds(follow(OUTSIDER, PLAIN));
+    await assertSucceeds(follow(OUTSIDER, OFFICIAL));
+  });
+
+  it("a team that doesn't exist (any id) is still followable as before", async () => {
+    await assertSucceeds(follow(OUTSIDER, "gone1"));
   });
 });
 

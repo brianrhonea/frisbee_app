@@ -24,7 +24,7 @@ describe("subscribeOptions", () => {
   it("builds each link", () => {
     const by = Object.fromEntries(subscribeOptions(feed, "other").map((o) => [o.target, o.url]));
     expect(by.google).toBe(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed.webcal)}`);
-    expect(by.outlook).toBe(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed.url)}&name=Stall%2010`);
+    expect(by.outlook).toBe(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed.url)}&name=Hylite`);
     expect(by.outlookWork).toMatch(/^https:\/\/outlook\.office\.com\/calendar\/0\/addfromweb\?url=/);
     expect(by.other).toBe(feed.webcal);
   });

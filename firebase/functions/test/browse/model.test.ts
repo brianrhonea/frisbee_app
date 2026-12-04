@@ -119,6 +119,14 @@ describe("profiles", () => {
     expect(view.visibility).toEqual({ stats: false, teams: true, games: true });
   });
 
+  it("drop a hidden organization from teams and teamStats, and nothing else", () => {
+    const p = { ...profile, teams: [{ id: "hy1" }, { id: "t1" }], stats: { "2026": { games: 1 } }, teamStats: { hy1: { "2026": { games: 1 } }, t1: { "2026": { games: 2 } } }, visibility: { stats: true, teams: true, games: true } };
+    const view = profileView(p, new Set(["hy1"]));
+    expect(view.teams).toEqual([{ id: "t1" }]);
+    expect(Object.keys(view.teamStats as object)).toEqual(["t1"]);
+    expect(profileView(p).teams).toEqual([{ id: "hy1" }, { id: "t1" }]);
+  });
+
   it("never show search keywords or tags", () => {
     expect(profileView(profile)).not.toHaveProperty("keywords");
     expect(profileView(profile)).not.toHaveProperty("tags");

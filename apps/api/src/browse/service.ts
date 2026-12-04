@@ -171,13 +171,24 @@ export class BrowseService {
     return shown;
   }
 
+  /** The ids among a profile's teams that are hidden official organizations (one masked batch read; none for a private profile). */
+  private async hiddenTeamsOf(profile: Data): Promise<Set<string>> {
+    const ids = Array.isArray(profile.teams)
+      ? [...new Set((profile.teams as Data[]).map((t) => t?.id).filter((id): id is string => validId(id)))]
+      : [];
+    if (profile.private === true || ids.length === 0) return new Set();
+    const docs = await this.repo.teams(ids);
+    return new Set(ids.filter((id) => isHiddenTeam(docs.get(id))));
+  }
+
   /** A player's profile and, unless it's private, their newest posts. */
   /** A player's profile and, unless it's private, their newest page of posts (one page, as the feed). */
   async profile(uid: unknown): Promise<ProfilePage> {
     if (!validId(uid)) throw new ApiError("not_found", "No such player.");
     const data = (await this.repo.profiles([uid])).get(uid);
     if (!data || (await this.hiddenAdults([uid], new Map([[uid, data]]))).has(uid)) throw new ApiError("not_found", "No such player.");
-    const profile = { ...this.pinPhotos(profileView(data)), id: uid } as PublicProfile;
+    const hiddenTeams = await this.hiddenTeamsOf(data);
+    const profile = { ...this.pinPhotos(profileView(data, hiddenTeams)), id: uid } as PublicProfile;
     if (data.private === true) return { profile, posts: [], next: null };
     const docs = await this.repo.posts(null, uid);
     return { profile, posts: await this.publicPosts(docs), next: null };

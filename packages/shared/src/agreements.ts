@@ -1,5 +1,5 @@
 // Agreeing to the Community Guidelines and Terms of Service: every member
-// does, once per version, before using Stall 10 (onboarding on new
+// does, once per version, before using Hylite (onboarding on new
 // accounts; existing members see the same step on their next visit). The
 // API records it in users/{uid}.agreedTerms. Bump [termsVersion] when the
 // terms or guidelines change in a way members must agree to again.

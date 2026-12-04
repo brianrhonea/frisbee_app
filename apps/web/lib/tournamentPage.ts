@@ -40,8 +40,9 @@ export const loadTournament = cache(async (id: string, division?: string): Promi
 });
 
 /** The host's public posts tagged with the event (its News tab), from the host's public page. */
-export const loadTournamentNews = cache(async (hostId: string, tournamentId: string): Promise<PublicTeamPost[]> => {
-  if (!hostId) return [];
+export const loadTournamentNews = cache(async (hostId: string, tournamentId: string, hostHidden = false): Promise<PublicTeamPost[]> => {
+  // A hidden official host has no public page to read.
+  if (!hostId || hostHidden) return [];
   try {
     const team = await getPublicOrNull<TeamPage>(`/v1/public/teams/${encodeURIComponent(hostId)}`);
     const key = tournamentFollowKey(hostId, tournamentId);

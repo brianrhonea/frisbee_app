@@ -1,4 +1,4 @@
-// Stall 10's own guides, the same on the website and in the app: a
+// Hylite's own guides, the same on the website and in the app: a
 // fuller guide to the rules of ultimate (our own words, not an official rule
 // book; it links to the official rules) and Help for the app. Keep in step
 // with apps/mobile/lib/domain/models/guides.dart; fixtures/guides (written by
@@ -181,14 +181,14 @@ export const helpTopics: readonly GuideSection[] = [
     points: [
       "Teams → New: pick a team, a pickup community, or a school or club.",
       "Teams pick a division and level. Communities don't; teams made inside a school or club pick their own level.",
-      "Invite people from the team's Invite button: share a link, show a QR code, or search for someone on Stall 10.",
+      "Invite people from the team's Invite button: share a link, show a QR code, or search for someone on Hylite.",
     ],
   },
   {
     id: "notifications",
     title: "Not getting notifications",
     points: [
-      "Check that Stall 10's notifications are allowed in your phone's settings.",
+      "Check that Hylite's notifications are allowed in your phone's settings.",
       "In Settings → Notifications, make sure the kind you want (chat, events, posts…) is on, for every team or just one.",
       "A muted room or conversation sends nothing, except when someone @mentions you by name or role. Press and hold it to unmute.",
       "Notifications go to the phones you've signed in on. Signing out and in again re-registers your phone.",
@@ -228,21 +228,21 @@ export const helpTopics: readonly GuideSection[] = [
     points: [
       "When a host takes payments online, Pay online opens a secure Stripe checkout. Otherwise, pay the host their way; they mark you paid.",
       "If you paid your whole team's fee, use Split a team fee on the team's page to set each teammate's share and how to pay you.",
-      "Refunds and disputes go to whoever you paid; Stall 10 doesn't hold your money.",
+      "Refunds and disputes go to whoever you paid; Hylite doesn't hold your money.",
     ],
   },
   {
     id: "safety",
     title: "Safety, blocking and reporting",
     points: [
-      "Report a post, message or profile from its menu. Stall 10 staff and the team's admins review reports.",
+      "Report a post, message or profile from its menu. Hylite staff and the team's admins review reports.",
       "Blocking someone hides them from you and you from them. Manage blocks in Settings → Blocked accounts.",
       "Settings → Privacy controls who sees your profile and whether others see when you've read their messages.",
     ],
   },
   {
     id: "offline",
-    title: "Using Stall 10 offline",
+    title: "Using Hylite offline",
     points: [
       "Messages and posts you send without a connection wait and go out when you're back online.",
       "Anything still waiting shows as Waiting to send. You can retry or delete it.",

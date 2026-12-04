@@ -109,7 +109,7 @@ describe("reports", () => {
 
     expect((await s.call("POST", `/v1/staff/reports/${id}`, { action: "remove" })).statusCode).toBe(403);
     expect((await staff({ action: "warn" })).statusCode).toBe(204);
-    expect(s.store.doc(`users/pat/notifications/warning_${id}`)).toMatchObject({ title: "A warning from Stall 10", read: false });
+    expect(s.store.doc(`users/pat/notifications/warning_${id}`)).toMatchObject({ title: "A warning from Hylite", read: false });
 
     expect((await staff({ action: "suspend", note: "Spam bot" })).statusCode).toBe(204);
     expect(s.store.doc("limits/pat")).toMatchObject({ suspended: true, suspendedBy: "boss" });

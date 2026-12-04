@@ -3,8 +3,8 @@
 // secrets); tests pass a fake. Keys, signatures, account links and client
 // secrets are credentials: never log them.
 //
-// Since API 0.47.0 Stall 10 is the merchant: every charge is made on
-// Stall 10's own account ("platform" charges, `account` null below) and
+// Since API 0.47.0 Hylite is the merchant: every charge is made on
+// Hylite's own account ("platform" charges, `account` null below) and
 // the host's share is sent later as a Transfer to the host's payout-only
 // connected account (separate charges and transfers). Charges made before
 // that were direct charges on the host's account; the methods that act on
@@ -49,7 +49,7 @@ export interface CheckoutInput {
   embedded?: boolean;
 }
 
-/** A PaymentIntent on Stall 10's account for the app's own payment sheet (PaymentSheet). */
+/** A PaymentIntent on Hylite's account for the app's own payment sheet (PaymentSheet). */
 export interface IntentInput {
   amountCents: number;
   currency: string;
@@ -81,7 +81,7 @@ export interface TransferInput {
   currency: string;
   /**
    * The Stripe charge (ch_…) the money came from: the transfer waits for
-   * its funds. None: from Stall 10's balance (giving a host back what was
+   * its funds. None: from Hylite's balance (giving a host back what was
    * taken from them by mistake).
    */
   sourceTransaction?: string;
@@ -97,7 +97,7 @@ export interface TransferInput {
  */
 export type GatewayIntentStatus = "open" | "processing" | "succeeded" | "canceled";
 
-/** What Stripe says about one payment on Stall 10's account, for the daily check. */
+/** What Stripe says about one payment on Hylite's account, for the daily check. */
 export interface GatewayPaymentSummary {
   status: GatewayIntentStatus;
   amountCents: number;
@@ -127,7 +127,7 @@ export interface GatewayCheckout {
 export interface GatewayEvent {
   id: string;
   type: string;
-  /** The connected account it happened on (Connect events); null for Stall 10's own account. */
+  /** The connected account it happened on (Connect events); null for Hylite's own account. */
   account: string | null;
   /** event.data.object. */
   object: Record<string, unknown>;
@@ -136,20 +136,20 @@ export interface GatewayEvent {
 export interface PaymentGateway {
   /**
    * A payout-only account for a host (Accounts v2 recipient, no Stripe
-   * Dashboard or login: everything is shown inside Stall 10). Stall 10
+   * Dashboard or login: everything is shown inside Hylite). Hylite
    * pays its fees and covers its negative balance.
    */
   createAccount(input: { email?: string; name: string; idempotencyKey: string }): Promise<string>;
   /** A single-use onboarding link for [account] (the fallback when the embedded form can't load). */
   onboardingLink(account: string, refreshUrl: string, returnUrl: string): Promise<string>;
-  /** An AccountSession's client secret: onboarding, bank details and payouts shown inside Stall 10. */
+  /** An AccountSession's client secret: onboarding, bank details and payouts shown inside Hylite. */
   accountSession(account: string): Promise<string>;
   account(account: string): Promise<GatewayAccount>;
-  /** A Checkout session on Stall 10's account: [url] for a hosted one, [clientSecret] for an embedded one. */
+  /** A Checkout session on Hylite's account: [url] for a hosted one, [clientSecret] for an embedded one. */
   createCheckout(input: CheckoutInput): Promise<{ id: string; url: string | null; clientSecret: string | null }>;
-  /** A PaymentIntent on Stall 10's account, with its client secret for the payment sheet. */
+  /** A PaymentIntent on Hylite's account, with its client secret for the payment sheet. */
   createIntent(input: IntentInput): Promise<{ id: string; clientSecret: string }>;
-  /** The PaymentIntent [id] (on [account], or Stall 10's when null), as it stands now. */
+  /** The PaymentIntent [id] (on [account], or Hylite's when null), as it stands now. */
   intent(account: string | null, id: string): Promise<{ status: GatewayIntentStatus; clientSecret: string }>;
   /** Cancels a PaymentIntent nobody paid; throws if it can't be (paid, or clearing). */
   cancelIntent(account: string | null, id: string): Promise<void>;
@@ -157,11 +157,11 @@ export interface PaymentGateway {
   checkout(account: string | null, id: string): Promise<GatewayCheckout>;
   /** Stops an open session taking payment; throws if it isn't open any more. */
   expireCheckout(account: string | null, id: string): Promise<void>;
-  /** The charge (ch_…) a paid PaymentIntent on Stall 10's account made. */
+  /** The charge (ch_…) a paid PaymentIntent on Hylite's account made. */
   chargeOf(paymentIntent: string): Promise<string>;
-  /** Refunds [amountCents] of a payment (all of it when undefined), Stall 10's fee included on a direct charge. */
+  /** Refunds [amountCents] of a payment (all of it when undefined), Hylite's fee included on a direct charge. */
   refund(account: string | null, paymentIntent: string, amountCents: number | undefined, idempotencyKey: string): Promise<void>;
-  /** Gives Stall 10's fee back after the host refunded a direct charge in Stripe. */
+  /** Gives Hylite's fee back after the host refunded a direct charge in Stripe. */
   refundApplicationFee(feeId: string, idempotencyKey: string): Promise<void>;
   /** Sends a host its share; the transfer's id. */
   transfer(input: TransferInput): Promise<string>;
@@ -173,7 +173,7 @@ export interface PaymentGateway {
   findTransfer(transferGroup: string, chargeId: string, n: number): Promise<string | null>;
   /** Takes [amountCents] of a transfer back from the host (a refund or a dispute); InsufficientBalance when it isn't there. */
   reverseTransfer(transferId: string, amountCents: number, idempotencyKey: string): Promise<void>;
-  /** A payment's state on Stripe (Stall 10's account), for the daily check. */
+  /** A payment's state on Stripe (Hylite's account), for the daily check. */
   paymentSummary(paymentIntent: string): Promise<GatewayPaymentSummary>;
   /** A transfer's state on Stripe, for the daily check. */
   transferSummary(transferId: string): Promise<GatewayTransferSummary>;

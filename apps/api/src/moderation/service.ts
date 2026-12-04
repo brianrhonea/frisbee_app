@@ -313,7 +313,7 @@ export class ModerationService {
   // Staff ------------------------------------------------------------------
 
   private static requireStaff(caller: Caller) {
-    if (caller.staff !== true) throw denied("Only Stall 10 staff review reports.");
+    if (caller.staff !== true) throw denied("Only Hylite staff review reports.");
   }
 
   /** `GET /v1/me/moderation`. */
@@ -373,7 +373,7 @@ export class ModerationService {
     await this.store.transact(async (tx) =>
       tx.set(p.notification(uid, `warning_${reportId}`), {
         category: "social",
-        title: "A warning from Stall 10",
+        title: "A warning from Hylite",
         body: warningText,
         route: "/guidelines",
         createdAt: serverTime,

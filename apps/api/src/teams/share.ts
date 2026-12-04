@@ -2,7 +2,7 @@
 // paid for the whole team sets each member's share and how to pay them,
 // and marks who has paid. Stored at teams/{id}/private/share, which the
 // rules keep from every client; members read it through here. No money
-// passes through Stall 10.
+// passes through Hylite.
 import {
   markSharePaidRequestSchema,
   setTeamShareRequestSchema,

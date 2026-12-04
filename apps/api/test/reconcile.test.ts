@@ -41,7 +41,7 @@ describe("checking one payment against Stripe", () => {
     expect(kinds(charge(back), stripe({ refundedCents: 40000 }), transfer)).toEqual(["reversal_missing"]);
     expect(kinds(charge(back), stripe({ refundedCents: 40000 }), { ...transfer, reversedCents: 40000 })).toEqual([]);
     expect(kinds(charge({ ...back, owedCents: 40000 }), stripe({ refundedCents: 40000 }), transfer)).toEqual([]);
-    // Stall 10's own event: nothing was transferred.
+    // Hylite's own event: nothing was transferred.
     expect(kinds(charge({ released: true, kept: true }), stripe(), null)).toEqual([]);
   });
 

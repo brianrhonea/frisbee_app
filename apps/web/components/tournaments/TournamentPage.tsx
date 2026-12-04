@@ -38,6 +38,7 @@ import { dayKey, useRenderZone } from "@/lib/renderZone";
 import { SignupsSlot } from "./SignupsSlot";
 import { DivisionPicker, NoDivisions, planFor, ResultsTab, ScheduleTab, TeamMark } from "./TournamentGames";
 import { TournamentNews } from "./TournamentNews";
+import { HostName } from "./HostLink";
 import { JoinToTakePart, PublicNews } from "./VisitorParts";
 import { datesLabel, StatusBadge } from "./TournamentLists";
 import { type TournamentState, divisionPath, tournamentPath, useAction, useTournament } from "./useTournament";
@@ -146,7 +147,7 @@ export function TournamentView({ s, open }: { s: TournamentState; open?: { tab?:
   const board = boardStatus(t, zone, shown);
   const host = (
     <>
-      {hostedTypeLabels[hostedType(t)]} · hosted by <Link href={`/teams/${encodeURIComponent(t.hostId)}`}>{t.hostName}</Link>
+      {hostedTypeLabels[hostedType(t)]} · hosted by <HostName host={t} />
     </>
   );
   const where = `${datesLabel(t.startsOn, t.endsOn, zone)}${t.location ? ` · ${t.location}` : ""}`;

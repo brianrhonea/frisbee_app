@@ -210,11 +210,11 @@ function checkDivision(d: Data) {
 /** A fill as a game update: only the slots it fills. */
 const fillUpdate = (f: SlotFill): Data => ({ ...(f.teamA != null && { teamA: f.teamA }), ...(f.teamB != null && { teamB: f.teamB }) });
 
-/** What tournaments need from payments (PaymentService): fees Stall 10 holds for an event. */
+/** What tournaments need from payments (PaymentService): fees Hylite holds for an event. */
 export interface TournamentPayouts {
   /** Sends the host its share once the event is finished. Never throws. */
   releaseTournament(id: string): Promise<void>;
-  /** How many fees paid online Stall 10 still holds for it. */
+  /** How many fees paid online Hylite still holds for it. */
   heldFor(id: string): Promise<number>;
 }
 
@@ -305,7 +305,7 @@ export class TournamentService {
   private async checkDirector(tx: Pick<Tx, "get">, r: SaveTournamentInput) {
     const uid = r.director?.uid;
     if (!uid) return;
-    if (!(await tx.get(`users/${docIdParam(uid)}`))) throw new ApiError("invalid_argument", "That director isn't on Stall 10. Enter their name and contact details instead.");
+    if (!(await tx.get(`users/${docIdParam(uid)}`))) throw new ApiError("invalid_argument", "That director isn't on Hylite. Enter their name and contact details instead.");
   }
 
   /** The tournament's fields (HostedTournament.toMap), its host's details from the host team. */
@@ -583,7 +583,7 @@ export class TournamentService {
     const id = docIdParam(rawId);
     const check = (tx: Tx) => this.managed(tx, id, caller.uid);
     const hostId = storedId((await this.store.transact(async (tx) => check(tx))).hostId);
-    // Fees Stall 10 holds for it go back to the payers first (the Teams tab's Refund).
+    // Fees Hylite holds for it go back to the payers first (the Teams tab's Refund).
     const held = (await this.payouts?.heldFor(id)) ?? 0;
     if (held > 0) {
       throw new ApiError(

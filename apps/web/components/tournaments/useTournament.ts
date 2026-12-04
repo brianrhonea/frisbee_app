@@ -43,6 +43,8 @@ export function useTournament(id: string) {
   const uid = user?.uid;
   const live = useLiveDoc<TournamentDoc>(user ? `tournaments/${id}` : null);
   const t = live.data ?? null;
+  // A hidden official host is read too: its members (staff) are the managers. A non-member is refused or finds nothing,
+  // which reads as "not a manager" (the error isn't shown). A signed-out visitor reads nothing.
   const host = useLiveDoc<TeamDoc>(user && t?.hostId ? `teams/${t.hostId}` : null);
   const divRows = useLiveQuery<DivisionDoc>(user && t ? `tournaments/${id}/divisions` : null, [], id);
   const entryRows = useLiveQuery<EntryDoc>(user && t ? `tournaments/${id}/entries` : null, [], id);

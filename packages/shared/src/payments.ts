@@ -1,10 +1,10 @@
 // Online payments for tournament and league fees (Stripe Connect).
 //
-// Stall 10 takes every payment (it's the merchant on the payer's
+// Hylite takes every payment (it's the merchant on the payer's
 // statement) and holds it until the event is over, then sends the host the
-// fee it set: the payer pays that plus Stall 10's service fee and Stripe's
+// fee it set: the payer pays that plus Hylite's service fee and Stripe's
 // processing fee (PlatformFee, stripeCardFeeEstimate). A host links a
-// payout account inside Stall 10 once (no Stripe login); teams pay their
+// payout account inside Hylite once (no Stripe login); teams pay their
 // bid or spot fee, and players their entry fee, in the app's payment sheet
 // or Checkout. Paying marks the same `tournaments/{id}/payments/{payerId}`
 // record the host can still set by hand, so instructions-and-mark-paid
@@ -12,7 +12,7 @@
 import { z } from "zod";
 import { effectiveMinRoster } from "./tournaments.js";
 
-/** Stall 10's cut of each payment: a percentage (basis points) plus a fixed amount. */
+/** Hylite's cut of each payment: a percentage (basis points) plus a fixed amount. */
 export interface PlatformFee {
   /** 100 = 1%. */
   percentBps: number;
@@ -33,7 +33,7 @@ export const paymentLimits = {
   checkoutMinutes: 60,
 } as const;
 
-/** Stall 10's fee on [amountCents], rounded to the cent. */
+/** Hylite's fee on [amountCents], rounded to the cent. */
 export function platformFeeCents(amountCents: number, fee: PlatformFee): number {
   return Math.round((amountCents * fee.percentBps) / 10_000) + fee.fixedCents;
 }
@@ -68,7 +68,7 @@ export const stripeCardFeeEstimate: PlatformFee = { percentBps: 290, fixedCents:
 export interface FeeBreakdown {
   /** What the payer is charged: the fee itself, nothing added. */
   amountCents: number;
-  /** Stall 10's fee. */
+  /** Hylite's fee. */
   platformCents: number;
   /** Stripe's card fee (an estimate). */
   stripeCents: number;
@@ -76,7 +76,7 @@ export interface FeeBreakdown {
   hostCents: number;
 }
 
-/** How [amountCents] paid online splits between Stall 10, Stripe and the host. */
+/** How [amountCents] paid online splits between Hylite, Stripe and the host. */
 export function feeBreakdown(amountCents: number, platform: PlatformFee, card: PlatformFee = stripeCardFeeEstimate): FeeBreakdown {
   const platformCents = platformFeeCents(amountCents, platform);
   const stripeCents = platformFeeCents(amountCents, card);
@@ -89,11 +89,11 @@ export function chargeCoveringFees(amountCents: number, platform: PlatformFee, c
 }
 
 /**
- * What a payer is charged online for [fee]: the fee, plus Stall 10's fee
+ * What a payer is charged online for [fee]: the fee, plus Hylite's fee
  * on it ([platform], e.g. 3%), plus Stripe's card fee on the whole charge,
  * so the full fee reaches the host. Always: hosts never pay the fees.
- * [processingCents] is everything added (Stall 10's and Stripe's);
- * [platformCents] is Stall 10's application fee. A cheaper bank payment
+ * [processingCents] is everything added (Hylite's and Stripe's);
+ * [platformCents] is Hylite's application fee. A cheaper bank payment
  * leaves the host a little more; it's never a card surcharge.
  */
 export function onlineCharge(fee: { amountCents: number }, platform: PlatformFee, card: PlatformFee = stripeCardFeeEstimate): { chargeCents: number; processingCents: number; platformCents: number } {
@@ -128,7 +128,7 @@ export interface PayoutAccountView {
   available: boolean;
   /** none: not connected; pending: Stripe still needs details; ready: can take payments. */
   status: PayoutStatus;
-  /** Stall 10's fee, e.g. "3%". */
+  /** Hylite's fee, e.g. "3%". */
   feeLabel: string;
   /** The caller is the owner, who sets payments up; others see the status and who to ask. */
   canSetUp: boolean;
@@ -161,7 +161,7 @@ export interface PayoutLinkResult {
 export interface PaymentFees {
   /** false: online payments aren't set up on this server; say nothing about them. */
   available: boolean;
-  /** Stall 10's fee. */
+  /** Hylite's fee. */
   platform: PlatformFee;
   /** Stripe's card fee, an estimate (stripeCardFeeEstimate). */
   card: PlatformFee;
@@ -173,16 +173,16 @@ export type PayerKind = (typeof payerKinds)[number];
 
 /** GET /v1/tournaments/:id/pay?team=…: whether the caller can pay this fee online. */
 export interface PayOptions {
-  /** The host takes payments through Stall 10 and this fee can be paid online. */
+  /** The host takes payments through Hylite and this fee can be paid online. */
   online: boolean;
   /** The fee the host set. */
   amountCents: number;
   /** What paying online costs: [amountCents] plus [processingCents]. */
   chargeCents: number;
-  /** Stall 10's and Stripe's fees, added for the payer. */
+  /** Hylite's and Stripe's fees, added for the payer. */
   processingCents: number;
   currency: string;
-  /** Stall 10's part of the charge (included, not added). */
+  /** Hylite's part of the charge (included, not added). */
   feeCents: number;
   feeLabel: string;
   /** Already paid (online or marked by the host). */
@@ -243,7 +243,7 @@ export interface CheckoutResult {
   url: string | null;
   /** An embedded Checkout's client secret; null for a hosted one. */
   clientSecret: string | null;
-  /** Always null since API 0.47.0 (Stall 10's own account); a host's account before that, for Stripe.js. */
+  /** Always null since API 0.47.0 (Hylite's own account); a host's account before that, for Stripe.js. */
   account: string | null;
 }
 
@@ -258,12 +258,12 @@ export const paymentIntentRequestSchema = z
   })
   .refine((r) => (r.payer === "team") === (r.teamId !== undefined), { message: "Say which team is paying." });
 
-/** What the app's payment sheet needs: the payment, made on Stall 10's account. */
+/** What the app's payment sheet needs: the payment, made on Hylite's account. */
 export interface PaymentIntentResult {
   clientSecret: string;
-  /** Always null since API 0.47.0 (the payment is on Stall 10's own account); a host's account before that. */
+  /** Always null since API 0.47.0 (the payment is on Hylite's own account); a host's account before that. */
   account: string | null;
-  /** Shown on the sheet: "Stall 10". */
+  /** Shown on the sheet: "Hylite". */
   merchantName: string;
   /** The whole charge, processing fee included. */
   amountCents: number;
@@ -271,14 +271,20 @@ export interface PaymentIntentResult {
 }
 
 /** The note set on the payment record when Stripe confirms it. */
-export const paidOnlineNote = "Paid online through Stall 10";
+export const paidOnlineNote = "Paid online through Hylite";
+/** The same note as written before the Hylite rename; records saved then still count as paid online. */
+export const legacyPaidOnlineNote = "Paid online through Stall 10";
+/** True for a payment note the API set on a fee paid online (either wording). */
+export function isPaidOnlineNote(note: unknown): boolean {
+  return note === paidOnlineNote || note === legacyPaidOnlineNote;
+}
 /** The note set when a host refunded a direct charge in Stripe (before API 0.47.0). */
 export const refundedOnlineNote = "Refunded through Stripe";
-/** The note set when the fee is refunded through Stall 10. */
-export const refundedNote = "Refunded through Stall 10";
+/** The note set when the fee is refunded through Hylite. */
+export const refundedNote = "Refunded through Hylite";
 
 /** Told to organizers and payers: when hosts get paid, and what a refund returns. */
-export const payoutTimingNote = "Fees paid online are held by Stall 10 and sent to the host a few days after the event is over.";
+export const payoutTimingNote = "Fees paid online are held by Hylite and sent to the host a few days after the event is over.";
 export const refundPolicyNote = "A refund returns the fee. The service and processing fees aren't refunded.";
 
 /** One fee paid online, as the host's earnings list it. */
@@ -290,7 +296,7 @@ export interface EarningsItem {
   amountCents: number;
   /**
    * held: paid, sent a few days after the event; sent: transferred to the
-   * host's payout account; kept: a Stall 10 event's; refunded; disputed:
+   * host's payout account; kept: a Hylite event's; refunded; disputed:
    * the payer's bank is reviewing it.
    */
   status: "held" | "sent" | "kept" | "refunded" | "disputed";
@@ -354,7 +360,7 @@ export interface PaymentIssueView {
   lastSeenAt: string | null;
 }
 
-/** One payment through Stall 10, for staff. Ids only, never card or bank details. */
+/** One payment through Hylite, for staff. Ids only, never card or bank details. */
 export interface StaffChargeView {
   id: string;
   tournamentId: string;
@@ -396,7 +402,7 @@ export const payoutReviewLabels: Record<PayoutReview, string> = {
 export const payoutReviewOverCents = 200_000;
 
 /** On the host's payouts card (both platforms). */
-export const payoutReviewNote = "Stall 10 checks your first payout, and an event's payouts once they pass $2,000, before they're sent.";
+export const payoutReviewNote = "Hylite checks your first payout, and an event's payouts once they pass $2,000, before they're sent.";
 
 /** Why an event's organizers don't pay online for it. */
 export const selfPaymentMessage = "You run this event, so mark your own fee paid instead of paying it online.";
@@ -460,7 +466,7 @@ export function teamPayProblem(
 
 /** Above Stripe's setup form, so hosts know they aren't opening a Stripe account. */
 export const payoutsSetupNote =
-  "Stall 10 pays you through Stripe, our payment processor. They confirm who you are and where to send your money; Stall 10 never sees these details.";
+  "Hylite pays you through Stripe, our payment processor. They confirm who you are and where to send your money; Hylite never sees these details.";
 
 export const payoutsReauthMessage = "For your security, confirm it's you before setting up or changing payouts.";
 

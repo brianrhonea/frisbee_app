@@ -227,7 +227,7 @@ closeOnSignals(app);
 
 const port = Number(process.env.PORT ?? 8787);
 app.listen({ port, host: "0.0.0.0" }).then(
-  () => app.log.info(`Stall 10 API on :${port} (project ${projectId})`),
+  () => app.log.info(`Hylite API on :${port} (project ${projectId})`),
   (err) => {
     app.log.error(err);
     process.exit(1);

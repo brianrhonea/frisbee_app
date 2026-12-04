@@ -1,7 +1,7 @@
 // The real PaymentGateway: the stripe SDK with STRIPE_SECRET_KEY (the
 // platform's secret key, sk_test_… on dev; a restricted rk_… key in
 // production) and the webhook signing secrets (whsec_…):
-// STRIPE_PLATFORM_WEBHOOK_SECRET for the endpoint that receives Stall 10's
+// STRIPE_PLATFORM_WEBHOOK_SECRET for the endpoint that receives Hylite's
 // own account's events (charges, refunds, disputes, transfers) and
 // STRIPE_WEBHOOK_SECRET for the Connect endpoint (hosts' payout accounts).
 // Never commit them; on Cloud Run they come from Secret Manager
@@ -12,10 +12,10 @@ import { type GatewayCheckout, type GatewayEvent, InsufficientBalance, type Paym
 
 const id = (v: unknown): string => (typeof v === "string" ? v : ((v as { id?: string } | null)?.id ?? ""));
 
-/** A direct charge's account (made before 0.47.0), or Stall 10's own (no header). */
+/** A direct charge's account (made before 0.47.0), or Hylite's own (no header). */
 const on = (account: string | null) => (account ? { stripeAccount: account } : {});
 
-/** Everything is shown inside Stall 10, so nobody is asked to sign in to Stripe. */
+/** Everything is shown inside Hylite, so nobody is asked to sign in to Stripe. */
 const inApp = { external_account_collection: true, disable_stripe_user_authentication: true };
 
 /**
@@ -37,7 +37,7 @@ export function stripeFromEnv(env: NodeJS.ProcessEnv = process.env, config: Stri
     async createAccount({ email, name, idempotencyKey }) {
       // Accounts v2 (POST /v2/core/accounts): a recipient that only
       // receives transfers, with no Stripe Dashboard (dashboard "none"):
-      // the host never signs in to Stripe. Stall 10 pays its fees and
+      // the host never signs in to Stripe. Hylite pays its fees and
       // covers its negative balance (a refund or dispute after payout).
       const account = await stripe.v2.core.accounts.create(
         {
@@ -112,7 +112,7 @@ export function stripeFromEnv(env: NodeJS.ProcessEnv = process.env, config: Stri
       return { id: session.id, url: session.url, clientSecret: null };
     },
     async createIntent(input) {
-      // The payment methods on come from Stall 10's Dashboard settings
+      // The payment methods on come from Hylite's Dashboard settings
       // (dynamic payment methods); only US bank payments are excluded.
       const pi = await stripe.paymentIntents.create(
         {
@@ -163,7 +163,7 @@ export function stripeFromEnv(env: NodeJS.ProcessEnv = process.env, config: Stri
         {
           payment_intent: paymentIntent,
           ...(amountCents !== undefined && { amount: amountCents }),
-          // Only a direct charge carries Stall 10's application fee.
+          // Only a direct charge carries Hylite's application fee.
           ...(account && { refund_application_fee: true }),
         },
         { ...on(account), idempotencyKey },

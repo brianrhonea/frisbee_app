@@ -1,0 +1,540 @@
+# Rename to Hylite: backend inventory (2026-12-03)
+
+Scope: apps/api, firebase, packages/shared (CHANGELOG.md history excluded). Case-insensitive grep for `stall ?10`, 527 hits: 295 changed, 232 kept.
+
+Rules applied: "Stall 10" in text a person reads, tests asserting it, comments and docs became "Hylite". Kept: package names, identifiers, header names, domains and emails, collection and field names, infra identifiers, the iCal PRODID (protocol field, mirrored by the app's ics.dart and fixtures/ics), the `stall10.ics` download name, and `set-official.mjs --find "Stall 10"` (looks up the existing org by its stored name).
+
+Notable decisions
+- Payment note: "Paid online through Hylite" / "Refunded through Hylite". The old "Paid online through Stall 10" is still recognised as paid online (shared isPaidOnlineNote, API draft rules, firestore.rules) so saved records stay locked. The app lane must write/read the same strings.
+- Fixtures changed: fixtures/guides/guides.json (copy) and fixtures/team_listing.json (official team named Hylite, keywords h..hylite). fixtures/ics unchanged (PRODID kept).
+- No Stripe statement descriptor is set in code. apps/api/DEPLOY.md mentions the dashboard descriptor "STALL 10" (line ~556) with a note to change it in the Stripe Dashboard.
+- Stripe account name fallback `"Hylite host"` and Apple Pay `merchantName: "Hylite"` changed (display names, not descriptors).
+
+## Lines
+- apps/api/.env.example:28 | kept | infrastructure identifier
+- apps/api/.env.example:32 | kept | header name
+- apps/api/.env.example:59 | changed | comment/doc
+- apps/api/deploy/service.yaml:19 | kept | infrastructure identifier
+- apps/api/deploy/service.yaml:64 | kept | infrastructure identifier
+- apps/api/deploy/service.yaml:65 | kept | header name
+- apps/api/deploy/storage-cors.dev.json:3 | kept | domain/URL/email
+- apps/api/deploy/storage-cors.prod.json:3 | kept | domain/URL/email
+- apps/api/deploy/stripe-secrets.yaml:2 | changed | comment/doc
+- apps/api/DEPLOY.md:31 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:61 | kept | domain/URL/email
+- apps/api/DEPLOY.md:62 | kept | domain/URL/email
+- apps/api/DEPLOY.md:138 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:140 | kept | gcloud resource label, not shown to users
+- apps/api/DEPLOY.md:154 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:164 | kept | gcloud resource label, not shown to users
+- apps/api/DEPLOY.md:215 | kept | identifier / key / log name / metadata key
+- apps/api/DEPLOY.md:216 | kept | identifier / key / log name / metadata key
+- apps/api/DEPLOY.md:217 | kept | identifier / key / log name / metadata key
+- apps/api/DEPLOY.md:281 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:422 | changed | comment/doc
+- apps/api/DEPLOY.md:423 | changed | comment/doc
+- apps/api/DEPLOY.md:446 | changed | comment/doc
+- apps/api/DEPLOY.md:449 | changed | comment/doc
+- apps/api/DEPLOY.md:451 | changed | comment/doc
+- apps/api/DEPLOY.md:556 | kept | Stripe statement descriptor named in docs; Stripe account setting (note added)
+- apps/api/DEPLOY.md:562 | changed | comment/doc
+- apps/api/DEPLOY.md:565 | changed | comment/doc
+- apps/api/DEPLOY.md:588 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:590 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:604 | kept | infrastructure identifier
+- apps/api/DEPLOY.md:605 | kept | infrastructure identifier
+- apps/api/Dockerfile:3 | changed | comment/doc
+- apps/api/Dockerfile:6 | kept | infrastructure identifier
+- apps/api/Dockerfile:7 | kept | infrastructure identifier
+- apps/api/Dockerfile:10 | kept | package name
+- apps/api/Dockerfile:31 | kept | package name
+- apps/api/Dockerfile:35 | kept | package name
+- apps/api/Dockerfile:36 | kept | package name
+- apps/api/Dockerfile:39 | kept | package name
+- apps/api/package.json:2 | kept | package name
+- apps/api/package.json:5 | changed | visible copy / test
+- apps/api/package.json:17 | kept | infrastructure identifier
+- apps/api/package.json:21 | kept | package name
+- apps/api/src/account/gate.ts:7 | kept | package name
+- apps/api/src/account/service.ts:15 | kept | package name
+- apps/api/src/app.ts:154 | changed | comment/doc
+- apps/api/src/auth.ts:1 | kept | package name
+- apps/api/src/auth.ts:10 | changed | comment/doc
+- apps/api/src/browse/admit.ts:13 | kept | header name
+- apps/api/src/browse/repository.ts:2 | kept | package name
+- apps/api/src/browse/reposts.ts:4 | kept | package name
+- apps/api/src/browse/routes.ts:1 | kept | package name
+- apps/api/src/browse/service.ts:13 | kept | package name
+- apps/api/src/browse/service.ts:14 | kept | package name
+- apps/api/src/browse/visibility.ts:4 | kept | package name
+- apps/api/src/calendar/routes.ts:127 | kept | download file name (kept; see report)
+- apps/api/src/calendar/service.ts:33 | kept | package name
+- apps/api/src/calendar/service.ts:343 | changed | visible copy / test
+- apps/api/src/calendar/service.ts:738 | kept | domain/URL/email
+- apps/api/src/calendar/service.ts:746 | changed | visible copy / test
+- apps/api/src/cors.ts:4 | kept | package name
+- apps/api/src/cors.ts:15 | kept | domain/URL/email
+- apps/api/src/cors.ts:57 | kept | header name
+- apps/api/src/discord/service.ts:37 | kept | package name
+- apps/api/src/discord/service.ts:163 | kept | infrastructure identifier
+- apps/api/src/discord/template.ts:16 | kept | package name
+- apps/api/src/drafts/routes.ts:1 | kept | package name
+- apps/api/src/drafts/rules.ts:127 | changed | visible copy / test
+- apps/api/src/drafts/service.ts:37 | kept | package name
+- apps/api/src/errors.ts:1 | kept | package name
+- apps/api/src/export/routes.ts:1 | kept | package name
+- apps/api/src/export/service.ts:1 | changed | comment/doc
+- apps/api/src/export/service.ts:25 | kept | package name
+- apps/api/src/export/service.ts:311 | kept | infrastructure identifier
+- apps/api/src/follows/service.ts:7 | kept | package name
+- apps/api/src/group_tournaments/service.ts:19 | kept | package name
+- apps/api/src/hub/access.ts:4 | kept | package name
+- apps/api/src/hub/chat_extras.ts:15 | kept | package name
+- apps/api/src/hub/rooms.ts:10 | kept | package name
+- apps/api/src/hub/service.ts:18 | kept | package name
+- apps/api/src/hub/team_post_extras.ts:15 | kept | package name
+- apps/api/src/hub/uploads.ts:3 | kept | package name
+- apps/api/src/me/service.ts:1 | kept | package name
+- apps/api/src/media/image.ts:14 | kept | package name
+- apps/api/src/media/service.ts:21 | kept | package name
+- apps/api/src/media/sniff.ts:4 | kept | package name
+- apps/api/src/media/storage.ts:111 | kept | identifier / key / log name / metadata key
+- apps/api/src/media/transcode.ts:9 | kept | package name
+- apps/api/src/media/vision.ts:6 | kept | package name
+- apps/api/src/meetings/service.ts:37 | kept | package name
+- apps/api/src/messages/service.ts:19 | kept | package name
+- apps/api/src/moderation/remover.ts:1 | kept | package name
+- apps/api/src/moderation/routes.ts:1 | kept | package name
+- apps/api/src/moderation/routes.ts:16 | changed | comment/doc
+- apps/api/src/moderation/service.ts:15 | kept | package name
+- apps/api/src/moderation/service.ts:316 | changed | visible copy / test
+- apps/api/src/moderation/service.ts:376 | changed | visible copy / test
+- apps/api/src/payments/gateway.ts:6 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:7 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:52 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:84 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:100 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:130 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:139 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:145 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:148 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:150 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:152 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:160 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:162 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:164 | changed | comment/doc
+- apps/api/src/payments/gateway.ts:176 | changed | comment/doc
+- apps/api/src/payments/jobs.ts:7 | kept | package name
+- apps/api/src/payments/log.ts:22 | changed | comment/doc
+- apps/api/src/payments/log.ts:24 | changed | comment/doc
+- apps/api/src/payments/log.ts:26 | kept | identifier / key / log name / metadata key
+- apps/api/src/payments/reconcile.ts:1 | changed | comment/doc
+- apps/api/src/payments/reconcile.ts:6 | kept | package name
+- apps/api/src/payments/service.ts:3 | changed | comment/doc
+- apps/api/src/payments/service.ts:8 | changed | comment/doc
+- apps/api/src/payments/service.ts:9 | changed | comment/doc
+- apps/api/src/payments/service.ts:10 | changed | comment/doc
+- apps/api/src/payments/service.ts:23 | changed | comment/doc
+- apps/api/src/payments/service.ts:99 | kept | package name
+- apps/api/src/payments/service.ts:133 | changed | comment/doc
+- apps/api/src/payments/service.ts:201 | changed | comment/doc
+- apps/api/src/payments/service.ts:203 | changed | visible copy / test
+- apps/api/src/payments/service.ts:243 | changed | comment/doc
+- apps/api/src/payments/service.ts:249 | changed | comment/doc
+- apps/api/src/payments/service.ts:252 | changed | comment/doc
+- apps/api/src/payments/service.ts:291 | changed | comment/doc
+- apps/api/src/payments/service.ts:364 | changed | visible copy / test
+- apps/api/src/payments/service.ts:455 | changed | comment/doc
+- apps/api/src/payments/service.ts:473 | changed | visible copy / test
+- apps/api/src/payments/service.ts:578 | changed | comment/doc
+- apps/api/src/payments/service.ts:585 | changed | comment/doc
+- apps/api/src/payments/service.ts:598 | changed | comment/doc
+- apps/api/src/payments/service.ts:602 | changed | visible copy / test
+- apps/api/src/payments/service.ts:804 | changed | comment/doc
+- apps/api/src/payments/service.ts:809 | changed | comment/doc
+- apps/api/src/payments/service.ts:870 | changed | comment/doc
+- apps/api/src/payments/service.ts:884 | changed | comment/doc
+- apps/api/src/payments/service.ts:914 | changed | comment/doc
+- apps/api/src/payments/service.ts:992 | changed | comment/doc
+- apps/api/src/payments/service.ts:1000 | changed | comment/doc
+- apps/api/src/payments/service.ts:1066 | changed | comment/doc
+- apps/api/src/payments/service.ts:1198 | changed | comment/doc
+- apps/api/src/payments/service.ts:1200 | kept | identifier / key / log name / metadata key
+- apps/api/src/payments/service.ts:1313 | changed | comment/doc
+- apps/api/src/payments/service.ts:1348 | changed | comment/doc
+- apps/api/src/payments/service.ts:1352 | changed | comment/doc
+- apps/api/src/payments/service.ts:1411 | changed | comment/doc
+- apps/api/src/payments/service.ts:1476 | changed | visible copy / test
+- apps/api/src/payments/service.ts:1513 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:4 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:15 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:18 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:40 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:115 | changed | comment/doc
+- apps/api/src/payments/stripe.ts:166 | changed | comment/doc
+- apps/api/src/personal/kms.ts:2 | kept | infrastructure identifier
+- apps/api/src/personal/service.ts:13 | kept | package name
+- apps/api/src/playbook/service.ts:6 | kept | package name
+- apps/api/src/posts/author.ts:59 | kept | domain/URL/email
+- apps/api/src/posts/editor.ts:13 | kept | package name
+- apps/api/src/posts/service.ts:10 | kept | package name
+- apps/api/src/posts/service.ts:11 | kept | package name
+- apps/api/src/posts/shared_event.ts:12 | kept | package name
+- apps/api/src/posts/tags.ts:6 | kept | package name
+- apps/api/src/profiles/service.ts:15 | kept | package name
+- apps/api/src/rankings/public_service.ts:1 | changed | comment/doc
+- apps/api/src/rankings/public_service.ts:21 | kept | package name
+- apps/api/src/scripts/backfill_claims.ts:5 | kept | package name
+- apps/api/src/scripts/backfill_under13.ts:5 | kept | package name
+- apps/api/src/series.ts:17 | kept | package name
+- apps/api/src/server.ts:230 | changed | visible copy / test
+- apps/api/src/stats/routes.ts:12 | kept | package name
+- apps/api/src/stats/service.ts:16 | kept | package name
+- apps/api/src/teams/access.ts:22 | kept | package name
+- apps/api/src/teams/club_age.ts:10 | kept | package name
+- apps/api/src/teams/deletion.ts:49 | changed | comment/doc
+- apps/api/src/teams/deletion.ts:78 | changed | visible copy / test
+- apps/api/src/teams/documents.ts:4 | kept | package name
+- apps/api/src/teams/history.ts:27 | kept | package name
+- apps/api/src/teams/membership.ts:34 | kept | package name
+- apps/api/src/teams/membership_routes.ts:1 | kept | package name
+- apps/api/src/teams/repository.ts:1 | kept | package name
+- apps/api/src/teams/repository.ts:5 | kept | package name
+- apps/api/src/teams/roster.ts:19 | kept | package name
+- apps/api/src/teams/routes.ts:1 | kept | package name
+- apps/api/src/teams/service.ts:7 | kept | package name
+- apps/api/src/teams/share.ts:5 | changed | comment/doc
+- apps/api/src/teams/share.ts:11 | kept | package name
+- apps/api/src/tournaments/public_service.ts:59 | kept | package name
+- apps/api/src/tournaments/public_service.ts:62 | kept | package name
+- apps/api/src/tournaments/routes.ts:3 | kept | package name
+- apps/api/src/tournaments/service.ts:75 | kept | package name
+- apps/api/src/tournaments/service.ts:213 | changed | comment/doc
+- apps/api/src/tournaments/service.ts:217 | changed | comment/doc
+- apps/api/src/tournaments/service.ts:308 | changed | visible copy / test
+- apps/api/src/tournaments/service.ts:586 | changed | comment/doc
+- apps/api/src/tournament_chats/routes.ts:1 | kept | package name
+- apps/api/src/tournament_chats/service.ts:19 | kept | package name
+- apps/api/src/version.ts:11 | kept | header name
+- apps/api/src/videos/extras.ts:8 | kept | package name
+- apps/api/src/videos/service.ts:14 | kept | package name
+- apps/api/src/web/revalidate.ts:22 | kept | header name
+- apps/api/test/account.test.ts:2 | kept | package name
+- apps/api/test/account_backfill.test.ts:3 | kept | package name
+- apps/api/test/account_gate.test.ts:6 | kept | package name
+- apps/api/test/backfill_under13.test.ts:96 | kept | infrastructure identifier
+- apps/api/test/browse.emulator.test.ts:12 | kept | infrastructure identifier
+- apps/api/test/browse_score_posts.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/calendar.emulator.test.ts:14 | kept | infrastructure identifier
+- apps/api/test/calendar.test.ts:70 | kept | identifier / key / log name / metadata key
+- apps/api/test/calendar.test.ts:478 | kept | identifier / key / log name / metadata key
+- apps/api/test/chat_extras.test.ts:3 | kept | package name
+- apps/api/test/client_errors.test.ts:12 | kept | domain/URL/email
+- apps/api/test/client_errors.test.ts:26 | kept | domain/URL/email
+- apps/api/test/client_errors.test.ts:89 | kept | domain/URL/email
+- apps/api/test/client_errors.test.ts:174 | kept | domain/URL/email
+- apps/api/test/client_errors.test.ts:180 | kept | domain/URL/email
+- apps/api/test/client_errors.test.ts:187 | kept | infrastructure identifier
+- apps/api/test/client_errors.test.ts:189 | kept | infrastructure identifier
+- apps/api/test/client_errors.test.ts:205 | kept | domain/URL/email
+- apps/api/test/cover_presets.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/cover_presets.test.ts:4 | kept | package name
+- apps/api/test/data_export.emulator.test.ts:9 | kept | infrastructure identifier
+- apps/api/test/data_export.test.ts:4 | kept | package name
+- apps/api/test/data_export.test.ts:191 | kept | infrastructure identifier
+- apps/api/test/data_export.test.ts:195 | kept | infrastructure identifier
+- apps/api/test/documents.test.ts:10 | kept | package name
+- apps/api/test/drafts.test.ts:24 | changed | visible copy / test
+- apps/api/test/drafts.test.ts:35 | changed | visible copy / test
+- apps/api/test/drafts.test.ts:577 | changed | visible copy / test
+- apps/api/test/fakes.ts:3 | kept | package name
+- apps/api/test/group_tournaments.test.ts:4 | kept | package name
+- apps/api/test/hidden_org.test.ts:8 | kept | package name
+- apps/api/test/idempotent_creates.emulator.test.ts:20 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:14 | kept | domain/URL/email
+- apps/api/test/infra.test.ts:18 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:78 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:79 | kept | identifier / key / log name / metadata key
+- apps/api/test/infra.test.ts:80 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:81 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:82 | kept | infrastructure identifier
+- apps/api/test/infra.test.ts:83 | kept | domain/URL/email
+- apps/api/test/me.emulator.test.ts:9 | kept | infrastructure identifier
+- apps/api/test/media.test.ts:5 | kept | package name
+- apps/api/test/membership.emulator.test.ts:16 | kept | infrastructure identifier
+- apps/api/test/membership.test.ts:4 | kept | package name
+- apps/api/test/member_pages.test.ts:202 | kept | header name
+- apps/api/test/moderation.test.ts:112 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1 | changed | comment/doc
+- apps/api/test/payments.test.ts:2 | changed | comment/doc
+- apps/api/test/payments.test.ts:23 | kept | package name
+- apps/api/test/payments.test.ts:97 | changed | comment/doc
+- apps/api/test/payments.test.ts:220 | changed | comment/doc
+- apps/api/test/payments.test.ts:311 | changed | visible copy / test
+- apps/api/test/payments.test.ts:356 | changed | visible copy / test
+- apps/api/test/payments.test.ts:410 | changed | visible copy / test
+- apps/api/test/payments.test.ts:460 | changed | visible copy / test
+- apps/api/test/payments.test.ts:547 | changed | visible copy / test
+- apps/api/test/payments.test.ts:649 | changed | visible copy / test
+- apps/api/test/payments.test.ts:710 | changed | comment/doc
+- apps/api/test/payments.test.ts:732 | changed | visible copy / test
+- apps/api/test/payments.test.ts:804 | changed | visible copy / test
+- apps/api/test/payments.test.ts:816 | changed | visible copy / test
+- apps/api/test/payments.test.ts:817 | changed | comment/doc
+- apps/api/test/payments.test.ts:833 | changed | visible copy / test
+- apps/api/test/payments.test.ts:853 | changed | visible copy / test
+- apps/api/test/payments.test.ts:863 | changed | visible copy / test
+- apps/api/test/payments.test.ts:874 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1041 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1047 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1096 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1100 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1128 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1325 | changed | visible copy / test
+- apps/api/test/payments.test.ts:1738 | changed | comment/doc
+- apps/api/test/payments.test.ts:1822 | changed | comment/doc
+- apps/api/test/personal.test.ts:4 | kept | package name
+- apps/api/test/phase1_ids.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/posts.emulator.test.ts:11 | kept | infrastructure identifier
+- apps/api/test/posts.test.ts:4 | kept | package name
+- apps/api/test/post_editor.test.ts:57 | kept | domain/URL/email
+- apps/api/test/post_editor.test.ts:63 | kept | domain/URL/email
+- apps/api/test/profiles.emulator.test.ts:11 | kept | infrastructure identifier
+- apps/api/test/profiles.test.ts:3 | kept | package name
+- apps/api/test/public_rankings.emulator.test.ts:5 | kept | package name
+- apps/api/test/public_rankings.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/public_rankings.test.ts:4 | kept | package name
+- apps/api/test/public_tournaments.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/public_tournaments.test.ts:4 | kept | package name
+- apps/api/test/queries.emulator.test.ts:8 | kept | infrastructure identifier
+- apps/api/test/reconcile.test.ts:44 | changed | comment/doc
+- apps/api/test/server_copies.test.ts:5 | kept | package name
+- apps/api/test/server_copies.test.ts:32 | kept | package name
+- apps/api/test/startup_env.test.ts:17 | kept | infrastructure identifier
+- apps/api/test/stats.test.ts:3 | kept | package name
+- apps/api/test/teams.emulator.test.ts:15 | kept | infrastructure identifier
+- apps/api/test/teams.test.ts:1 | kept | package name
+- apps/api/test/team_deletion.test.ts:76 | changed | visible copy / test
+- apps/api/test/team_history.emulator.test.ts:12 | kept | package name
+- apps/api/test/team_history.emulator.test.ts:18 | kept | infrastructure identifier
+- apps/api/test/team_history.test.ts:9 | kept | package name
+- apps/api/test/team_post_extras.test.ts:3 | kept | package name
+- apps/api/test/tournaments.test.ts:3 | kept | package name
+- apps/api/test/tournament_chats.emulator.test.ts:13 | kept | infrastructure identifier
+- apps/api/test/uploads.emulator.test.ts:16 | kept | infrastructure identifier
+- apps/api/test/version.test.ts:19 | kept | header name
+- apps/api/test/word_filter.test.ts:3 | kept | package name
+- firebase/docs/app-check.md:4 | changed | comment/doc
+- firebase/firestore.rules:2438 | changed | comment/doc
+- firebase/firestore.rules:2441 | changed | visible copy / test
+- firebase/firestore.rules:2446 | changed | visible copy / test
+- firebase/firestore.rules:3333 | changed | comment/doc
+- firebase/firestore.rules:3338 | changed | comment/doc
+- firebase/functions/src/account/gate.ts:22 | changed | visible copy / test
+- firebase/functions/src/moderation/photo_check.ts:3 | kept | identifier / key / log name / metadata key
+- firebase/functions/src/moderation/photo_check.ts:19 | kept | identifier / key / log name / metadata key
+- firebase/functions/src/moderation/safe_search.ts:30 | changed | visible copy / test
+- firebase/functions/src/moderation/word_filter.ts:85 | changed | visible copy / test
+- firebase/functions/src/rankings/model.ts:1 | changed | comment/doc
+- firebase/functions/src/rankings/players.ts:1 | changed | comment/doc
+- firebase/functions/test/account/rules_static.test.ts:13 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/account/rules_static.test.ts:328 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/moderation/photo_check.test.ts:19 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/moderation/photo_check.test.ts:73 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/rules/account_gate.rules.test.ts:444 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/rules/account_gate.rules.test.ts:446 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/rules/account_gate.rules.test.ts:452 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/rules/account_gate.rules.test.ts:468 | kept | identifier / key / log name / metadata key
+- firebase/functions/test/rules/firestore.rules.test.ts:4072 | changed | comment/doc
+- firebase/functions/test/rules/firestore.rules.test.ts:4790 | changed | visible copy / test
+- firebase/functions/test/rules/payments.rules.test.ts:1 | changed | comment/doc
+- firebase/functions/test/rules/payments.rules.test.ts:18 | changed | visible copy / test
+- firebase/functions/test/server/account_delete.server.test.ts:58 | changed | visible copy / test
+- firebase/functions/test/server/draft.server.test.ts:30 | changed | visible copy / test
+- firebase/functions/test/server/draft.server.test.ts:40 | changed | visible copy / test
+- firebase/hosting/about.html:6 | changed | visible copy / test
+- firebase/hosting/about.html:9 | changed | visible copy / test
+- firebase/hosting/about.html:20 | changed | visible copy / test
+- firebase/hosting/about.html:55 | changed | visible copy / test
+- firebase/hosting/about.html:135 | changed | visible copy / test
+- firebase/hosting/about.html:145 | changed | visible copy / test
+- firebase/hosting/about.html:165 | changed | visible copy / test
+- firebase/hosting/cookies.html:6 | changed | visible copy / test
+- firebase/hosting/cookies.html:7 | changed | visible copy / test
+- firebase/hosting/cookies.html:17 | changed | visible copy / test
+- firebase/hosting/cookies.html:37 | changed | visible copy / test
+- firebase/hosting/cookies.html:41 | changed | visible copy / test
+- firebase/hosting/cookies.html:77 | changed | visible copy / test
+- firebase/hosting/delete-account.html:6 | changed | visible copy / test
+- firebase/hosting/delete-account.html:7 | changed | visible copy / test
+- firebase/hosting/delete-account.html:17 | changed | visible copy / test
+- firebase/hosting/delete-account.html:37 | changed | visible copy / test
+- firebase/hosting/delete-account.html:42 | changed | visible copy / test
+- firebase/hosting/delete-account.html:48 | changed | visible copy / test
+- firebase/hosting/delete-account.html:57 | kept | domain/URL/email
+- firebase/hosting/delete-account.html:87 | changed | visible copy / test
+- firebase/hosting/guidelines.html:6 | changed | visible copy / test
+- firebase/hosting/guidelines.html:7 | changed | visible copy / test
+- firebase/hosting/guidelines.html:17 | changed | visible copy / test
+- firebase/hosting/guidelines.html:33 | changed | visible copy / test
+- firebase/hosting/guidelines.html:61 | changed | visible copy / test
+- firebase/hosting/guidelines.html:83 | changed | visible copy / test
+- firebase/hosting/guidelines.html:87 | kept | domain/URL/email
+- firebase/hosting/guidelines.html:93 | changed | visible copy / test
+- firebase/hosting/help.html:6 | changed | visible copy / test
+- firebase/hosting/help.html:7 | changed | visible copy / test
+- firebase/hosting/help.html:17 | changed | visible copy / test
+- firebase/hosting/help.html:34 | kept | domain/URL/email
+- firebase/hosting/help.html:68 | changed | visible copy / test
+- firebase/hosting/help.html:81 | changed | visible copy / test
+- firebase/hosting/join.html:6 | changed | visible copy / test
+- firebase/hosting/join.html:7 | changed | visible copy / test
+- firebase/hosting/join.html:8 | changed | visible copy / test
+- firebase/hosting/join.html:9 | changed | visible copy / test
+- firebase/hosting/join.html:21 | changed | visible copy / test
+- firebase/hosting/join.html:22 | changed | visible copy / test
+- firebase/hosting/join.html:23 | changed | visible copy / test
+- firebase/hosting/join.html:24 | changed | visible copy / test
+- firebase/hosting/join.html:48 | kept | URL scheme
+- firebase/hosting/join.html:53 | changed | visible copy / test
+- firebase/hosting/join.html:55 | changed | visible copy / test
+- firebase/hosting/join.html:56 | changed | visible copy / test
+- firebase/hosting/join.html:59 | changed | visible copy / test
+- firebase/hosting/privacy.html:6 | changed | visible copy / test
+- firebase/hosting/privacy.html:7 | changed | visible copy / test
+- firebase/hosting/privacy.html:17 | changed | visible copy / test
+- firebase/hosting/privacy.html:37 | changed | visible copy / test
+- firebase/hosting/privacy.html:41 | changed | visible copy / test
+- firebase/hosting/privacy.html:44 | changed | visible copy / test
+- firebase/hosting/privacy.html:55 | changed | visible copy / test
+- firebase/hosting/privacy.html:73 | changed | visible copy / test
+- firebase/hosting/privacy.html:91 | changed | visible copy / test
+- firebase/hosting/privacy.html:92 | changed | visible copy / test
+- firebase/hosting/privacy.html:124 | changed | visible copy / test
+- firebase/hosting/privacy.html:128 | changed | visible copy / test
+- firebase/hosting/privacy.html:159 | changed | visible copy / test
+- firebase/hosting/privacy.html:206 | kept | domain/URL/email
+- firebase/hosting/privacy.html:210 | changed | visible copy / test
+- firebase/hosting/privacy.html:213 | changed | visible copy / test
+- firebase/hosting/privacy.html:226 | changed | visible copy / test
+- firebase/hosting/privacy.html:230 | changed | visible copy / test
+- firebase/hosting/privacy.html:239 | kept | domain/URL/email
+- firebase/hosting/privacy.html:244 | changed | visible copy / test
+- firebase/hosting/site.css:1 | changed | comment/doc
+- firebase/hosting/style.css:1 | changed | comment/doc
+- firebase/hosting/terms.html:6 | changed | visible copy / test
+- firebase/hosting/terms.html:7 | changed | visible copy / test
+- firebase/hosting/terms.html:17 | changed | visible copy / test
+- firebase/hosting/terms.html:37 | changed | visible copy / test
+- firebase/hosting/terms.html:42 | changed | visible copy / test
+- firebase/hosting/terms.html:43 | changed | visible copy / test
+- firebase/hosting/terms.html:46 | changed | visible copy / test
+- firebase/hosting/terms.html:54 | changed | visible copy / test
+- firebase/hosting/terms.html:71 | changed | visible copy / test
+- firebase/hosting/terms.html:87 | changed | visible copy / test
+- firebase/hosting/terms.html:91 | changed | visible copy / test
+- firebase/hosting/terms.html:93 | changed | visible copy / test
+- firebase/hosting/terms.html:94 | changed | visible copy / test
+- firebase/hosting/terms.html:98 | changed | visible copy / test
+- firebase/hosting/terms.html:104 | changed | visible copy / test
+- firebase/hosting/terms.html:114 | kept | domain/URL/email
+- firebase/hosting/terms.html:120 | changed | visible copy / test
+- firebase/hosting/terms.html:134 | changed | visible copy / test
+- firebase/hosting/terms.html:138 | changed | visible copy / test
+- firebase/hosting/terms.html:157 | changed | visible copy / test
+- firebase/hosting/terms.html:164 | changed | visible copy / test
+- firebase/hosting/terms.html:169 | changed | visible copy / test
+- firebase/hosting/terms.html:170 | changed | visible copy / test
+- firebase/hosting/terms.html:175 | changed | visible copy / test
+- firebase/hosting/terms.html:186 | changed | visible copy / test
+- firebase/hosting/terms.html:190 | kept | domain/URL/email
+- firebase/hosting/terms.html:195 | changed | visible copy / test
+- firebase/scripts/set-official.mjs:24 | kept | looks up the existing org by its stored name
+- firebase/scripts/set-staff.mjs:1 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:4 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:14 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:23 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:24 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:53 | kept | looks up the existing org by its stored name
+- firebase/scripts/set-staff.mjs:90 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:95 | changed | comment/doc
+- firebase/scripts/set-staff.mjs:118 | changed | visible copy / test
+- firebase/storage.rules:31 | kept | identifier / key / log name / metadata key
+- firebase/storage.rules:37 | kept | identifier / key / log name / metadata key
+- packages/shared/fixtures/guides/guides.json:175 | changed | visible copy / test
+- packages/shared/fixtures/guides/guides.json:182 | changed | visible copy / test
+- packages/shared/fixtures/guides/guides.json:222 | changed | visible copy / test
+- packages/shared/fixtures/guides/guides.json:229 | changed | visible copy / test
+- packages/shared/fixtures/guides/guides.json:236 | changed | visible copy / test
+- packages/shared/fixtures/guides/guides.json:248 | kept | domain/URL/email
+- packages/shared/fixtures/ics/events.json:6 | kept | domain/URL/email
+- packages/shared/fixtures/ics/events.json:10 | kept | iCal PRODID protocol identifier
+- packages/shared/fixtures/ics/events.json:15 | kept | domain/URL/email
+- packages/shared/fixtures/ics/events.json:22 | kept | iCal PRODID protocol identifier
+- packages/shared/fixtures/ics/events.json:27 | kept | domain/URL/email
+- packages/shared/fixtures/ics/events.json:33 | kept | iCal PRODID protocol identifier
+- packages/shared/fixtures/team_listing.json:98 | changed | visible copy / test
+- packages/shared/fixtures/team_listing.json:104 | changed | visible copy / test
+- packages/shared/package.json:2 | kept | package name
+- packages/shared/src/account_gate.ts:19 | changed | visible copy / test
+- packages/shared/src/account_gate.ts:24 | changed | visible copy / test
+- packages/shared/src/agreements.ts:2 | changed | comment/doc
+- packages/shared/src/calendar.ts:239 | changed | visible copy / test
+- packages/shared/src/data_export.ts:2 | changed | comment/doc
+- packages/shared/src/data_export.ts:44 | kept | infrastructure identifier
+- packages/shared/src/data_export.ts:163 | kept | infrastructure identifier
+- packages/shared/src/guides.ts:1 | changed | comment/doc
+- packages/shared/src/guides.ts:184 | changed | visible copy / test
+- packages/shared/src/guides.ts:191 | changed | visible copy / test
+- packages/shared/src/guides.ts:231 | changed | visible copy / test
+- packages/shared/src/guides.ts:238 | changed | visible copy / test
+- packages/shared/src/guides.ts:245 | changed | visible copy / test
+- packages/shared/src/guides.ts:257 | kept | domain/URL/email
+- packages/shared/src/ical.ts:80 | kept | iCal PRODID protocol identifier
+- packages/shared/src/ical.ts:102 | kept | iCal PRODID protocol identifier
+- packages/shared/src/moderation.ts:3 | changed | comment/doc
+- packages/shared/src/moderation.ts:137 | changed | visible copy / test
+- packages/shared/src/payments.ts:3 | changed | comment/doc
+- packages/shared/src/payments.ts:5 | changed | comment/doc
+- packages/shared/src/payments.ts:7 | changed | comment/doc
+- packages/shared/src/payments.ts:15 | changed | comment/doc
+- packages/shared/src/payments.ts:36 | changed | comment/doc
+- packages/shared/src/payments.ts:71 | changed | comment/doc
+- packages/shared/src/payments.ts:79 | changed | comment/doc
+- packages/shared/src/payments.ts:92 | changed | comment/doc
+- packages/shared/src/payments.ts:95 | changed | comment/doc
+- packages/shared/src/payments.ts:96 | changed | comment/doc
+- packages/shared/src/payments.ts:131 | changed | comment/doc
+- packages/shared/src/payments.ts:164 | changed | comment/doc
+- packages/shared/src/payments.ts:176 | changed | comment/doc
+- packages/shared/src/payments.ts:182 | changed | comment/doc
+- packages/shared/src/payments.ts:185 | changed | comment/doc
+- packages/shared/src/payments.ts:246 | changed | comment/doc
+- packages/shared/src/payments.ts:261 | changed | comment/doc
+- packages/shared/src/payments.ts:264 | changed | comment/doc
+- packages/shared/src/payments.ts:266 | changed | comment/doc
+- packages/shared/src/payments.ts:274 | changed | visible copy / test
+- packages/shared/src/payments.ts:277 | changed | comment/doc
+- packages/shared/src/payments.ts:278 | changed | visible copy / test
+- packages/shared/src/payments.ts:281 | changed | visible copy / test
+- packages/shared/src/payments.ts:293 | changed | comment/doc
+- packages/shared/src/payments.ts:357 | changed | comment/doc
+- packages/shared/src/payments.ts:399 | changed | visible copy / test
+- packages/shared/src/payments.ts:463 | changed | visible copy / test
+- packages/shared/src/personal.ts:41 | changed | visible copy / test
+- packages/shared/src/profile.ts:15 | kept | identifier / key / log name / metadata key
+- packages/shared/src/rankings.ts:1 | changed | comment/doc
+- packages/shared/src/roster.ts:2 | changed | comment/doc
+- packages/shared/src/safe_search.ts:32 | changed | visible copy / test
+- packages/shared/src/team_share.ts:4 | changed | comment/doc
+- packages/shared/src/tournaments.ts:231 | changed | comment/doc
+- packages/shared/src/tournaments.ts:271 | changed | comment/doc
+- packages/shared/src/tournaments.ts:890 | changed | comment/doc
+- packages/shared/src/word_filter.ts:102 | changed | visible copy / test
+- packages/shared/test/guide_fixtures.test.ts:1 | changed | comment/doc
+- packages/shared/test/ical.test.ts:32 | kept | domain/URL/email
+- packages/shared/test/ical.test.ts:38 | kept | domain/URL/email
+- packages/shared/test/payments.test.ts:5 | changed | visible copy / test
+- packages/shared/test/payments.test.ts:24 | changed | visible copy / test
+- packages/shared/test/payments.test.ts:29 | changed | visible copy / test
+- packages/shared/test/subscribe_options.test.ts:6 | kept | domain/URL/email

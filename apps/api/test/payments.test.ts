@@ -1,5 +1,5 @@
-// Online payments against FakeStore and a fake Stripe. Stall 10 is the
-// merchant (0.47.0): payers' charges are made on Stall 10's account (the
+// Online payments against FakeStore and a fake Stripe. Hylite is the
+// merchant (0.47.0): payers' charges are made on Hylite's account (the
 // amount from the tournament, never the body), held, and the host's share
 // sent as a transfer once the event is over; organizers refund the fee;
 // refunds and disputes after that take the host's share back (or leave it
@@ -94,7 +94,7 @@ class FakeGateway implements PaymentGateway {
   /** Each PaymentIntent as Stripe would report it now. */
   intents = new Map<string, GatewayIntentStatus>();
   cancelled: string[] = [];
-  /** The account each status check was asked of (null: Stall 10's). */
+  /** The account each status check was asked of (null: Hylite's). */
   askedOf: Array<string | null> = [];
   async createIntent(input: IntentInput) {
     this.intentsMade.push(input);
@@ -217,7 +217,7 @@ function setup(gateway: FakeGateway | null = new FakeGateway(), jobs?: JobVerifi
     return { status: res.statusCode, json: () => res.json(), message: () => res.json()?.error?.message as string | undefined };
   };
   let n = 0;
-  /** A webhook event; null: Stall 10's own account (charges), else a host's (Connect). */
+  /** A webhook event; null: Hylite's own account (charges), else a host's (Connect). */
   const hook = async (type: string, object: Record<string, unknown>, account: string | null = null, signature = "signed", id?: string) => {
     n++;
     const event: GatewayEvent = { id: id ?? `evt_${n}`, type, account, object };
@@ -308,7 +308,7 @@ describe("the fee", () => {
 });
 
 describe("fees for hosts", () => {
-  it("gives Stall 10's fee and Stripe's estimated card fee to signed-in people", async () => {
+  it("gives Hylite's fee and Stripe's estimated card fee to signed-in people", async () => {
     const { call } = setup();
     const res = await call("GET", "/v1/payments/fees");
     expect(res.status).toBe(200);
@@ -353,7 +353,7 @@ describe("payout accounts", () => {
     });
   });
 
-  it("an old merchant account (before Stall 10 collected) counts as not set up; setting up makes a new one", async () => {
+  it("an old merchant account (before Hylite collected) counts as not set up; setting up makes a new one", async () => {
     s.store.put("payoutAccounts/host", { account: "acct_old", status: "ready", owedCents: 500 });
     expect((await s.call("GET", "/v1/teams/host/payouts")).json().status).toBe("none");
     expect((await s.call("GET", "/v1/tournaments/t1/pay?team=haze", undefined, "captain")).json()).toMatchObject({ online: false });
@@ -407,7 +407,7 @@ describe("paying", () => {
     expect(r.json()).toEqual({ url: "https://checkout.test/cs_1", clientSecret: null, account: null });
   });
 
-  it("charges Stall 10's own account and holds it for the host", async () => {
+  it("charges Hylite's own account and holds it for the host", async () => {
     ready();
     const r = await s.call("POST", "/v1/tournaments/t1/checkout", team, "captain");
     expect(r.json()).toEqual({ url: "https://checkout.test/cs_1", clientSecret: null, account: null });
@@ -457,7 +457,7 @@ describe("paying", () => {
     expect(s.gateway.checkouts[0].metadata.payerId).toBe("player");
   });
 
-  it("Stall 10's own events take fees online with no payout account", async () => {
+  it("Hylite's own events take fees online with no payout account", async () => {
     s.store.put("teams/host", { ...s.store.doc("teams/host"), official: true });
     expect((await s.call("GET", "/v1/tournaments/t1/pay?team=haze", undefined, "captain")).json()).toMatchObject({ online: true });
     expect((await s.call("POST", "/v1/tournaments/t1/checkout", team, "captain")).status).toBe(200);
@@ -544,7 +544,7 @@ describe("the webhook", () => {
     expect(s.gateway.refunds).toHaveLength(0);
   });
 
-  it("ignores events about Stall 10's charges sent from a connected account", async () => {
+  it("ignores events about Hylite's charges sent from a connected account", async () => {
     ready();
     await s.call("POST", "/v1/tournaments/t1/checkout", team, "captain");
     await s.hook("checkout.session.completed", completed(), "acct_1");
@@ -646,7 +646,7 @@ describe("paying hosts out", () => {
     expect(s.gateway.transfers.map((t) => t.idempotencyKey)).toEqual(["transfer:cs_1:1"]);
   });
 
-  it("Stall 10's own events keep their fees", async () => {
+  it("Hylite's own events keep their fees", async () => {
     s.store.put("teams/host", { ...s.store.doc("teams/host"), official: true });
     await paid();
     finish();
@@ -707,7 +707,7 @@ describe("refunds", () => {
     finish();
     await earnings();
     s.gateway.failReversal = true;
-    // An organizer's refund isn't paid from Stall 10's money.
+    // An organizer's refund isn't paid from Hylite's money.
     const blocked = await refund();
     expect(blocked.status).toBe(412);
     expect(blocked.message()).toContain("already paid out to your bank");
@@ -729,7 +729,7 @@ describe("refunds", () => {
     expect(s.store.doc("payoutAccounts/host")?.owedCents).toBe(0);
   });
 
-  it("a refund made in Stall 10's Stripe Dashboard is followed", async () => {
+  it("a refund made in Hylite's Stripe Dashboard is followed", async () => {
     ready();
     await paid();
     finish();
@@ -801,7 +801,7 @@ describe("the host's earnings", () => {
 });
 
 describe("deleting an event", () => {
-  it("waits until fees Stall 10 holds for it are refunded", async () => {
+  it("waits until fees Hylite holds for it are refunded", async () => {
     ready();
     await paid();
     const del = await s.call("DELETE", "/v1/tournaments/t1");
@@ -813,8 +813,8 @@ describe("deleting an event", () => {
   });
 });
 
-describe("older direct charges (before Stall 10 collected)", () => {
-  // A Checkout session made on the host's own account, with Stall 10's application fee.
+describe("older direct charges (before Hylite collected)", () => {
+  // A Checkout session made on the host's own account, with Hylite's application fee.
   function legacy(status = "open") {
     s.store.put("charges/cs_old", { tournamentId: "t1", payerKind: "team", payerId: "haze", hostId: "host", mode: "hosted", account: "acct_old", amountCents: 42461, baseCents: 40000, currency: "USD", status });
     s.store.put("payerCharges/t1~haze", { session: "cs_old", mode: "hosted", url: "https://checkout.test/cs_old", chargeCents: 42461, expiresAt: now + 3600_000 });
@@ -830,7 +830,7 @@ describe("older direct charges (before Stall 10 collected)", () => {
     expect(s.store.doc("tournaments/t1/payments/haze")?.paid).toBe(true);
   });
 
-  it("the host's refund in Stripe un-marks it and gives Stall 10's fee back", async () => {
+  it("the host's refund in Stripe un-marks it and gives Hylite's fee back", async () => {
     legacy();
     await s.hook("checkout.session.completed", completed("cs_old", "pi_old"), "acct_old");
     await s.hook("charge.refunded", { id: "ch_1", payment_intent: "pi_old", refunded: true, amount_refunded: 42461, application_fee: "fee_1" }, "acct_old");
@@ -850,7 +850,7 @@ describe("older direct charges (before Stall 10 collected)", () => {
     expect(s.gateway.feeRefunds).toEqual(["fee_1"]);
   });
 
-  it("are never sent to the host again, and can't be refunded through Stall 10", async () => {
+  it("are never sent to the host again, and can't be refunded through Hylite", async () => {
     legacy();
     await s.hook("checkout.session.completed", completed("cs_old", "pi_old"), "acct_old");
     ready();
@@ -860,7 +860,7 @@ describe("older direct charges (before Stall 10 collected)", () => {
     expect((await s.call("POST", "/v1/tournaments/t1/payments/haze/refund", undefined, "coach")).status).toBe(412);
   });
 
-  it("a payer with one open is given a new charge on Stall 10's account", async () => {
+  it("a payer with one open is given a new charge on Hylite's account", async () => {
     legacy();
     s.gateway.sessions.set("cs_old", { status: "open", paymentStatus: "unpaid", paymentIntent: null, paymentFailed: false });
     ready();
@@ -871,7 +871,7 @@ describe("older direct charges (before Stall 10 collected)", () => {
 });
 
 describe("payers pay the fees on top", () => {
-  it("charges enough that the host gets the whole fee, with Stall 10's 3% of it", () => {
+  it("charges enough that the host gets the whole fee, with Hylite's 3% of it", () => {
     const fee = { percentBps: 300, fixedCents: 0 };
     expect(chargeCoveringFees(10_000, fee)).toBe(10_639);
     for (const amount of [50, 999, 2_500, 10_000, 40_000, 123_457]) {
@@ -1038,13 +1038,19 @@ describe("paying another way", () => {
   });
 
   it("a fee paid online can't be unmarked or re-noted by hand: it's refunded", async () => {
-    s.store.put("tournaments/t1/payments/haze", { paid: true, paidAt: new Date(now), note: "Paid online through Stall 10" });
+    s.store.put("tournaments/t1/payments/haze", { paid: true, paidAt: new Date(now), note: "Paid online through Hylite" });
     const mark = (body: object) => s.call("PUT", "/v1/tournaments/t1/payments/haze", body, "coach");
     const off = await mark({ paid: false, note: "" });
     expect(off.status).toBe(412);
     expect(off.message()).toBe("This fee was paid online. Refund it instead.");
     expect((await mark({ paid: true, note: "Cash too" })).status).toBe(412);
-    expect(s.store.doc("tournaments/t1/payments/haze")).toMatchObject({ paid: true, note: "Paid online through Stall 10" });
+    expect(s.store.doc("tournaments/t1/payments/haze")).toMatchObject({ paid: true, note: "Paid online through Hylite" });
+  });
+
+  it("a fee noted before the Hylite rename still counts as paid online", async () => {
+    s.store.put("tournaments/t1/payments/haze", { paid: true, paidAt: new Date(now), note: "Paid online through Stall 10" });
+    const mark = (body: object) => s.call("PUT", "/v1/tournaments/t1/payments/haze", body, "coach");
+    expect((await mark({ paid: false, note: "" })).status).toBe(412);
   });
 });
 
@@ -1093,11 +1099,11 @@ describe("the payment history", () => {
 describe("the app's payment sheet", () => {
   const sheet = (uid = "captain") => s.call("POST", "/v1/tournaments/t1/pay/intent", team, uid);
 
-  it("makes a PaymentIntent on Stall 10's account for the tournament's amount, and reuses it", async () => {
+  it("makes a PaymentIntent on Hylite's account for the tournament's amount, and reuses it", async () => {
     ready();
     const r = await sheet();
     expect(r.status).toBe(200);
-    expect(r.json()).toEqual({ clientSecret: "pi_sheet_1_secret", account: null, merchantName: "Stall 10", amountCents: 42461, currency: "USD" });
+    expect(r.json()).toEqual({ clientSecret: "pi_sheet_1_secret", account: null, merchantName: "Hylite", amountCents: 42461, currency: "USD" });
     expect(s.gateway.intentsMade[0]).toMatchObject({ amountCents: 42461, currency: "USD", transferGroup: "tournament_t1" });
     expect(s.gateway.intentsMade[0]).not.toHaveProperty("account");
     expect(s.gateway.intentsMade[0].metadata).toMatchObject({ tournamentId: "t1", payerKind: "team", payerId: "haze" });
@@ -1125,7 +1131,7 @@ describe("the app's payment sheet", () => {
     expect(s.store.doc("charges/pi_sheet_1")?.status).toBe("expired");
   });
 
-  it("is marked paid by Stall 10's own events only, and its fee sent like any other", async () => {
+  it("is marked paid by Hylite's own events only, and its fee sent like any other", async () => {
     ready();
     await sheet();
     await s.hook("payment_intent.succeeded", { id: "pi_sheet_1" }, "acct_1");
@@ -1322,7 +1328,7 @@ describe("the check against Stripe", () => {
     expect((await staffView()).issues[0].kinds).toEqual(["stripe_unreachable", "payout_overdue"]);
   });
 
-  it("flags an open dispute Stall 10 didn't hear about, and an amount that differs", async () => {
+  it("flags an open dispute Hylite didn't hear about, and an amount that differs", async () => {
     ready();
     await paid();
     agree({ dispute: "open", amountCents: 1 });
@@ -1735,7 +1741,7 @@ describe("one payment system for every event fee", () => {
       { name: "Entry fee: Fall League", amountCents: 3000 },
       { name: "Team fee: Fall League (Haze)", amountCents: 20000 },
     ]);
-    // Both are Stall 10's charges, for the league's group of transfers.
+    // Both are Hylite's charges, for the league's group of transfers.
     expect(s.gateway.checkouts.every((c) => c.transferGroup === "tournament_lg")).toBe(true);
   });
 });
@@ -1819,7 +1825,7 @@ describe("failure simulation", () => {
       // A second checkout the payer had open completes too.
       s.store.put("charges/cs_2", { ...s.store.doc("charges/cs_1"), status: "open", paymentIntent: "pi_2" });
       await s.hook("checkout.session.completed", completed("cs_2", "pi_2"));
-      // Marked a duplicate, refunded in full (Stall 10's fee too).
+      // Marked a duplicate, refunded in full (Hylite's fee too).
       expect(s.store.doc("charges/cs_2")?.status).toBe("refunded");
       expect([...s.store.docs.values()].some((d) => d.action === "duplicate_payment")).toBe(true);
       expect(s.gateway.refunds.map((r) => r.paymentIntent)).toEqual(["pi_2"]);

@@ -1,4 +1,4 @@
-// Stall 10's team rankings (the `rankings` Cloud Functions write
+// Hylite's team rankings (the `rankings` Cloud Functions write
 // `rankings/{level-division}` nightly): the levels and divisions they
 // cover, the Rankings page's two filters (Level, Division) with their
 // default, and what signed-out visitors get from `GET /v1/public/rankings`.

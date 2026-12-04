@@ -580,6 +580,11 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && ((uid() == userId
                && request.resource.data.get('approved', false) == false
+               // A hidden official organization can't be followed (the API
+               // answers not found; this stops a direct write).
+               && (request.resource.data.type != 'team'
+                   || !exists(teamPath(request.resource.data.targetId))
+                   || !hiddenTeam(get(teamPath(request.resource.data.targetId)).data))
                && (request.resource.data.type != 'user'
                    || (!isPrivateProfile(request.resource.data.targetId)
                        && !blockedWith(request.resource.data.targetId))))
@@ -2009,6 +2014,15 @@ service cloud.firestore {
           == hiddenTeam(get(teamPath(t.hostId)).data);
       }
 
+      // hostName and hostKind are the host team's own name and kind, so a
+      // client can't host as "Hylite" (or any other name) from its own team.
+      // Checked on create, and on update when either changes (a team rename
+      // leaves older events' names alone until they are saved again).
+      function hostIdentityOk(t) {
+        return t.hostName == get(teamPath(t.hostId)).data.name
+          && t.hostKind == get(teamPath(t.hostId)).data.get('kind', 'team');
+      }
+
       // Registration opens at most 60 days before the start
       // (registrationWindowDays in packages/shared): fees aren't held long.
       function inWindow(t) {
@@ -2027,7 +2041,8 @@ service cloud.firestore {
         && liveInTime(null, request.resource.data)
         && validHosted(request.resource.data)
         && officialHost(request.resource.data)
-        && hostHiddenOk(request.resource.data);
+        && hostHiddenOk(request.resource.data)
+        && hostIdentityOk(request.resource.data);
       // finishedAt and firstGameAt are the server's (it starts the payout hold for fees
       // paid online).
       allow update: if accountOk()
@@ -2051,7 +2066,9 @@ service cloud.firestore {
             || inWindow(request.resource.data))
         && validHosted(request.resource.data)
         && officialHost(request.resource.data)
-        && hostHiddenOk(request.resource.data);
+        && hostHiddenOk(request.resource.data)
+        && ((!('hostName' in changed()) && !('hostKind' in changed()))
+            || hostIdentityOk(request.resource.data));
       // Only a draft is deleted here; any other event is deleted through
       // the API, which refuses while it holds fees paid online.
       allow delete: if accountOk() && manages(resource.data)
@@ -2435,15 +2452,17 @@ service cloud.firestore {
           && (request.resource.data.paidAt == null
               || request.resource.data.paidAt is timestamp)
           && validString(request.resource.data.note, 200)
-          // A fee paid online through Stall 10 (the API's note) is
+          // A fee paid online through Hylite (the API's note) is
           // refunded through the API, never unmarked or re-noted here, and
           // only the API says a fee was paid online.
-          && request.resource.data.note != 'Paid online through Stall 10'
+          && !(request.resource.data.note in ['Paid online through Hylite',
+                                         'Paid online through Stall 10'])
           && !paidOnline();
         allow delete: if accountOk() && manages(current()) && !paidOnline();
         function paidOnline() {
           return resource != null && resource.data.get('paid', false) == true
-            && resource.data.get('note', '') == 'Paid online through Stall 10';
+            && resource.data.get('note', '') in ['Paid online through Hylite',
+                                            'Paid online through Stall 10'];
         }
       }
     }
@@ -3330,12 +3349,12 @@ service cloud.firestore {
     }
 
     // Reports (apps/api/src/moderation): written and read only by the
-    // API, for Stall 10's staff and the reported team's admins.
+    // API, for Hylite's staff and the reported team's admins.
     match /reports/{reportId} {
       allow read, write: if false;
     }
 
-    // Stall 10 staff, for the badge on their profile: set and removed only
+    // Hylite staff, for the badge on their profile: set and removed only
     // with firebase/scripts/set-staff.mjs (with the `staff` claim the API
     // checks), so nobody can give themselves one.
     match /staff/{userId} {

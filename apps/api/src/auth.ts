@@ -7,7 +7,7 @@ export interface Caller {
   uid: string;
   name?: string;
   email?: string;
-  /** Stall 10 staff (the ID token's `staff` claim): reviews every report. */
+  /** Hylite staff (the ID token's `staff` claim): reviews every report. */
   staff?: boolean;
   /** When the person last signed in (the ID token's auth_time, seconds). */
   authTime?: number;

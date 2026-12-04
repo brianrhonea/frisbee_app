@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# The Stall 10 API container (Cloud Run). Build from the repo root, which is
+# The Hylite API container (Cloud Run). Build from the repo root, which is
 # the build context (see /.dockerignore):
 #
 #   docker build -f apps/api/Dockerfile -t stall10-api .                  # API (default)
