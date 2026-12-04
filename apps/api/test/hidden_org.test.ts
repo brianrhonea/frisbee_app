@@ -115,6 +115,23 @@ describe("joining, requests, invites, codes and links", () => {
   });
 });
 
+describe("other by-id reads", () => {
+  it("the signed-in roster is its members' only: not found for anyone else; ordinary organizations answer", async () => {
+    expect((await call("GET", "/v1/teams/hy1/roster", "new")).statusCode).toBe(404);
+    expect((await call("GET", "/v1/teams/hy1/roster", "staff")).statusCode).toBe(200);
+    expect((await call("GET", "/v1/teams/plain1/roster", "new")).statusCode).toBe(200);
+  });
+
+  it("it can't be followed as a team (not found); an event it hosts can be followed", async () => {
+    expect((await call("PUT", "/v1/follows", "new", { type: "team", targetId: "hy1" })).statusCode).toBe(404);
+    expect(store.doc("users/new/follows/team_hy1")).toBeUndefined();
+    expect((await call("PUT", "/v1/follows", "new", { type: "team", targetId: "plain1" })).statusCode).toBe(200);
+    store.put("tournaments/ev1", { hostId: "hy1", hostName: "Hylite", hostOfficial: true, hostHidden: true, name: "Hylite Open", status: "registration" });
+    const res = await call("PUT", "/v1/follows", "new", { type: "tournament", targetId: "ev1", groupId: "hy1" });
+    expect(res.statusCode).toBe(200);
+  });
+});
+
 describe("no listing", () => {
   const edit = { level: "pickup", city: "", description: "", requiresApproval: false, location: null };
 

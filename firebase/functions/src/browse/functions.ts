@@ -214,17 +214,19 @@ export const events = onCall(options, async (req) => {
           .map((s) => [s.id, s.data() as Data]),
       )
     : new Map<string, Data>();
+  // A hidden official organization has no listing, so its (stale) public events and group tournaments would show with no name.
+  const hidden = await hiddenAmong(db, [...teamIds]);
   return {
     events: eventSnap.docs.flatMap((d) => {
       const teamId = d.ref.parent.parent?.id ?? "";
       const listing = listings.get(teamId);
-      if (hidesPage(listing)) return [];
+      if (hidesPage(listing) || hidden.has(teamId)) return [];
       return [{ id: d.id, teamId, teamName: listing?.name ?? "", data: plain(eventView(d.data())) }];
     }),
     // Group tournaments' public summaries (TournamentListing), but not a
     // private group's.
     tournaments: tournamentSnap.docs
-      .filter((d) => !isPrivateGroup(listings.get(groupOf(d) as string)))
+      .filter((d) => !isPrivateGroup(listings.get(groupOf(d) as string)) && !hidden.has(groupOf(d) as string))
       .map((d) => ({ id: d.id, data: plain(d.data()) })),
   };
 });

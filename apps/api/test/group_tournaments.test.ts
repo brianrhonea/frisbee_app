@@ -68,6 +68,16 @@ describe("create (allow create)", () => {
   it("signedIn()", async () => {
     expect(await unauthenticated("POST", base, draft())).toBe(401);
   });
+
+  it("not in a hidden official organization (it hosts from Host an event); an official-only group is unchanged", async () => {
+    store.put("teams/g1", { ...store.doc("teams/g1"), official: true, hidden: true });
+    const res = await call("POST", base, draft());
+    expect(res.status).toBe(412);
+    expect(res.json().error.message).toBe("This organization hosts events from Host an event.");
+    expect(store.doc("tournamentDirectory/g1_x")).toBeUndefined();
+    store.put("teams/g1", { ...store.doc("teams/g1"), hidden: undefined });
+    expect((await call("POST", base, draft())).status).toBe(201);
+  });
   it("isGroup(team())", async () => {
     expect((await call("POST", "/v1/teams/team1/group-tournaments", draft(), "owner")).status).toBe(412);
   });

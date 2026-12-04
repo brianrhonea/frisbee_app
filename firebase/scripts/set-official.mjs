@@ -136,14 +136,17 @@ if (create !== undefined) {
   });
   const batch = db.batch();
   // As the API starts a community (newTeamDocuments in apps/api/src/teams/documents.ts),
-  // plus official and hidden. requiresApproval stays on as a second lock.
+  // plus official and hidden. requiresApproval is false on purpose: an event's
+  // announcements are public posts under its host (teams/{hostId}/posts), which
+  // anyone reads unless the group requires approval. Nobody can join it either
+  // way (hidden is refused on every join path in the rules and the API).
   // No teamDirectory listing is written: that is what keeps it out of search.
   batch.set(ref, {
     name: label,
     city: "",
     kind: "organization",
     description: "",
-    requiresApproval: true,
+    requiresApproval: false,
     location: null,
     official: true,
     hidden: true,

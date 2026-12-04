@@ -1202,8 +1202,11 @@ service cloud.firestore {
       match /publicEvents/{eventId} {
         allow read: if signedIn() && showsPublic(get(teamPath(teamId)).data);
         allow delete: if accountOk() && can(get(teamPath(teamId)).data, 'manageEvents');
+        // Not for the hidden official organization: its public events would
+        // list in Discover with no host name (hiddenTeam).
         allow create, update: if accountOk()
           && can(get(teamPath(teamId)).data, 'manageEvents')
+          && !hiddenTeam(get(teamPath(teamId)).data)
           && request.resource.data.keys().hasOnly([
                'title', 'type', 'startsAt', 'endsAt', 'location', 'notes',
                'updatedAt'])
@@ -1563,11 +1566,15 @@ service cloud.firestore {
 
         allow read: if signedIn()
           && (can(team(), 'manageEvents') || uid() in resource.data.participantIds);
+        // Not on the hidden official organization: it hosts events from
+        // Host an event (hiddenTeam), and a listing would name its id.
         allow create: if accountOk() && isGroup(team()) && can(team(), 'manageEvents')
+          && !hiddenTeam(team())
           && request.resource.data.createdBy == uid()
           && request.resource.data.createdAt == request.time
           && validTournament(request.resource.data);
         allow update: if accountOk() && isGroup(team()) && can(team(), 'manageEvents')
+          && !hiddenTeam(team())
           && !('createdBy' in changed()) && !('createdAt' in changed())
           && validTournament(request.resource.data);
         allow delete: if accountOk() && can(team(), 'manageEvents');
@@ -2501,6 +2508,7 @@ service cloud.firestore {
       function organizes(groupId) {
         let path = teamPath(groupId);
         return exists(path) && isGroup(get(path).data)
+          && !hiddenTeam(get(path).data)
           && can(get(path).data, 'manageEvents');
       }
 

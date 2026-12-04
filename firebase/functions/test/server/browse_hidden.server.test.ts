@@ -3,10 +3,10 @@
 // never served, even from a listing left over, and the `teamHidden` trigger
 // removes the listing when a team becomes hidden.
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { search, team, teamHidden } from "../../src/browse/functions";
+import { events, search, team, teamHidden } from "../../src/browse/functions";
 
 initializeApp({ projectId: "demo-frisbee" });
 const db = getFirestore();
@@ -45,6 +45,19 @@ describe("browse callables and a hidden official organization", () => {
     const found = await call(search, { kind: "teams", key: "zorkhidden" });
     const ids = found.results.map((r: { id: string }) => r.id).sort();
     expect(ids).toEqual(["hoOfficial", "hoPlain"]);
+  });
+
+  it("the events list drops a hidden organization's public events and group tournaments, even with a leftover", async () => {
+    const soon = Timestamp.fromMillis(Date.now() + 86_400_000);
+    await db.doc("teams/hoHidden/publicEvents/hoE1").set({ title: "Staff game", startsAt: soon });
+    await db.doc("teams/hoPlain/publicEvents/hoE2").set({ title: "Open game", startsAt: soon });
+    await db.doc("tournamentDirectory/hoHidden_g1").set({ groupId: "hoHidden", tournamentId: "g1", name: "Hat", startsAt: soon });
+    await db.doc("tournamentDirectory/hoPlain_g1").set({ groupId: "hoPlain", tournamentId: "g1", name: "Plain Hat", startsAt: soon });
+    const body = await call(events, {});
+    const ours = body.events.filter((e: { id: string }) => ["hoE1", "hoE2"].includes(e.id));
+    expect(ours.map((e: { id: string }) => e.id)).toEqual(["hoE2"]);
+    const hats = body.tournaments.filter((t: { id: string }) => t.id.startsWith("ho")).map((t: { id: string }) => t.id);
+    expect(hats).toEqual(["hoPlain_g1"]);
   });
 
   it("hidden without official means nothing: the team stays listed", async () => {

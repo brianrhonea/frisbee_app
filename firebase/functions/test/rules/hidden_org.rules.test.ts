@@ -236,6 +236,34 @@ describe("it is never listed", () => {
   });
 });
 
+describe("no other public rows that would name it", () => {
+  it("its managers can't write public events or in-group tournaments (with a listing); an ordinary organization's can", async () => {
+    const pub = { title: "Open game", type: "game", startsAt: new Date(Date.now() + 86_400_000), endsAt: null, location: "", notes: "", updatedAt: serverTimestamp() };
+    await assertFails(setDoc(doc(db(OWNER), "teams", HIDDEN, "publicEvents", "e1"), pub));
+    await assertFails(setDoc(doc(db(STAFF), "teams", HIDDEN, "publicEvents", "e1"), pub));
+    await assertSucceeds(setDoc(doc(db(OWNER), "teams", PLAIN, "publicEvents", "e1"), pub));
+
+    const group = (groupId: string) => ({
+      groupId,
+      tournamentId: "gt1",
+      name: "Hat",
+      startsAt: new Date(Date.now() + 86_400_000),
+      endsOn: null,
+      status: "setup",
+      format: "singleElim",
+    });
+    await assertFails(setDoc(doc(db(OWNER), "tournamentDirectory", `${HIDDEN}_gt1`), group(HIDDEN)));
+    await assertSucceeds(setDoc(doc(db(OWNER), "tournamentDirectory", `${PLAIN}_gt1`), group(PLAIN)));
+    const gt = (uid: string, teamId: string) => doc(db(uid), "teams", teamId, "groupTournaments", "gt1");
+    const body = {
+      name: "Hat", eventId: null, settings: {}, status: "setup", teams: [], participantIds: [], captains: {},
+      createdBy: OWNER, createdAt: serverTimestamp(),
+    };
+    await assertFails(setDoc(gt(OWNER, HIDDEN), body));
+    await assertSucceeds(setDoc(gt(OWNER, PLAIN), body));
+  });
+});
+
 describe("it still hosts events", () => {
   // Firestore refuses undefined, so a field passed as undefined is left off.
   const event = (extra: Record<string, unknown> = {}) => Object.fromEntries(Object.entries({
