@@ -99,7 +99,7 @@ export const blockedEndings: readonly string[] = ["s", "es", "z"];
 
 /** What the API answers when text has a blocked word. */
 export const blockedWordsMessage =
-  "That includes words that aren't allowed on Stall 10. See the community guidelines.";
+  "That includes words that aren't allowed on Hylite. See the community guidelines.";
 
 /** Look-alike characters, undone before matching. */
 const lookAlikes: Record<string, string> = {

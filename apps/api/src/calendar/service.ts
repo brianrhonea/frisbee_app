@@ -340,7 +340,7 @@ export class CalendarService {
     // A calendar whose id is the invitee's uid would stand in for their My calendar.
     if (uid === cal.id) throw new ApiError("invalid_argument", "That calendar can't be shared with them.");
     await checkNotMuted(this.store, caller.uid, this.now());
-    if (!(await this.person(uid))) throw new ApiError("not_found", "That player doesn't have a Stall 10 profile.");
+    if (!(await this.person(uid))) throw new ApiError("not_found", "That player doesn't have a Hylite profile.");
     await this.store.transact(async (tx) => {
       const d = await tx.get(p.calendar(cal.id));
       const now = d && parse(cal.id, d);
@@ -743,7 +743,7 @@ export class CalendarService {
         description: [e.notes ?? "", where].filter(Boolean).join("\n\n"),
       };
     });
-    return icsCalendar({ name: "Stall 10", events, now: new Date(now).toISOString(), refreshHours: 1 });
+    return icsCalendar({ name: "Hylite", events, now: new Date(now).toISOString(), refreshHours: 1 });
   }
 }
 

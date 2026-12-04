@@ -29,7 +29,7 @@ export const safeSearchRefuses: Readonly<Partial<Record<keyof SafeSearch, SafeSe
 };
 
 /** What the uploader is told about a refused photo. */
-export const unsafeImageMessage = "That photo can't be posted on Stall 10. See the community guidelines.";
+export const unsafeImageMessage = "That photo can't be posted on Hylite. See the community guidelines.";
 
 /** Whether SafeSearch's answer [s] refuses the photo. */
 export function isUnsafeImage(s: SafeSearch | null | undefined): boolean {

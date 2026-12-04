@@ -1,4 +1,4 @@
-// The daily check of Stall 10's records against Stripe (Stall 10 collects
+// The daily check of Hylite's records against Stripe (Hylite collects
 // every fee and pays hosts out): for one charge doc, what Stripe says about
 // its payment and, once sent, its transfer. Pure, so it's tested on its
 // own; PaymentService.reconcile reads the docs, asks Stripe and records

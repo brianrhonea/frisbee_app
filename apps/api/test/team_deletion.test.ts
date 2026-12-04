@@ -73,7 +73,7 @@ describe("deleting a team", () => {
     expect(store.doc("tournaments/open")).toMatchObject({ status: "finished" });
   });
 
-  it("waits while Stall 10 holds fees for its events or it owes money back", async () => {
+  it("waits while Hylite holds fees for its events or it owes money back", async () => {
     // Held (not sent yet), and disputed even after it was sent: unsettled.
     store.put("charges/cs_1", { hostId: "t1", flow: "platform", status: "paid" });
     store.put("charges/cs_2", { hostId: "t1", flow: "platform", status: "disputed", released: true });

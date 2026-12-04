@@ -1,4 +1,4 @@
-# Stall 10 API changelog
+# Hylite API changelog
 
 The API's version is `version` in `apps/api/package.json`. Bump it with
 every change to the API (patch for fixes, minor for new endpoints or
@@ -6,6 +6,14 @@ behaviour, major once clients depend on a breaking change) and add an
 entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
+
+## 0.63.0 - 2026-12-03
+
+Rename: everything a person reads that said "Stall 10" now says "Hylite" (owner-approved 2026-12-03). Text only; no route, field, collection, storage path, header, package or env var changes. Older entries below keep the name they were written with.
+
+- API messages, notification titles, the calendar feed name and its "no profile" error, the Apple Pay merchant name (`merchantName`) and the shared copy in `packages/shared` (account gate, age, moderation, word filter and photo messages, guides, payment notes and receipts) say Hylite. The static pages in `firebase/hosting` and the staff scripts' output do too.
+- The payment note a fee paid online carries is now "Paid online through Hylite" (and "Refunded through Hylite"). Records saved before this change hold "Paid online through Stall 10"; the API (`isPaidOnlineNote`), the draft rules and `firestore.rules` treat either wording as paid online, so an old record still can't be unmarked or re-noted by hand. Deploy needed for the rules change (dev): firestore.rules, then this API.
+- Kept on purpose: `@stall10/*` package names, `x-stall10-*` headers, `stall10.app` domains and `support@stall10.app`, the calendar PRODID, collection and field names, and the `stall10.ics` download name. Full list: docs/specifications/rename-hylite-inventory-backend.md.
 
 ## 0.62.0 - 2026-12-03
 

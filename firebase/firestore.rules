@@ -2435,15 +2435,17 @@ service cloud.firestore {
           && (request.resource.data.paidAt == null
               || request.resource.data.paidAt is timestamp)
           && validString(request.resource.data.note, 200)
-          // A fee paid online through Stall 10 (the API's note) is
+          // A fee paid online through Hylite (the API's note) is
           // refunded through the API, never unmarked or re-noted here, and
           // only the API says a fee was paid online.
-          && request.resource.data.note != 'Paid online through Stall 10'
+          && !(request.resource.data.note in ['Paid online through Hylite',
+                                         'Paid online through Stall 10'])
           && !paidOnline();
         allow delete: if accountOk() && manages(current()) && !paidOnline();
         function paidOnline() {
           return resource != null && resource.data.get('paid', false) == true
-            && resource.data.get('note', '') == 'Paid online through Stall 10';
+            && resource.data.get('note', '') in ['Paid online through Hylite',
+                                            'Paid online through Stall 10'];
         }
       }
     }
@@ -3330,12 +3332,12 @@ service cloud.firestore {
     }
 
     // Reports (apps/api/src/moderation): written and read only by the
-    // API, for Stall 10's staff and the reported team's admins.
+    // API, for Hylite's staff and the reported team's admins.
     match /reports/{reportId} {
       allow read, write: if false;
     }
 
-    // Stall 10 staff, for the badge on their profile: set and removed only
+    // Hylite staff, for the badge on their profile: set and removed only
     // with firebase/scripts/set-staff.mjs (with the `staff` claim the API
     // checks), so nobody can give themselves one.
     match /staff/{userId} {

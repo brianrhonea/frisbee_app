@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Join on Stall 10</title>
-  <meta name="description" content="You're invited to join a team on Stall 10.">
-  <meta property="og:title" content="You're invited to join a team on Stall 10">
-  <meta property="og:description" content="Tap to open the invite in the Stall 10 app.">
+  <title>Join on Hylite</title>
+  <meta name="description" content="You're invited to join a team on Hylite.">
+  <meta property="og:title" content="You're invited to join a team on Hylite">
+  <meta property="og:description" content="Tap to open the invite in the Hylite app.">
   <meta property="og:image" content="https://frisbee-app-brianrhonea.web.app/logo.png">
   <link rel="icon" href="/favicon.png">
   <link rel="stylesheet" href="/style.css">
@@ -18,10 +18,10 @@
     the fallback: other devices, in-app browsers, and pasted links.
   -->
   <main>
-    <img class="logo" src="/logo.png" alt="Stall 10" width="96" height="96">
-    <h1 id="title">You're invited to join a team on Stall 10</h1>
-    <p id="lead" class="muted">Open the invite in the Stall 10 app.</p>
-    <a id="open" class="button" href="#">Open in Stall 10</a>
+    <img class="logo" src="/logo.png" alt="Hylite" width="96" height="96">
+    <h1 id="title">You're invited to join a team on Hylite</h1>
+    <p id="lead" class="muted">Open the invite in the Hylite app.</p>
+    <a id="open" class="button" href="#">Open in Hylite</a>
     <p id="expiry" class="muted" hidden>Invite links expire. If this one
       has, ask whoever sent it for a new one.</p>
     <!-- TODO: real store URLs (also apps/web/lib/site.ts). -->
@@ -50,13 +50,13 @@
         document.getElementById('expiry').hidden = false;
       } else if (kind === 'p') {
         document.getElementById('title').textContent =
-          'See this post on Stall 10';
+          'See this post on Hylite';
         document.getElementById('lead').textContent =
-          'Open the post in the Stall 10 app.';
-        document.title = 'A post on Stall 10';
+          'Open the post in the Hylite app.';
+        document.title = 'A post on Hylite';
       } else {
         document.getElementById('title').textContent =
-          "You're invited to a group on Stall 10";
+          "You're invited to a group on Hylite";
       }
     })();
   </script>

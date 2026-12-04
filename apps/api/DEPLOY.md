@@ -419,8 +419,8 @@ gitignored `apps/api/.env` (`.env.example` lists the names).
 ## Payments (Stripe Connect)
 
 Online payments for tournament fees (`src/payments`) need a Stripe
-account for Stall 10 (the platform) with Connect turned on. Since 0.47.0
-Stall 10 collects every payment on its own account and transfers each
+account for Hylite (the platform) with Connect turned on. Since 0.47.0
+Hylite collects every payment on its own account and transfers each
 host's fee once the event is over (separate charges and transfers).
 Until the API has `STRIPE_SECRET_KEY`, a webhook secret and a return
 address (`PAYMENTS_RETURN_URL`, else `WEB_SITE_URL`), the payment routes
@@ -443,12 +443,12 @@ production project, a test key (`sk_test_`/`rk_test_`) only with another.
 Local runs (neither variable set) keep defaulting to the dev project.
 
 1. In the Stripe Dashboard (test mode for dev): Connect → get started as
-   a platform, with the **Recipient** configuration (Stall 10 collects
+   a platform, with the **Recipient** configuration (Hylite collects
    and pays out). Hosts' accounts are made by the API with Accounts v2
    (`POST /v2/core/accounts`, `src/payments/stripe.ts`): no Dashboard,
-   `stripe_transfers` only, Stall 10 paying Stripe's fees and covering
+   `stripe_transfers` only, Hylite paying Stripe's fees and covering
    losses, so pick those when asked. Fill in the platform profile,
-   branding, statement descriptor and support email: payers see Stall 10
+   branding, statement descriptor and support email: payers see Hylite
    on their card statement. Prefer a restricted key (`rk_...`) with
    PaymentIntents, Checkout Sessions, Charges, Refunds, Transfers,
    Accounts and Account Sessions.
@@ -553,16 +553,16 @@ invariants and threats: `docs/payments-security.md`.
   risky or large payments, velocity rules per card, IP and email.
 - Connected accounts: a payout delay of a few days; review first and
   large payouts by hand.
-- Dashboard: statement descriptor ("STALL 10") and support email; 2FA
+- Dashboard: statement descriptor ("STALL 10" today; change it to "HYLITE" in the Stripe Dashboard when the brand moves, then update this note) and support email; 2FA
   for every team member; limit who can refund there; dispute and
   bank-change emails on.
 - Enforce App Check (`ENFORCE_APP_CHECK=true`) so only the real app and
   site can start payments.
 
-Bank payments (ACH Direct Debit) are a payment method on Stall 10's own
+Bank payments (ACH Direct Debit) are a payment method on Hylite's own
 account (Settings → Payment methods); they clear in up to 4 business
 days (`checkout.session.async_payment_succeeded` or `_failed`). The
-payer pays Stall 10's fee and Stripe's estimated card fee on top
+payer pays Hylite's fee and Stripe's estimated card fee on top
 (`onlineCharge`), one "Service and processing fees" line for every
 payment method. Check card-network and state rules on passing fees to
 payers before switching payments on in production.

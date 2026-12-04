@@ -1,4 +1,4 @@
-// Stall 10's own team rankings, from finished games in public hosted
+// Hylite's own team rankings, from finished games in public hosted
 // tournaments (club-style, teams entered from the app), one ranking per
 // competition level and division ("club-mixed").
 //

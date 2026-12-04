@@ -16,12 +16,12 @@ export const accountGateFields = ["email_unverified", "age", "terms"] as const;
 export type AccountGateField = (typeof accountGateFields)[number];
 
 /** Launch is adults only: 18 and over (personal.ts adultAge). */
-export const adultOnlyMessage = "You must be 18 or older to use Stall 10.";
+export const adultOnlyMessage = "You must be 18 or older to use Hylite.";
 
 /** `fields` of the `account_incomplete` error, keyed by what is missing. */
 export const accountGateMessages: Record<AccountGateField, string> = {
   email_unverified: "Verify your email address to continue.",
-  age: "Add your date of birth in About you to continue. Stall 10 is for players 18 and older.",
+  age: "Add your date of birth in About you to continue. Hylite is for players 18 and older.",
   terms: "Agree to the Community Guidelines and Terms to continue.",
 };
 

@@ -236,7 +236,7 @@ export function subscribeOptions(
   installed: readonly SubscribeTarget[] = [],
 ): SubscribeOption[] {
   const enc = encodeURIComponent;
-  const outlook = (host: string) => `https://${host}/calendar/0/addfromweb?url=${enc(feed.url)}&name=${enc("Stall 10")}`;
+  const outlook = (host: string) => `https://${host}/calendar/0/addfromweb?url=${enc(feed.url)}&name=${enc("Hylite")}`;
   const all: Record<SubscribeTarget, SubscribeOption> = {
     apple: { target: "apple", label: "Apple Calendar", detail: "Opens Calendar to subscribe.", url: feed.webcal },
     google: {

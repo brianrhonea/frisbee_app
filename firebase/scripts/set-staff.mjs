@@ -1,7 +1,7 @@
-// Makes an account Stall 10 staff (or takes it away): sets the `staff`
+// Makes an account Hylite staff (or takes it away): sets the `staff`
 // custom claim the API reads from the ID token (Caller.staff), which opens
 // the website's /staff report queue (remove, dismiss, warn, suspend), and
-// writes `staff/{uid}`, the "Stall 10 staff" badge on their profile.
+// writes `staff/{uid}`, the "Hylite staff" badge on their profile.
 //
 // The person must sign out and back in (or wait up to an hour for their
 // token to refresh) before it takes effect.
@@ -11,7 +11,7 @@
 //   node ../scripts/set-staff.mjs you@example.com --project prod  # prod
 //   node ../scripts/set-staff.mjs you@example.com --remove        # take it away
 //   node ../scripts/set-staff.mjs --list                          # who is staff
-//   node ../scripts/set-staff.mjs you@example.com --host <teamId> # also host as Stall 10
+//   node ../scripts/set-staff.mjs you@example.com --host <teamId> # also host as Hylite
 //
 // General staff (no --host) get the badge and the report queue. Elevated
 // staff (--host) can also host events as the official organization.
@@ -20,8 +20,8 @@
 // official with set-official.mjs, usually the hidden "Hylite" one made with
 // `set-official.mjs --create "Hylite" --owner <email>`, which prints its id;
 // find an id with `set-official.mjs --find "Hylite"`). Staff join it as coaches, so they
-// can host any event as Stall 10 (listed first under "Official organizer"
-// when hosting), with the "Stall 10 verified" badge, without running any
+// can host any event as Hylite (listed first under "Official organizer"
+// when hosting), with the "Hylite verified" badge, without running any
 // other team or club. With --remove they leave it (its owner stays).
 //
 // Uses Application Default Credentials (`gcloud auth application-default
@@ -87,12 +87,12 @@ const claims = { ...(user.customClaims ?? {}) };
 if (remove) delete claims.staff;
 else claims.staff = true;
 await auth.setCustomUserClaims(user.uid, claims);
-// The "Stall 10 staff" badge on their profile (firestore.rules: read-only).
+// The "Hylite staff" badge on their profile (firestore.rules: read-only).
 const badge = getFirestore().doc(`staff/${user.uid}`);
 if (remove) await badge.delete();
 else await badge.set({ since: FieldValue.serverTimestamp() });
 
-// Hosting as Stall 10: a coach on the official Stall 10 organization
+// Hosting as Hylite: a coach on the official Hylite organization
 // (coaches manage its events; can() in apps/api/src/teams/access.ts).
 if (hostId) {
   const db = getFirestore();
@@ -115,7 +115,7 @@ if (hostId) {
       tx.update(ref, { [`members.${user.uid}`]: "coach", memberIds: FieldValue.arrayUnion(user.uid) });
     }
   });
-  console.log(`${remove ? "Took" : "Added"} ${user.email ?? user.uid} ${remove ? "off" : "to"} ${hostId} (host as Stall 10).`);
+  console.log(`${remove ? "Took" : "Added"} ${user.email ?? user.uid} ${remove ? "off" : "to"} ${hostId} (host as Hylite).`);
 }
 console.log(
   `${remove ? "Removed staff from" : "Made staff:"} ${user.email ?? user.uid} on ${project}. ` +
