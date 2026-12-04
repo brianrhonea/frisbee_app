@@ -207,6 +207,20 @@ describe("public reads", () => {
     expect((await t.get("/v1/public/players/nobody", member)).statusCode).toBe(404);
   });
 
+  it("drops a hidden official organization from a profile's teams and teamStats; ordinary teams stay", async () => {
+    t.repo.profileMap.set("staffer", {
+      name: "Sam",
+      private: false,
+      teams: [{ id: "hy1", name: "Hylite", kind: "organization" }, { id: "plain1", name: "Plain Org", kind: "organization" }],
+      teamStats: { hy1: { "2026": { games: 1 } }, plain1: { "2026": { games: 2 } } },
+    });
+    t.repo.teamMap.set("hy1", { kind: "organization", official: true, hidden: true });
+    t.repo.teamMap.set("plain1", { kind: "organization", official: true });
+    const { profile } = (await t.get("/v1/public/players/staffer", member)).json();
+    expect(profile.teams).toEqual([{ id: "plain1", name: "Plain Org", kind: "organization" }]);
+    expect(Object.keys(profile.teamStats)).toEqual(["plain1"]);
+  });
+
   it("treats a team whose doc is missing or disagrees with its listing as private", async () => {
     t.repo.listed("gone", { name: "Gone", level: "club" });
     t.repo.teamMap.delete("gone");

@@ -19,15 +19,21 @@
 // --host names the official organization (an organization marked
 // official with set-official.mjs, usually the hidden "Hylite" one made with
 // `set-official.mjs --create "Hylite" --owner <email>`, which prints its id;
-// find an id with `set-official.mjs --find "Hylite"`). Staff join it as coaches, so they
+// find an id with `set-official.mjs --find "Hylite"`). Staff join it as players, so they
 // can host any event as Hylite (listed first under "Official organizer"
 // when hosting), with the "Hylite verified" badge, without running any
-// other team or club. With --remove they leave it (its owner stays).
+// other team or club. They join as PLAYERS with the manageEvents grant,
+// not coaches, so they can't rename it or change its settings, members or
+// roles. --remove takes the staff claim and badge away and removes them from
+// EVERY official organization they are on (its owner stays), printing each
+// field cleared. Prod needs --yes, otherwise the plan is printed; unknown
+// flags are refused.
 //
 // Uses Application Default Credentials (`gcloud auth application-default
 // login`); never a service-account key. Other custom claims are kept.
 
-import { createRequire } from "node:module";
+import { createRequire } from "node:module";
+import { hostGrant, isValidId, isValidProject, memberRemoval, needsConfirmation, parseArgs } from "./official_lib.mjs";
 
 // firebase-admin is installed in firebase/functions, not beside this script.
 const require = createRequire(new URL("../functions/package.json", import.meta.url));
@@ -40,24 +46,45 @@ const projects = {
   prod: "frisbee-app-brianrhonea",
 };
 
-const args = process.argv.slice(2);
-const at = args.indexOf("--project");
-const name = at >= 0 ? args[at + 1] : "dev";
-const project = projects[name] ?? name;
-const remove = args.includes("--remove");
-const list = args.includes("--list");
-const hostAt = args.indexOf("--host");
-const hostId = hostAt >= 0 ? args[hostAt + 1] : undefined;
-const who = args.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1) && (hostAt < 0 || i !== hostAt + 1));
-if (hostAt >= 0 && (!hostId || hostId.startsWith("--"))) {
-  console.error("--host needs the Stall 10 organization's team id (set-official.mjs --find \"Stall 10\").");
-  process.exit(2);
-}
-if (!project || project.startsWith("--") || (!who && !list)) {
-  console.error("usage: node set-staff.mjs <email or uid> [--remove] [--project dev|prod|<id>]");
+const usage = (problem) => {
+  if (problem) console.error(problem);
+  console.error("usage: node set-staff.mjs <email or uid> [--remove] [--host <teamId>] [--project dev|prod|<id>] [--yes]");
   console.error("       node set-staff.mjs --list [--project dev|prod|<id>]");
+  console.error("  --yes  required on prod; without it the plan is printed and nothing is written");
   process.exit(2);
+};
+let flags;
+let positional;
+try {
+  ({ flags, positional } = parseArgs(process.argv.slice(2), {
+    "--project": "value",
+    "--remove": "bool",
+    "--list": "bool",
+    "--host": "value",
+    "--yes": "bool",
+  }));
+} catch (e) {
+  usage(e.message);
 }
+const name = flags["--project"] ?? "dev";
+const project = projects[name] ?? name;
+const remove = flags["--remove"] === true;
+const list = flags["--list"] === true;
+const hostId = flags["--host"];
+const who = positional[0];
+if (!isValidProject(project)) usage(`Not a project id: ${project}`);
+if (hostId !== undefined && !isValidId(hostId)) usage(`Not a team id: ${hostId}`);
+if (list ? who !== undefined || remove || hostId !== undefined : !who) usage();
+if (who !== undefined && !(who.includes("@") ? /^[^\s@]{1,64}@[^\s@]{1,255}$/.test(who) : isValidId(who))) usage(`Not an email or uid: ${who}`);
+if (remove && hostId !== undefined) usage("--remove already takes them off every official organization; drop --host.");
+
+/** Prod writes need --yes: print what would happen and stop. */
+const confirmed = (plan) => {
+  if (!needsConfirmation(project, projects.prod, flags["--yes"])) return;
+  console.log(`PLAN (nothing written): ${plan} on ${project}.`);
+  console.log("Run again with --yes to do it.");
+  process.exit(0);
+};
 
 // With local (user) credentials the Auth admin API needs a quota project,
 // or Google answers 403 "requires a quota project".
@@ -83,6 +110,12 @@ if (list) {
 }
 
 const user = who.includes("@") ? await auth.getUserByEmail(who) : await auth.getUser(who);
+const label = user.email ?? user.uid;
+confirmed(
+  remove
+    ? `take staff away from ${label} and remove them from every official organization they belong to`
+    : `make ${label} staff${hostId ? ` and add them to official organization ${hostId} as a player who can manage events` : ""}`,
+);
 const claims = { ...(user.customClaims ?? {}) };
 if (remove) delete claims.staff;
 else claims.staff = true;
@@ -92,10 +125,38 @@ const badge = getFirestore().doc(`staff/${user.uid}`);
 if (remove) await badge.delete();
 else await badge.set({ since: FieldValue.serverTimestamp() });
 
-// Hosting as Hylite: a coach on the official Hylite organization
-// (coaches manage its events; can() in apps/api/src/teams/access.ts).
+const db = getFirestore();
+
+// Taking staff away also takes away hosting: they leave every official
+// organization they are on (its owner stays), with every per-member field
+// cleared, and what was removed is printed.
+if (remove) {
+  const mine = await db.collection("teams").where("memberIds", "array-contains", user.uid).get();
+  let left = 0;
+  for (const d of mine.docs) {
+    if (d.get("official") !== true) continue;
+    await db.runTransaction(async (tx) => {
+      const ref = d.ref;
+      const team = (await tx.get(ref)).data();
+      if (!team || team.official !== true) return;
+      if (team.ownerId === user.uid) {
+        console.log(`Kept ${label} on ${team.name ?? d.id} (${d.id}): they own it.`);
+        return;
+      }
+      const { update, removed } = memberRemoval(team, user.uid);
+      tx.update(ref, update);
+      left++;
+      console.log(`Removed ${label} from ${team.name ?? d.id} (${d.id}): ${removed.join(", ") || "nothing else"}.`);
+    });
+  }
+  if (left === 0) console.log(`${label} was on no official organization.`);
+}
+
+// Hosting as Hylite: a PLAYER on the official organization with the
+// manageEvents grant (memberGrants + memberPerms; can() in
+// apps/api/src/teams/access.ts), so they host events as it but can't edit it,
+// its members or its roles.
 if (hostId) {
-  const db = getFirestore();
   const ref = db.doc(`teams/${hostId}`);
   await db.runTransaction(async (tx) => {
     const team = (await tx.get(ref)).data();
@@ -104,20 +165,11 @@ if (hostId) {
       throw new Error(`${team.name ?? hostId} isn't an official organization. Mark it with set-official.mjs first.`);
     }
     if (team.ownerId === user.uid) return; // The owner already runs it.
-    if (remove) {
-      tx.update(ref, {
-        [`members.${user.uid}`]: FieldValue.delete(),
-        [`memberPerms.${user.uid}`]: FieldValue.delete(),
-        [`memberRoles.${user.uid}`]: FieldValue.delete(),
-        memberIds: FieldValue.arrayRemove(user.uid),
-      });
-    } else {
-      tx.update(ref, { [`members.${user.uid}`]: "coach", memberIds: FieldValue.arrayUnion(user.uid) });
-    }
+    tx.update(ref, hostGrant(team, user.uid, user.displayName || user.email));
   });
-  console.log(`${remove ? "Took" : "Added"} ${user.email ?? user.uid} ${remove ? "off" : "to"} ${hostId} (host as Hylite).`);
+  console.log(`Added ${label} to ${hostId} as a player who can manage events (host as Hylite).`);
 }
 console.log(
-  `${remove ? "Removed staff from" : "Made staff:"} ${user.email ?? user.uid} on ${project}. ` +
+  `${remove ? "Removed staff from" : "Made staff:"} ${label} on ${project}. ` +
     "They need to sign out and back in.",
 );

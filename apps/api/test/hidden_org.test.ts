@@ -32,6 +32,11 @@ const org = (over: Record<string, unknown> = {}) => ({
   createdAt: new Date(now - 1000),
   ...over,
 });
+const hostStaff = {
+  members: { owner: "owner", staff: "player" },
+  memberGrants: { staff: ["manageEvents"] },
+  memberPerms: { staff: ["manageEvents"] },
+};
 const unchanged = () => expect(store.doc("teams/hy1")).toMatchObject({ memberIds: ["owner", "staff"] });
 
 beforeEach(() => {
@@ -47,7 +52,8 @@ beforeEach(() => {
   });
   call = (method, url, uid, body) =>
     app.inject({ method, url, headers: { authorization: `Bearer token:${uid}:Name ${uid}` }, ...(body !== undefined && { payload: body }) }) as never;
-  store.put("teams/hy1", org({ official: true, hidden: true }));
+  // Staff are players with the manageEvents grant, as set-staff.mjs --host adds them (not coaches).
+  store.put("teams/hy1", org({ official: true, hidden: true, ...hostStaff }));
   store.put("teams/plain1", org({ name: "Plain Org" }));
 });
 
@@ -160,6 +166,41 @@ describe("no listing", () => {
   });
 });
 
+describe("no public events or shared events", () => {
+  const ev = { title: "Practice", type: "practice", startsAt: "2026-12-20T18:00:00Z", location: "Field 3" };
+
+  it("create with public: true is stored private and writes no publicEvents doc; an ordinary organization still does", async () => {
+    const res = await call("POST", "/v1/teams/hy1/events", "staff", { ...ev, public: true });
+    expect(res.statusCode).toBe(201);
+    const id = res.json().id as string;
+    expect(store.doc(`teams/hy1/events/${id}`)).toMatchObject({ public: false });
+    expect(store.doc(`teams/hy1/publicEvents/${id}`)).toBeUndefined();
+    const ok = await call("POST", "/v1/teams/plain1/events", "staff", { ...ev, public: true });
+    expect(ok.statusCode).toBe(201);
+    expect(store.doc(`teams/plain1/publicEvents/${ok.json().id}`)).toBeDefined();
+  });
+
+  it("edit with public: true writes none and deletes a leftover public copy", async () => {
+    const id = (await call("POST", "/v1/teams/hy1/events", "staff", ev)).json().id as string;
+    store.put(`teams/hy1/publicEvents/${id}`, { title: "Practice" });
+    const res = await call("PATCH", `/v1/teams/hy1/events/${id}`, "staff", { ...ev, public: true, notes: "x" });
+    expect(res.statusCode).toBe(200);
+    expect(store.doc(`teams/hy1/publicEvents/${id}`)).toBeUndefined();
+    expect(store.doc(`teams/hy1/events/${id}`)).toMatchObject({ public: false, notes: "x" });
+  });
+
+  it("its events can't be shared into a post; an ordinary organization's can", async () => {
+    const id = (await call("POST", "/v1/teams/hy1/events", "staff", ev)).json().id as string;
+    const post = (teamId: string, eventId: string) =>
+      call("POST", "/v1/posts", "staff", { body: "Come", shareEvent: { eventId, teamId } });
+    const res = await post("hy1", id);
+    expect(res.statusCode).toBe(412);
+    const plainId = (await call("POST", "/v1/teams/plain1/events", "staff", { ...ev, public: true })).json().id as string;
+    store.put("teams/plain1", org({ name: "Plain Org", publicPage: true }));
+    expect((await post("plain1", plainId)).statusCode).not.toBe(412);
+  });
+});
+
 describe("hosting as it", () => {
   const settings = {
     format: "roundRobin", playersOnField: 7, poolCount: 2, gameMinutes: 60, breakMinutes: 10, scoreCap: 15,
@@ -179,6 +220,16 @@ describe("hosting as it", () => {
   it("a member (staff added as a coach) hosts; the event carries the host's name, the badge and hostHidden", async () => {
     const id = await make("hy1");
     expect(store.doc(`tournaments/${id}`)).toMatchObject({ hostId: "hy1", hostName: "Hylite", hostKind: "organization", hostOfficial: true, hostHidden: true, createdBy: "staff" });
+  });
+
+  it("staff (a player with the manageEvents grant) host events but can't rename it or change its settings, members or roles", async () => {
+    const id = await make("hy1");
+    expect(store.doc(`tournaments/${id}`)).toMatchObject({ createdBy: "staff" });
+    const edit = { division: "mixed", level: "pickup", city: "", description: "", requiresApproval: false, location: null };
+    expect((await call("PATCH", "/v1/teams/hy1", "staff", { name: "Not Hylite", ...edit })).statusCode).toBe(403);
+    expect(store.doc("teams/hy1")).toMatchObject({ name: "Hylite" });
+    expect((await call("DELETE", "/v1/teams/hy1/members/staff", "owner")).statusCode).toBe(200);
+    expect((await call("POST", "/v1/tournaments", "staff", body())).statusCode).toBe(403);
   });
 
   it("someone who isn't a member can't host as it", async () => {
@@ -205,11 +256,12 @@ describe("hosting as it", () => {
     const patch = () => call("PATCH", `/v1/tournaments/${id}`, "staff", (({ hostId: _h, kind: _k, entryType: _e, ...rest }) => rest)(body({ name: "Hylite Open 2027" })));
     expect((await patch()).statusCode).toBe(204);
     expect(store.doc(`tournaments/${id}`)).toMatchObject({ name: "Hylite Open 2027", hostHidden: true });
-    store.put("teams/hy1", org({ official: true }));
+    store.put("teams/hy1", org({ official: true, ...hostStaff }));
     expect((await patch()).statusCode).toBe(204);
     expect("hostHidden" in (store.doc(`tournaments/${id}`) as Record<string, unknown>)).toBe(false);
     // And an event made while it was visible picks the marker up when it is hidden.
-    store.put("teams/hy1", org({ official: true, hidden: true }));
+    // Staff are players with the manageEvents grant, as set-staff.mjs --host adds them (not coaches).
+  store.put("teams/hy1", org({ official: true, hidden: true, ...hostStaff }));
     expect((await patch()).statusCode).toBe(204);
     expect(store.doc(`tournaments/${id}`)).toMatchObject({ hostHidden: true });
   });

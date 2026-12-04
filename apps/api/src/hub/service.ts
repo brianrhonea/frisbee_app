@@ -1,5 +1,6 @@
 import {
   isChatReaction,
+  isHiddenTeam,
   chatReactionRequestSchema,
   eventReactionRequestSchema,
   eventVotesRequestSchema,
@@ -253,6 +254,8 @@ export class HubService {
     await this.store.transact(async (tx) => {
       const t = await tx.get(p.team(teamId));
       if (!t || !can(t, caller.uid, "manageEvents")) throw denied("You can't add events to this team.");
+      // A hidden official organization never has public events: `public` is forced off and no public copy is written.
+      const pub = isPublic && !isHiddenTeam(t);
       for (const o of occurrences) {
         const fields = { ...details, startsAt: o.startsAt, endsAt: o.endsAt };
         tx.create(p.event(teamId, o.id), {
@@ -260,7 +263,7 @@ export class HubService {
           ...(o.series && { series: o.series }),
           poll,
           ...(audience && { audience }),
-          public: isPublic,
+          public: pub,
           rsvps: {},
           reactions: {},
           votes: {},
@@ -268,7 +271,7 @@ export class HubService {
           createdAt: serverTime,
           updatedAt: serverTime,
         });
-        if (isPublic) tx.set(p.publicEvent(teamId, o.id), { ...fields, updatedAt: serverTime });
+        if (pub) tx.set(p.publicEvent(teamId, o.id), { ...fields, updatedAt: serverTime });
       }
     });
     return { id: occurrences[0]!.id };
@@ -304,6 +307,8 @@ export class HubService {
       ]);
       if (!t || !can(t, caller.uid, "manageEvents")) throw denied("You can't edit this team's events.");
       if (!event) throw noEvent();
+      // Hidden official organization: public forced off, any public copy deleted.
+      const pub = isPublic && !isHiddenTeam(t);
       const move = later.length ? moveLater(event, details, req.timeZone) : null;
       const write = (eventId: string, stored: Data, fields: typeof details, lead: boolean) => {
         // A changed poll starts its votes over (editors may only reset them).
@@ -312,12 +317,12 @@ export class HubService {
           ...fields,
           poll,
           ...(audience && { audience }),
-          public: isPublic,
+          public: pub,
           ...(pollChanged && { votes: {} }),
           ...(writeId && { seriesWrite: { id: writeId, lead } }),
           updatedAt: serverTime,
         });
-        if (isPublic) tx.set(p.publicEvent(teamId, eventId), { ...fields, updatedAt: serverTime });
+        if (pub) tx.set(p.publicEvent(teamId, eventId), { ...fields, updatedAt: serverTime });
         else tx.delete(p.publicEvent(teamId, eventId));
       };
       write(id, event, details, true);

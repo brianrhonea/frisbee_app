@@ -140,10 +140,13 @@ export const profile = onCall(options, async (req) => {
   if ((await adults.hidden([uid])).has(uid)) throw new HttpsError("not-found", "No such player.");
   const data = snap.data() as Data;
   if (data.private === true) return { profile: profileView(data), posts: [], next: null };
+  // A hidden official organization never shows on a profile's teams.
+  const teamIds = Array.isArray(data.teams) ? (data.teams as Data[]).map((t) => t?.id).filter((id): id is string => validId(id)) : [];
+  const hiddenTeams = await hiddenAmong(db, teamIds);
   const posts = await page(db.collection("posts").where("authorId", "==", uid), parseBefore(before)).get();
   const last = posts.docs.at(-1)?.get("createdAt") as Timestamp | undefined;
   return {
-    profile: plain(profileView(data)),
+    profile: plain(profileView(data, hiddenTeams)),
     posts: await publicPosts(posts.docs),
     next: posts.size === pageSize && last ? last.toMillis() : null,
   };

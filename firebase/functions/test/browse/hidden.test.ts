@@ -27,10 +27,16 @@ describe("becameHidden", () => {
 });
 
 describe("removeListingIfBecameHidden", () => {
-  const fakeDb = () => {
+  /** [now]: the team doc as it is when the trigger re-reads it. */
+  const fakeDb = (now: Record<string, unknown> | null = { official: true, hidden: true }) => {
     const del = vi.fn(async () => undefined);
-    const doc = vi.fn(() => ({ delete: del }));
-    return { db: { doc } as never, doc, del };
+    const doc = vi.fn((path: string) => ({ path, delete: del }));
+    const getAll = vi.fn(async (...args: unknown[]) =>
+      args
+        .filter((a): a is { path: string } => typeof (a as { path?: string }).path === "string")
+        .map((r) => ({ id: r.path.split("/")[1]!, exists: now !== null, data: () => now ?? undefined })),
+    );
+    return { db: { doc, getAll } as never, doc, del, getAll };
   };
 
   it("deletes teamDirectory/{id} when it becomes hidden", async () => {
@@ -41,10 +47,22 @@ describe("removeListingIfBecameHidden", () => {
   });
 
   it("writes nothing otherwise", async () => {
-    const { db, doc } = fakeDb();
+    const { db, del } = fakeDb();
     expect(await removeListingIfBecameHidden(db, "t1", { name: "a" }, { name: "b" })).toBe(false);
     expect(await removeListingIfBecameHidden(db, "t1", { official: true, hidden: true }, { official: true, hidden: true })).toBe(false);
-    expect(doc).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it("a late delivery after an unhide leaves the listing alone", async () => {
+    // The event says it became hidden, but the team has been unhidden (and its listing re-published) since.
+    const { db, del, getAll } = fakeDb({ official: true });
+    expect(await removeListingIfBecameHidden(db, "t1", { official: true }, { official: true, hidden: true })).toBe(false);
+    expect(getAll).toHaveBeenCalledTimes(1);
+    expect(del).not.toHaveBeenCalled();
+    // And one for a team that no longer exists writes nothing either.
+    const gone = fakeDb(null);
+    expect(await removeListingIfBecameHidden(gone.db, "t1", { official: true }, { official: true, hidden: true })).toBe(false);
+    expect(gone.del).not.toHaveBeenCalled();
   });
 });
 
