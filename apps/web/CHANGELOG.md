@@ -13,7 +13,8 @@ Schedule: swipe to change the period, weeks start on Sunday (owner-approved P1; 
 - List pages by month too, as the app's: it shows the upcoming run for this month and, on another month, that month's days that have entries, under the same header with the arrows.
 - The day grid now has `row` elements (they take no space), which fixes the axe errors `aria-required-children` and `aria-required-parent` on the Month and Week grids.
 - Spacing: the week tiles' left and right edges already line up with the header and the chips at 390 and 1440 px; a test keeps it so.
-- Tests: `tests/unit/ScheduleSwipe.test.tsx`, `tests/e2e/schedule-swipe.world.spec.ts` (touch swipe, 390 px pictures in light and dark, axe), shared `schedule.test.ts` (Sunday-first, month starting Sunday or Saturday, leap February, DST).
+- Home, Coming up (owner-approved, same version): it now shows the 3 soonest events across the person's whole schedule, as the app's: the team events from `/v1/me/home` plus the events on their own and shared calendars (the Schedule page's `/v1/me/calendar-events` read; calendars hidden on this browser are left out), each once, not over yet, strictly by start time with the event id as the tie-break. Phones and the side panel both show 3 cards at most, and a tournament-day card counts as one of them. "Upcoming" counts every such event still to come and "To answer" the team events among them still awaiting an answer. Home waits for both reads (one skeleton, nothing jumps in later); if the personal read fails the team events still show. No API change. Personal events link to Schedule.
+- Tests: `tests/unit/ScheduleSwipe.test.tsx`, `tests/unit/HomeComingUp.test.tsx`, `tests/e2e/schedule-swipe.world.spec.ts` (touch swipe, 390 px pictures in light and dark, axe), shared `schedule.test.ts` (Sunday-first, month starting Sunday or Saturday, leap February, DST).
 
 ## 0.91.0 — 2026-12-03
 

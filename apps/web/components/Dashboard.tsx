@@ -1,11 +1,14 @@
 "use client";
 import { scrollBehavior } from "@/lib/motion";
-import type { MeHome, MyEvent, PostPage, PublicPost } from "@stall10/shared";
+import { type CalendarEvent, type CalendarEventsResponse, calendarWindowDays, type MeHome, type PostPage, type PublicPost } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { newPostBox, onHomeRefresh } from "@/lib/homeRefresh";
 import { callApi, problem } from "@/lib/client";
+import { loadHidden } from "@/lib/calendar";
+import { type ComingUpEntry, comingUp, comingUpLimit } from "@/lib/comingUp";
+import { startOfToday } from "@/lib/dates";
 import { type Audience, Composer } from "./Composer";
 import { LocalTime } from "./LocalTime";
 import { LearnPromo, PickupCard } from "./HomeCards";
@@ -88,6 +91,8 @@ function useAudiences(uid: string): Audience[] {
  */
 export function Dashboard({ user }: { user: User }) {
   const [home, setHome] = useState<MeHome | null>(null);
+  // The person's own and shared calendars' events, for Coming up (empty when that read fails: the team events still show).
+  const [personal, setPersonal] = useState<CalendarEvent[]>([]);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [older, setOlder] = useState<Feed>(emptyFeed);
@@ -98,7 +103,9 @@ export function Dashboard({ user }: { user: User }) {
   const load = useCallback(async () => {
     setError("");
     try {
-      const h = await callApi<MeHome>(user, "/v1/me/home");
+      // Both are waited for, so Coming up is complete when Home first shows and nothing jumps in later.
+      const [h, mine] = await Promise.all([callApi<MeHome>(user, "/v1/me/home"), readPersonalEvents(user)]);
+      setPersonal(mine);
       setHome(h);
       setOlder({ ...emptyFeed, next: h.feed.next });
     } catch (e) {
@@ -194,7 +201,10 @@ export function Dashboard({ user }: { user: User }) {
   }
   if (!home) return <div className="page dash-loading" aria-busy="true">Loading your home…</div>;
 
-  const { profile, teams, events } = home;
+  const { profile, teams } = home;
+  // The soonest events across the whole schedule; the cards are cut to the limit, a tournament-day card counting as one.
+  const events = comingUp(home.events, personal, Date.now(), loadHidden());
+  const shownEvents = events.slice(0, Math.max(0, comingUpLimit - tournamentDays.length));
   const following = [...home.feed.posts, ...older.posts];
   const shown: Feed = community ?? { ...emptyFeed, busy: true };
   const first = (user.displayName || profile.name || "").trim().split(/\s+/)[0] ?? "";
@@ -209,7 +219,7 @@ export function Dashboard({ user }: { user: User }) {
           items={[
             { id: "teams", label: teams.length === 1 ? "Team" : "Teams", value: teams.length, href: "/teams" },
             { id: "upcoming", label: "Upcoming", value: events.length, href: "/schedule" },
-            { id: "answer", label: "To answer", value: events.filter((e) => needsRsvp(e.rsvp, e.startsAt, e.endsAt)).length, href: "/schedule" },
+            { id: "answer", label: "To answer", value: events.filter((e) => e.kind === "team" && needsRsvp(e.event.rsvp, e.startsAt, e.endsAt)).length, href: "/schedule" },
           ]}
         />
 
@@ -229,7 +239,7 @@ export function Dashboard({ user }: { user: User }) {
           {tournamentDays.map((d) => (
             <TournamentDayCard key={`${d.teamId}/${d.tournamentId}`} day={d} />
           ))}
-          {events.length > 0 && (
+          {shownEvents.length > 0 && (
             <section className="home-upcoming" aria-labelledby="home-upcoming-title">
               <div className="home-upcoming-head">
                 <h2 id="home-upcoming-title">Coming up</h2>
@@ -238,8 +248,8 @@ export function Dashboard({ user }: { user: User }) {
                 </Link>
               </div>
               <div className="home-upcoming-list">
-                {events.slice(0, 3).map((e) => (
-                  <UpcomingEvent key={`${e.teamId}/${e.id}`} event={e} />
+                {shownEvents.map((e) => (
+                  <UpcomingEvent key={e.key} entry={e} />
                 ))}
               </div>
             </section>
@@ -336,13 +346,15 @@ export function Dashboard({ user }: { user: User }) {
             </Link>
           </div>
           {events.length === 0 ? (
-            <p className="muted small">Nothing scheduled on your teams.</p>
+            <p className="muted small">Nothing scheduled.</p>
           ) : (
-            <div className="home-upcoming-list">
-              {events.slice(0, 4).map((e) => (
-                <UpcomingEvent key={`${e.teamId}/${e.id}`} event={e} />
-              ))}
-            </div>
+            shownEvents.length > 0 && (
+              <div className="home-upcoming-list">
+                {shownEvents.map((e) => (
+                  <UpcomingEvent key={e.key} entry={e} />
+                ))}
+              </div>
+            )
           )}
         </section>
 
@@ -367,8 +379,36 @@ function Greeting({ first }: { first: string }) {
   );
 }
 
-/** One of the member's upcoming events as the shared event card: date, title, when, where and which team, and their RSVP. */
-function UpcomingEvent({ event: e }: { event: MyEvent }) {
+/** The person's own and shared calendars' events from now on (the Schedule page's read); none when it fails. */
+async function readPersonalEvents(user: User): Promise<CalendarEvent[]> {
+  try {
+    const from = startOfToday().getTime() - 86_400_000;
+    const qs = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(from + calendarWindowDays * 86_400_000).toISOString() });
+    return (await callApi<CalendarEventsResponse>(user, `/v1/me/calendar-events?${qs}`)).events;
+  } catch {
+    return [];
+  }
+}
+
+/** One of the member's upcoming events as the shared event card: date, title, when, where and which team (or Personal), and their RSVP. */
+function UpcomingEvent({ entry }: { entry: ComingUpEntry }) {
+  if (entry.kind === "calendar") {
+    const e = entry.event;
+    return (
+      <EventCard
+        startsAt={e.startsAt}
+        title={e.title || "Event"}
+        href="/schedule"
+        meta={
+          <>
+            <LocalTime iso={e.startsAt} style="dateTime" />
+            {e.location ? ` · ${e.location}` : ""} · Personal
+          </>
+        }
+      />
+    );
+  }
+  const e = entry.event;
   return (
     <EventCard
       startsAt={e.startsAt}
