@@ -130,7 +130,7 @@ final _listingCases = <Map<String, Object?>>[
   {
     'case': 'official team without a city',
     'team': {
-      'name': 'Stall 10',
+      'name': 'Hylite',
       'division': 'mixed',
       'level': 'league',
       'official': true,

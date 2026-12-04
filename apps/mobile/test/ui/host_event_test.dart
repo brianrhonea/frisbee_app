@@ -512,6 +512,41 @@ void main() {
       edit.dispose();
     });
 
+    test('direct writes send the name and kind of the host team', () async {
+      repo.savesEventsWithApi = false;
+      squad(Division.women, CompetitionLevel.club);
+      final f = form();
+      await pumpEventQueue();
+      f.name = 'Spring Fling';
+      f.location = 'City Park';
+      await f.save.execute();
+      final id = (f.save.result as Ok<String>).value;
+      f.dispose();
+      expect(repo.tournaments[id]!.hostName, 'Squad');
+      expect(repo.tournaments[id]!.hostKind, TeamKind.team);
+      // The team is renamed and becomes a school or club: the next save
+      // carries both, as the rules require.
+      teams.teams['sq'] = Team.fromMap('sq', {
+        ...teams.teams['sq']!.toEditableMap(),
+        'name': 'Squad Renamed',
+        'kind': 'organization',
+        'ownerId': 'me',
+        'members': {'me': 'owner'},
+      });
+      final edit = form(tournamentId: id);
+      await pumpEventQueue();
+      edit.name = 'Spring Fling 2';
+      await edit.save.execute();
+      expect(
+        edit.save.result,
+        isA<Ok<String>>(),
+        reason: '${edit.save.result}',
+      );
+      expect(repo.tournaments[id]!.hostName, 'Squad Renamed');
+      expect(repo.tournaments[id]!.hostKind, TeamKind.organization);
+      edit.dispose();
+    });
+
     test('flag off: the direct writes are used', () async {
       repo.savesEventsWithApi = false;
       squad(Division.women, CompetitionLevel.club);

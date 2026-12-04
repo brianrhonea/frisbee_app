@@ -89,7 +89,7 @@ Also changed in `docs/release-notes.md` and `docs/CHANGELOG.md`: the document ti
 | `lib/domain/models/hosted_tournament.dart:321` | kept | comment, not shown to users |
 | `lib/domain/models/hosted_tournament.dart:438` | kept | comment, not shown to users |
 | `lib/domain/models/hosted_tournament.dart:692` | kept | comment, not shown to users |
-| `lib/domain/models/hosted_tournament.dart:1358` | kept | data note the server stores and matches (stays; the Hylite wording is also accepted) |
+| `lib/domain/models/hosted_tournament.dart:1358` | kept | legacy data note kept as `legacyPaidOnlineNote`; the Hylite wording is the current `paidOnlineNote` |
 | `lib/domain/models/hosted_tournament.dart:1389` | kept | comment, not shown to users |
 | `lib/domain/models/hosted_tournament.dart:1390` | kept | comment, not shown to users |
 | `lib/domain/models/payments.dart:1` | kept | comment, not shown to users |
@@ -229,3 +229,10 @@ These were not opened or edited. The owner should check and change them:
 - `google-services.json` and `secrets*.local.json`: identifiers only; leave as is.
 - Android: `AndroidManifest.xml` label is already Hylite (its only `stall10` hits are the deep-link host and scheme, kept). `android/app/src/main/res/values/strings.xml`, if any, was checked: it has no Stall 10 text.
 - Store listings (App Store Connect and Play Console names, subtitle, description, screenshots) are outside the repo.
+
+## Dart tests that read shared fixtures
+
+- `test/shared_fixtures/guide_fixtures_test.dart` (guides/guides.json): passes after merging c0ddb195.
+- `test/shared_fixtures/ics_fixtures_test.dart` (ics/events.json): PRODID `-//Stall 10//Calendar//EN` is kept in both.
+- `test/data/shared_fixtures_test.dart` (team_listing.json and others): the official team case is now "Hylite".
+- `test/ui/payments_test.dart` reads `packages/shared/src/payments.ts` (payout notes).
