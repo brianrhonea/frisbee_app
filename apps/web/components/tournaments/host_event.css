@@ -1,41 +1,109 @@
-/* Host an event (HostEvent.tsx): the kinds of event as cards, then the
-   hosts to pick from. */
-.host-event { gap: 24px; }
-.host-event-title { font-size: 1rem; font-weight: 800; margin: 0; }
-.host-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; }
+/* Host an event (HostEvent.tsx), Option A: three equal type cards, one
+   "Host as" row that opens a picker, then Continue. Phone under 720 px:
+   horizontal cards and a sticky Continue; wider: cards side by side. */
+.host-event { gap: var(--space-xl); }
+.host-event-title { font-size: 1rem; font-weight: 800; margin: 0; padding: 0; }
+.host-types-set { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--space-md); }
+.host-types-set > legend { float: left; width: 100%; margin-bottom: var(--space-md); }
+.host-types-set > legend + * { clear: both; }
+
+/* The type cards: native radios (hidden, still focusable) styled as cards; all one height. */
+.host-types { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: var(--space-md); }
 .host-type {
-  display: grid; gap: 6px; justify-items: start; align-content: start; text-align: left;
-  padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
-  color: var(--ink); font: inherit; cursor: pointer;
+  position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: var(--space-md);
+  min-height: 84px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  color: var(--ink); cursor: pointer; text-align: left;
 }
 .host-type:hover { border-color: var(--accent); }
-.host-type.on { border: 2px solid var(--accent); padding: 17px; background: var(--accent-soft); }
+.host-type:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.host-type.on { border: 2px solid var(--accent); padding: 15px; background: var(--accent-soft); }
+.host-type-text { display: grid; gap: 2px; min-width: 0; }
 .host-type b { font-size: 1.05rem; font-weight: 800; }
 .host-type.on b { color: var(--accent-ink); }
-.host-type small { color: var(--ink-soft); font-size: 0.85rem; line-height: 1.45; }
+.host-type small { color: var(--ink-soft); font-size: var(--text-secondary-size); line-height: 1.4; }
 .host-type-icon {
-  width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 4px;
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
   background: var(--field); color: var(--ink-soft);
 }
 .host-type.on .host-type-icon { background: var(--card); color: var(--accent-ink); }
-
-.host-section { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
-.host-section-head { display: grid; gap: 2px; padding: 12px 16px; background: var(--field); }
-.host-section-head b { font-size: 0.9rem; }
-.host-section-head small { color: var(--muted); font-size: 0.8rem; }
-.host-row {
-  display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line);
-  color: var(--ink); text-decoration: none;
+/* The radio dot, drawn (the input itself is hidden). */
+.host-radio {
+  flex: none; width: 22px; height: 22px; border-radius: var(--radius-pill); border: 2px solid var(--line-2); background: var(--card);
+  display: grid; place-items: center;
 }
-.host-row:hover { background: var(--field); }
-.host-row:hover b { color: var(--accent-ink); }
+.on > .host-radio { border-color: var(--accent); }
+.on > .host-radio::after { content: ""; width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); }
+
+@media (min-width: 720px) {
+  .host-types { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; align-items: stretch; }
+  .host-type {
+    grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "icon radio" "text text";
+    align-items: start; align-content: start; gap: var(--space-md); padding: 18px; min-height: 0;
+  }
+  .host-type.on { padding: 17px; }
+  .host-type-icon { grid-area: icon; }
+  .host-radio { grid-area: radio; justify-self: end; }
+  .host-type-text { grid-area: text; gap: 4px; }
+}
+
+/* Host as: one row showing the current host. */
+.host-as-section { display: grid; gap: var(--space-sm); }
+.host-as {
+  display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 64px; padding: 12px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.host-as:hover { border-color: var(--accent); }
+.host-as-change { flex: none; color: var(--accent-ink); font-weight: 700; }
 .host-row-text { flex: 1; display: grid; min-width: 0; }
 .host-row-text b, .host-row-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .host-row-text small { color: var(--muted); font-size: 0.82rem; }
-.host-row-go { color: var(--muted); font-size: 1.4rem; line-height: 1; }
 .host-mark {
   flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
   font-size: 0.8rem; font-weight: 800; background: var(--team); color: var(--card);
 }
 .host-mark-organization { background: var(--accent-soft); color: var(--accent-ink); }
 .host-mark-community { background: var(--accent-soft); color: var(--accent-ink); }
+.host-mark-official { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Continue: right-aligned on a wide screen, full width and sticky above the tab bar on a phone. */
+.host-continue { display: flex; justify-content: flex-end; }
+.host-continue .btn { min-width: 160px; height: 48px; justify-content: center; }
+@media (max-width: 719px) {
+  .host-continue {
+    position: sticky; z-index: 5; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-md) 0; background: var(--bg); box-shadow: 0 -1px 0 var(--line);
+  }
+  .host-continue .btn { width: 100%; }
+}
+
+/* The picker: a bottom sheet on a phone, a centred modal wider. */
+.host-sheet-body { background: var(--card); border-radius: var(--radius); padding: var(--space-lg); display: grid; gap: var(--space-md); box-shadow: var(--shadow); }
+.host-sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.host-sheet-list { display: grid; gap: var(--space-lg); }
+.host-group { display: grid; gap: 2px; }
+.host-group-title { margin: 0 0 var(--space-xs); font-size: var(--text-secondary-size); font-weight: 700; color: var(--muted); }
+.host-staff { display: grid; gap: 2px; padding: var(--space-md); border-radius: var(--radius); background: var(--accent-soft); }
+.host-staff-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-bottom: var(--space-xs); }
+.host-staff-head span { display: grid; }
+.host-staff-head b { font-size: 0.78rem; letter-spacing: 0.06em; color: var(--accent-ink); }
+.host-staff-head small { color: var(--ink-soft); font-size: 0.82rem; }
+.host-pick {
+  display: flex; align-items: center; gap: var(--space-md); min-height: 56px; padding: 8px 10px; border-radius: var(--radius-control);
+  cursor: pointer; color: var(--ink);
+}
+.host-pick:hover { background: var(--field); }
+.host-staff .host-pick:hover { background: var(--card); }
+.host-pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+dialog.dialog:has(.host-sheet) { width: min(100% - 32px, 480px); }
+@media (max-width: 719px) {
+  dialog.dialog:has(.host-sheet) {
+    width: 100%; max-width: 100%; margin: auto 0 0; max-height: 85dvh;
+    animation: host-sheet-in var(--dur-sheet) var(--ease);
+  }
+  dialog.dialog:has(.host-sheet) > .host-sheet {
+    max-height: 85dvh; overflow-y: auto; border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .host-sheet-body { border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes host-sheet-in { from { transform: translateY(24px); opacity: 0; } }

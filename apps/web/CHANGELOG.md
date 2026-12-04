@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.91.0 — 2026-12-03
+
+Host an event, redesigned as one simple page (owner-approved P1, "Option A"; the Flutter app gets the same change in a parallel task, exact parity).
+
+- "What are you hosting?" is now a real radio group (fieldset and native radios, arrow keys work) of three equal-height cards: Tournament, League, Hat tournament, each with its icon, name, one-line description and a radio dot. League is still the default unless `?type=` names one. Under 720 px the cards are full-width rows (icon tile, text, radio); wider they sit side by side with the icon and radio on top.
+- "Host as" is one row showing the chosen host (mark, name, subtitle such as "Club team · Open", "School or club", "Pickup community", "Official event") with Change. The default is the first official host, else the first team alphabetically; the last choice is kept in `stall10.hostAs` when it is still valid.
+- Change opens a picker (a bottom sheet on a phone, a centred modal wider; focus is trapped, Escape closes, focus returns to the row): HYLITE STAFF (official hosts, with the verified pill) first, then Teams, Schools and clubs, Communities. Empty groups are hidden; picking a host closes it.
+- Continue (full width and sticky above the tab bar on a phone, right-aligned wider) opens `/tournaments/new?host=<id>&type=<type>` as before. Who can host (Manage events) and the empty state ("Start a team or group") are unchanged.
+- New `/dev/host-event`: the page with synthetic hosts for the browser tests (a 404 in production builds).
+- Tests: `tests/unit/HostEvent.test.tsx`, `tests/e2e/host-event.spec.ts` (390 and 1440 px, light and dark, axe, equal card heights).
+
 ## 0.90.0 — 2026-12-03
 
 Theme: Light and Dark only (owner-approved P2 UI; the Flutter app gets the same change in a parallel task).
