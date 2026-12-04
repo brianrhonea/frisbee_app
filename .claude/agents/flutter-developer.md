@@ -15,7 +15,7 @@ Responsibilities:
 - Preserve existing business logic.
 - Follow existing architecture and state management conventions.
 - Use shared design tokens and reusable widgets.
-- Support light, dark and system themes.
+- Support light and dark themes (no System choice since 2026-12-03; first launch copies the device setting once).
 - Handle loading, empty, error and success states.
 - Maintain accessibility and responsive layouts.
 - Add appropriate unit, widget and regression tests.

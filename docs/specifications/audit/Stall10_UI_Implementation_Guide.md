@@ -20,7 +20,7 @@ Consolidates Document 17 and the five UI-updated specifications. The palette and
 | Error | #B91C1C | #FCA5A5 |
 | Live | #BE123C | #FDA4AF |
 
-Inter: 12 caption, 14 secondary, 16 body, 20 section, 24–32 heading. Barlow Condensed 800 for scores and prominent metrics. Spacing grid 4; increments 8/12/16/24/32/48. Cards radius 16, controls 12, chips pill. Flat surfaces, subtle borders. Green only for success. Light/dark/system preference per device.
+Inter: 12 caption, 14 secondary, 16 body, 20 section, 24–32 heading. Barlow Condensed 800 for scores and prominent metrics. Spacing grid 4; increments 8/12/16/24/32/48. Cards radius 16, controls 12, chips pill. Flat surfaces, subtle borders. Green only for success. Light or dark, chosen per device; the first launch copies the device setting once (no System choice; owner, 2026-12-03).
 
 ## Navigation and responsive shell
 Mobile <600 logical px: Home, Discover, Schedule, Teams, Chats bottom tabs; avatar opens profile/settings. 600–899 rail; 900–1199 sidebar; 1200+ optional contextual panel; 1600+ cap reading width. Preserve scroll, branch state, deep links and browser back. Create menu is permission-filtered.
