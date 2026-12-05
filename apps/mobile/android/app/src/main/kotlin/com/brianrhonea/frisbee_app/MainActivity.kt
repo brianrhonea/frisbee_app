@@ -10,19 +10,6 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // Microphone foreground service for voice and meetings (M-B7); see
-        // CallForegroundService and call_foreground_service.dart.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stall10/call_service")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "start" -> result.success(CallForegroundService.start(applicationContext))
-                    "stop" -> {
-                        CallForegroundService.stop(applicationContext)
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stall10/notifications")
             .setMethodCallHandler { call, result ->
                 val tag = call.arguments as? String

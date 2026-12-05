@@ -9,7 +9,6 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:logging/logging.dart';
 
 import '../../domain/models/meeting.dart';
-import 'call_foreground_service.dart';
 import 'meeting_call.dart';
 
 /// Meetings over LiveKit. Join tokens come from the `meetings-joinToken`
@@ -103,13 +102,7 @@ class _LiveKitPreview implements CameraPreview {
 }
 
 class LiveKitMeetingCall extends MeetingCall {
-  LiveKitMeetingCall({CallForegroundService? foreground})
-    : _foreground = foreground ?? CallForegroundService();
-
   static final _log = Logger('LiveKitMeetingCall');
-
-  /// Keeps the mic on in the background on Android 14+ while connected.
-  final CallForegroundService _foreground;
 
   lk.Room? _room;
   lk.EventsListener<lk.RoomEvent>? _listener;
@@ -190,8 +183,6 @@ class LiveKitMeetingCall extends MeetingCall {
       if (setup.micOn) await _try(() => me.setMicrophoneEnabled(true));
       if (setup.cameraOn) await _try(() => me.setCameraEnabled(true));
     }
-    // After the mic permission was asked for, so the service can start.
-    await _foreground.start();
     _refresh();
   }
 
@@ -252,8 +243,6 @@ class LiveKitMeetingCall extends MeetingCall {
   @override
   Future<void> setMicOn(bool on) async {
     await _me?.setMicrophoneEnabled(on);
-    // Permission may have just been granted; no-op when already running.
-    if (on && connected) await _foreground.start();
     _refresh();
   }
 
@@ -363,7 +352,6 @@ class LiveKitMeetingCall extends MeetingCall {
   }
 
   Future<void> _disconnect(lk.Room? room) async {
-    await _foreground.stop();
     await _stopBackground();
     if (room != null &&
         room.connectionState != lk.ConnectionState.disconnected) {
