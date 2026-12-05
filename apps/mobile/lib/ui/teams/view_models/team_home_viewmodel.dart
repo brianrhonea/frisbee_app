@@ -14,6 +14,7 @@ import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/team_post/team_post_repository.dart';
 import '../../../data/services/file_picker_service.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/cover_presets.dart';
 import '../../../domain/models/direct_message.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_event.dart';
@@ -72,6 +73,8 @@ class TeamHomeViewModel extends ChangeNotifier {
       authRepository: authRepository,
     );
     updateTeam = Command1<void, Team>(_teams.updateTeam);
+    chooseCover = Command1<void, String>((id) => _changeCover(id));
+    removeCover = Command0<void>(() => _changeCover(null));
     leaveTeam = Command0<void>(() => _teams.removeMember(teamId, uid));
     deleteTeam = Command1<void, String>(_deleteTeam);
     savePost = Command1<void, PostDraft>(_savePost);
@@ -199,6 +202,7 @@ class TeamHomeViewModel extends ChangeNotifier {
         .listen(
           (t) {
             _team = (t?.members.containsKey(uid) ?? false) ? t : null;
+            _settleCover();
             _staff = _team == null ? _staff : teamMessageStaff(_team!);
             _teamLoaded = true;
             _onChange();
@@ -548,6 +552,9 @@ class TeamHomeViewModel extends ChangeNotifier {
   void _publishListing() {
     final team = _team;
     if (_published || team == null || !canEdit || !_listingLoaded) return;
+    // A cover change is still reaching the team and its listing, one after
+    // the other: not a mismatch to repair (a direct write would undo it).
+    if (_optimisticCover != null || _coverBusy) return;
     if (_listing?.sameAs(team) ?? false) return;
     _published = true;
     _teams.publishListing(team);
@@ -685,6 +692,72 @@ class TeamHomeViewModel extends ChangeNotifier {
       );
 
   late final Command1<void, Team> updateTeam;
+
+  /// Picks the ready-made cover design with this id for the team, group or
+  /// club (admins with manageTeam; the server checks). Shown at once; undone
+  /// if saving fails.
+  late final Command1<void, String> chooseCover;
+
+  /// Removes the chosen design: back to the default design. Shown at once;
+  /// undone if saving fails.
+  late final Command0<void> removeCover;
+
+  /// A cover change shown before the server has confirmed it ([saved] once
+  /// it has; the next team or listing update then replaces it).
+  ({String? preset, bool saved})? _optimisticCover;
+  var _coverBusy = false;
+
+  /// Whether the user may change the cover: the same people who edit the
+  /// team's details (manageTeam).
+  bool get canEditCover => canManageTeam;
+
+  /// The chosen design's id; null for none (the default design shows).
+  String? get coverPreset => _optimisticCover != null
+      ? _optimisticCover!.preset
+      : summary?.coverPreset;
+
+  /// Whether there is a chosen design to remove.
+  bool get hasCover => (coverPreset ?? '').isNotEmpty;
+
+  /// What the header draws: the chosen design, else the default design for
+  /// this team. Null until the team or its listing has loaded.
+  EffectiveCover? get cover => summary == null
+      ? null
+      : effectiveCover(coverPreset: coverPreset, docId: teamId);
+
+  /// Called when the team itself updates (members' covers come from it, and
+  /// only admins, who are members, change it).
+  void _settleCover() {
+    if (_optimisticCover?.saved ?? false) _optimisticCover = null;
+  }
+
+  Future<Result<void>> _changeCover(String? id) async {
+    final team = _team;
+    if (team == null || !canEditCover) {
+      return Result.error(Exception("You can't change this cover."));
+    }
+    if (_coverBusy) return const Result.ok(null);
+    if (id == null && !hasCover) return const Result.ok(null);
+    _coverBusy = true;
+    _optimisticCover = (preset: id, saved: false);
+    notifyListeners();
+    try {
+      final result = await _teams.setCoverPreset(team, id);
+      if (result is Error) {
+        _optimisticCover = null;
+        return result;
+      }
+      // Already showing it: nothing more to wait for.
+      _optimisticCover = _team?.coverPreset == id
+          ? null
+          : (preset: id, saved: true);
+      return result;
+    } finally {
+      _coverBusy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   late final Command0<void> leaveTeam;
 
   /// Deletes the team; the argument is the name the owner typed.
@@ -788,6 +861,8 @@ class TeamHomeViewModel extends ChangeNotifier {
     _requestSub?.cancel();
     _joinRequestsSub?.cancel();
     _enteredSub?.cancel();
+    chooseCover.dispose();
+    removeCover.dispose();
     _teamSub?.cancel();
     _eventsSub?.cancel();
     _postsSub?.cancel();

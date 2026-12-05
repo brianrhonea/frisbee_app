@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import {
+  type CoverPresetId,
   type CreateTeamInput,
   cleanMemberGrants,
   cleanMemberRoles,
@@ -7,6 +8,7 @@ import {
   createCommunityTeamRequestSchema,
   createInviteCodeRequestSchema,
   editTeamRequestSchema,
+  setTeamCoverRequestSchema,
   type InviteCodeResponse,
   inviteToTeamRequestSchema,
   joinByCodeRequestSchema,
@@ -42,6 +44,7 @@ import {
   changeRole,
   clip,
   editDetails,
+  setCover,
   isGroup,
   isHidden,
   isMember,
@@ -470,6 +473,27 @@ export class MembershipService {
       tx.update(p.team(teamId), update);
       this.writeListing(tx, teamId, { ...team, ...update });
     });
+  }
+
+  /**
+   * setCover(): only the cover design, in one transaction with the directory
+   * listing (as editTeam writes it). Answers the design now stored.
+   */
+  async setCover(caller: Caller, teamId: string, body: unknown): Promise<{ coverPreset: CoverPresetId | null }> {
+    const { coverPreset } = parseBody(setTeamCoverRequestSchema, body);
+    // Checked before the transaction too (as editTeam), and again inside it on the locked read.
+    const current = await this.store.get(p.team(teamId));
+    if (!current) throw notFound();
+    setCover(current, caller.uid, coverPreset);
+    await this.store.transact(async (tx) => {
+      const team = await this.team(tx, teamId);
+      const update = setCover(team, caller.uid, coverPreset);
+      // The same design again (or none again): nothing to write (security review B-1).
+      if ((team.coverPreset ?? null) === coverPreset) return;
+      tx.update(p.team(teamId), update);
+      this.writeListing(tx, teamId, { ...team, ...update });
+    });
+    return { coverPreset };
   }
 
   /**

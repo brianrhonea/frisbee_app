@@ -20,6 +20,8 @@ import '../../core/ui/back_or.dart';
 import '../../core/ui/avatar.dart' show AvatarStack;
 import '../../core/ui/confirm_dialog.dart';
 import '../../core/ui/cover_header.dart';
+import '../../core/ui/cover_menu_button.dart';
+import '../../core/ui/cover_picker.dart';
 import '../../core/ui/event_card.dart';
 import '../../core/ui/scoreboard.dart' show SectionHeader;
 import '../../core/themes/theme.dart';
@@ -125,6 +127,8 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
     vm.joinGroup,
     vm.cancelJoinRequest,
     vm.setNextRsvp,
+    vm.chooseCover,
+    vm.removeCover,
   ];
 
   @override
@@ -1489,6 +1493,8 @@ class _Hero extends StatelessWidget {
             kind: summary.kind,
             size: 72,
           ),
+          cover: vm.cover,
+          coverAction: vm.canEditCover ? _CoverEdit(viewModel: vm) : null,
           actions: mobile ? const [] : actions,
         ),
         if (summary.official) ...[
@@ -1528,6 +1534,44 @@ class _Hero extends StatelessWidget {
         ] else
           const SizedBox(height: 16),
       ],
+    );
+  }
+}
+
+/// "Change cover" on a team, group or club header, for the people who edit
+/// its details: Choose a design (a picker), and Remove cover once a design is
+/// chosen (back to the default design).
+class _CoverEdit extends StatelessWidget {
+  const _CoverEdit({required this.viewModel});
+
+  final TeamHomeViewModel viewModel;
+
+  Future<void> _pick(BuildContext context) async {
+    final id = await showCoverPicker(context, current: viewModel.coverPreset);
+    if (id != null) await viewModel.chooseCover.execute(id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = viewModel;
+    return ListenableBuilder(
+      listenable: Listenable.merge([vm.chooseCover, vm.removeCover, vm]),
+      builder: (context, _) => CoverEditButton(
+        busy: vm.chooseCover.running || vm.removeCover.running,
+        items: [
+          CoverMenuItem(
+            label: 'Choose a design',
+            icon: Icons.palette_outlined,
+            onSelected: () => _pick(context),
+          ),
+          if (vm.hasCover)
+            CoverMenuItem(
+              label: 'Remove cover',
+              icon: Icons.delete_outline,
+              onSelected: vm.removeCover.execute,
+            ),
+        ],
+      ),
     );
   }
 }

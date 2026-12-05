@@ -31,7 +31,7 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { colorOf, loadHidden, saveHidden } from "@/lib/calendar";
 import { AddToCalendar } from "./AddToCalendar";
-import { ApiError, callApi, problem } from "@/lib/client";
+import { ApiError, callApi, problem, sessionRefused } from "@/lib/client";
 import { type Doc, useLiveQueries } from "@/lib/live";
 import { type Meeting, type MeetingData, meetingHref, teamBase, teamMeetingQueries } from "./team/meetings/model";
 import { memberViewer, TeamDocProvider, type TeamDoc } from "./team/TeamContext";
@@ -45,6 +45,7 @@ import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
 import { type ShareChoice, ShareEventField, shareEvent } from "./team/ShareEvent";
 import { fromLocalInput, startOfToday, toLocalInput } from "@/lib/dates";
 import { useMyTeams } from "./useMyTeams";
+import { isCurrentMember, readCache, removeCache, writeCache } from "@/lib/swrCache";
 import { useSwipe } from "./useSwipe";
 import { browserTimeZone, RepeatField, RepeatNote, repeatFormProblem, scopeQuery, useSeriesScope } from "./Repeat";
 import { type PickedPerson, PersonPicker } from "./PersonPicker";
@@ -61,6 +62,8 @@ import { ErrorNote } from "@/components/StatusViews";
 const dayMs = 86_400_000;
 const canEdit = (c: CalendarInfo | undefined) => c?.role === "owner" || c?.role === "edit";
 
+
+const scheduleCache = "schedule-list";
 
 interface Loaded {
   calendars: CalendarInfo[];
@@ -132,6 +135,12 @@ function TeamFeed({
  * member may change; team events on the team's page.
  */
 export function Schedule() {
+  const { user } = useAuth();
+  // Keyed by member: another account never inherits this one's state or its in-flight reads.
+  return <ScheduleBody key={user?.uid ?? "none"} />;
+}
+
+function ScheduleBody() {
   const askConfirm = useConfirm();
   const { user } = useAuth();
   const [data, setData] = useState<Loaded | null>(null);
@@ -180,9 +189,18 @@ export function Schedule() {
 
   // Paging months fast can overlap loads: only the latest one's answer counts.
   const loadSeq = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const load = useCallback(async () => {
     if (!user) return;
     const seq = ++loadSeq.current;
+    // A late answer (after a newer read, leaving, sign-out or another member) changes and saves nothing.
+    const current = () => mounted.current && seq === loadSeq.current && isCurrentMember(user.uid);
     const qs = new URLSearchParams({
       from: new Date(rangeFrom).toISOString(),
       to: new Date(rangeTo).toISOString(),
@@ -193,14 +211,30 @@ export function Schedule() {
         callApi<CalendarInvitesResponse>(user, "/v1/me/calendar-invites"),
         callApi<CalendarEventsResponse>(user, `/v1/me/calendar-events?${qs}`),
       ]);
-      if (seq !== loadSeq.current) return;
-      setData({ calendars: c.calendars, invites: i.invites, events: e.events });
+      if (!current()) return;
+      const loaded = { calendars: c.calendars, invites: i.invites, events: e.events };
+      setData(loaded);
       setError(null);
+      // Only the List's usual window is kept (another month's read isn't what opens first).
+      if (!monthRead) writeCache(user.uid, scheduleCache, loaded);
     } catch (err) {
-      if (seq !== loadSeq.current) return;
+      if (!current()) return;
+      // The session was refused (revoked or disabled): the saved List is dropped, not shown on.
+      if (sessionRefused(err)) {
+        removeCache(user.uid, scheduleCache);
+        setData(null);
+      }
       setError(problem(err));
     }
-  }, [user, rangeFrom, rangeTo]);
+  }, [user, rangeFrom, rangeTo, monthRead]);
+
+  // This member's last List, saved in this browser, shows at once (read after mounting, so nothing mismatches); the read then replaces it, and a failed read keeps it (with the error note).
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    const saved = readCache<Loaded>(uid, scheduleCache);
+    if (saved && Array.isArray(saved.calendars) && Array.isArray(saved.invites) && Array.isArray(saved.events)) setData((d) => d ?? saved);
+  }, [uid]);
 
   useEffect(() => {
     void load();

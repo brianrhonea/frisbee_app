@@ -31,6 +31,14 @@ import {
 import type { BrowseRepository, Data, Doc } from "./repository.js";
 import { draftedLeagueTeamName, isDraftedLeagueTeam, isPrivateHost, isYouthHost, pinnedImageUrl } from "./visibility.js";
 import { nextCursor, originalsOf, withOriginal } from "./reposts.js";
+import { TtlCache } from "../ttl_cache.js";
+
+/**
+ * The public events answer is kept this long in each instance (as
+ * tournaments/public_service.ts publicCacheMs), so a burst of visitors costs
+ * one pair of queries. Matches the 30s `max-age` the route sends.
+ */
+export const eventsCacheMs = 30_000;
 /** An automatic score post (kind "score"): in News and followers' feeds, never on the host team's own page. */
 const isScorePostDoc = (post: Data): boolean => post.kind === "score";
 
@@ -56,6 +64,9 @@ function queryKey(query: unknown): string | null {
  * on who asks, so they can be cached publicly.
  */
 export class BrowseService {
+  /** One key: the answer never depends on who asks. */
+  private readonly eventsCache: TtlCache<EventsPage>;
+
   constructor(
     private readonly repo: BrowseRepository,
     /** Turns a stored path into a URL Storage's rules let visitors read. */
@@ -65,7 +76,9 @@ export class BrowseService {
     private readonly buckets: readonly string[] = [],
     /** D-1317: accounts without `ageOk` are left out when enforcing (account/adult_visibility.ts). */
     private readonly adults?: AdultVisibility,
-  ) {}
+  ) {
+    this.eventsCache = new TtlCache(eventsCacheMs, 1, now);
+  }
 
   /**
    * Of [uids], those D-1317 leaves out (no `ageOk`, when enforcing). A
@@ -243,7 +256,11 @@ export class BrowseService {
    * Public team events across teams that aren't private groups or youth
    * teams, and group tournaments of groups that aren't private.
    */
-  async events(): Promise<EventsPage> {
+  events(): Promise<EventsPage> {
+    return this.eventsCache.get("events", () => this.loadEvents());
+  }
+
+  private async loadEvents(): Promise<EventsPage> {
     const now = this.now();
     const [events, tournaments] = await Promise.all([this.repo.upcomingEvents(now), this.repo.upcomingTournaments(now)]);
     const groupOf = (d: Doc) => d.data.groupId;

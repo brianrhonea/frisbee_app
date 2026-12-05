@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { clean } from "./word_filter.js";
 import { clientIdSchema } from "./ids.js";
-import { coverPresetIdSchema } from "./covers.js";
+import { type CoverPresetId, coverPresetIdSchema } from "./covers.js";
 import { competitionLevels, divisions, groupLocationSchema, teamLimits } from "./team.js";
 
 /** Member tiers on the team doc's `members` (TeamRole in the app). */
@@ -135,6 +135,15 @@ export const editTeamRequestSchema = z.strictObject({
 });
 export type EditTeamRequest = z.input<typeof editTeamRequestSchema>;
 export type EditTeamInput = z.output<typeof editTeamRequestSchema>;
+
+/**
+ * `PUT /v1/teams/:id/cover`: only the ready-made cover design of a team, group or
+ * club (same permission as PATCH, but no other detail is read or sent, so two admins
+ * can't overwrite each other's edits). null clears it. Answers `{ coverPreset }`.
+ */
+export const setTeamCoverRequestSchema = z.strictObject({ coverPreset: coverPresetIdSchema.nullable() });
+export type SetTeamCoverRequest = z.infer<typeof setTeamCoverRequestSchema>;
+export type SetTeamCoverResponse = { coverPreset: CoverPresetId | null };
 
 /** `PUT /v1/teams/:id/community`: ask to put a team in a community. */
 export const communityLinkRequestSchema = z.strictObject({ orgId: docId });

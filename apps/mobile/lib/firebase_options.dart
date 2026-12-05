@@ -64,6 +64,7 @@ class DefaultFirebaseOptions {
 
   // Production: frisbee-app-brianrhonea.
 
+  // TODO(owner F3): the appId of the new Android app app.hylite in the prod project.
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: _androidKey,
     appId: '1:275864055352:android:d2f54d8441c8baf73280cd',
@@ -78,11 +79,13 @@ class DefaultFirebaseOptions {
     messagingSenderId: '275864055352',
     projectId: 'frisbee-app-brianrhonea',
     storageBucket: 'frisbee-app-brianrhonea.firebasestorage.app',
-    iosBundleId: 'com.brianrhonea.frisbeeApp',
+    // TODO(owner F2): the appId of the new iOS app app.hylite in the prod project.
+    iosBundleId: 'app.hylite',
   );
 
   // Development: frisbee-app-brianrhonea-dev.
 
+  // TODO(owner F3): the appId of the new Android app app.hylite.dev in the dev project.
   static const FirebaseOptions devAndroid = FirebaseOptions(
     apiKey: _androidKey,
     appId: '1:971051401974:android:2971c9179a3fd07e2ba2d7',
@@ -91,12 +94,14 @@ class DefaultFirebaseOptions {
     storageBucket: 'frisbee-app-brianrhonea-dev.firebasestorage.app',
   );
 
+  // The Hylite Dev iOS app (app.hylite.dev) in the dev Firebase project,
+  // registered by the owner on 2026-12-05.
   static const FirebaseOptions devIos = FirebaseOptions(
     apiKey: _appleKey,
-    appId: '1:971051401974:ios:3d03077ff2eaa7182ba2d7',
+    appId: '1:971051401974:ios:f02ac052623a776a2ba2d7',
     messagingSenderId: '971051401974',
     projectId: 'frisbee-app-brianrhonea-dev',
     storageBucket: 'frisbee-app-brianrhonea-dev.firebasestorage.app',
-    iosBundleId: 'com.brianrhonea.frisbeeApp',
+    iosBundleId: 'app.hylite.dev',
   );
 }

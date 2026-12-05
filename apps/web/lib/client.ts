@@ -27,6 +27,15 @@ export function problem(e: unknown, fallback = "Something went wrong. Try again.
   return e instanceof ApiError ? e.message : fallback;
 }
 
+/**
+ * True when the API refused this member's session itself (401, or 403 for a
+ * disabled account), as opposed to a failure that says nothing about who
+ * they are: the step to finish an account (403 account_incomplete) is not one.
+ */
+export function sessionRefused(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 401 || (e.status === 403 && e.code !== "account_incomplete"));
+}
+
 const offline = () => new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
 
 const statusPath = "/v1/me/personal/status";

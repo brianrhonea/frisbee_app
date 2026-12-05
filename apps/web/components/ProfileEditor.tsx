@@ -11,6 +11,7 @@ import { ProfileAvatar } from "./ProfileAvatar";
 import { searchTagsFor, useMyProfile } from "./settings/useMyProfile";
 import { Button } from "./ui/Button";
 import { useConfirm } from "./ui/ConfirmDialog";
+import { CoverDesignPicker } from "./ui/CoverDesignPicker";
 import { CoverHeader } from "./ui/CoverHeader";
 import { useCoverPicker } from "./ui/CoverPicker";
 import { TextArea, TextField } from "./ui/Fields";
@@ -50,7 +51,20 @@ export function validateProfile(form: Form): Partial<Record<Field, string>> {
  * error, stays in edit mode with the error beside the field. Cancel and leaving the page ask first when
  * something changed.
  */
-export function ProfileEditor({ username, stats, menu, onClose }: { username?: string; stats?: ReactNode; menu?: ReactNode; onClose: () => void }) {
+export function ProfileEditor({
+  username,
+  stats,
+  menu,
+  onClose,
+  onCoverSaved,
+}: {
+  username?: string;
+  stats?: ReactNode;
+  menu?: ReactNode;
+  onClose: () => void;
+  /** The cover as saved (the profile page keeps showing it once this closes). */
+  onCoverSaved?: (cover: { headerUrl?: string; coverPreset?: string }) => void;
+}) {
   const { user } = useAuth();
   const { profile, error: loadError } = useMyProfile();
   const askConfirm = useConfirm();
@@ -58,12 +72,15 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
   const [base, setBase] = useState<Form | null>(null);
   const [photo, setPhoto] = useState<Staged>(null);
   const [cover, setCover] = useState<Staged>(null);
+  // A ready-made design waiting for Save (never together with a staged photo: the API refuses both).
+  const [design, setDesign] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   // The saved pictures, shown until Save replaces them.
-  const [saved, setSaved] = useState<{ photoUrl?: string | null; headerUrl?: string | null }>({});
+  const [saved, setSaved] = useState<{ photoUrl?: string | null; headerUrl?: string | null; coverPreset?: string | null }>({});
 
   // Fill the form once, then leave the member's edits alone.
   useEffect(() => {
@@ -90,15 +107,30 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
     return { file, preview };
   };
 
-  const coverPicker = useCoverPicker({ onCropped: (f) => setCover(stage(f)), onProblem: setFormError });
+  // A new photo replaces any chosen design (the API clears it too).
+  const coverPicker = useCoverPicker({
+    onCropped: (f) => {
+      setDesign(null);
+      setCover(stage(f));
+    },
+    onProblem: setFormError,
+  });
 
-  const dirty = !!form && !!base && (JSON.stringify(form) !== JSON.stringify(base) || photo !== null || cover !== null);
+  const dirty = !!form && !!base && (JSON.stringify(form) !== JSON.stringify(base) || photo !== null || cover !== null || design !== null);
   useUnsavedGuard(dirty);
 
   if (!user) return null;
   const me = user;
   const photoUrl = photo ? ("remove" in photo ? null : photo.preview) : (saved.photoUrl !== undefined ? saved.photoUrl : (profile?.photoUrl ?? null));
-  const headerUrl = cover ? ("remove" in cover ? null : cover.preview) : (saved.headerUrl !== undefined ? saved.headerUrl : (profile?.headerUrl ?? null));
+  const savedHeader = saved.headerUrl !== undefined ? saved.headerUrl : (profile?.headerUrl ?? null);
+  const savedDesign = saved.coverPreset !== undefined ? saved.coverPreset : (profile?.coverPreset ?? null);
+  // What the cover shows now: a staged photo (its preview), else a staged design or removal, else what is saved.
+  const photoPreview = cover && !("remove" in cover) ? cover.preview : null;
+  const removed = !!cover && "remove" in cover;
+  const headerUrl = photoPreview ?? (removed || design ? null : savedHeader);
+  const shownDesign = photoPreview ? null : design ?? (removed ? null : savedDesign);
+  const hasCover = !!photoPreview || !!headerUrl || !!shownDesign;
+  const hadCover = !!savedHeader || !!savedDesign;
   const name = form?.name.trim() || profile?.name || "Player";
 
   function set<K extends Field>(k: K, v: Form[K]) {
@@ -136,24 +168,29 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
     try {
       // 1. Name and pictures.
       const renamed = form.name.trim() !== base.name.trim();
-      if (renamed || photo || cover) {
-        const body: { name?: string; photoUploadId?: string | null; headerUploadId?: string | null } = {};
+      if (renamed || photo || cover || design) {
+        const body: { name?: string; photoUploadId?: string | null; headerUploadId?: string | null; coverPreset?: string | null } = {};
         if (renamed) body.name = form.name.trim();
         try {
           if (photo) body.photoUploadId = "remove" in photo ? null : (await uploadPhoto(me, photo.file, { purpose: "avatar" })).id;
           if (cover) body.headerUploadId = "remove" in cover ? null : (await uploadPhoto(me, cover.file, { purpose: "avatar" })).id;
+          // Remove clears the design too (the page falls back to its default design); a design replaces the photo.
+          if (cover && "remove" in cover) body.coverPreset = null;
+          else if (design) body.coverPreset = design;
           const r = await callApi<IdentityResult>(me, "/v1/me/identity", { method: "PUT", body });
           // The header and menus read the Auth record's name and photo.
           await me.reload().catch(() => undefined);
           current = { ...current, name: r.name };
           setBase(current);
           setForm((f) => (f ? { ...f, name: r.name } : f));
-          setSaved({ photoUrl: r.photoUrl, headerUrl: r.headerUrl });
+          setSaved({ photoUrl: r.photoUrl, headerUrl: r.headerUrl, coverPreset: r.coverPreset ?? null });
+          onCoverSaved?.({ headerUrl: r.headerUrl ?? undefined, coverPreset: r.coverPreset ?? undefined });
           setPhoto(null);
           setCover(null);
+          setDesign(null);
         } catch (err) {
           const text = problem(err, "Couldn't save. Try again.");
-          if (renamed && !photo && !cover) setErrors({ name: text });
+          if (renamed && !photo && !cover && !design) setErrors({ name: text });
           else setFormError(text);
           return;
         }
@@ -212,8 +249,19 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
         <NavIcon name="camera" size={18} />
         <span>Change cover</span>
       </button>
-      {headerUrl && (
-        <button type="button" onClick={() => setCover({ remove: true })} disabled={busy}>
+      <button type="button" onClick={() => setPicking(true)} disabled={busy}>
+        <span>Choose a design</span>
+      </button>
+      {hasCover && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            // Back to the default design: nothing staged if nothing is saved, else the removal waits for Save.
+            setDesign(null);
+            setCover(hadCover ? { remove: true } : null);
+          }}
+        >
           Remove cover
         </button>
       )}
@@ -230,7 +278,7 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
       aria-label="Edit profile"
     >
       <CoverHeader
-        coverUrl={headerUrl}
+        {...(photoPreview ? { coverUrl: photoPreview } : { cover: { headerUrl, coverPreset: shownDesign, docId: user.uid } })}
         watermark={initials(name, 2)}
         avatar={<ProfileAvatar name={name} url={photoUrl} onChangePhoto={() => photoInput.current?.click()} />}
         title={name}
@@ -305,6 +353,17 @@ export function ProfileEditor({ username, stats, menu, onClose }: { username?: s
       </CoverHeader>
       <input ref={photoInput} type="file" accept="image/*,.heic,.heif" hidden data-testid="photo-file" onChange={pickPhoto} />
       {coverPicker.element}
+      {picking && (
+        <CoverDesignPicker
+          current={shownDesign}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            setPicking(false);
+            setCover(null);
+            setDesign(id);
+          }}
+        />
+      )}
     </form>
   );
 }

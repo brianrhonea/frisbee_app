@@ -83,18 +83,22 @@ import '../data/services/meeting_token_service.dart';
 import '../data/services/push_service.dart';
 import '../data/services/shared_preferences_service.dart';
 import '../data/services/youtube_info_service.dart';
+import '../data/services/json_cache.dart';
 import '../firebase_options.dart';
 import '../data/repositories/moderation/moderation_repository.dart';
 import '../data/repositories/moderation/moderation_repository_api.dart';
 import '../data/repositories/tournament_chat/tournament_chat_repository.dart';
 import '../data/repositories/meta_flags/meta_flags_repository.dart';
 import '../data/repositories/meta_flags/meta_flags_repository_firebase.dart';
+import '../ui/core/ui/cover_art.dart' show CoverBucket;
 
 /// Services and repositories backed by Firebase.
 List<SingleChildWidget> get firebaseProviders => [
   ChangeNotifierProvider(create: (_) => FeatureFlags()..start()),
   // meta/flags before sign-in: the minimum-build gate.
   Provider<MetaFlagsRepository>(create: (_) => MetaFlagsRepositoryFirebase()),
+  // Last good answers kept on the device (show first, refresh behind).
+  Provider<JsonCache>(create: (_) => JsonCache()),
   // The Stall 10 API (apps/api); null when the build has no API_BASE_URL.
   Provider<ApiClient?>(create: (_) => ApiClient.fromEnvironment()),
   Provider(
@@ -191,6 +195,14 @@ List<SingleChildWidget> get firebaseProviders => [
     ),
   ),
   Provider(create: (_) => AttachmentStorage()),
+  // Where the ready-made cover designs are hosted (covers/v1/ in Storage).
+  Provider<CoverBucket?>(
+    create: (_) =>
+        switch (DefaultFirebaseOptions.currentPlatform.storageBucket) {
+          final b? when b.isNotEmpty => CoverBucket(b),
+          _ => null,
+        },
+  ),
   Provider<TeamRepository>(
     create: (context) => TeamRepositoryFirebase(
       attachments: context.read<AttachmentStorage>(),
@@ -323,7 +335,10 @@ List<SingleChildWidget> get firebaseProviders => [
     create: (_) => LearnProgressRepositoryPrefs(),
   ),
   Provider<DiscoverRepository>(
-    create: (context) => DiscoverRepositoryApi(api: context.read<ApiClient?>()),
+    create: (context) => DiscoverRepositoryApi(
+      api: context.read<ApiClient?>(),
+      cache: context.read<JsonCache>(),
+    ),
   ),
   Provider<TeamHistoryRepository>(
     create: (context) =>

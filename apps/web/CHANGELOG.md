@@ -4,6 +4,45 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.95.1 — 2026-12-05
+
+Cover saves use the cover-only route (security review P2-2, P3-2; API 0.65.0).
+
+- Team, group and club cover saves now call `PUT /v1/teams/:id/cover` with exactly `{ coverPreset }` (a design id, or null to remove) instead of the whole-details `PATCH /v1/teams/:id`, so a cover change can no longer overwrite another admin's name, city or level edit.
+- `TeamCoverHeader`: the cover just chosen is shown only until the live team doc reflects it, then cleared, so a later change by another admin shows without a remount. For a member the live doc is authoritative (no cover there means none), so a stale server-rendered listing value can't bring back a removed cover. Visitors still see the listing's.
+- Tests: `tests/unit/CoverQa.test.tsx` (QA's 15 plus the route, the exact body, URL-encoding, and the live-doc cases).
+
+## 0.95.0 — 2026-12-04
+
+Cover designs: the website draws and lets people choose the ready-made covers (owner-approved; the Flutter app gets the same in `feature/cover-picker-app`, exact parity). Backend: API 0.60-0.63, `packages/shared/src/covers.ts`.
+
+- Drawing: every profile and team/group/club header shows the effective cover: the photo, else the chosen design (`coverPreset`), else the default design for that page's id (`defaultCoverPreset`, the same one the app draws). Full size from the public Storage path `covers/v1/` (`coverPresetUrl`; bucket = `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`), the design's average colour behind it while it loads or if it can't load, a neutral band for a design this version doesn't list. Signed-out visitors included (public player and team pages). Event headers keep their plain band. `CoverHeader` takes a new `cover` source; `lib/covers.ts`, `components/ui/CoverImg.tsx`. No card draws a cover today, so the 600 px thumbnail is used only in the picker.
+- Picker (`components/ui/CoverDesignPicker.tsx`): "Choose a design" opens a dialog with all 26 designs in the shared order under Scenes, Sport and Colors; a radio group (one tab stop, arrow keys, Home/End, Enter or Space picks, Esc or Cancel closes), each tile named for screen readers, the current design marked (none when a photo is the cover). Tokens only, light and dark.
+- Profile: in the in-place editor (Edit profile) beside "Change cover": "Choose a design" and "Remove cover" (shown when a photo or design is set). Like the other pictures they wait for Save, which sends `coverPreset` (a design replaces a staged or saved photo and a photo replaces a design, so the two are never sent together) or, for Remove, `headerUploadId: null` and `coverPreset: null` (back to the default design). The profile page shows the saved cover when editing closes. Settings → Name and pictures: "Choose a design" and "Remove cover" too, changing the cover at once and putting it back with the message if the API refuses.
+- Teams, groups and clubs: members with Manage team (as Settings → Details) get a "…" menu on the header with "Choose a design" and "Remove cover" (shown when a design is set). The cover changes at once and goes back, with the message, if the API refuses. The server still checks the permission. `PATCH /v1/teams/:id` is the whole details form, so the save sends the current name, city and (teams) level from the live team doc beside `coverPreset`. Teams hold no photo.
+- Tests: `tests/unit/CoverDesigns.test.tsx` (drawing, picker, editor, Settings, team header) and `tests/e2e/cover-designs.spec.ts` (gallery section `/dev/ui`: picker, keyboard, axe, screenshots at four widths, light and dark).
+
+## 0.94.1 — 2026-12-04
+
+Review fixes for the saved-copy speed work (0.94.0).
+
+- A read that finishes after sign-out no longer saves that member's Home or Schedule: Home and Schedule save and show a result only while they are still on screen, it is the newest read, and that member is still the signed-in one. `writeCache` also refuses any member's answer unless that member is signed in (`isCurrentMember`; public answers unaffected).
+- Switching straight from one account to another: Home and Schedule are keyed by member, so nothing of the first account's late answer is shown or saved for the second.
+- A refused session (API 401, or 403 other than "finish your account") drops that member's saved Home or Schedule List and shows the normal error state with Try again, instead of keeping the saved copy on screen (`sessionRefused` in `lib/client.ts`).
+- The saved public events page no longer lists events or tournaments that have ended (end time, else start; a tournament runs to the end of its last day), like the app's saved copy. Items with no usable time are kept.
+- Tests: `tests/unit/SwrReview.test.tsx` (11), `SwrSchedule.test.tsx` (5); `SwrHome.test.tsx` now signs the test member in.
+
+## 0.94.0 — 2026-12-04
+
+Speed: show the last data first, refresh behind it (owner-approved; the Flutter app gets the same behaviour in a parallel task).
+
+- Warm-up: when the site first loads in a tab, one anonymous `GET <API>/health` (no credentials, no-cors, 8 s timeout, errors swallowed, never awaited) wakes the idle API. At most once per 5 minutes per tab (`sessionStorage` key `hylite.warm`). `lib/warmApi.ts`.
+- Saved copy (`lib/swrCache.ts`, localStorage key `hylite.swr.v1:<scope>:<name>`, entry `{v:1, at, data}`): read after mounting (no hydration mismatch), shown at once, then the fresh read replaces it and is saved. A failed read keeps the saved copy and the existing error note/offline banner. Entries older than 7 days, of another format version or unreadable are ignored and removed.
+  - Public scope (same answer for everyone): `events` (`usePublicEvents`, used by the Upcoming card; Discover only uses it when the server gave no list, since the server's list is fresher) and `tournament-spots` (`useTournamentSpots`, members only).
+  - Per member (scope = uid): Home (`home`: the `/v1/me/home` answer and the personal calendar events) and the Schedule List (`schedule-list`: calendars, invites, events for the List window; other months and the Month/Week reads are not saved). Home keeps showing the saved copy when a refresh fails; the error page only shows when nothing is saved.
+  - Cleared: every member's entries go on sign-out (also deletion, which signs out) and when a different member signs in; only the signed-in member's stay. Public entries stay. Messages and chat are never saved; team events and meetings (live Firestore) and "live now" are not saved, and "coming up" drops events that have ended using the current time.
+- Tests: `tests/unit/swrCache.test.ts`, `SwrHooks.test.tsx`, `SwrHome.test.tsx`.
+
 ## 0.93.0 — 2026-12-03
 
 Rename to Hylite and hidden-host display (owner-approved).

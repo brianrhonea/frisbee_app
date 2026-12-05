@@ -13,6 +13,10 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
+| 0.0.105 | 2026-12-05 | `fix/cover-route-app`                       |                     |
+| 0.0.104 | 2026-12-04 | `feature/cover-picker-app`                  |                     |
+| 0.0.103 | 2026-12-04 | `fix/speed-app`                             |                     |
 | 0.0.102 | 2026-12-03 | `feature/rename-hylite-app`                 |                     |
 | 0.0.101 | 2026-12-03 | `feature/schedule-swipe-app`                |                     |
 | 0.0.100 | 2026-12-03 | `feature/theme-two-choices-app`             |                     |
@@ -115,6 +119,55 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.106 — Dev and prod app flavors with the new IDs app.hylite / app.hylite.dev (app)
+
+Merges the held Sprint 5 flavor work (FLV1 iOS schemes and xcconfigs, AND1 Android flavors and
+release signing) and moves both apps to new identifiers (owner, 2026-12-05).
+
+- iOS: bundle IDs `app.hylite` (prod, and the unflavored configurations) and `app.hylite.dev`
+  (dev); RunnerTests `app.hylite.RunnerTests` / `app.hylite.dev.RunnerTests`. `APP_DISPLAY_NAME`
+  is "Hylite" / "Hylite Dev" in the xcconfigs; Info.plist must read it (owner step).
+- Android: `applicationId` `app.hylite` with the dev flavor suffix `.dev`; labels "Hylite" /
+  "Hylite Dev". The Kotlin namespace stays `com.brianrhonea.frisbee_app` (internal only).
+  Release builds refuse to sign without the upload key (AND1).
+- `firebase_options.dart`: bundle IDs per environment (fixes the prod/dev swap a merge
+  produced); the new Firebase app IDs are TODOs for the owner.
+- Play Store link (update screen) and the map tile identifier use `app.hylite`.
+- Website universal links (`apple-app-site-association`, `assetlinks.json` in apps/web and
+  firebase/hosting) list app.hylite, app.hylite.dev and the old ID until the old app is retired.
+- Codemagic and the Mac mini release script build with `--flavor`; both new App Store records
+  are placeholders until the owner creates them.
+- Not taken from the held branch (owner): the call foreground service and chat predictive back.
+
+## 0.0.105 — Cover saves use the cover-only route; user cache cleared at launch (app)
+
+Counterpart: web-developer's website switch to the same route. Backend: API 0.65.0 `PUT /v1/teams/:teamId/cover`.
+
+- Security P2-1: `TeamRepository.setCoverPreset` sends `PUT /v1/teams/:id/cover` with the body `{coverPreset: id | null}` and nothing else (no `toEditableMap`), so a cover change can no longer rewrite the name or other details. With `use_api_membership` off it writes only `coverPreset` to the team and its listing in one batch, as before.
+- Security A-1: `UserCacheGuard` (`lib/data/services/user_cache_guard.dart`, used by `FrisbeeApp._onAuth`) clears every user's `JsonCache` data except the signed-in uid on the first resolved auth state of each launch (all of it when signed out), and again on later changes. `JsonCache.clearUsers({String? except})` added.
+- Tests: `test/data/cover_qa_test.dart` (QA's, expectations moved to the new route), `test/data/cover_route_test.dart`, `test/data/user_cache_guard_test.dart`, `clearUsers(except:)` in `test/data/json_cache_test.dart`.
+
+## 0.0.104 — Cover designs: pick a ready-made cover (app)
+
+Counterpart: `feature/cover-picker-web` (the website's picker). Backend: API 0.60.0-0.63.0 (field `coverPreset`), packages/shared/src/covers.ts.
+
+- Dart port of the shared cover list: `lib/domain/models/cover_presets.dart` (26 designs in picker order with group and fallback colour, the frozen `defaultCoverPool`, `defaultCoverPreset(docId)` FNV-1a, `effectiveCover`, Storage path and URL helpers). `test/shared_fixtures/cover_presets_fixtures_test.dart` reads `packages/shared/fixtures/cover_presets/cases.json` (read only) so any drift from the TypeScript side fails CI.
+- Drawing: `CoverHeader` takes `cover` (a photo or a design). Profiles, teams, groups and clubs draw the photo, else the chosen design, else the default design for the uid or team id (replacing the old accent band with initials on profiles). Designs are `CoverArt`: the Storage picture (`covers/v1/<id>.webp`, `.thumb.webp` for small uses) over the design's fallback colour, which is all that shows while loading or offline. The bucket comes from the Firebase options through `Provider<CoverBucket?>` (`lib/config/dependencies.dart`). No small card draws a cover today, so only the picker uses thumbnails.
+- Editing: the profile's "Change cover" menu (in edit mode) gains "Choose a design" and "Remove cover" (when a photo or design is set). Teams, groups and clubs get a "Change cover" button on the header for people with manageTeam (`TeamHomeViewModel.canEditCover`): "Choose a design" and "Remove cover". Teams have no cover photo.
+- Saving: profile design through `PUT /v1/me/identity {coverPreset}` (`ProfileRepository.setCoverPreset`; direct write with `headerUrl` deleted when `use_api_profiles` is off); a header photo write (`setHeader`) now also deletes `coverPreset` (the rules refuse both). Team design through `PATCH /v1/teams/:id` with the edit fields plus `coverPreset` (`TeamRepository.setCoverPreset`), never part of `toEditableMap`. `Team` and `TeamListing` carry `coverPreset` (listing `sameAs`, `toMap` only when set).
+- Optimistic: the choice shows at once and is undone with the usual error snackbar if saving fails.
+- Tests: `test/domain/cover_presets_test.dart`, `test/shared_fixtures/cover_presets_fixtures_test.dart`, `test/ui/profile_cover_design_test.dart`, `test/ui/team_cover_design_test.dart`, `test/ui/core/cover_picker_test.dart` (goldens `cover_picker.*`, `cover_header_design.*`).
+
+## 0.0.103 — Speed: API warm-up and Discover shows last data first (app)
+
+Counterpart: the website's speed lane (same warm-up and show-last-data behaviour).
+
+- Warm-up: `ApiWarmUp` (`lib/data/services/api_warm_up.dart`) fires one unauthenticated `GET {API_BASE_URL}/health` at the very start of `main()` (before Firebase), fire-and-forget, 5 s timeout, errors ignored, skipped without `API_BASE_URL`. It fires again when the app returns to the foreground after more than 5 minutes in the background.
+- Show last data first: `JsonCache` (`lib/data/services/json_cache.dart`) keeps the last good public events and tournament spots as JSON in the app support folder (`cache/public/`). Discover shows them at once, then the fresh answer replaces them; a failed read keeps the cached list. Entries older than 7 days, from the future, of another format or damaged are deleted and ignored. Events already over are dropped from the cached list.
+- User-specific entries (none yet) would go under `cache/users/<uid>/` and are all removed when the user signs out, deletes their account or another account signs in (`FrisbeeApp._onAuth`).
+- Home and Schedule read Firestore, which already keeps its own on-device copy and answers from it first, so they are unchanged.
+- Tests: `test/data/json_cache_test.dart`, `test/data/api_warm_up_test.dart`, `test/data/discover_cache_test.dart`, cached-first cases in `test/ui/discover_public_test.dart`.
 
 ## 0.0.102 — Host an event Option A, hidden host display, Hylite rename (app)
 

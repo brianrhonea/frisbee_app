@@ -10,9 +10,12 @@
 set -euo pipefail
 
 FLUTTER_PIN="3.41.2"
-DEV_APPLE_ID_DEFAULT="6830314904"          # codemagic.yaml:49 (an identifier)
-DEV_BUNDLE_DEFAULT="com.brianrhonea.frisbeeApp"
-DEV_PROFILE_DEFAULT="Stall 10 App Store"
+# Flavors (docs/specifications/app-flavors.md): dev = app.hylite.dev, prod = app.hylite.
+# The new App Store Connect records and profiles have no defaults: set them in release.env.
+DEV_APPLE_ID_DEFAULT=""
+DEV_BUNDLE_DEFAULT="app.hylite.dev"
+DEV_PROFILE_DEFAULT=""
+PROD_BUNDLE_DEFAULT="app.hylite"
 
 usage() {
   cat <<'EOF'
@@ -65,7 +68,9 @@ say()  { printf '%s\n' "$*" | tee -a "$LOG"; }
 step() { say ""; say "== $*"; }
 die()  { say "ERROR: $*" >&2; exit 1; }
 # In a dry run a failed check is a warning, so the remaining steps still show.
-check_fail() { if [ "$DRY" = 1 ]; then say "WARN (would stop a real run): $*"; else die "$*"; fi; }
+DRY_PROBLEMS=""; DRY_COUNT=0
+check_fail() { if [ "$DRY" = 1 ]; then say "WARN (would stop a real run): $*"; DRY_PROBLEMS="$DRY_PROBLEMS  - $*
+"; DRY_COUNT=$((DRY_COUNT + 1)); else die "$*"; fi; }
 run() {          # run <cmd...>
   if [ "$DRY" = 1 ]; then say "[dry-run] would run: $*"; else "$@" 2>&1 | tee -a "$LOG"; fi
 }
@@ -158,9 +163,11 @@ if [ "$ENVNAME" = dev ]; then
   BUNDLE_ID="${BUNDLE_ID_DEV:-$DEV_BUNDLE_DEFAULT}"
   PROFILE_NAME="${PROFILE_NAME_DEV:-$DEV_PROFILE_DEFAULT}"
   APPLE_ID="${APP_STORE_APPLE_ID_DEV:-$DEV_APPLE_ID_DEFAULT}"
+  [ -n "$PROFILE_NAME" ] || MISSING="$MISSING PROFILE_NAME_DEV"
+  [ -n "$APPLE_ID" ] || MISSING="$MISSING APP_STORE_APPLE_ID_DEV"
 else
-  BUNDLE_ID="${BUNDLE_ID_PROD:-}"; PROFILE_NAME="${PROFILE_NAME_PROD:-}"; APPLE_ID="${APP_STORE_APPLE_ID_PROD:-}"
-  for v in BUNDLE_ID_PROD PROFILE_NAME_PROD APP_STORE_APPLE_ID_PROD; do
+  BUNDLE_ID="${BUNDLE_ID_PROD:-$PROD_BUNDLE_DEFAULT}"; PROFILE_NAME="${PROFILE_NAME_PROD:-}"; APPLE_ID="${APP_STORE_APPLE_ID_PROD:-}"
+  for v in PROFILE_NAME_PROD APP_STORE_APPLE_ID_PROD; do
     [ -n "${!v:-}" ] || MISSING="$MISSING $v"
   done
 fi
@@ -266,8 +273,11 @@ sed -e "s|__TEAM_ID__|${APPLE_TEAM_ID:-TEAMID}|g" \
     -e "s|__PROFILE_NAME__|${PROFILE_NAME:-PROFILE}|g" "$TEMPLATE" > "$EXPORT_PLIST"
 say "Generated ExportOptions in a temp dir outside the repo."
 rm -rf "$MOBILE/build/ios/ipa" "$MOBILE/build/ios/archive"
-run_in "$MOBILE" flutter build ipa --release \
-  --dart-define-from-file=secrets.local.json \
+# Step 3 copied ~/hylite-secrets/$ENVNAME/secrets.local.json in as secrets.local.json, so the
+# file always has that name here; its FIREBASE_ENV must equal the flavor (lib/config/app_flavor.dart).
+SECRETS_FILE=secrets.local.json
+run_in "$MOBILE" flutter build ipa --release --flavor "$ENVNAME" \
+  --dart-define-from-file="$SECRETS_FILE" \
   --build-number="$BUILD" \
   --export-options-plist="$EXPORT_PLIST"
 
@@ -348,5 +358,14 @@ fi
 
 step "Done"
 say "Env: $ENVNAME  Version: ${VERSION}+${BUILD}  Commit: $SHA"
-[ "$DRY" = 1 ] && say "DRY RUN finished: nothing was built or uploaded."
+if [ "$DRY" = 1 ]; then
+  say "DRY RUN finished: nothing was built or uploaded."
+  if [ "$DRY_COUNT" -gt 0 ]; then
+    say ""
+    say "NOT READY: $DRY_COUNT problem(s) would stop a real run:"
+    printf '%b' "$DRY_PROBLEMS" | tee -a "$LOG"
+    exit 1
+  fi
+  say "READY: no problems found; a real run should get past every check."
+fi
 exit 0

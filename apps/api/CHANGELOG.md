@@ -7,6 +7,27 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.65.1 - 2026-12-05
+
+- `PUT /v1/teams/:teamId/cover` has its own write limit: 10 a minute and 60 a day per person (each change rewrites the team and its directory listing).
+- Asking for the design a team already has (or none when it has none) answers 200 and writes nothing.
+- Tests: the 11th change in a minute is 429; an unchanged design writes nothing; a plain member asking for the current design is still refused.
+
+## 0.65.0 - 2026-12-04
+
+Cover-only team route (owner-approved contract). Saving a team, group or club cover went through `PATCH /v1/teams/:id`, which needs name, city and (teams) level, so clients resent details read from the live document and two admins could overwrite each other.
+
+- New `PUT /v1/teams/:teamId/cover`, body `{ "coverPreset": "<design id>" | null }` (ids from `coverPresets` in `packages/shared/src/covers.ts`; any other key or id is 400). Same permission as editing details (`manageTeam`), for teams, groups, clubs and communities alike. One transaction sets `teams/{id}.coverPreset` (null deletes the field) and rewrites the `teamDirectory/{id}` listing as the other switches do (a hidden official organization has none, so any stale one is deleted). No other field is read from the body or changed.
+- Answers 200 `{ "coverPreset": "<id>" | null }`. Errors: 400 `invalid_argument`, 401, 403 `permission_denied`, 404 `not_found`. Only the any-write rate limit applies (PATCH's tighter limit exists for the switch to club, which this route cannot do).
+- Shared: `setTeamCoverRequestSchema`, `SetTeamCoverRequest`, `SetTeamCoverResponse` (`packages/shared/src/membership.ts`). `PATCH /v1/teams/:id` still accepts `coverPreset`, unchanged, for older app builds.
+
+## 0.64.0 - 2026-12-04
+
+Speed: the first request after idle took 10 s on dev (Cloud Run `minScale` 0), and every public events request ran two Firestore queries.
+
+- `GET /v1/public/events` keeps its answer in memory for 30 seconds per instance (`BrowseService`, the same `TtlCache` pattern as the hosted-tournament pages and the same 30 s as the route's `max-age`). Same response; it never depended on who asks. Simultaneous requests share one load and a failed read is not kept. An event made private or deleted can still show for up to 30 seconds more per instance.
+- `deploy/service.yaml`: `minScale` is "1", so one instance stays warm. It takes effect only when the owner applies the service (`gcloud run services replace`); about $10 a month idle for 1 vCPU / 512Mi (DEPLOY.md, Cost).
+
 ## 0.63.0 - 2026-12-03
 
 Rename: everything a person reads that said "Stall 10" now says "Hylite" (owner-approved 2026-12-03). Text only; no route, field, collection, storage path, header, package or env var changes. Older entries below keep the name they were written with.

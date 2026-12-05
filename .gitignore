@@ -64,6 +64,11 @@ GoogleService-Info*.plist
 # App Store Connect API keys / signing material
 *.p8
 *.p12
+# Android upload key and its properties (INF-10); signing happens on the
+# owner's Mac mini, never in the repo or Codemagic
+key.properties
+*.jks
+*.keystore
 *.mobileprovision
 # Mac release: a generated ExportOptions plist (the .template stays tracked),
 # a filled-in release env file (the .example stays tracked), review output

@@ -10,6 +10,7 @@ import 'package:frisbee_app/domain/models/player_profile.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/avatar.dart';
+import 'package:frisbee_app/ui/core/ui/cover_art.dart';
 import 'package:frisbee_app/ui/core/ui/cover_header.dart';
 import 'package:frisbee_app/ui/core/ui/compact_stats.dart';
 import 'package:frisbee_app/ui/profile/view_models/player_profile_viewmodel.dart';
@@ -225,16 +226,11 @@ void main() {
       expect(find.byType(DefaultCoverBand), findsNothing);
     });
 
-    testWidgets('the profile uses it without a header photo', (t) async {
+    testWidgets('the profile draws a cover design, not the band, without a '
+        'header photo (cover designs replaced the watermark band)', (t) async {
       await show(t, profileOf('p2'));
-      expect(find.byType(DefaultCoverBand), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(DefaultCoverBand),
-          matching: find.text('PL'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(DefaultCoverBand), findsNothing);
+      expect(find.byType(CoverArt), findsOneWidget);
     });
 
     for (final theme in GoldenTheme.values) {

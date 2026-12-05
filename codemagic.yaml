@@ -9,10 +9,17 @@
 # Pushes that only touch apps/api, apps/web, firebase/ or docs (not this
 # file) skip the build (when: changeset).
 #
-#   development branch -> TestFlight, talking to the dev Firebase project
+#   development branch -> TestFlight, the "Hylite Dev" app (flavor dev,
+#                         bundle ID app.hylite.dev), talking
+#                         to the dev Firebase project
 #                         (frisbee-app-brianrhonea-dev)
-#   main branch        -> App Store, talking to production
+#   main branch        -> the Hylite app (flavor prod, bundle ID
+#                         app.hylite), talking to production
 #                         (frisbee-app-brianrhonea)
+# The two are different apps on the phone and in App Store Connect, so
+# TestFlight-dev and the App Store app install side by side. New features are
+# tested on the dev app (development branch) before they reach main. Setup:
+# docs/specifications/app-flavors.md.
 #
 # Secrets never live in this file. Each workflow gets them from its
 # Codemagic environment group (base64-encoded, marked Secure):
@@ -43,20 +50,18 @@ workflows:
         # Codemagic > Team settings > codemagic.yaml settings > Code signing
         # identities (see docs/ios-release.md); Codemagic doesn't make them.
         distribution_type: app_store
-        bundle_identifier: com.brianrhonea.frisbeeApp
+        bundle_identifier: app.hylite.dev
       vars:
-        # The app's numeric Apple ID from App Store Connect > App Information.
-        APP_STORE_APPLE_ID: "6830314904"
-    # Every push to development builds and uploads to TestFlight. A newer
-    # push cancels a build still running, to save build minutes.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: development
-          include: true
-          source: true
-      cancel_previous_builds: true
+        # The native flavor (ios/Runner.xcodeproj schemes "dev" and "prod");
+        # must match FIREBASE_ENV in the group's SECRETS_LOCAL_JSON, which the
+        # first script checks.
+        FLAVOR: dev
+        # The Hylite Dev app's numeric Apple ID (App Store Connect > App
+        # Information; app.hylite.dev, created by the owner 2026-12-05).
+        APP_STORE_APPLE_ID: "6843377921"
+    # No automatic trigger (owner, 2026-12-05): the Mac mini builds and
+    # uploads instead (scripts/ios/release-ios.sh). Start this workflow by
+    # hand in Codemagic (Start new build) only as a fallback; each run is billed.
     when: &when
       changeset:
         includes:
@@ -72,6 +77,10 @@ workflows:
           # Without API_BASE_URL the app can't reach the API (reports,
           # blocks, the Everyone feed...): stop before paying for a build.
           # Checks the key is set without printing any value.
+          # The group must hold this workflow's project: FIREBASE_ENV has to
+          # equal the flavor, or a dev app would ship against prod (or the
+          # reverse). Prints no values.
+          python3 -c 'import json,os,sys; e=json.load(open("secrets.local.json")).get("FIREBASE_ENV"); f=os.environ["FLAVOR"]; sys.exit(0 if e==f else "FIREBASE_ENV in SECRETS_LOCAL_JSON does not match FLAVOR (" + f + "). Wrong environment group for this workflow.")'
           python3 -c 'import json,sys; v=json.load(open("secrets.local.json")).get("API_BASE_URL"); sys.exit(0 if isinstance(v,str) and v.startswith("https://") else "SECRETS_LOCAL_JSON has no API_BASE_URL (https://...). Add it to the frisbee_secrets group and run again.")'
       - name: Google Sign-In config (ios/Flutter/Secrets.xcconfig)
         script: |
@@ -107,7 +116,7 @@ workflows:
           LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
           TESTFLIGHT=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
           BUILD_NUMBER=$(( (LATEST > TESTFLIGHT ? LATEST : TESTFLIGHT) + 1 ))
-          flutter build ipa --release \
+          flutter build ipa --release --flavor "$FLAVOR" \
             --dart-define-from-file=secrets.local.json \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
@@ -123,6 +132,7 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        submit_to_app_store: false
 
   ios-app-store:
     <<: *ios
@@ -131,18 +141,21 @@ workflows:
       <<: *environment
       groups:
         - frisbee_secrets
-    # Every push to main builds against production and uploads it to
-    # TestFlight. Submitting for App Store review is off until prod is set up
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.hylite
+      vars:
+        FLAVOR: prod
+        # The new Hylite app's numeric Apple ID (App Store Connect > App
+        # Information). While it is 0000000000 the build stops at "Build IPA"
+        # (owner step A3 in docs/specifications/app-flavors.md). The old
+        # Stall 10 record (com.brianrhonea.frisbeeApp) was 6830314904.
+        APP_STORE_APPLE_ID: "0000000000"
+    # A run builds against production and uploads it to TestFlight. Submitting for App Store review is off until prod is set up
     # (release-audit INF-1): submit by hand in App Store Connect, or turn
     # submit_to_app_store back on with the owner's approval.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
+    # No automatic trigger on main (owner, 2026-12-05): manual start only,
+    # as a fallback to the Mac mini.
     publishing:
       app_store_connect:
         auth: integration
@@ -151,3 +164,22 @@ workflows:
         # Codemagic refuses the whole file (dev workflow included) when
         # release_type is set without App Store submission. When turning
         # submit_to_app_store back on, add `release_type: MANUAL` with it.
+
+  # Android (not live). The owner signs and uploads Android builds on his Mac
+  # mini for now; steps, flavors (dev = app.hylite.dev,
+  # prod = app.hylite) and the upload key are in the AND1
+  # runbook. Sketch for when Codemagic takes over, left commented so nothing
+  # builds or publishes:
+  #
+  # android-dev:      # development -> --flavor dev, group frisbee_secrets_dev
+  #   name: Android internal testing (dev)
+  #   working_directory: apps/mobile
+  #   environment: { flutter: 3.41.2, groups: [frisbee_secrets_dev], vars: { FLAVOR: dev } }
+  #   scripts:
+  #     - flutter build appbundle --release --flavor dev --dart-define-from-file=secrets.local.json
+  # android-prod:     # main -> --flavor prod, group frisbee_secrets
+  #   name: Android (production)
+  #   working_directory: apps/mobile
+  #   environment: { flutter: 3.41.2, groups: [frisbee_secrets], vars: { FLAVOR: prod } }
+  #   scripts:
+  #     - flutter build appbundle --release --flavor prod --dart-define-from-file=secrets.local.json

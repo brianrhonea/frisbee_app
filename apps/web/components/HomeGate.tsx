@@ -9,6 +9,6 @@ import { Dashboard } from "./Dashboard";
  */
 export function HomeGate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  if (user) return <Dashboard user={user} />;
+  if (user) return <Dashboard key={user.uid} user={user} />;
   return <>{children}</>;
 }

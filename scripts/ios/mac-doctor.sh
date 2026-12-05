@@ -57,10 +57,10 @@ if [ "$IS_MAC" = 1 ] && have security; then
   else
     fix "No Apple Distribution identity in the keychain: import the .p12 or create one in Xcode > Settings > Accounts > Manage Certificates."
   fi
-  PROFDIR="$HOME/Library/MobileDevice/Provisioning Profiles"
-  PN="$(ls "$PROFDIR"/*.mobileprovision 2>/dev/null | wc -l | tr -d ' ' || true)"
+  # Xcode 16+ keeps profiles in UserData; older Xcode used MobileDevice. Count both.
+  PN="$(ls "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.mobileprovision         "$HOME/Library/MobileDevice/Provisioning Profiles"/*.mobileprovision 2>/dev/null | wc -l | tr -d ' ' || true)"
   if [ "${PN:-0}" -gt 0 ]; then ok "Provisioning profiles installed: $PN (contents not read)"
-  else warn "No provisioning profiles in ~/Library/MobileDevice/Provisioning Profiles (Xcode or a double-click installs one)."; fi
+  else warn "No provisioning profiles in ~/Library/Developer/Xcode/UserData/Provisioning Profiles or ~/Library/MobileDevice/Provisioning Profiles (Xcode or a double-click installs one)."; fi
 fi
 
 # --- Release env file and key

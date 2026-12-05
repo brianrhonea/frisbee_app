@@ -339,11 +339,13 @@ groups each request's lines under its trace.
 
 ## Cost
 
-- **Scales to zero** (`minScale: 0`): no requests, no charge for the
-  service. The first request after an idle spell waits for a cold start
-  (about 1–3 s; startup CPU boost is on). Set `minScale: "1"` in
-  `service.yaml` later if that matters more than about $5–10 a month per
-  always-on instance.
+- **One instance always warm** (`minScale: "1"`, set 2026-12-04 after the
+  first request after idle took 10 s on dev): no cold start for visitors.
+  An idle instance is billed at Cloud Run's lower idle rate: about $10 a
+  month for 1 vCPU / 512Mi in us-central1 (see Cloud Run pricing:
+  https://cloud.google.com/run/pricing). Set `minScale: "0"` in
+  `service.yaml` to scale to zero again (no idle charge; a cold start of
+  about 1-10 s on the first request; startup CPU boost is on).
 - **CPU only during requests** (request-based billing). Cloud Run's free
   tier (per billing account, per month: about 2 million requests,
   180,000 vCPU-seconds and 360,000 GiB-seconds) should cover dev and early

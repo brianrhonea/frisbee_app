@@ -10,6 +10,26 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.106
+
+- **Two apps, new names:** the app is now "Hylite", and test builds install separately as
+  "Hylite Dev" with a DEV badge, so both can sit side by side on one phone.
+
+## 0.0.105
+
+- **Safer cover changes:** changing a cover design now sends only the design to the server, so it can't touch anything else on the team, group or club.
+- **Saved data and sign-in:** data the app keeps for faster loading is now cleared for any other account the first time the app opens, not only when you switch accounts while it is open.
+
+## 0.0.104
+
+- **Cover designs:** pick a ready-made cover for your profile, or for a team, group or club you manage. Tap Change cover, then Choose a design, and pick from scenes, sport and colors. Remove cover goes back to the default design.
+- **Every page has a cover:** profiles, teams, groups and clubs without a photo now show a design instead of a plain band.
+
+## 0.0.103
+
+- **Faster Discover:** public events and open tournament spots show right away from the last time you opened the app, then update by themselves.
+- **Quicker first load:** the app wakes the server as it starts, and again when you come back after a while away.
+
 ## 0.0.102
 
 - **Host an event, simpler:** pick what you are hosting from three big cards (Tournament, League, Hat tournament), then see one "Host as" row. Tap Change to pick a different team, school or club, community or Hylite staff host, then Continue. The app remembers your last choice.

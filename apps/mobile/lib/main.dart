@@ -13,14 +13,18 @@ import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 
 import 'data/repositories/account_gate/account_gate.dart';
+import 'config/app_flavor.dart';
 import 'config/dependencies.dart';
 import 'data/repositories/auth/auth_repository.dart';
 import 'data/repositories/notification/notification_repository.dart';
 import 'data/repositories/theme/theme_repository.dart';
 import 'data/repositories/theme/theme_repository_prefs.dart';
+import 'data/services/api_warm_up.dart';
 import 'data/services/app_check.dart';
+import 'data/services/json_cache.dart';
 import 'data/services/crash_reporting.dart';
 import 'data/services/shared_preferences_service.dart';
+import 'data/services/user_cache_guard.dart';
 import 'firebase_options.dart';
 import 'routing/router.dart';
 import 'ui/intro/widgets/hylite_intro.dart';
@@ -63,6 +67,11 @@ Future<void> _lockPhonesToPortrait() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Wake the API first thing (Cloud Run cold starts take seconds) and again
+  // after a long stay in the background. Never waited for, never fails.
+  ApiWarmUp.fromEnvironment()
+    ..warm()
+    ..observe();
   await _lockPhonesToPortrait();
   // Plays uploaded team videos.
   MediaKit.ensureInitialized();
@@ -72,6 +81,8 @@ Future<void> main() async {
   );
 
   DefaultFirebaseOptions.ensureConfigured();
+  // A dev app on prod data (or the reverse): throws in debug, logs in release.
+  AppFlavorGuard.verifyBuild(debug: kDebugMode);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // Crash reports (Crashlytics), off in debug builds. Right after Firebase
   // starts so the rest of startup is covered; never blocks the launch.
@@ -154,6 +165,9 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<String>? _opened;
   String? _syncedUid;
+  late final UserCacheGuard _cacheGuard = UserCacheGuard(
+    context.read<JsonCache>(),
+  );
 
   /// A tapped notification waiting for sign-in to finish.
   String? _pendingRoute;
@@ -181,6 +195,10 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
     if (uid != null && uid != _syncedUid) {
       unawaited(_notifications.syncDevice(uid));
     }
+    // Whatever was kept on the device for a user goes when they sign out,
+    // delete their account or another account signs in, including one left
+    // by an earlier launch (checked on the first resolved sign-in state).
+    _cacheGuard.onAuth(ready: _auth.isReady, uid: uid);
     _syncedUid = uid;
     _openPending();
   }

@@ -3,6 +3,7 @@ import type { PublicHostedList, TournamentSpots } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { getPublicApi } from "@/lib/client";
+import { publicScope, readCache, writeCache } from "@/lib/swrCache";
 import { useAuth } from "../AuthProvider";
 
 // Team spots left (F10) for members' tournament lists, which come live
@@ -27,15 +28,32 @@ function load(user: User): Promise<Map<string, TournamentSpots>> {
   return spots;
 }
 
-/** Spots left by tournament id for a signed-in member; empty until read, for visitors, or if it fails. */
+const cacheName = "tournament-spots";
+
+/**
+ * Spots left by tournament id for a signed-in member; empty until read, for
+ * visitors, or if it fails. The last good answer saved in this browser (the
+ * public tournament list's spots) shows first, then the fresh read replaces
+ * it; a failed read keeps it.
+ */
 export function useTournamentSpots(): Map<string, TournamentSpots> {
   const { user } = useAuth();
   const [spots, setSpots] = useState<Map<string, TournamentSpots>>(() => new Map());
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    const saved = readCache<Array<[string, TournamentSpots]>>(publicScope, cacheName);
+    if (Array.isArray(saved)) setSpots((cur) => (cur.size ? cur : new Map(saved)));
+  }, [uid]);
   useEffect(() => {
     if (!user) return;
     let live = true;
     load(user).then(
-      (s) => live && setSpots(s),
+      (s) => {
+        if (!live) return;
+        setSpots(s);
+        writeCache(publicScope, cacheName, [...s]);
+      },
       () => {},
     );
     return () => {

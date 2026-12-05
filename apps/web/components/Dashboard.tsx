@@ -3,9 +3,9 @@ import { scrollBehavior } from "@/lib/motion";
 import { type CalendarEvent, type CalendarEventsResponse, calendarWindowDays, type MeHome, type PostPage, type PublicPost } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { newPostBox, onHomeRefresh } from "@/lib/homeRefresh";
-import { callApi, problem } from "@/lib/client";
+import { callApi, problem, sessionRefused } from "@/lib/client";
 import { loadHidden } from "@/lib/calendar";
 import { type ComingUpEntry, comingUp, comingUpLimit } from "@/lib/comingUp";
 import { startOfToday } from "@/lib/dates";
@@ -29,6 +29,7 @@ import { EventCard } from "./ui/EventCard";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { SummaryTiles } from "./ui/SummaryTiles";
 import { ErrorNote } from "@/components/StatusViews";
+import { isCurrentMember, readCache, removeCache, writeCache } from "@/lib/swrCache";
 
 /**
  * The feed's tabs, as the app's Home: the member's teams first (the
@@ -58,6 +59,9 @@ function tabFromUrl(): Tab {
   if (typeof window === "undefined") return defaultTab;
   return parseTab(new URLSearchParams(window.location.search).get("tab"));
 }
+/** What Home saves per member (lib/swrCache): the read behind the page and the personal calendar events. */
+type SavedHome = { home: MeHome; personal: CalendarEvent[] };
+const homeCache = "home";
 type Feed = { posts: PublicPost[]; next: number | null; busy: boolean; error: boolean };
 const emptyFeed: Feed = { posts: [], next: null, busy: false, error: false };
 
@@ -100,15 +104,37 @@ export function Dashboard({ user }: { user: User }) {
   const audiences = useAudiences(user.uid);
   const tournamentDays = useTournamentDays(user.uid);
 
+  // Only the newest read, for the member still signed in and on this page, may change anything: a late answer is dropped.
+  const loadSeq = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const current = () => mounted.current && seq === loadSeq.current && isCurrentMember(user.uid);
     setError("");
     try {
       // Both are waited for, so Coming up is complete when Home first shows and nothing jumps in later.
       const [h, mine] = await Promise.all([callApi<MeHome>(user, "/v1/me/home"), readPersonalEvents(user)]);
+      if (!current()) return;
       setPersonal(mine);
       setHome(h);
       setOlder({ ...emptyFeed, next: h.feed.next });
+      writeCache(user.uid, homeCache, { home: h, personal: mine } satisfies SavedHome);
     } catch (e) {
+      if (!current()) return;
+      // The session was refused (revoked or disabled): the saved Home is dropped, not shown on.
+      if (sessionRefused(e)) {
+        removeCache(user.uid, homeCache);
+        setHome(null);
+        setPersonal([]);
+        setOlder(emptyFeed);
+      }
       setError(problem(e, "Couldn't load your home. Try again."));
     }
   }, [user]);
@@ -130,6 +156,15 @@ export function Dashboard({ user }: { user: User }) {
     },
     [user],
   );
+
+  // This member's last Home, saved in this browser, shows at once (read after mounting, so nothing mismatches); the read above then replaces it.
+  useEffect(() => {
+    const saved = readCache<SavedHome>(user.uid, homeCache);
+    if (!saved?.home?.feed || !Array.isArray(saved.personal)) return;
+    setHome((h) => h ?? saved.home);
+    setPersonal((p) => (p.length ? p : saved.personal));
+    setOlder((o) => (o.next === null && o.posts.length === 0 ? { ...emptyFeed, next: saved.home.feed.next } : o));
+  }, [user.uid]);
 
   useEffect(() => {
     void load();
@@ -187,7 +222,8 @@ export function Dashboard({ user }: { user: User }) {
     }
   }
 
-  if (error) {
+  // A failed refresh keeps the saved Home on screen; the error page is for when there is nothing to show.
+  if (error && !home) {
     return (
       <div className="page">
         <div className="card">

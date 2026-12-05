@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { type CoverSource, coverImage } from "@/lib/covers";
+import { CoverImg } from "./CoverImg";
 import "./ui.css";
 
 /**
@@ -12,6 +14,11 @@ import "./ui.css";
  */
 export interface CoverHeaderProps {
   coverUrl?: string | null;
+  /**
+   * The effective cover: the photo, else the chosen design, else the default design for `docId`. Wins over
+   * [coverUrl]. Pages without one (events) keep the plain band.
+   */
+  cover?: CoverSource;
   /** Without a cover photo: letters (initials) drawn faintly across the default band. Decoration only. */
   watermark?: string;
   avatar: ReactNode;
@@ -33,12 +40,23 @@ export interface CoverHeaderProps {
   children?: ReactNode;
 }
 
-export function CoverHeader({ coverUrl, watermark, avatar, title, subtitle, actions, menu, stats, coverAction, identity, as: Heading = "h1", children }: CoverHeaderProps) {
+export function CoverHeader({ coverUrl, cover, watermark, avatar, title, subtitle, actions, menu, stats, coverAction, identity, as: Heading = "h1", children }: CoverHeaderProps) {
+  const image = cover ? coverImage(cover) : null;
+  const plain = !image && !coverUrl;
   return (
     <header className="ui-cover">
-      <div className={`ui-cover-photo${!coverUrl && watermark ? " ui-cover-default" : ""}`} data-initials={!coverUrl ? watermark : undefined}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a user's uploaded cover, already sized */}
-        {coverUrl ? <img src={coverUrl} alt="" loading="lazy" /> : null}
+      <div
+        className={`ui-cover-photo${plain && watermark ? " ui-cover-default" : ""}`}
+        data-initials={plain ? watermark : undefined}
+        data-cover={image ? (image.kind === "photo" ? "photo" : `design:${image.id}`) : undefined}
+        style={image?.fallback ? { background: image.fallback } : undefined}
+      >
+        {image ? (
+          <CoverImg src={image.url} />
+        ) : coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a user's uploaded cover, already sized
+          <img src={coverUrl} alt="" loading="lazy" />
+        ) : null}
         {coverAction ? <div className="ui-cover-action">{coverAction}</div> : null}
       </div>
       {menu}

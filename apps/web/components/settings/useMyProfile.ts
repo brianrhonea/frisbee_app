@@ -9,6 +9,7 @@ interface MyProfile {
   username?: string;
   photoUrl?: string | null;
   headerUrl?: string | null;
+  coverPreset?: string | null;
   private?: boolean;
   bio?: string;
   pronouns?: string;
