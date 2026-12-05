@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.105 | 2026-12-05 | `fix/cover-route-app`                       |                     |
 | 0.0.104 | 2026-12-04 | `feature/cover-picker-app`                  |                     |
 | 0.0.103 | 2026-12-04 | `fix/speed-app`                             |                     |
 | 0.0.102 | 2026-12-03 | `feature/rename-hylite-app`                 |                     |
@@ -117,6 +118,14 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.105 — Cover saves use the cover-only route; user cache cleared at launch (app)
+
+Counterpart: web-developer's website switch to the same route. Backend: API 0.65.0 `PUT /v1/teams/:teamId/cover`.
+
+- Security P2-1: `TeamRepository.setCoverPreset` sends `PUT /v1/teams/:id/cover` with the body `{coverPreset: id | null}` and nothing else (no `toEditableMap`), so a cover change can no longer rewrite the name or other details. With `use_api_membership` off it writes only `coverPreset` to the team and its listing in one batch, as before.
+- Security A-1: `UserCacheGuard` (`lib/data/services/user_cache_guard.dart`, used by `FrisbeeApp._onAuth`) clears every user's `JsonCache` data except the signed-in uid on the first resolved auth state of each launch (all of it when signed out), and again on later changes. `JsonCache.clearUsers({String? except})` added.
+- Tests: `test/data/cover_qa_test.dart` (QA's, expectations moved to the new route), `test/data/cover_route_test.dart`, `test/data/user_cache_guard_test.dart`, `clearUsers(except:)` in `test/data/json_cache_test.dart`.
 
 ## 0.0.104 — Cover designs: pick a ready-made cover (app)
 

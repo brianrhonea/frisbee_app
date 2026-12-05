@@ -101,11 +101,24 @@ class JsonCache {
     }
   }
 
-  /// Removes everything saved for any user (not the public lists).
-  Future<void> clearUsers() async {
+  /// Removes everything saved for any user (not the public lists), except
+  /// the folder of [except] (the signed-in user) when given.
+  Future<void> clearUsers({String? except}) async {
     try {
       final dir = Directory('${(await _base()).path}/users');
-      if (await dir.exists()) await dir.delete(recursive: true);
+      if (!await dir.exists()) return;
+      if (except == null) {
+        await dir.delete(recursive: true);
+        return;
+      }
+      await for (final entry in dir.list(followLinks: false)) {
+        final name = entry.uri.pathSegments.lastWhere(
+          (s) => s.isNotEmpty,
+          orElse: () => '',
+        );
+        if (name == except) continue;
+        await entry.delete(recursive: true);
+      }
     } on Object catch (e) {
       _log.warning('Clearing user caches failed', e);
     }

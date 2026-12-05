@@ -23,6 +23,7 @@ import 'data/services/app_check.dart';
 import 'data/services/json_cache.dart';
 import 'data/services/crash_reporting.dart';
 import 'data/services/shared_preferences_service.dart';
+import 'data/services/user_cache_guard.dart';
 import 'firebase_options.dart';
 import 'routing/router.dart';
 import 'ui/intro/widgets/hylite_intro.dart';
@@ -161,6 +162,9 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<String>? _opened;
   String? _syncedUid;
+  late final UserCacheGuard _cacheGuard = UserCacheGuard(
+    context.read<JsonCache>(),
+  );
 
   /// A tapped notification waiting for sign-in to finish.
   String? _pendingRoute;
@@ -189,10 +193,9 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
       unawaited(_notifications.syncDevice(uid));
     }
     // Whatever was kept on the device for a user goes when they sign out,
-    // delete their account or another account signs in.
-    if (_syncedUid != null && uid != _syncedUid) {
-      unawaited(context.read<JsonCache>().clearUsers());
-    }
+    // delete their account or another account signs in, including one left
+    // by an earlier launch (checked on the first resolved sign-in state).
+    _cacheGuard.onAuth(ready: _auth.isReady, uid: uid);
     _syncedUid = uid;
     _openPending();
   }
