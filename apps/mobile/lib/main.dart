@@ -18,7 +18,9 @@ import 'data/repositories/auth/auth_repository.dart';
 import 'data/repositories/notification/notification_repository.dart';
 import 'data/repositories/theme/theme_repository.dart';
 import 'data/repositories/theme/theme_repository_prefs.dart';
+import 'data/services/api_warm_up.dart';
 import 'data/services/app_check.dart';
+import 'data/services/json_cache.dart';
 import 'data/services/crash_reporting.dart';
 import 'data/services/shared_preferences_service.dart';
 import 'firebase_options.dart';
@@ -63,6 +65,11 @@ Future<void> _lockPhonesToPortrait() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Wake the API first thing (Cloud Run cold starts take seconds) and again
+  // after a long stay in the background. Never waited for, never fails.
+  ApiWarmUp.fromEnvironment()
+    ..warm()
+    ..observe();
   await _lockPhonesToPortrait();
   // Plays uploaded team videos.
   MediaKit.ensureInitialized();
@@ -180,6 +187,11 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
     final uid = _auth.currentUser?.uid;
     if (uid != null && uid != _syncedUid) {
       unawaited(_notifications.syncDevice(uid));
+    }
+    // Whatever was kept on the device for a user goes when they sign out,
+    // delete their account or another account signs in.
+    if (_syncedUid != null && uid != _syncedUid) {
+      unawaited(context.read<JsonCache>().clearUsers());
     }
     _syncedUid = uid;
     _openPending();

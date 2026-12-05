@@ -327,10 +327,26 @@ class ExploreViewModel extends ChangeNotifier {
   Future<Result<void>> _loadPublic() async {
     final repo = _discoverRepo;
     if (repo == null) return const Result.ok(null);
+    // Stale-while-revalidate: what the last visit saw shows at once (unless
+    // the fresh answer is already in) and the fresh answer replaces it.
+    var freshIn = false;
+    unawaited(() async {
+      final (cachedEvents, cachedSpots) = await (
+        repo.cachedEvents(),
+        repo.cachedSpots(),
+      ).wait;
+      if (freshIn || cachedEvents == null) return;
+      _publicEvents = cachedEvents;
+      if (cachedSpots != null) _spots = cachedSpots;
+      _publicLoaded = true;
+      notifyListeners();
+    }());
     final (events, spots) = await (
       repo.upcomingEvents(),
       repo.tournamentSpots(),
     ).wait;
+    // A failed read leaves the cache free to show (offline, cold API).
+    freshIn = events is Ok;
     if (spots case Ok(:final value)) _spots = value;
     _publicLoaded = true;
     switch (events) {
@@ -339,6 +355,8 @@ class ExploreViewModel extends ChangeNotifier {
         notifyListeners();
         return const Result.ok(null);
       case Error(:final error):
+        // Whatever the cache showed stays; the list's error only shows
+        // when there is nothing to list.
         notifyListeners();
         return Result.error(error);
     }
