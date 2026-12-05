@@ -27,13 +27,12 @@ esac
 
 base="${VERCEL_GIT_PREVIOUS_SHA:-}"
 if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-  # No earlier deployment, or it's outside Vercel's shallow clone: compare
-  # with the previous commit, and build if even that isn't available.
-  base="HEAD^"
-  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-    echo "development: no earlier commit to compare with; building."
-    exit 1
-  fi
+  # No earlier deployment, or it's outside Vercel's shallow clone. Build:
+  # comparing with HEAD^ instead skipped real website changes when a push
+  # of many commits ended on an app-only merge (cd0795c7, web 0.93.0 never
+  # deployed).
+  echo "development: last deployed commit unavailable; building."
+  exit 1
 fi
 
 git diff --quiet "$base" HEAD -- . ../../packages
