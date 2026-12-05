@@ -9,11 +9,11 @@ import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifie
 
 const now = Date.UTC(2026, 11, 3, 12);
 
-function setup() {
+function setup(writeLimits = false) {
   const store = new FakeStore(() => now);
   const users = new FakeUsers();
   const media = new FakeMediaStorage();
-  const app = buildApp({ verifier: new FakeVerifier(), users, teams: new FakeTeamRepository(), store, media, now: () => now, writeLimits: false });
+  const app = buildApp({ verifier: new FakeVerifier(), users, teams: new FakeTeamRepository(), store, media, now: () => now, writeLimits });
   const call = (method: "PUT" | "PATCH", url: string, body?: object, uid: string | null = "amy") =>
     app.inject({ method, url, ...(body && { payload: body }), headers: uid ? { authorization: `Bearer token:${uid}:Name ${uid}` } : {} });
   return { store, users, media, call };
@@ -227,6 +227,38 @@ describe("team, group and club cover only (PUT /v1/teams/:id/cover)", () => {
       coverPreset: "night-game",
       keywords: searchKeywords("The Haze Austin"),
     });
+  });
+
+  it("the same design again, or none again, writes nothing (security review B-1)", async () => {
+    s.store.put("teams/t1", seed({ coverPreset: "beach" }));
+    const listing = { ...s.store.doc("teamDirectory/t1") };
+    const same = await put({ coverPreset: "beach" });
+    expect(same.statusCode).toBe(200);
+    expect(same.json()).toEqual({ coverPreset: "beach" });
+    // Not rewritten: the stale-shaped listing seeded above is still there as it was.
+    expect(s.store.doc("teamDirectory/t1")).toEqual(listing);
+
+    s.store.put("teams/t1", seed());
+    const none = await put({ coverPreset: null });
+    expect(none.statusCode).toBe(200);
+    expect(s.store.doc("teamDirectory/t1")).toEqual(listing);
+    expect(s.store.doc("teams/t1")).not.toHaveProperty("coverPreset");
+  });
+
+  it("a plain member asking for the current design is still refused", async () => {
+    s.store.put("teams/t1", seed({ coverPreset: "beach" }));
+    expect((await put({ coverPreset: "beach" }, "p1")).statusCode).toBe(403);
+  });
+
+  it("is rate limited: the 11th change in a minute is 429", async () => {
+    s = setup(true);
+    s.store.put("teams/t1", seed());
+    s.store.put("teamDirectory/t1", { name: "The Haze", division: "open" });
+    const ids = coverPresets.map((p) => p.id);
+    for (let i = 0; i < 10; i++) {
+      expect((await put({ coverPreset: ids[i % ids.length] })).statusCode, `call ${i + 1}`).toBe(200);
+    }
+    expect((await put({ coverPreset: ids[10] })).statusCode).toBe(429);
   });
 
   it("changes nothing else on the team (name, city, level, division, members)", async () => {

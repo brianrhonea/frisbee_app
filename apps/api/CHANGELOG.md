@@ -7,6 +7,12 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.65.1 - 2026-12-05
+
+- `PUT /v1/teams/:teamId/cover` has its own write limit: 10 a minute and 60 a day per person (each change rewrites the team and its directory listing).
+- Asking for the design a team already has (or none when it has none) answers 200 and writes nothing.
+- Tests: the 11th change in a minute is 429; an unchanged design writes nothing; a plain member asking for the current design is still refused.
+
 ## 0.65.0 - 2026-12-04
 
 Cover-only team route (owner-approved contract). Saving a team, group or club cover went through `PATCH /v1/teams/:id`, which needs name, city and (teams) level, so clients resent details read from the live document and two admins could overwrite each other.

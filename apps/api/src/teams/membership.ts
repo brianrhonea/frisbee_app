@@ -488,6 +488,8 @@ export class MembershipService {
     await this.store.transact(async (tx) => {
       const team = await this.team(tx, teamId);
       const update = setCover(team, caller.uid, coverPreset);
+      // The same design again (or none again): nothing to write (security review B-1).
+      if ((team.coverPreset ?? null) === coverPreset) return;
       tx.update(p.team(teamId), update);
       this.writeListing(tx, teamId, { ...team, ...update });
     });

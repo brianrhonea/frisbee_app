@@ -29,6 +29,8 @@ export const routeWriteLimits: Record<string, Limit[]> = {
   "DELETE /v1/teams/:teamId": [{ max: 3, windowMs: minute }],
   // Team details; a switch to club decrypts every member's birth date (KMS) and answers how many fail.
   "PATCH /v1/teams/:teamId": [{ max: 5, windowMs: minute }, { max: 30, windowMs: day }],
+  // Cover-only edit: each one rewrites the team doc and its directory listing (security review B-1).
+  "PUT /v1/teams/:teamId/cover": [{ max: 10, windowMs: minute }, { max: 60, windowMs: day }],
   "POST /v1/conversations": [{ max: 10, windowMs: minute }, { max: 100, windowMs: day }],
   "POST /v1/conversations/groups": [{ max: 5, windowMs: minute }, { max: 30, windowMs: day }],
   // Phase-1 writes moved to the API (docs/specifications/contracts/phase1-writes.md A4): the social routes the
