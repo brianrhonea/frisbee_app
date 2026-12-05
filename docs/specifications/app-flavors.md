@@ -165,7 +165,14 @@ or the dev TestFlight build fails at "Build IPA".
 4. Android: build on the Mac mini with `flutter build appbundle --release
    --flavor dev|prod` per the AND1 runbook.
 
-## Verification still needed (cannot run on Windows)
+## Verified
+
+- 2026-12-05, owner's Mac mini (builder account, Flutter 3.41.2): `flutter build ios --release
+  --no-codesign --flavor dev` and `--flavor prod` both built `Runner.app` from
+  `feature/jan-4-release` (9149f7d9). Signing identity and both Hylite App Store profiles are
+  installed; `mac-doctor.sh` passes.
+
+## Verification still needed
 
 - `flutter build ipa --release --flavor dev` and `--flavor prod` succeed on the
   Mac mini or Codemagic; `pod install` generates
