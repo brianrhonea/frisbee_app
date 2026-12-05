@@ -8,6 +8,7 @@ import {
   cleanMemberRoles,
   type EditTeamInput,
   type GroupLocation,
+  type CoverPresetId,
   isCoverPresetId,
   isHiddenTeam,
   memberPermsFor,
@@ -314,6 +315,15 @@ export function editDetails(t: Data, caller: string, e: EditTeamInput): Data {
   // Teams hold no cover photo today, so there is nothing to clear beside it.
   if (e.coverPreset !== undefined) update.coverPreset = e.coverPreset ?? deleteField;
   return update;
+}
+
+/**
+ * setCover(): admins (manageTeam, as editDetails) change only the ready-made
+ * cover design; null clears it. Nothing else is touched.
+ */
+export function setCover(t: Data, caller: string, coverPreset: CoverPresetId | null): Data {
+  requirePermission(t, caller, "manageTeam", `You can't edit this ${nounOf(t)}.`);
+  return { coverPreset: coverPreset ?? deleteField };
 }
 
 // ---- setSections ----------------------------------------------------------

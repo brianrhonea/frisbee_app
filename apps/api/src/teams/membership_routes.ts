@@ -93,6 +93,7 @@ export function membershipRoutes(app: FastifyInstance, m: MembershipService) {
     await m.editTeam(requireCaller(req), params(req).teamId, req.body);
     return ok;
   });
+  app.put("/v1/teams/:teamId/cover", async (req) => m.setCover(requireCaller(req), params(req).teamId, req.body));
   app.put("/v1/teams/:teamId/sections", async (req) => {
     await m.setSections(requireCaller(req), params(req).teamId, req.body);
     return ok;

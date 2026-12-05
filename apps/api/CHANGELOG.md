@@ -7,6 +7,14 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.65.0 - 2026-12-04
+
+Cover-only team route (owner-approved contract). Saving a team, group or club cover went through `PATCH /v1/teams/:id`, which needs name, city and (teams) level, so clients resent details read from the live document and two admins could overwrite each other.
+
+- New `PUT /v1/teams/:teamId/cover`, body `{ "coverPreset": "<design id>" | null }` (ids from `coverPresets` in `packages/shared/src/covers.ts`; any other key or id is 400). Same permission as editing details (`manageTeam`), for teams, groups, clubs and communities alike. One transaction sets `teams/{id}.coverPreset` (null deletes the field) and rewrites the `teamDirectory/{id}` listing as the other switches do (a hidden official organization has none, so any stale one is deleted). No other field is read from the body or changed.
+- Answers 200 `{ "coverPreset": "<id>" | null }`. Errors: 400 `invalid_argument`, 401, 403 `permission_denied`, 404 `not_found`. Only the any-write rate limit applies (PATCH's tighter limit exists for the switch to club, which this route cannot do).
+- Shared: `setTeamCoverRequestSchema`, `SetTeamCoverRequest`, `SetTeamCoverResponse` (`packages/shared/src/membership.ts`). `PATCH /v1/teams/:id` still accepts `coverPreset`, unchanged, for older app builds.
+
 ## 0.64.0 - 2026-12-04
 
 Speed: the first request after idle took 10 s on dev (Cloud Run `minScale` 0), and every public events request ran two Firestore queries.
