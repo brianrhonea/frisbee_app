@@ -1,6 +1,6 @@
 "use client";
-import type { CoverPresetId, EditTeamRequest } from "@stall10/shared";
-import { type ReactNode, useMemo, useState } from "react";
+import type { CoverPresetId, SetTeamCoverRequest } from "@stall10/shared";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useAuth } from "../AuthProvider";
 import { CoverDesignPicker } from "../ui/CoverDesignPicker";
@@ -14,21 +14,30 @@ import { useTeamHub } from "./TeamContext";
  * the details (manageTeam, as Settings → Details) a "…" menu with "Choose a design" and "Remove cover".
  * The cover changes at once and goes back to what it was if the API refuses.
  *
- * `PATCH /v1/teams/:id` is the whole details form (name, city, a team's level), so the save sends the
- * current ones from the live team doc beside `coverPreset`; the server checks the permission.
+ * The save is `PUT /v1/teams/:id/cover` with only `{ coverPreset }` (a design id, null to remove), so it
+ * can't overwrite anyone's details edit; the server checks the permission.
+ *
+ * For a member the live team doc is authoritative: the cover just chosen here is shown only until that doc
+ * reflects it, so a later change by another admin (or a removal) shows. The listing's `coverPreset`
+ * (server-rendered, possibly stale) is only for people with no live doc.
  */
 export function TeamCoverHeader({ coverPreset, ...rest }: Omit<CoverHeaderProps, "cover" | "menu"> & { coverPreset?: string | null; children?: ReactNode }) {
-  const { teamId, kind, viewer } = useTeamHub();
+  const { teamId, viewer } = useTeamHub();
   const { user } = useAuth();
-  // The cover just chosen here (null: removed); until then the live doc's, else the public listing's.
+  // The cover just chosen here (null: removed), until the live doc reflects it.
   const [chosen, setChosen] = useState<{ id: string | null } | null>(null);
   const [picking, setPicking] = useState(false);
   const [note, setNote] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const member = viewer.state === "member" ? viewer : null;
   const canEdit = !!member && !!user && member.can("manageTeam");
-  const live = member ? member.team.coverPreset : undefined;
-  const current = chosen ? chosen.id : (live ?? coverPreset ?? null);
+  // A member's live doc is authoritative (no coverPreset there means none); others get the listing's.
+  const live = member ? (member.team.coverPreset ?? null) : (coverPreset ?? null);
+  const reflected = !!chosen && !!member && live === chosen.id;
+  const current = chosen && !reflected ? chosen.id : live;
+  useEffect(() => {
+    if (reflected) setChosen(null);
+  }, [reflected]);
 
   async function save(id: string | null) {
     if (!member || !user || busy) return;
@@ -36,11 +45,9 @@ export function TeamCoverHeader({ coverPreset, ...rest }: Omit<CoverHeaderProps,
     setChosen({ id });
     setBusy(true);
     setNote(undefined);
-    const t = member.team;
-    // A team's level is required (and can't change); a group has none.
-    const body: EditTeamRequest = { name: t.name ?? "", city: t.city ?? "", ...(kind === "team" && { level: (t.level ?? "club") as NonNullable<EditTeamRequest["level"]> }), coverPreset: id as CoverPresetId | null };
+    const body: SetTeamCoverRequest = { coverPreset: id as CoverPresetId | null };
     try {
-      await callApi(user, `/v1/teams/${encodeURIComponent(teamId)}`, { method: "PATCH", body });
+      await callApi(user, `/v1/teams/${encodeURIComponent(teamId)}/cover`, { method: "PUT", body });
     } catch (err) {
       setChosen(before);
       setNote(problem(err, "Couldn't save the cover. Try again."));

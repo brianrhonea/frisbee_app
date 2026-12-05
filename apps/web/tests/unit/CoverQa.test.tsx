@@ -5,8 +5,8 @@ import { coverPresetUrl, defaultCoverPreset } from "@stall10/shared";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Independent QA of the cover design picker (website): parity with the app through the shared fixture
-// (packages/shared/fixtures/cover_presets/cases.json, which the Dart port is also pinned to), and the team
-// PATCH body for a team, a group and a club. Synthetic data, no network.
+// (packages/shared/fixtures/cover_presets/cases.json, which the Dart port is also pinned to), and the cover-only
+// PUT /v1/teams/:id/cover call for a team, a group and a club. Synthetic data, no network.
 
 type Fixture = {
   presets: { id: string; name: string; group: string; fallback: string }[];
@@ -117,40 +117,54 @@ describe("parity with the app through the shared fixture", () => {
   });
 });
 
-describe("a cover change on a team, group or club resends the details unchanged", () => {
-  it("a team resends name, city and level exactly as the live doc has them (no division, no group fields)", async () => {
+describe("a cover change on a team, group or club uses the cover-only route", () => {
+  const route = "/v1/teams/t1/cover";
+
+  it("a team sends exactly { coverPreset } to PUT /cover; its details are untouched", async () => {
     editor({ name: "  Haze & Co. «A»  ", city: "São Paulo", level: "youth", division: "open", description: "x" }, "team");
-    callApi.mockResolvedValue(undefined);
+    callApi.mockResolvedValue({ coverPreset: "solid-teal" });
     render(<TeamCoverHeader avatar={null} title="Haze" />);
     pick("Teal");
-    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PATCH", body: { name: "  Haze & Co. «A»  ", city: "São Paulo", level: "youth", coverPreset: "solid-teal" } });
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(callApi.mock.calls[0]![1]).toBe(route);
+    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PUT", body: { coverPreset: "solid-teal" } });
+    expect(Object.keys(callApi.mock.calls[0]![2].body)).toEqual(["coverPreset"]);
   });
 
-  it.each(["community", "organization"])("a %s (group / club) sends no level, and a missing city goes as an empty string", async (kind) => {
+  it.each(["community", "organization"])("a %s (group / club) sends the same body-only route, no name, city or level", async (kind) => {
     editor({ name: "Sunday Pickup", level: "club" }, kind);
-    callApi.mockResolvedValue(undefined);
+    callApi.mockResolvedValue({ coverPreset: "solid-slate" });
     render(<TeamCoverHeader avatar={null} title="Sunday Pickup" />);
     pick("Slate");
-    const body = callApi.mock.calls[0]![2].body;
-    expect(body).toEqual({ name: "Sunday Pickup", city: "", coverPreset: "solid-slate" });
-    expect("level" in body).toBe(false);
+    expect(callApi.mock.calls[0]![1]).toBe(route);
+    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PUT", body: { coverPreset: "solid-slate" } });
   });
 
-  it("a legacy team with no level sends the API's own default (club), as the server compares", async () => {
+  it("a legacy team with no level sends no level either", async () => {
     editor({ name: "Old", city: "X" }, "team");
-    callApi.mockResolvedValue(undefined);
+    callApi.mockResolvedValue({ coverPreset: "solid-amber" });
     render(<TeamCoverHeader avatar={null} title="Old" />);
     pick("Amber");
-    expect(callApi.mock.calls[0]![2].body).toEqual({ name: "Old", city: "X", level: "club", coverPreset: "solid-amber" });
+    expect(callApi.mock.calls[0]![2].body).toEqual({ coverPreset: "solid-amber" });
   });
 
-  it("Remove cover on a club sends null and keeps the details", async () => {
+  it("the team id is URL-encoded in the route", async () => {
+    editor({ name: "Haze" }, "team");
+    hub.teamId = "a/b c";
+    callApi.mockResolvedValue({ coverPreset: "solid-teal" });
+    render(<TeamCoverHeader avatar={null} title="Haze" />);
+    pick("Teal");
+    expect(callApi.mock.calls[0]![1]).toBe("/v1/teams/a%2Fb%20c/cover");
+  });
+
+  it("Remove cover on a club sends { coverPreset: null } and nothing else", async () => {
     editor({ name: "Mary's", city: "Reno", coverPreset: "park" }, "organization");
-    callApi.mockResolvedValue(undefined);
+    callApi.mockResolvedValue({ coverPreset: null });
     render(<TeamCoverHeader coverPreset="park" avatar={null} title="Mary's" />);
     fireEvent.click(screen.getByRole("button", { name: "Cover options" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove cover" }));
-    expect(callApi.mock.calls[0]![2].body).toEqual({ name: "Mary's", city: "Reno", coverPreset: null });
+    expect(callApi.mock.calls[0]![1]).toBe(route);
+    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PUT", body: { coverPreset: null } });
   });
 
   it("a second pick while the first is saving is ignored (one request)", async () => {
@@ -161,7 +175,7 @@ describe("a cover change on a team, group or club resends the details unchanged"
     pick("Teal");
     pick("Amber");
     expect(callApi).toHaveBeenCalledTimes(1);
-    await act(async () => done(undefined));
+    await act(async () => done({ coverPreset: "solid-teal" }));
     expect(coverImgOf(container)).toHaveAttribute("src", full("solid-teal"));
   });
 
@@ -173,7 +187,7 @@ describe("a cover change on a team, group or club resends the details unchanged"
     await screen.findByRole("status");
     expect(coverImgOf(container)).toHaveAttribute("src", full("park"));
     expect(screen.getByRole("status").textContent).toMatch(/\S/);
-    callApi.mockResolvedValueOnce(undefined);
+    callApi.mockResolvedValueOnce({ coverPreset: "solid-teal" });
     pick("Teal");
     await act(async () => {});
     expect(coverImgOf(container)).toHaveAttribute("src", full("solid-teal"));
@@ -201,5 +215,52 @@ describe("a cover change on a team, group or club resends the details unchanged"
     for (const t of tiles) expect(t.getAttribute("aria-label")).toBeTruthy();
     expect(within(group).getByRole("radio", { name: "Pickup park" })).toHaveAttribute("aria-checked", "true");
     expect(within(group).getAllByRole("radio", { checked: true })).toHaveLength(1);
+  });
+});
+
+describe("the live team doc is authoritative for a member", () => {
+  const live = (team: Record<string, unknown>) => ({ teamId: "t1", kind: "team", viewer: { state: "member", uid: "me", team, can: (p: string) => p === "manageTeam" } });
+
+  it("after a successful save, a later live change by another admin is shown", async () => {
+    hub = live({ name: "Haze", coverPreset: "park" });
+    callApi.mockResolvedValue({ coverPreset: "solid-teal" });
+    const { container, rerender } = render(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    pick("Teal");
+    await act(async () => {});
+    expect(coverImgOf(container)).toHaveAttribute("src", full("solid-teal"));
+    // The live doc catches up to the save, then another admin changes it.
+    hub = live({ name: "Haze", coverPreset: "solid-teal" });
+    rerender(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full("solid-teal"));
+    hub = live({ name: "Haze", coverPreset: "solid-amber" });
+    rerender(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full("solid-amber"));
+  });
+
+  it("a removal elsewhere is not masked by the stale listing value", () => {
+    hub = live({ name: "Haze", coverPreset: "park" });
+    const { container, rerender } = render(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full("park"));
+    hub = live({ name: "Haze" });
+    rerender(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full(defaultCoverPreset("t1")));
+  });
+
+  it("after saving a removal and the live doc reflecting it, a stale listing value does not come back", async () => {
+    hub = live({ name: "Haze", coverPreset: "park" });
+    callApi.mockResolvedValue({ coverPreset: null });
+    const { container, rerender } = render(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    fireEvent.click(screen.getByRole("button", { name: "Cover options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove cover" }));
+    await act(async () => {});
+    hub = live({ name: "Haze", coverPreset: null });
+    rerender(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full(defaultCoverPreset("t1")));
+  });
+
+  it("a signed-out visitor still sees the listing's cover", () => {
+    hub = { teamId: "t1", kind: "team", viewer: { state: "visitor" } };
+    const { container } = render(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
+    expect(coverImgOf(container)).toHaveAttribute("src", full("park"));
   });
 });
