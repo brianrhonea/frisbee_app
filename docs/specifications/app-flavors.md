@@ -72,8 +72,9 @@ configurations, which are the prod app (`app.hylite`). Always pass `--flavor`.
   package in `assetlinks.json`. Every Android statement still carries the one
   SHA-256 fingerprint that was there before; replace it per package with the
   real signing keys (step F3). Remove the old IDs when the old app is retired.
-- **Codemagic** (`codemagic.yaml`): `development` builds `--flavor dev` for
-  `app.hylite.dev`, `main` builds `--flavor prod` for `app.hylite`. The dev
+- **Codemagic** (`codemagic.yaml`): no automatic builds since 2026-12-05 (the
+  Mac mini builds instead); a manual run of `ios-testflight` builds `--flavor dev` for
+  `app.hylite.dev`, `ios-app-store` builds `--flavor prod` for `app.hylite`. The dev
   workflow uploads to Hylite Dev (Apple ID 6843377921). The prod
   `APP_STORE_APPLE_ID` is still `0000000000`, so **the prod workflow stops at
   "Build IPA" until the Hylite record exists (step A3).** The home-screen name comes from

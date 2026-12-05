@@ -59,16 +59,9 @@ workflows:
         # The Hylite Dev app's numeric Apple ID (App Store Connect > App
         # Information; app.hylite.dev, created by the owner 2026-12-05).
         APP_STORE_APPLE_ID: "6843377921"
-    # Every push to development builds and uploads to TestFlight. A newer
-    # push cancels a build still running, to save build minutes.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: development
-          include: true
-          source: true
-      cancel_previous_builds: true
+    # No automatic trigger (owner, 2026-12-05): the Mac mini builds and
+    # uploads instead (scripts/ios/release-ios.sh). Start this workflow by
+    # hand in Codemagic (Start new build) only as a fallback; each run is billed.
     when: &when
       changeset:
         includes:
@@ -158,18 +151,11 @@ workflows:
         # (owner step A3 in docs/specifications/app-flavors.md). The old
         # Stall 10 record (com.brianrhonea.frisbeeApp) was 6830314904.
         APP_STORE_APPLE_ID: "0000000000"
-    # Every push to main builds against production and uploads it to
-    # TestFlight. Submitting for App Store review is off until prod is set up
+    # A run builds against production and uploads it to TestFlight. Submitting for App Store review is off until prod is set up
     # (release-audit INF-1): submit by hand in App Store Connect, or turn
     # submit_to_app_store back on with the owner's approval.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
-          source: true
-      cancel_previous_builds: true
+    # No automatic trigger on main (owner, 2026-12-05): manual start only,
+    # as a fallback to the Mac mini.
     publishing:
       app_store_connect:
         auth: integration
