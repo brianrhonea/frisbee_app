@@ -647,13 +647,10 @@ class TeamRepositoryFirebase implements TeamRepository {
 
   @override
   Future<Result<void>> setCoverPreset(Team team, String? id) => guard(() async {
-    // The API keeps the team doc and its listing in step (one transaction);
-    // it still wants the name (and level) every edit repeats.
+    // The cover-only route keeps the team doc and its listing in step (one
+    // transaction) and takes nothing but the design.
     if (_membersApi case final api?) {
-      await api.patch('/v1/teams/${team.id}', {
-        ...team.toEditableMap(),
-        'coverPreset': id,
-      });
+      await api.put('/v1/teams/${team.id}/cover', {'coverPreset': id});
       return;
     }
     final value = id ?? FieldValue.delete();
