@@ -89,6 +89,7 @@ export function ProfileSettings() {
       username={profile.username}
       photoUrl={profile.photoUrl ?? me.photoURL ?? null}
       headerUrl={profile.headerUrl ?? null}
+      coverPreset={profile.coverPreset ?? null}
     />
     <form className="card settings-form" onSubmit={(e) => void save(e)}>
       <h2 className="card-title">About you</h2>

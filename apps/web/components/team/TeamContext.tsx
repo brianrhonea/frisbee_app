@@ -29,6 +29,11 @@ export interface TeamDoc {
   orgName?: string;
   orgLinked?: boolean;
   name?: string;
+  city?: string;
+  /** A team's level (club, college, ...); fixed once it exists. */
+  level?: string;
+  /** The chosen ready-made cover design id (covers.ts); absent when none. */
+  coverPreset?: string;
   kind?: "team" | "community" | "organization";
   ownerId?: string;
   memberIds?: string[];

@@ -181,7 +181,10 @@ export function MediaGrid({ posts, first }: { posts: ProfilePage["posts"]; first
 /** The page for one player once loaded (exported for the component tests). */
 export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePage; locked: boolean }) {
   const askConfirm = useConfirm();
-  const { profile, posts } = page;
+  const { posts } = page;
+  // The cover just saved from the editor (the page's copy is as of when it loaded); the id is the default design's seed.
+  const [savedCover, setSavedCover] = useState<{ headerUrl?: string; coverPreset?: string } | null>(null);
+  const profile = { ...page.profile, id: page.profile.id || uid, ...(savedCover ?? {}) };
   const name = profile.name || "Player";
   const first = name.split(" ")[0];
   // The Team filter (the app's too): one team's numbers, kept in ?team=.
@@ -308,7 +311,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   return (
     <div className="page page-wide player-page">
       {editing && isMe ? (
-        <ProfileEditor username={profile.username} stats={stats} menu={menu} onClose={() => setEditing(false)} />
+        <ProfileEditor username={profile.username} stats={stats} menu={menu} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />
       ) : (
         <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
       )}

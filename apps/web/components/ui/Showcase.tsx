@@ -3,6 +3,7 @@ import { type CSSProperties, useState } from "react";
 import { NeedsPill, RsvpPill } from "../RsvpPill";
 import { Avatar, AvatarStack, TeamLogo } from "./Avatar";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { CoverDesignPicker } from "./CoverDesignPicker";
 import { CoverHeader } from "./CoverHeader";
 import { DateBadge } from "./DateBadge";
 import { EventCard } from "./EventCard";
@@ -25,6 +26,31 @@ const row: CSSProperties = { display: "flex", gap: 8, flexWrap: "wrap", alignIte
 
 const photo =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23a1a1aa'/%3E%3Ccircle cx='200' cy='160' r='70' fill='%23f4f4f5'/%3E%3Crect x='80' y='250' width='240' height='200' rx='100' fill='%23f4f4f5'/%3E%3C/svg%3E";
+
+/** A header drawing a chosen design (synthetic id) and the picker that changes it, no sign-in. */
+function CoverDesignsDemo() {
+  const [design, setDesign] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <CoverHeader as="h3" cover={{ coverPreset: design, docId: "showcase-header" }} avatar={<ProfileAvatar name="Jamie Carter" url={photo} />} title="Jamie Carter" subtitle="@jamiecarter" />
+      <div style={row}>
+        <Button onClick={() => setOpen(true)}>Choose a design</Button>
+        <Button onClick={() => setDesign(null)}>Remove cover</Button>
+      </div>
+      {open && (
+        <CoverDesignPicker
+          current={design}
+          onClose={() => setOpen(false)}
+          onPick={(id) => {
+            setOpen(false);
+            setDesign(id);
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 /** The profile header pieces on their own: the stats card, the photo viewer and the cover cropper (synthetic, no sign-in). */
 function ProfileHeaderDemo() {
@@ -251,6 +277,11 @@ export function Showcase() {
       <section className="card" data-showcase="profile-header" aria-labelledby="sc-profile">
         <h2 id="sc-profile">Profile header: stats card, photo viewer, cover cropper</h2>
         <ProfileHeaderDemo />
+      </section>
+
+      <section className="card" data-showcase="cover-designs" aria-labelledby="sc-covers">
+        <h2 id="sc-covers">Cover designs: the picker and a header drawing one</h2>
+        <CoverDesignsDemo />
       </section>
 
       <section className="card" data-showcase="listrow" aria-labelledby="sc-row">
