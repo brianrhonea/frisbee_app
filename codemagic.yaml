@@ -56,11 +56,9 @@ workflows:
         # must match FIREBASE_ENV in the group's SECRETS_LOCAL_JSON, which the
         # first script checks.
         FLAVOR: dev
-        # The dev app's numeric Apple ID from App Store Connect > App
-        # Information, once its app record exists (owner step A3 in
-        # docs/specifications/app-flavors.md). While it is 0000000000 the
-        # Build IPA step stops before building.
-        APP_STORE_APPLE_ID: "0000000000"
+        # The Hylite Dev app's numeric Apple ID (App Store Connect > App
+        # Information; app.hylite.dev, created by the owner 2026-12-05).
+        APP_STORE_APPLE_ID: "6843377921"
     # Every push to development builds and uploads to TestFlight. A newer
     # push cancels a build still running, to save build minutes.
     triggering:

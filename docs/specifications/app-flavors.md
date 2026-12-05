@@ -73,9 +73,10 @@ configurations, which are the prod app (`app.hylite`). Always pass `--flavor`.
   SHA-256 fingerprint that was there before; replace it per package with the
   real signing keys (step F3). Remove the old IDs when the old app is retired.
 - **Codemagic** (`codemagic.yaml`): `development` builds `--flavor dev` for
-  `app.hylite.dev`, `main` builds `--flavor prod` for `app.hylite`. Both
-  `APP_STORE_APPLE_ID` values are `0000000000`, so **both workflows stop at
-  "Build IPA" until step A3 is done.** The display name is set per flavor in CI
+  `app.hylite.dev`, `main` builds `--flavor prod` for `app.hylite`. The dev
+  workflow uploads to Hylite Dev (Apple ID 6843377921). The prod
+  `APP_STORE_APPLE_ID` is still `0000000000`, so **the prod workflow stops at
+  "Build IPA" until the Hylite record exists (step A3).** The display name is set per flavor in CI
   until Info.plist reads `$(APP_DISPLAY_NAME)` (step I1).
 - **Mac mini** (`scripts/ios/release-ios.sh`): builds with
   `--flavor dev|prod` and the matching secrets file; the profile names and App
