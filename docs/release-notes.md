@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.106
+
+- **Two apps, new names:** the app is now "Hylite", and test builds install separately as
+  "Hylite Dev" with a DEV badge, so both can sit side by side on one phone.
+
 ## 0.0.105
 
 - **Safer cover changes:** changing a cover design now sends only the design to the server, so it can't touch anything else on the team, group or club.

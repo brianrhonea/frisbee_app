@@ -2,11 +2,24 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["UR7V8Z48NR.com.brianrhonea.frisbeeApp"],
+        "appIDs": [
+          "UR7V8Z48NR.app.hylite",
+          "UR7V8Z48NR.app.hylite.dev",
+          "UR7V8Z48NR.com.brianrhonea.frisbeeApp"
+        ],
         "components": [
-          { "/": "/join/*", "comment": "Join a team with its invite code" },
-          { "/": "/g/*", "comment": "Open a community group" },
-          { "/": "/p/*", "comment": "Open a post" }
+          {
+            "/": "/join/*",
+            "comment": "Join a team with its invite code"
+          },
+          {
+            "/": "/g/*",
+            "comment": "Open a community group"
+          },
+          {
+            "/": "/p/*",
+            "comment": "Open a post"
+          }
         ]
       }
     ]

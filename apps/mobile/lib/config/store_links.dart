@@ -16,7 +16,7 @@ abstract final class StoreLinks {
   static final Uri android = Uri.https(
     'play.google.com',
     '/store/apps/details',
-    {'id': 'com.brianrhonea.frisbee_app'},
+    {'id': 'app.hylite'},
   );
 
   static final Uri ios = Uri.parse(_ios);

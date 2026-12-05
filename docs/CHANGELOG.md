@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
 | 0.0.105 | 2026-12-05 | `fix/cover-route-app`                       |                     |
 | 0.0.104 | 2026-12-04 | `feature/cover-picker-app`                  |                     |
 | 0.0.103 | 2026-12-04 | `fix/speed-app`                             |                     |
@@ -118,6 +119,26 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.106 — Dev and prod app flavors with the new IDs app.hylite / app.hylite.dev (app)
+
+Merges the held Sprint 5 flavor work (FLV1 iOS schemes and xcconfigs, AND1 Android flavors and
+release signing) and moves both apps to new identifiers (owner, 2026-12-05).
+
+- iOS: bundle IDs `app.hylite` (prod, and the unflavored configurations) and `app.hylite.dev`
+  (dev); RunnerTests `app.hylite.RunnerTests` / `app.hylite.dev.RunnerTests`. `APP_DISPLAY_NAME`
+  is "Hylite" / "Hylite Dev" in the xcconfigs; Info.plist must read it (owner step).
+- Android: `applicationId` `app.hylite` with the dev flavor suffix `.dev`; labels "Hylite" /
+  "Hylite Dev". The Kotlin namespace stays `com.brianrhonea.frisbee_app` (internal only).
+  Release builds refuse to sign without the upload key (AND1).
+- `firebase_options.dart`: bundle IDs per environment (fixes the prod/dev swap a merge
+  produced); the new Firebase app IDs are TODOs for the owner.
+- Play Store link (update screen) and the map tile identifier use `app.hylite`.
+- Website universal links (`apple-app-site-association`, `assetlinks.json` in apps/web and
+  firebase/hosting) list app.hylite, app.hylite.dev and the old ID until the old app is retired.
+- Codemagic and the Mac mini release script build with `--flavor`; both new App Store records
+  are placeholders until the owner creates them.
+- Not taken from the held branch (owner): the call foreground service and chat predictive back.
 
 ## 0.0.105 — Cover saves use the cover-only route; user cache cleared at launch (app)
 

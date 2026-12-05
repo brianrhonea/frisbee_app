@@ -3,3 +3,4 @@
 #include "Generated.xcconfig"
 // Gitignored; copy Secrets.example.xcconfig. See CLAUDE.md.
 #include? "Secrets.xcconfig"
+APP_DISPLAY_NAME = Hylite

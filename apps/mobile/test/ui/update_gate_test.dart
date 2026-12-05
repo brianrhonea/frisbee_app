@@ -384,7 +384,7 @@ void main() {
     test('Android opens the Play listing of the app id', () {
       expect(
         StoreLinks.forPlatform(TargetPlatform.android).toString(),
-        'https://play.google.com/store/apps/details?id=com.brianrhonea.frisbee_app',
+        'https://play.google.com/store/apps/details?id=app.hylite',
       );
     });
 

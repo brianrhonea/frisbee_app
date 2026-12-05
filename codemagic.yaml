@@ -9,12 +9,12 @@
 # Pushes that only touch apps/api, apps/web, firebase/ or docs (not this
 # file) skip the build (when: changeset).
 #
-#   development branch -> TestFlight, the "Stall 10 Dev" app (flavor dev,
-#                         bundle ID com.brianrhonea.frisbeeApp.dev), talking
+#   development branch -> TestFlight, the "Hylite Dev" app (flavor dev,
+#                         bundle ID app.hylite.dev), talking
 #                         to the dev Firebase project
 #                         (frisbee-app-brianrhonea-dev)
-#   main branch        -> the Stall 10 app (flavor prod, bundle ID
-#                         com.brianrhonea.frisbeeApp), talking to production
+#   main branch        -> the Hylite app (flavor prod, bundle ID
+#                         app.hylite), talking to production
 #                         (frisbee-app-brianrhonea)
 # The two are different apps on the phone and in App Store Connect, so
 # TestFlight-dev and the App Store app install side by side. New features are
@@ -50,7 +50,7 @@ workflows:
         # Codemagic > Team settings > codemagic.yaml settings > Code signing
         # identities (see docs/ios-release.md); Codemagic doesn't make them.
         distribution_type: app_store
-        bundle_identifier: com.brianrhonea.frisbeeApp.dev
+        bundle_identifier: app.hylite.dev
       vars:
         # The native flavor (ios/Runner.xcodeproj schemes "dev" and "prod");
         # must match FIREBASE_ENV in the group's SECRETS_LOCAL_JSON, which the
@@ -99,15 +99,15 @@ workflows:
             echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' "$PLIST")"
             echo "GOOGLE_IOS_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' "$PLIST")"
           } > ios/Flutter/Secrets.xcconfig
-      - name: Dev app name (Stall 10 Dev)
+      - name: App name (Hylite / Hylite Dev)
         script: |
           set -euo pipefail
-          # The unflavored Info.plist keeps the production name; only the
-          # dev build is renamed, in this CI checkout only.
-          if [ "$FLAVOR" = "dev" ]; then
-            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Stall 10 Dev'" ios/Runner/Info.plist || \
-              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Stall 10 Dev'" ios/Runner/Info.plist
-          fi
+          # Sets the home-screen name per flavor, in this CI checkout only,
+          # until Info.plist reads $(APP_DISPLAY_NAME) (owner step in
+          # docs/specifications/app-flavors.md).
+          if [ "$FLAVOR" = "dev" ]; then NAME="Hylite Dev"; else NAME="Hylite"; fi
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName '$NAME'" ios/Runner/Info.plist || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string '$NAME'" ios/Runner/Info.plist
       - name: Code signing
         script: xcode-project use-profiles
       - name: Flutter packages
@@ -161,12 +161,14 @@ workflows:
         - frisbee_secrets
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.brianrhonea.frisbeeApp
+        bundle_identifier: app.hylite
       vars:
         FLAVOR: prod
-        # The Stall 10 app's numeric Apple ID (App Store Connect > App
-        # Information).
-        APP_STORE_APPLE_ID: "6830314904"
+        # The new Hylite app's numeric Apple ID (App Store Connect > App
+        # Information). While it is 0000000000 the build stops at "Build IPA"
+        # (owner step A3 in docs/specifications/app-flavors.md). The old
+        # Stall 10 record (com.brianrhonea.frisbeeApp) was 6830314904.
+        APP_STORE_APPLE_ID: "0000000000"
     # Every push to main builds against production and uploads it to
     # TestFlight. Submitting for App Store review is off until prod is set up
     # (release-audit INF-1): submit by hand in App Store Connect, or turn
@@ -189,8 +191,8 @@ workflows:
         # submit_to_app_store back on, add `release_type: MANUAL` with it.
 
   # Android (not live). The owner signs and uploads Android builds on his Mac
-  # mini for now; steps, flavors (dev = com.brianrhonea.frisbee_app.dev,
-  # prod = com.brianrhonea.frisbee_app) and the upload key are in the AND1
+  # mini for now; steps, flavors (dev = app.hylite.dev,
+  # prod = app.hylite) and the upload key are in the AND1
   # runbook. Sketch for when Codemagic takes over, left commented so nothing
   # builds or publishes:
   #
