@@ -1550,7 +1550,7 @@ button.poll-option.on { border-color: var(--accent); }
   position: relative; height: 140px; background: linear-gradient(135deg, var(--accent-soft), var(--field));
   background-size: cover; background-position: center;
 }
-.identity-header-actions { position: absolute; right: 12px; bottom: 12px; display: flex; gap: var(--space-sm); }
+.identity-header-actions { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-sm); }
 .identity-body { display: flex; gap: 20px; padding: 0 20px 20px; flex-wrap: wrap; }
 .identity-photo { display: grid; justify-items: center; gap: 6px; margin-top: -44px; }
 .identity-photo .avatar { border: 4px solid var(--card); box-sizing: content-box; }

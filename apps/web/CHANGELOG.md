@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.95.0 — 2026-12-04
+
+Cover designs: the website draws and lets people choose the ready-made covers (owner-approved; the Flutter app gets the same in `feature/cover-picker-app`, exact parity). Backend: API 0.60-0.63, `packages/shared/src/covers.ts`.
+
+- Drawing: every profile and team/group/club header shows the effective cover: the photo, else the chosen design (`coverPreset`), else the default design for that page's id (`defaultCoverPreset`, the same one the app draws). Full size from the public Storage path `covers/v1/` (`coverPresetUrl`; bucket = `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`), the design's average colour behind it while it loads or if it can't load, a neutral band for a design this version doesn't list. Signed-out visitors included (public player and team pages). Event headers keep their plain band. `CoverHeader` takes a new `cover` source; `lib/covers.ts`, `components/ui/CoverImg.tsx`. No card draws a cover today, so the 600 px thumbnail is used only in the picker.
+- Picker (`components/ui/CoverDesignPicker.tsx`): "Choose a design" opens a dialog with all 26 designs in the shared order under Scenes, Sport and Colors; a radio group (one tab stop, arrow keys, Home/End, Enter or Space picks, Esc or Cancel closes), each tile named for screen readers, the current design marked (none when a photo is the cover). Tokens only, light and dark.
+- Profile: in the in-place editor (Edit profile) beside "Change cover": "Choose a design" and "Remove cover" (shown when a photo or design is set). Like the other pictures they wait for Save, which sends `coverPreset` (a design replaces a staged or saved photo and a photo replaces a design, so the two are never sent together) or, for Remove, `headerUploadId: null` and `coverPreset: null` (back to the default design). The profile page shows the saved cover when editing closes. Settings → Name and pictures: "Choose a design" and "Remove cover" too, changing the cover at once and putting it back with the message if the API refuses.
+- Teams, groups and clubs: members with Manage team (as Settings → Details) get a "…" menu on the header with "Choose a design" and "Remove cover" (shown when a design is set). The cover changes at once and goes back, with the message, if the API refuses. The server still checks the permission. `PATCH /v1/teams/:id` is the whole details form, so the save sends the current name, city and (teams) level from the live team doc beside `coverPreset`. Teams hold no photo.
+- Tests: `tests/unit/CoverDesigns.test.tsx` (drawing, picker, editor, Settings, team header) and `tests/e2e/cover-designs.spec.ts` (gallery section `/dev/ui`: picker, keyboard, axe, screenshots at four widths, light and dark).
+
 ## 0.94.0 — 2026-12-04
 
 Speed: show the last data first, refresh behind it (owner-approved; the Flutter app gets the same behaviour in a parallel task).

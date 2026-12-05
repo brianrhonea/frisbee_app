@@ -65,12 +65,14 @@ describe("Q1 athlete profile", () => {
     expect(document.querySelector(".ui-cover")).not.toBeNull();
   });
 
-  it("draws the default cover with the initials when there is no header photo, and the photo when there is", () => {
+  it("draws the default design (not the initials band) when there is no header photo or design, and the photo when there is", () => {
     const { rerender } = render(<ProfileCard profile={profile} />);
     const band = () => document.querySelector(".ui-cover-photo") as HTMLElement;
-    expect(band()).toHaveClass("ui-cover-default");
-    expect(band()).toHaveAttribute("data-initials", "JC");
-    // The watermark is a pseudo-element, so no text for assistive tech or a contrast check.
+    // Superseded by cover designs: the page's default design, picked from its id, replaces the plain initials band.
+    expect(band()).not.toHaveClass("ui-cover-default");
+    expect(band().getAttribute("data-cover")).toMatch(/^design:/);
+    expect(band().querySelector("img")?.getAttribute("src")).toContain("covers%2Fv1%2F");
+    // The cover picture is decoration: no text for assistive tech or a contrast check.
     expect(band()).toHaveTextContent("");
     rerender(<ProfileCard profile={{ ...profile, headerUrl: "https://example.test/h.jpg" }} />);
     expect(band()).not.toHaveClass("ui-cover-default");

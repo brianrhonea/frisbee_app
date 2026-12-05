@@ -5,7 +5,9 @@ import Link from "next/link";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { photoProblem, uploadPhoto } from "@/lib/upload";
+import { coverImage } from "@/lib/covers";
 import { Avatar } from "../Avatar";
+import { CoverDesignPicker } from "../ui/CoverDesignPicker";
 
 interface Props {
   me: User;
@@ -13,17 +15,20 @@ interface Props {
   username?: string;
   photoUrl: string | null;
   headerUrl: string | null;
+  /** The chosen ready-made cover design, if any. */
+  coverPreset?: string | null;
 }
 
 /**
  * The name everyone sees, the profile picture and the header photo
  * (`PUT /v1/me/identity`; pictures upload as `avatar` first).
  */
-export function IdentitySettings({ me, name: initialName, username, photoUrl, headerUrl }: Props) {
+export function IdentitySettings({ me, name: initialName, username, photoUrl, headerUrl, coverPreset = null }: Props) {
   const [name, setName] = useState(initialName);
   const [savedName, setSavedName] = useState(initialName);
-  const [shown, setShown] = useState({ photoUrl, headerUrl });
+  const [shown, setShown] = useState<{ photoUrl: string | null; headerUrl: string | null; coverPreset: string | null }>({ photoUrl, headerUrl, coverPreset });
   const [busy, setBusy] = useState<null | "name" | "photo" | "header">(null);
+  const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const headerInput = useRef<HTMLInputElement>(null);
@@ -33,13 +38,34 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
     setMessage(null);
     try {
       const r = await callApi<IdentityResult>(me, "/v1/me/identity", { method: "PUT", body });
-      setShown({ photoUrl: r.photoUrl, headerUrl: r.headerUrl });
+      setShown({ photoUrl: r.photoUrl, headerUrl: r.headerUrl, coverPreset: r.coverPreset ?? null });
       setName(r.name);
       setSavedName(r.name);
       // The header and menus read the Auth record's name and photo.
       await me.reload().catch(() => undefined);
       setMessage({ ok: true, text: done });
     } catch (err) {
+      setMessage({ ok: false, text: problem(err, "Couldn't save. Try again.") });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /**
+   * A design pick or "Remove cover": the cover changes at once and goes back to what it was if the API
+   * refuses. A design replaces the photo (and a photo, the design) on the server.
+   */
+  async function setDesign(next: string | null, done: string) {
+    const before = shown;
+    setShown({ ...shown, headerUrl: null, coverPreset: next });
+    setBusy("header");
+    setMessage(null);
+    try {
+      const r = await callApi<IdentityResult>(me, "/v1/me/identity", { method: "PUT", body: next ? { coverPreset: next } : { headerUploadId: null, coverPreset: null } });
+      setShown({ photoUrl: r.photoUrl, headerUrl: r.headerUrl, coverPreset: r.coverPreset ?? null });
+      setMessage({ ok: true, text: done });
+    } catch (err) {
+      setShown(before);
       setMessage({ ok: false, text: problem(err, "Couldn't save. Try again.") });
     } finally {
       setBusy(null);
@@ -70,16 +96,24 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
     void save("name", { name: next }, "Name saved.");
   }
 
+  const cover = coverImage({ headerUrl: shown.headerUrl, coverPreset: shown.coverPreset, docId: me.uid });
   return (
     <section className="card identity-card" aria-labelledby="identity-title">
-      <div className="identity-header" style={shown.headerUrl ? { backgroundImage: `url(${JSON.stringify(shown.headerUrl)})` } : undefined}>
+      <div
+        className="identity-header"
+        data-cover={cover.kind === "photo" ? "photo" : `design:${cover.id}`}
+        style={{ ...(cover.fallback ? { backgroundColor: cover.fallback } : {}), backgroundImage: `url(${JSON.stringify(cover.url)})` }}
+      >
         <div className="identity-header-actions">
           <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => headerInput.current?.click()}>
-            {busy === "header" ? "Uploading…" : shown.headerUrl ? "Change header" : "Add a header photo"}
+            {busy === "header" ? "Saving…" : shown.headerUrl ? "Change header" : "Add a header photo"}
           </button>
-          {shown.headerUrl && (
-            <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void save("header", { headerUploadId: null }, "Header photo removed.")}>
-              Remove
+          <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => setPicking(true)}>
+            Choose a design
+          </button>
+          {(shown.headerUrl || shown.coverPreset) && (
+            <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => void setDesign(null, "Cover removed.")}>
+              Remove cover
             </button>
           )}
         </div>
@@ -119,6 +153,16 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
           {message && <p className={message.ok ? "form-ok" : "form-error"} role="status">{message.text}</p>}
         </form>
       </div>
+      {picking && (
+        <CoverDesignPicker
+          current={shown.headerUrl ? null : shown.coverPreset}
+          onClose={() => setPicking(false)}
+          onPick={(id) => {
+            setPicking(false);
+            void setDesign(id, "Cover design updated.");
+          }}
+        />
+      )}
       <input ref={photoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick("photo", e)} />
       <input ref={headerInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick("header", e)} />
     </section>

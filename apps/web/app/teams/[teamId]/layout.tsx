@@ -9,7 +9,7 @@ import { SectionGate } from "@/components/team/SectionGate";
 import { InviteOnlyHint, TeamAbout, TeamAddress, TeamBannerActions, TeamHeadBadge, TeamMeta, TeamNameText } from "@/components/team/TeamBanner";
 import { TeamProvider } from "@/components/team/TeamContext";
 import { TeamNav } from "@/components/team/TeamNav";
-import { CoverHeader } from "@/components/ui/CoverHeader";
+import { TeamCoverHeader } from "@/components/team/TeamCoverHeader";
 import { listingSubtitle } from "@/lib/site";
 import { loadTeam } from "@/lib/teamPage";
 import "@/components/team/team_hub.css";
@@ -53,12 +53,12 @@ export default async function TeamLayout({ params, children }: Props) {
         <div className="page page-wide team-hub">
           <AllTeamsLink />
           <div className="team-banner team-head">
-            <CoverHeader avatar={<TeamHeadBadge size={88} />} title={<TeamNameText />} actions={<TeamBannerActions />}>
+            <TeamCoverHeader coverPreset={team.coverPreset} avatar={<TeamHeadBadge size={88} />} title={<TeamNameText />} actions={<TeamBannerActions />}>
               <TeamMeta subtitle={subtitle} />
               <TeamAddress address={team.location?.address} />
               {team.description && <TeamAbout text={team.description} />}
               <InviteOnlyHint />
-            </CoverHeader>
+            </TeamCoverHeader>
           </div>
           <ForVisitors>
             <div className="cta-card">

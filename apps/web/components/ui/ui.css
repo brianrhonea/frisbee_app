@@ -305,3 +305,29 @@ a.ui-tile-face:hover { border-color: var(--line-2); }
 .confirm-message { white-space: pre-line; color: var(--ink-soft); }
 .confirm-message p { margin: 0; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); flex-wrap: wrap; }
+
+/* --- CoverDesignPicker --------------------------------------------------------- */
+dialog.dialog:has(.cover-design-dialog) { width: min(100% - 32px, 640px); }
+.cover-design-group { margin: 0 0 var(--space-lg); }
+.cover-design-heading { margin: 0 0 var(--space-sm); font-size: var(--text-secondary-size); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cover-design-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
+@media (min-width: 520px) { .cover-design-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cover-design-tile {
+  position: relative; display: block; width: 100%; aspect-ratio: 3 / 1; min-height: 48px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--line); border-radius: var(--radius-control); background-color: var(--field);
+}
+.cover-design-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-design-tile:hover { border-color: var(--line-2); }
+.cover-design-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cover-design-tile.on { border-color: var(--accent); }
+/* The name sits on a solid card-coloured chip so it reads on any picture, in both themes. */
+.cover-design-name {
+  position: absolute; left: var(--space-xs); bottom: var(--space-xs); max-width: calc(100% - 2 * var(--space-xs)); padding: 1px var(--space-sm);
+  border-radius: 999px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink); font-size: 12px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cover-design-check {
+  position: absolute; top: var(--space-xs); right: var(--space-xs); display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; line-height: 1;
+}
+.cover-design-foot { display: flex; justify-content: flex-end; }

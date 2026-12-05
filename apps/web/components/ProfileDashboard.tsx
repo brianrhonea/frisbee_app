@@ -58,7 +58,7 @@ export function ProfileCard({
   const handle = [profile.username && `@${profile.username}`, profile.pronouns].filter(Boolean).join(" · ");
   // The shared cover header (the app's CoverHeader): cover, picture on its edge, name, handle, actions.
   return (
-    <CoverHeader coverUrl={profile.headerUrl} watermark={initials(name, 2)} avatar={<ProfileAvatar name={name} url={profile.photoUrl} />} title={name} subtitle={handle || undefined} actions={actions} menu={menu} stats={stats}>
+    <CoverHeader cover={{ headerUrl: profile.headerUrl, coverPreset: profile.coverPreset, docId: profile.id }} watermark={initials(name, 2)} avatar={<ProfileAvatar name={name} url={profile.photoUrl} />} title={name} subtitle={handle || undefined} actions={actions} menu={menu} stats={stats}>
       {(staff || profile.private) && (
         <div className="profile-badges">
           {staff && (
