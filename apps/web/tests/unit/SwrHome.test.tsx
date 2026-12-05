@@ -35,7 +35,8 @@ vi.mock("@/components/home/TeamStrip", () => ({ TeamStrip: () => null }));
 vi.mock("@/components/home/useInfiniteFeed", () => ({ FeedPager: () => null }));
 vi.mock("@/components/HomeCards", () => ({ LearnPromo: () => null, PickupCard: () => null }));
 vi.mock("@/components/home/ForYou", () => ({ ForYouFeed: () => null, TeamsFeed: () => null }));
-vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({}) }));
+const authState = vi.hoisted(() => ({ currentUser: { uid: "me" } as { uid: string } | null }));
+vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => authState }));
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_a: unknown, cb: (u: User | null) => void) => {
     authCallbacks.push(cb);
@@ -58,6 +59,7 @@ beforeEach(() => {
   localStorage.clear();
   waiting = [];
   authCallbacks.length = 0;
+  authState.currentUser = { uid: "me" };
 });
 
 describe("Home saved copy", () => {

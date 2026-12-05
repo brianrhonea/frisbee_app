@@ -27,6 +27,25 @@ function load(user: User | null): Promise<EventsPage> {
 }
 
 const cacheName = "events";
+const dayMs = 24 * 60 * 60 * 1000;
+
+/** When an event or tournament is over, or null when it has no usable time (then it is kept). */
+function endOf(end: string | undefined, start: string | undefined, endIsDate: boolean): number | null {
+  const t = Date.parse((end ?? start) ?? "");
+  if (Number.isNaN(t)) return null;
+  // A tournament's endsOn is a day: it runs to the end of that day.
+  return end && endIsDate ? t + dayMs : t;
+}
+
+/** A saved page, without what has since ended (a game that is over is not "upcoming", however old the copy; as the app's cachedEvents). */
+export function stillUpcoming(page: EventsPage, now = Date.now()): EventsPage {
+  const keep = (end: number | null) => end === null || end > now;
+  return {
+    ...page,
+    events: (page.events ?? []).filter((e) => keep(endOf(e.endsAt, e.startsAt, false))),
+    tournaments: (page.tournaments ?? []).filter((t) => keep(endOf(t.endsOn, t.startsAt, true))),
+  };
+}
 
 /**
  * Upcoming public events and tournaments, for members and visitors alike:
@@ -45,7 +64,7 @@ export function usePublicEvents({ useCache = true }: { useCache?: boolean } = {}
   useEffect(() => {
     if (!useCache) return;
     const saved = readCache<EventsPage>(publicScope, cacheName);
-    if (saved) setPage((p) => p ?? saved);
+    if (saved) setPage((p) => p ?? stillUpcoming(saved));
   }, [useCache]);
   useEffect(() => {
     // Still finding out whether someone's signed in.

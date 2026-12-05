@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.94.1 — 2026-12-04
+
+Review fixes for the saved-copy speed work (0.94.0).
+
+- A read that finishes after sign-out no longer saves that member's Home or Schedule: Home and Schedule save and show a result only while they are still on screen, it is the newest read, and that member is still the signed-in one. `writeCache` also refuses any member's answer unless that member is signed in (`isCurrentMember`; public answers unaffected).
+- Switching straight from one account to another: Home and Schedule are keyed by member, so nothing of the first account's late answer is shown or saved for the second.
+- A refused session (API 401, or 403 other than "finish your account") drops that member's saved Home or Schedule List and shows the normal error state with Try again, instead of keeping the saved copy on screen (`sessionRefused` in `lib/client.ts`).
+- The saved public events page no longer lists events or tournaments that have ended (end time, else start; a tournament runs to the end of its last day), like the app's saved copy. Items with no usable time are kept.
+- Tests: `tests/unit/SwrReview.test.tsx` (11), `SwrSchedule.test.tsx` (5); `SwrHome.test.tsx` now signs the test member in.
+
 ## 0.94.0 — 2026-12-04
 
 Speed: show the last data first, refresh behind it (owner-approved; the Flutter app gets the same behaviour in a parallel task).
