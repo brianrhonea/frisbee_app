@@ -61,7 +61,7 @@ How this was done: I read the files offline only, with no live service calls. Co
 
 ## Scalability (verified config)
 
-- **Cloud Run:** min 0, max 3 on dev and 10 on prod, concurrency 80, timeout 60s, 1 vCPU / 512Mi, startup boost, probes on `/ready` and `/health` (`service.yaml:22-31, 97-114`). Cold starts of 1–3 s (`DEPLOY.md:342-346`).
+- **Cloud Run:** min 1 (was 0 until 2026-12-04), max 3 on dev and 10 on prod, concurrency 80, timeout 60s, 1 vCPU / 512Mi, startup boost, probes on `/ready` and `/health` (`service.yaml:22-31, 97-114`). With min 1 the first request after idle no longer waits for a cold start (10 s measured on dev with min 0; `DEPLOY.md` Cost section).
 - **Functions:** global `maxInstances: 10` (`options.ts:5`). Region defaults to us-central1, except `photoCheck`, which is us-east1 with 256MiB (`moderation/photo_check.ts:47-49`). `deleteAccount` runs at 540s / 512MiB.
 - **Scheduled jobs:**
 
