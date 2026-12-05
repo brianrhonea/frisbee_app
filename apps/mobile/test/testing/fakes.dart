@@ -776,6 +776,30 @@ class FakeTeamRepository implements TeamRepository {
     return const Result.ok(null);
   }
 
+  /// Every [setCoverPreset] call (team id, design id or null), in order,
+  /// and an error for the next one, as the API refuses someone without
+  /// manageTeam.
+  final coverPicks = <(String, String?)>[];
+  Exception? nextCoverError;
+
+  /// Holds [setCoverPreset] until completed, to see the in-flight state.
+  Completer<void>? coverGate;
+
+  @override
+  Future<Result<void>> setCoverPreset(Team team, String? id) async {
+    coverPicks.add((team.id, id));
+    await coverGate?.future;
+    if (nextCoverError case final e?) {
+      nextCoverError = null;
+      return Result.error(e);
+    }
+    final t = teams[team.id] ?? team;
+    teams[team.id] = t.copyWith(coverPreset: () => id);
+    listings[team.id] = TeamListing.of(teams[team.id]!);
+    _emit();
+    return const Result.ok(null);
+  }
+
   /// Every [setSections] call, in order.
   final sectionChanges = <Map<OptionalSection, bool>>[];
 
@@ -3068,6 +3092,29 @@ class FakeProfileRepository implements ProfileRepository {
   /// Header photos set with [setHeader], kept apart so the other fake
   /// writes don't drop them.
   final headers = <String, String>{};
+
+  /// The cover (photo and design) a profile holds once [setHeader] or
+  /// [setCoverPreset] changed it; they follow the server's rules: a design
+  /// clears the photo, a photo clears the design, removing the photo keeps
+  /// the design, and clearing the design keeps the photo.
+  final _covers = <String, ({String? header, String? design})>{};
+
+  /// The cover designs picked, in order (uid, id or null), and an error for
+  /// the next [setCoverPreset].
+  final coverPicks = <(String, String?)>[];
+  Exception? nextCoverError;
+
+  /// Holds [setCoverPreset] until completed, to see the in-flight state.
+  Completer<void>? coverGate;
+
+  /// The cover [uid] holds now.
+  ({String? header, String? design}) coverOf(String uid) =>
+      _covers[uid] ??
+      (
+        header: headers[uid] ?? profiles[uid]?.headerUrl,
+        design: profiles[uid]?.coverPreset,
+      );
+
   final uploads = <(ProfileImage, String)>[];
   final deleted = <String>[];
 
@@ -3089,6 +3136,9 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<Result<void>> setHeader(AppUser user, String? url) async {
+    final now = coverOf(user.uid);
+    // A photo replaces the design; removing the photo leaves it.
+    _covers[user.uid] = (header: url, design: url != null ? null : now.design);
     if (url == null) {
       headers.remove(user.uid);
     } else {
@@ -3099,20 +3149,38 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
+  Future<Result<void>> setCoverPreset(AppUser user, String? id) async {
+    coverPicks.add((user.uid, id));
+    await coverGate?.future;
+    if (nextCoverError case final e?) {
+      nextCoverError = null;
+      return Result.error(e);
+    }
+    final now = coverOf(user.uid);
+    // A design replaces the photo; clearing the design leaves it.
+    _covers[user.uid] = (header: id != null ? null : now.header, design: id);
+    if (id != null) headers.remove(user.uid);
+    _changes.add(user.uid);
+    return const Result.ok(null);
+  }
+
+  @override
   Future<void> deleteImage(String url) async => deleted.add(url);
 
   PlayerProfile? _asSeen(String uid) => switch (_seen(uid)) {
-    final p? when headers[uid] != null => PlayerProfile(
-      uid: p.uid,
-      name: p.name,
-      photoUrl: p.photoUrl,
-      headerUrl: headers[uid],
-      username: p.username,
-      details: p.details,
-      summary: p.summary,
-      isPrivate: p.isPrivate,
-      locked: p.locked,
-    ),
+    final p? when _covers.containsKey(uid) || headers[uid] != null =>
+      PlayerProfile(
+        uid: p.uid,
+        name: p.name,
+        photoUrl: p.photoUrl,
+        headerUrl: coverOf(uid).header,
+        coverPreset: coverOf(uid).design,
+        username: p.username,
+        details: p.details,
+        summary: p.summary,
+        isPrivate: p.isPrivate,
+        locked: p.locked,
+      ),
     final p => p,
   };
 

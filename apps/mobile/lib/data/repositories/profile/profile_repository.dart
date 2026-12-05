@@ -59,8 +59,14 @@ abstract class ProfileRepository {
   );
 
   /// Sets [user]'s header photo; null removes it. Shown even on a private
-  /// profile, like the name and profile picture.
+  /// profile, like the name and profile picture. A photo and a cover design
+  /// are one choice: a non-null [url] also clears the chosen design.
   Future<Result<void>> setHeader(AppUser user, String? url);
+
+  /// Picks the ready-made cover design [id] for [user] (an id in
+  /// cover_presets.dart), which also removes the header photo; null clears
+  /// the design (back to the default design, or the photo if one is set).
+  Future<Result<void>> setCoverPreset(AppUser user, String? id);
 
   /// Deletes an uploaded image that's no longer shown. Best effort: URLs
   /// it didn't upload are left alone.
