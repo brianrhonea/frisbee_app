@@ -94,12 +94,11 @@ class DefaultFirebaseOptions {
     storageBucket: 'frisbee-app-brianrhonea-dev.firebasestorage.app',
   );
 
-  // TODO(owner F2): the appId below is still the old iOS app's until the owner
-  // registers app.hylite.dev in the dev Firebase project and pastes its appId
-  // here (docs/specifications/app-flavors.md).
+  // The Hylite Dev iOS app (app.hylite.dev) in the dev Firebase project,
+  // registered by the owner on 2026-12-05.
   static const FirebaseOptions devIos = FirebaseOptions(
     apiKey: _appleKey,
-    appId: '1:971051401974:ios:3d03077ff2eaa7182ba2d7',
+    appId: '1:971051401974:ios:f02ac052623a776a2ba2d7',
     messagingSenderId: '971051401974',
     projectId: 'frisbee-app-brianrhonea-dev',
     storageBucket: 'frisbee-app-brianrhonea-dev.firebasestorage.app',
