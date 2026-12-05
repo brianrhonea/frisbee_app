@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.103 | 2026-12-04 | `fix/speed-app`                             |                     |
 | 0.0.102 | 2026-12-03 | `feature/rename-hylite-app`                 |                     |
 | 0.0.101 | 2026-12-03 | `feature/schedule-swipe-app`                |                     |
 | 0.0.100 | 2026-12-03 | `feature/theme-two-choices-app`             |                     |
@@ -115,6 +116,16 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.103 — Speed: API warm-up and Discover shows last data first (app)
+
+Counterpart: the website's speed lane (same warm-up and show-last-data behaviour).
+
+- Warm-up: `ApiWarmUp` (`lib/data/services/api_warm_up.dart`) fires one unauthenticated `GET {API_BASE_URL}/health` at the very start of `main()` (before Firebase), fire-and-forget, 5 s timeout, errors ignored, skipped without `API_BASE_URL`. It fires again when the app returns to the foreground after more than 5 minutes in the background.
+- Show last data first: `JsonCache` (`lib/data/services/json_cache.dart`) keeps the last good public events and tournament spots as JSON in the app support folder (`cache/public/`). Discover shows them at once, then the fresh answer replaces them; a failed read keeps the cached list. Entries older than 7 days, from the future, of another format or damaged are deleted and ignored. Events already over are dropped from the cached list.
+- User-specific entries (none yet) would go under `cache/users/<uid>/` and are all removed when the user signs out, deletes their account or another account signs in (`FrisbeeApp._onAuth`).
+- Home and Schedule read Firestore, which already keeps its own on-device copy and answers from it first, so they are unchanged.
+- Tests: `test/data/json_cache_test.dart`, `test/data/api_warm_up_test.dart`, `test/data/discover_cache_test.dart`, cached-first cases in `test/ui/discover_public_test.dart`.
 
 ## 0.0.102 — Host an event Option A, hidden host display, Hylite rename (app)
 

@@ -1,5 +1,7 @@
 // Discover's public lists (F29: public team events; F10: spots left), as
 // the website's Discover shows them.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/discover.dart';
@@ -112,6 +114,54 @@ void main() {
       expect(vm.publicEventsLoaded, isTrue);
       expect(vm.loadPublic.error, isTrue);
       expect(vm.publicEvents, isEmpty);
+    });
+    test('cached events show at once while the network is slow, then the '
+        'fresh list replaces them', () async {
+      final gate = Completer<void>();
+      final discover = FakeDiscoverRepository()
+        ..gate = gate
+        ..cachedEventList = [publicEvent('old', 'Cached game')]
+        ..cachedSpotMap = {'a': const TournamentSpots(left: 1, cap: 8)}
+        ..events = [publicEvent('new', 'Fresh game')]
+        ..spots = {'a': const TournamentSpots(left: 5, cap: 8)};
+      final vm = build(discover);
+      await pumpEventQueue();
+      expect(vm.publicEventsLoaded, isTrue);
+      expect(vm.publicEvents.map((e) => e.id), ['old']);
+      expect(vm.spotsOf('a')!.left, 1);
+      expect(vm.loadPublic.running, isTrue);
+      gate.complete();
+      await pumpEventQueue();
+      expect(vm.publicEvents.map((e) => e.id), ['new']);
+      expect(vm.spotsOf('a')!.left, 5);
+    });
+
+    test('offline with a cache keeps showing it', () async {
+      final discover = FakeDiscoverRepository()
+        ..eventsFail = true
+        ..cachedEventList = [publicEvent('old', 'Cached game')];
+      final vm = build(discover);
+      await pumpEventQueue();
+      expect(vm.publicEvents.map((e) => e.id), ['old']);
+      expect(vm.publicEventsLoaded, isTrue);
+    });
+
+    test('offline with no cache is still an empty error', () async {
+      final discover = FakeDiscoverRepository()..eventsFail = true;
+      final vm = build(discover);
+      await pumpEventQueue();
+      expect(vm.publicEvents, isEmpty);
+      expect(vm.loadPublic.error, isTrue);
+    });
+
+    test('a cache that arrives after the fresh list never replaces it',
+        () async {
+      final discover = FakeDiscoverRepository()
+        ..cachedEventList = [publicEvent('old', 'Cached game')]
+        ..events = [publicEvent('new', 'Fresh game')];
+      final vm = build(discover);
+      await pumpEventQueue();
+      expect(vm.publicEvents.map((e) => e.id), ['new']);
     });
   });
 

@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.103
+
+- **Faster Discover:** public events and open tournament spots show right away from the last time you opened the app, then update by themselves.
+- **Quicker first load:** the app wakes the server as it starts, and again when you come back after a while away.
+
 ## 0.0.102
 
 - **Host an event, simpler:** pick what you are hosting from three big cards (Tournament, League, Hat tournament), then see one "Host as" row. Tap Change to pick a different team, school or club, community or Hylite staff host, then Continue. The app remembers your last choice.
