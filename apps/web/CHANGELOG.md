@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.94.0 — 2026-12-04
+
+Speed: show the last data first, refresh behind it (owner-approved; the Flutter app gets the same behaviour in a parallel task).
+
+- Warm-up: when the site first loads in a tab, one anonymous `GET <API>/health` (no credentials, no-cors, 8 s timeout, errors swallowed, never awaited) wakes the idle API. At most once per 5 minutes per tab (`sessionStorage` key `hylite.warm`). `lib/warmApi.ts`.
+- Saved copy (`lib/swrCache.ts`, localStorage key `hylite.swr.v1:<scope>:<name>`, entry `{v:1, at, data}`): read after mounting (no hydration mismatch), shown at once, then the fresh read replaces it and is saved. A failed read keeps the saved copy and the existing error note/offline banner. Entries older than 7 days, of another format version or unreadable are ignored and removed.
+  - Public scope (same answer for everyone): `events` (`usePublicEvents`, used by the Upcoming card; Discover only uses it when the server gave no list, since the server's list is fresher) and `tournament-spots` (`useTournamentSpots`, members only).
+  - Per member (scope = uid): Home (`home`: the `/v1/me/home` answer and the personal calendar events) and the Schedule List (`schedule-list`: calendars, invites, events for the List window; other months and the Month/Week reads are not saved). Home keeps showing the saved copy when a refresh fails; the error page only shows when nothing is saved.
+  - Cleared: every member's entries go on sign-out (also deletion, which signs out) and when a different member signs in; only the signed-in member's stay. Public entries stay. Messages and chat are never saved; team events and meetings (live Firestore) and "live now" are not saved, and "coming up" drops events that have ended using the current time.
+- Tests: `tests/unit/swrCache.test.ts`, `SwrHooks.test.tsx`, `SwrHome.test.tsx`.
+
 ## 0.93.0 — 2026-12-03
 
 Rename to Hylite and hidden-host display (owner-approved).
