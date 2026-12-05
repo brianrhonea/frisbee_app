@@ -12,6 +12,8 @@
 //   in (clearMemberCaches), so one member's data is never shown to another
 //   person or to a visitor. Chats and messages are never cached here.
 
+import { firebaseAuth } from "./firebase";
+
 const prefix = "hylite.swr.v1:";
 const formatVersion = 1;
 /** Entries older than this are discarded (7 days). */
@@ -67,8 +69,32 @@ export function readCache<T>(scope: string, name: string, now = Date.now()): T |
   }
 }
 
-/** Remembers [data] as the latest good answer; a full or missing storage just means nothing is kept. */
+/**
+ * True when [uid] is the member signed in right now. Where Firebase isn't
+ * configured (no one can be signed in) there is nothing to compare with,
+ * so it answers true.
+ */
+export function isCurrentMember(uid: string): boolean {
+  const auth = firebaseAuth();
+  return auth === null || auth.currentUser?.uid === uid;
+}
+
+/** Forgets one saved answer (a member whose session was refused must not keep seeing it). */
+export function removeCache(scope: string, name: string) {
+  try {
+    store()?.removeItem(keyOf(scope, name));
+  } catch {
+    // Nothing more to do.
+  }
+}
+
+/**
+ * Remembers [data] as the latest good answer; a full or missing storage just means nothing is kept.
+ * A member's answer is refused unless that member is still signed in, so a read that finishes
+ * after sign-out can't bring their data back.
+ */
 export function writeCache<T>(scope: string, name: string, data: T, now = Date.now()) {
+  if (scope !== publicScope && !isCurrentMember(scope)) return;
   try {
     store()?.setItem(keyOf(scope, name), JSON.stringify({ v: formatVersion, at: now, data } satisfies Entry<T>));
   } catch {

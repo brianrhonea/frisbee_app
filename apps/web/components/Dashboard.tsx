@@ -3,9 +3,9 @@ import { scrollBehavior } from "@/lib/motion";
 import { type CalendarEvent, type CalendarEventsResponse, calendarWindowDays, type MeHome, type PostPage, type PublicPost } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { newPostBox, onHomeRefresh } from "@/lib/homeRefresh";
-import { callApi, problem } from "@/lib/client";
+import { callApi, problem, sessionRefused } from "@/lib/client";
 import { loadHidden } from "@/lib/calendar";
 import { type ComingUpEntry, comingUp, comingUpLimit } from "@/lib/comingUp";
 import { startOfToday } from "@/lib/dates";
@@ -29,7 +29,7 @@ import { EventCard } from "./ui/EventCard";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { SummaryTiles } from "./ui/SummaryTiles";
 import { ErrorNote } from "@/components/StatusViews";
-import { readCache, writeCache } from "@/lib/swrCache";
+import { isCurrentMember, readCache, removeCache, writeCache } from "@/lib/swrCache";
 
 /**
  * The feed's tabs, as the app's Home: the member's teams first (the
@@ -104,16 +104,37 @@ export function Dashboard({ user }: { user: User }) {
   const audiences = useAudiences(user.uid);
   const tournamentDays = useTournamentDays(user.uid);
 
+  // Only the newest read, for the member still signed in and on this page, may change anything: a late answer is dropped.
+  const loadSeq = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const current = () => mounted.current && seq === loadSeq.current && isCurrentMember(user.uid);
     setError("");
     try {
       // Both are waited for, so Coming up is complete when Home first shows and nothing jumps in later.
       const [h, mine] = await Promise.all([callApi<MeHome>(user, "/v1/me/home"), readPersonalEvents(user)]);
+      if (!current()) return;
       setPersonal(mine);
       setHome(h);
       setOlder({ ...emptyFeed, next: h.feed.next });
       writeCache(user.uid, homeCache, { home: h, personal: mine } satisfies SavedHome);
     } catch (e) {
+      if (!current()) return;
+      // The session was refused (revoked or disabled): the saved Home is dropped, not shown on.
+      if (sessionRefused(e)) {
+        removeCache(user.uid, homeCache);
+        setHome(null);
+        setPersonal([]);
+        setOlder(emptyFeed);
+      }
       setError(problem(e, "Couldn't load your home. Try again."));
     }
   }, [user]);
