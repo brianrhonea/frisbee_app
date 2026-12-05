@@ -90,6 +90,7 @@ import '../data/repositories/moderation/moderation_repository_api.dart';
 import '../data/repositories/tournament_chat/tournament_chat_repository.dart';
 import '../data/repositories/meta_flags/meta_flags_repository.dart';
 import '../data/repositories/meta_flags/meta_flags_repository_firebase.dart';
+import '../ui/core/ui/cover_art.dart' show CoverBucket;
 
 /// Services and repositories backed by Firebase.
 List<SingleChildWidget> get firebaseProviders => [
@@ -194,6 +195,14 @@ List<SingleChildWidget> get firebaseProviders => [
     ),
   ),
   Provider(create: (_) => AttachmentStorage()),
+  // Where the ready-made cover designs are hosted (covers/v1/ in Storage).
+  Provider<CoverBucket?>(
+    create: (_) =>
+        switch (DefaultFirebaseOptions.currentPlatform.storageBucket) {
+          final b? when b.isNotEmpty => CoverBucket(b),
+          _ => null,
+        },
+  ),
   Provider<TeamRepository>(
     create: (context) => TeamRepositoryFirebase(
       attachments: context.read<AttachmentStorage>(),

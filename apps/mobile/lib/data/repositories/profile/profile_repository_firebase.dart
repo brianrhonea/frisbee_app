@@ -410,9 +410,33 @@ class ProfileRepositoryFirebase implements ProfileRepository {
         username: user.username,
       ).toMap(),
       'headerUrl': url ?? FieldValue.delete(),
+      // A photo replaces a chosen design (the rules refuse both).
+      if (url != null) 'coverPreset': FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true)),
   );
+
+  @override
+  Future<Result<void>> setCoverPreset(AppUser user, String? id) =>
+      guard(() async {
+        // The API clears the photo (and deletes its file) when a design is
+        // chosen, and keeps the profile and its listings in step.
+        if (_profilesApi case final api?) {
+          await api.put('/v1/me/identity', {'coverPreset': id});
+          return;
+        }
+        await _profiles.doc(user.uid).set({
+          ...UserProfile(
+            uid: user.uid,
+            name: user.label,
+            photoUrl: user.photoUrl,
+            username: user.username,
+          ).toMap(),
+          'coverPreset': id ?? FieldValue.delete(),
+          if (id != null) 'headerUrl': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
 
   @override
   Future<void> deleteImage(String url) =>

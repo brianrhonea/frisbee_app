@@ -154,15 +154,17 @@ void main() {
       expect(vm.loadPublic.error, isTrue);
     });
 
-    test('a cache that arrives after the fresh list never replaces it',
-        () async {
-      final discover = FakeDiscoverRepository()
-        ..cachedEventList = [publicEvent('old', 'Cached game')]
-        ..events = [publicEvent('new', 'Fresh game')];
-      final vm = build(discover);
-      await pumpEventQueue();
-      expect(vm.publicEvents.map((e) => e.id), ['new']);
-    });
+    test(
+      'a cache that arrives after the fresh list never replaces it',
+      () async {
+        final discover = FakeDiscoverRepository()
+          ..cachedEventList = [publicEvent('old', 'Cached game')]
+          ..events = [publicEvent('new', 'Fresh game')];
+        final vm = build(discover);
+        await pumpEventQueue();
+        expect(vm.publicEvents.map((e) => e.id), ['new']);
+      },
+    );
   });
 
   group('Discover', () {

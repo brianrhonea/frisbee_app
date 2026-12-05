@@ -263,7 +263,13 @@ class Team {
     this.sectionsOff = const {},
     this.publicPage = true,
     this.allowJoinRequests = false,
+    this.coverPreset,
   });
+
+  /// The chosen ready-made cover design (`coverPreset`, an id in
+  /// cover_presets.dart); null for none, which draws the default design.
+  /// Teams, groups and clubs have no cover photo.
+  final String? coverPreset;
 
   /// The "Allow join requests" switch (`allowJoinRequests`, teams only):
   /// off unless stored as true, so a team takes members by invite only
@@ -598,6 +604,7 @@ class Team {
       sectionsOff: sectionsOffIn(map['sections']),
       publicPage: map['publicPage'] != false,
       allowJoinRequests: map['allowJoinRequests'] == true,
+      coverPreset: map['coverPreset'] as String?,
     );
   }
 
@@ -641,6 +648,7 @@ class Team {
     Set<OptionalSection>? sectionsOff,
     bool? publicPage,
     bool? allowJoinRequests,
+    String? Function()? coverPreset,
   }) => Team(
     id: id,
     name: name ?? this.name,
@@ -672,6 +680,7 @@ class Team {
     sectionsOff: sectionsOff ?? this.sectionsOff,
     publicPage: publicPage ?? this.publicPage,
     allowJoinRequests: allowJoinRequests ?? this.allowJoinRequests,
+    coverPreset: coverPreset != null ? coverPreset() : this.coverPreset,
   );
 }
 
@@ -865,6 +874,7 @@ class TeamListing {
     this.official = false,
     this.publicPage = true,
     this.allowJoinRequests = false,
+    this.coverPreset,
   });
 
   factory TeamListing.of(Team team) => TeamListing(
@@ -883,7 +893,11 @@ class TeamListing {
         team.kind == TeamKind.team &&
         team.allowJoinRequests &&
         !team.isLeagueTeam,
+    coverPreset: team.coverPreset,
   );
+
+  /// Copied from [Team.coverPreset]: the chosen cover design, or null.
+  final String? coverPreset;
 
   /// Copied from [Team.publicPage]: false when outsiders see only this.
   final bool publicPage;
@@ -945,6 +959,7 @@ class TeamListing {
       official == team.official &&
       publicPage == team.publicPage &&
       allowJoinRequests == TeamListing.of(team).allowJoinRequests &&
+      coverPreset == team.coverPreset &&
       location == (team.isPrivateGroup ? null : team.location);
 
   factory TeamListing.fromMap(String id, Map<String, dynamic> map) =>
@@ -965,6 +980,7 @@ class TeamListing {
         official: map['official'] == true,
         publicPage: map['publicPage'] != false,
         allowJoinRequests: map['allowJoinRequests'] == true,
+        coverPreset: map['coverPreset'] as String?,
       );
 
   Map<String, dynamic> toMap() => {
@@ -987,6 +1003,9 @@ class TeamListing {
     if (!publicPage && kind == TeamKind.team) 'publicPage': false,
     // Only when on, as the API's listingFor writes it.
     if (allowJoinRequests && kind == TeamKind.team) 'allowJoinRequests': true,
+    // Only when chosen, as the API's listingFor writes it; the rules need
+    // the listing's to equal the team's.
+    if (coverPreset != null) 'coverPreset': coverPreset,
     'keywords': searchKeywords('$name $city'),
   };
 

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../domain/models/cover_presets.dart';
 import '../themes/theme.dart';
 import 'balanced_text.dart';
+import 'cover_art.dart';
 
 /// A cover photo with the profile picture or team logo ([avatar]) sitting
 /// on its lower edge, then the [title] and optional [subtitle] and
@@ -22,6 +24,7 @@ class CoverHeader extends StatelessWidget {
     required this.avatar,
     this.subtitle,
     this.coverUrl,
+    this.cover,
     this.actions = const [],
     this.coverHeight,
     this.avatarSize = 72,
@@ -72,6 +75,11 @@ class CoverHeader extends StatelessWidget {
   final Widget avatar;
   final String? coverUrl;
 
+  /// What the cover draws (see effectiveCover): a photo, or a ready-made
+  /// design (a [CoverArt]). Wins over [coverUrl]; null keeps [coverUrl] or
+  /// the plain band.
+  final EffectiveCover? cover;
+
   /// Buttons at the right of the title block, e.g. Follow or Message.
   final List<Widget> actions;
 
@@ -95,7 +103,12 @@ class CoverHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final overlap = avatarOverlap ?? avatarSize / 2;
-    final url = coverUrl;
+    final url = switch (cover) {
+      CoverPhoto(:final url) => url,
+      CoverDesign() => null,
+      null => coverUrl,
+    };
+    final design = cover is CoverDesign ? cover as CoverDesign : null;
     final mark = watermark?.trim();
     final band = mark == null || mark.isEmpty
         ? ColoredBox(color: c.accentSoft)
@@ -142,7 +155,9 @@ class CoverHeader extends StatelessWidget {
                         border: Border.all(color: c.border),
                         borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
-                      child: url == null || url.isEmpty
+                      child: design != null
+                          ? CoverArt(design: design)
+                          : url == null || url.isEmpty
                           ? band
                           : Image.network(
                               url,

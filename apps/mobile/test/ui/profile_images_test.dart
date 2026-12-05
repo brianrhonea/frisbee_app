@@ -250,15 +250,15 @@ void main() {
 
     // Only once editing, not on the profile itself.
     expect(find.byTooltip('Change profile picture'), findsNothing);
-    expect(find.byTooltip('Change cover photo'), findsNothing);
+    expect(find.byTooltip('Change cover'), findsNothing);
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Change profile picture'), findsOneWidget);
-    await tester.tap(find.byTooltip('Change cover photo'));
+    await tester.tap(find.byTooltip('Change cover'));
     await tester.pumpAndSettle();
     expect(find.text('Choose photo'), findsOneWidget);
     expect(find.text('Take photo'), findsOneWidget);
-    expect(find.text('Remove header photo'), findsNothing);
+    expect(find.text('Remove cover'), findsNothing);
 
     picker.next = [FakeFilePickerService.file('beach.jpg', 4000)];
     await tester.tap(find.text('Choose photo'));
@@ -276,9 +276,9 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('Change cover photo'));
+    await tester.tap(find.byTooltip('Change cover'));
     await tester.pumpAndSettle();
-    expect(find.text('Remove header photo'), findsOneWidget);
+    expect(find.text('Remove cover'), findsOneWidget);
   });
 
   testWidgets("no edit buttons on someone else's profile", (tester) async {
@@ -293,6 +293,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit profile'), findsNothing);
     expect(find.byTooltip('Change profile picture'), findsNothing);
-    expect(find.byTooltip('Change cover photo'), findsNothing);
+    expect(find.byTooltip('Change cover'), findsNothing);
   });
 }

@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.104 | 2026-12-04 | `feature/cover-picker-app`                  |                     |
 | 0.0.103 | 2026-12-04 | `fix/speed-app`                             |                     |
 | 0.0.102 | 2026-12-03 | `feature/rename-hylite-app`                 |                     |
 | 0.0.101 | 2026-12-03 | `feature/schedule-swipe-app`                |                     |
@@ -116,6 +117,17 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.104 — Cover designs: pick a ready-made cover (app)
+
+Counterpart: `feature/cover-picker-web` (the website's picker). Backend: API 0.60.0-0.63.0 (field `coverPreset`), packages/shared/src/covers.ts.
+
+- Dart port of the shared cover list: `lib/domain/models/cover_presets.dart` (26 designs in picker order with group and fallback colour, the frozen `defaultCoverPool`, `defaultCoverPreset(docId)` FNV-1a, `effectiveCover`, Storage path and URL helpers). `test/shared_fixtures/cover_presets_fixtures_test.dart` reads `packages/shared/fixtures/cover_presets/cases.json` (read only) so any drift from the TypeScript side fails CI.
+- Drawing: `CoverHeader` takes `cover` (a photo or a design). Profiles, teams, groups and clubs draw the photo, else the chosen design, else the default design for the uid or team id (replacing the old accent band with initials on profiles). Designs are `CoverArt`: the Storage picture (`covers/v1/<id>.webp`, `.thumb.webp` for small uses) over the design's fallback colour, which is all that shows while loading or offline. The bucket comes from the Firebase options through `Provider<CoverBucket?>` (`lib/config/dependencies.dart`). No small card draws a cover today, so only the picker uses thumbnails.
+- Editing: the profile's "Change cover" menu (in edit mode) gains "Choose a design" and "Remove cover" (when a photo or design is set). Teams, groups and clubs get a "Change cover" button on the header for people with manageTeam (`TeamHomeViewModel.canEditCover`): "Choose a design" and "Remove cover". Teams have no cover photo.
+- Saving: profile design through `PUT /v1/me/identity {coverPreset}` (`ProfileRepository.setCoverPreset`; direct write with `headerUrl` deleted when `use_api_profiles` is off); a header photo write (`setHeader`) now also deletes `coverPreset` (the rules refuse both). Team design through `PATCH /v1/teams/:id` with the edit fields plus `coverPreset` (`TeamRepository.setCoverPreset`), never part of `toEditableMap`. `Team` and `TeamListing` carry `coverPreset` (listing `sameAs`, `toMap` only when set).
+- Optimistic: the choice shows at once and is undone with the usual error snackbar if saving fails.
+- Tests: `test/domain/cover_presets_test.dart`, `test/shared_fixtures/cover_presets_fixtures_test.dart`, `test/ui/profile_cover_design_test.dart`, `test/ui/team_cover_design_test.dart`, `test/ui/core/cover_picker_test.dart` (goldens `cover_picker.*`, `cover_header_design.*`).
 
 ## 0.0.103 — Speed: API warm-up and Discover shows last data first (app)
 

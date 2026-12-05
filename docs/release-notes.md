@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.104
+
+- **Cover designs:** pick a ready-made cover for your profile, or for a team, group or club you manage. Tap Change cover, then Choose a design, and pick from scenes, sport and colors. Remove cover goes back to the default design.
+- **Every page has a cover:** profiles, teams, groups and clubs without a photo now show a design instead of a plain band.
+
 ## 0.0.103
 
 - **Faster Discover:** public events and open tournament spots show right away from the last time you opened the app, then update by themselves.

@@ -75,6 +75,11 @@ abstract class TeamRepository {
   /// Saves the team's details and its public directory listing.
   Future<Result<void>> updateTeam(Team team);
 
+  /// Picks the cover design [id] for [team] (an id in cover_presets.dart);
+  /// null removes it (back to the default design). Needs manageTeam, which
+  /// the server checks. [team] supplies the fields every edit repeats.
+  Future<Result<void>> setCoverPreset(Team team, String? id);
+
   /// Owner only: switches [changes]' optional sections on (true) or off
   /// (false); the others keep what they have.
   Future<Result<void>> setSections(

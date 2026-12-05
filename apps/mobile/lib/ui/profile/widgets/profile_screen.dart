@@ -32,6 +32,7 @@ import '../../moderation/widgets/report_sheet.dart';
 import '../../core/ui/app_segmented_button.dart';
 import '../../core/ui/avatar.dart';
 import '../../core/ui/cover_header.dart';
+import '../../core/ui/cover_picker.dart';
 import '../../core/ui/cover_menu_button.dart';
 import '../../core/ui/segmented_tabs.dart';
 import '../../core/ui/compact_stats.dart';
@@ -98,6 +99,8 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     vm.deletePost,
     vm.changeImage,
     vm.removeImage,
+    vm.chooseCover,
+    vm.removeCover,
   ];
 
   @override
@@ -699,6 +702,7 @@ class _Hero extends StatelessWidget {
           title: vm.name,
           subtitle: handle.isEmpty ? null : handle,
           coverUrl: vm.headerUrl,
+          cover: vm.cover,
           watermark: initialsOfName(vm.name),
           avatar: face,
           avatarSize: photoSize,
@@ -863,7 +867,7 @@ class _MediaFallback extends StatelessWidget {
   );
 }
 
-enum _ImageAction { choose, camera, remove }
+enum _ImageAction { choose, camera, design, remove }
 
 /// Changes the profile picture or cover on the user's own profile: choose
 /// one, take one, or remove it. The picture is a round camera badge; the
@@ -884,6 +888,11 @@ class _ImageMenu extends StatelessWidget {
   final GlobalKey<PopupMenuButtonState<_ImageAction>>? menuKey;
   final String? label;
 
+  Future<void> _pickDesign(BuildContext context) async {
+    final id = await showCoverPicker(context, current: viewModel.coverPreset);
+    if (id != null) await viewModel.chooseCover.execute(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = viewModel;
@@ -891,12 +900,22 @@ class _ImageMenu extends StatelessWidget {
     final isCover = kind == ProfileImage.header;
     final hasImage = switch (kind) {
       ProfileImage.photo => vm.photoUrl != null,
-      ProfileImage.header => vm.headerUrl != null,
+      // A photo or a chosen design: removing goes back to the default design.
+      ProfileImage.header => vm.hasCover,
     };
     return ListenableBuilder(
-      listenable: Listenable.merge([vm.changeImage, vm.removeImage]),
+      listenable: Listenable.merge([
+        vm.changeImage,
+        vm.removeImage,
+        vm.chooseCover,
+        vm.removeCover,
+      ]),
       builder: (context, _) {
-        final busy = vm.changeImage.running || vm.removeImage.running;
+        final busy =
+            vm.changeImage.running ||
+            vm.removeImage.running ||
+            vm.chooseCover.running ||
+            vm.removeCover.running;
         final face = ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Padding(
@@ -932,9 +951,7 @@ class _ImageMenu extends StatelessWidget {
               ? face
               : PopupMenuButton<_ImageAction>(
                   key: menuKey,
-                  tooltip: isCover
-                      ? 'Change cover photo'
-                      : 'Change ${kind.label}',
+                  tooltip: isCover ? 'Change cover' : 'Change ${kind.label}',
                   padding: EdgeInsets.zero,
                   onSelected: (a) => switch (a) {
                     _ImageAction.choose => vm.changeImage.execute((
@@ -945,7 +962,11 @@ class _ImageMenu extends StatelessWidget {
                       kind,
                       camera: true,
                     )),
-                    _ImageAction.remove => vm.removeImage.execute(kind),
+                    _ImageAction.design => _pickDesign(context),
+                    _ImageAction.remove =>
+                      isCover
+                          ? vm.removeCover.execute()
+                          : vm.removeImage.execute(kind),
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(
@@ -963,12 +984,22 @@ class _ImageMenu extends StatelessWidget {
                           title: Text('Take photo'),
                         ),
                       ),
+                    if (isCover)
+                      const PopupMenuItem(
+                        value: _ImageAction.design,
+                        child: ListTile(
+                          leading: Icon(Icons.palette_outlined),
+                          title: Text('Choose a design'),
+                        ),
+                      ),
                     if (hasImage)
                       PopupMenuItem(
                         value: _ImageAction.remove,
                         child: ListTile(
                           leading: const Icon(Icons.delete_outline),
-                          title: Text('Remove ${kind.label}'),
+                          title: Text(
+                            isCover ? 'Remove cover' : 'Remove ${kind.label}',
+                          ),
                         ),
                       ),
                   ],

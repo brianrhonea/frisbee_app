@@ -435,6 +435,7 @@ class PlayerProfile {
     required this.name,
     this.photoUrl,
     this.headerUrl,
+    this.coverPreset,
     this.username,
     this.details = const ProfileDetails(),
     this.summary = const ProfileSummary(),
@@ -475,6 +476,10 @@ class PlayerProfile {
   /// banner.
   final String? headerUrl;
 
+  /// The chosen ready-made cover design (an id in cover_presets.dart); null
+  /// for none. A photo and a design are never both stored.
+  final String? coverPreset;
+
   /// Unique handle, without the "@".
   final String? username;
   final ProfileDetails details;
@@ -500,6 +505,7 @@ class PlayerProfile {
       name: m['name'] as String? ?? '',
       photoUrl: m['photoUrl'] as String?,
       headerUrl: m['headerUrl'] as String?,
+      coverPreset: m['coverPreset'] as String?,
       username: m['username'] as String?,
       isPrivate: m['private'] == true,
       locked: locked,

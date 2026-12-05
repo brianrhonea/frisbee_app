@@ -74,3 +74,70 @@ class CoverMenuButton extends StatelessWidget {
     );
   }
 }
+
+/// The "Change cover" button over a cover's bottom right corner (editing),
+/// opening a short menu of [items] (Choose a design, Remove cover). While
+/// [busy] it shows a spinner instead and can't be opened. A full 44 px
+/// target; the tooltip names it for screen readers.
+///
+/// Website counterpart: the cover edit menu (apps/web).
+class CoverEditButton extends StatelessWidget {
+  const CoverEditButton({super.key, required this.items, this.busy = false});
+
+  final List<CoverMenuItem> items;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final face = ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: busy
+            ? const Center(
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.photo_camera_outlined, size: 20, color: c.ink),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Change cover',
+                    style: AppText.label.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
+      ),
+    );
+    return Material(
+      color: c.card,
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      shape: StadiumBorder(side: BorderSide(color: c.border)),
+      child: busy
+          ? Semantics(label: 'Saving cover', child: face)
+          : PopupMenuButton<int>(
+              tooltip: 'Change cover',
+              padding: EdgeInsets.zero,
+              onSelected: (i) => items[i].onSelected(),
+              itemBuilder: (_) => [
+                for (var i = 0; i < items.length; i++)
+                  PopupMenuItem<int>(
+                    value: i,
+                    child: ListTile(
+                      leading: Icon(items[i].icon),
+                      title: Text(items[i].label),
+                    ),
+                  ),
+              ],
+              child: face,
+            ),
+    );
+  }
+}

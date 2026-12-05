@@ -13,6 +13,7 @@ import '../../../data/repositories/user_post/user_post_repository.dart';
 import '../../../data/services/file_picker_service.dart';
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/cover_presets.dart';
 import '../../../domain/models/direct_message.dart';
 import '../../../domain/models/follow.dart';
 import '../../../domain/models/player_profile.dart';
@@ -74,6 +75,8 @@ class PlayerProfileViewModel extends ChangeNotifier {
     message = Command0<String>(_message);
     changeImage = Command1<void, (ProfileImage, {bool camera})>(_changeImage);
     removeImage = Command1<void, ProfileImage>(_removeImage);
+    chooseCover = Command1<void, String>((id) => _changeCover(id));
+    removeCover = Command0<void>(() => _changeCover(null));
     deletePost = Command1<void, String>(
       (id) async =>
           await _userPosts?.deletePost(id) ??
@@ -181,6 +184,8 @@ class PlayerProfileViewModel extends ChangeNotifier {
           (p) {
             _profile = p;
             _profileLoaded = true;
+            // The saved cover has reached us: show the stored one again.
+            if (_optimisticCover?.saved ?? false) _optimisticCover = null;
             _watchPosts(
               includePrivate: isMe || (p != null && p.isPrivate && !p.locked),
             );
@@ -243,8 +248,34 @@ class PlayerProfileViewModel extends ChangeNotifier {
   String? get photoUrl =>
       isMe ? _auth.currentUser?.photoUrl : _profile?.photoUrl;
 
-  /// The wide photo across the top; null for the default banner.
-  String? get headerUrl => _profile?.headerUrl;
+  /// The wide photo across the top; null when there is none (the chosen or
+  /// default design shows instead).
+  String? get headerUrl => _optimisticCover != null
+      ? _optimisticCover!.headerUrl
+      : _profile?.headerUrl;
+
+  /// The chosen ready-made cover design's id; null for none.
+  String? get coverPreset => _optimisticCover != null
+      ? _optimisticCover!.coverPreset
+      : _profile?.coverPreset;
+
+  /// What the header draws: the photo, else the chosen design, else the
+  /// default design for this profile. Null until the profile has loaded.
+  EffectiveCover? get cover => !_profileLoaded
+      ? null
+      : effectiveCover(
+          headerUrl: headerUrl,
+          coverPreset: coverPreset,
+          docId: uid,
+        );
+
+  /// Whether the cover has a photo or a chosen design to remove.
+  bool get hasCover =>
+      (headerUrl ?? '').trim().isNotEmpty || (coverPreset ?? '').isNotEmpty;
+
+  /// A cover change shown before the server has confirmed it ([saved] once
+  /// it has; then the next profile update replaces it). Undone on error.
+  ({String? headerUrl, String? coverPreset, bool saved})? _optimisticCover;
 
   /// Whether the user can change the pictures here: their own profile.
   bool get canEditImages => isMe && _picker != null;
@@ -678,6 +709,68 @@ class PlayerProfileViewModel extends ChangeNotifier {
   /// Goes back to no profile picture, or the default banner.
   late final Command1<void, ProfileImage> removeImage;
 
+  /// Picks the ready-made cover design with this id (which replaces the
+  /// header photo). Shown at once; undone if saving fails.
+  late final Command1<void, String> chooseCover;
+
+  /// Removes the header photo or chosen design, back to the default design.
+  /// Shown at once; undone if saving fails.
+  late final Command0<void> removeCover;
+
+  var _coverBusy = false;
+
+  Future<Result<void>> _changeCover(String? id) async {
+    final me = _auth.currentUser;
+    if (!canEditImages || me == null) {
+      return Result.error(Exception('Only you can change your cover.'));
+    }
+    if (_coverBusy) return const Result.ok(null);
+    final photo = id == null && (headerUrl ?? '').trim().isNotEmpty
+        ? headerUrl
+        : null;
+    if (id == null && !hasCover) return const Result.ok(null);
+    // The photo a design replaces (the server deletes its file; this covers
+    // a write made without the API).
+    final replaced = id != null && (headerUrl ?? '').trim().isNotEmpty
+        ? headerUrl
+        : null;
+    _coverBusy = true;
+    _optimisticCover = (headerUrl: null, coverPreset: id, saved: false);
+    notifyListeners();
+    try {
+      // Removing a photo goes through the header write; a design change,
+      // and removing a design, through the identity route.
+      final result = photo != null
+          ? await _profiles.setHeader(me, null)
+          : await _profiles.setCoverPreset(me, id);
+      if (result is Error) {
+        _optimisticCover = null;
+        return result;
+      }
+      if (photo ?? replaced case final old?) {
+        unawaited(_profiles.deleteImage(old));
+      }
+      final shown = _profile;
+      final o = _optimisticCover;
+      if (o != null &&
+          shown != null &&
+          (shown.headerUrl ?? '').isEmpty == (o.headerUrl ?? '').isEmpty &&
+          shown.coverPreset == o.coverPreset) {
+        _optimisticCover = null;
+      } else if (o != null) {
+        _optimisticCover = (
+          headerUrl: o.headerUrl,
+          coverPreset: o.coverPreset,
+          saved: true,
+        );
+      }
+      return result;
+    } finally {
+      _coverBusy = false;
+      notifyListeners();
+    }
+  }
+
   // Follows and posts -----------------------------------------------------
 
   /// Whether this profile shows posts and follows at all.
@@ -863,6 +956,8 @@ class PlayerProfileViewModel extends ChangeNotifier {
     message.dispose();
     changeImage.dispose();
     removeImage.dispose();
+    chooseCover.dispose();
+    removeCover.dispose();
     deletePost.dispose();
     actions
       ?..removeListener(notifyListeners)

@@ -538,7 +538,7 @@ void main() {
       await tester.tap(find.text('Change cover'));
       await tester.pumpAndSettle();
       expect(find.text('Choose photo'), findsOneWidget);
-      expect(find.text('Remove header photo'), findsNothing);
+      expect(find.text('Remove cover'), findsNothing);
       picker.next = [FakeFilePickerService.file('beach.jpg', 4000)];
       await tester.tap(find.text('Choose photo'));
       await tester.pumpAndSettle();
