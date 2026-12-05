@@ -10,9 +10,12 @@
 set -euo pipefail
 
 FLUTTER_PIN="3.41.2"
-DEV_APPLE_ID_DEFAULT="6830314904"          # codemagic.yaml:49 (an identifier)
-DEV_BUNDLE_DEFAULT="com.brianrhonea.frisbeeApp"
-DEV_PROFILE_DEFAULT="Stall 10 App Store"
+# Flavors (docs/specifications/app-flavors.md): dev = app.hylite.dev, prod = app.hylite.
+# The new App Store Connect records and profiles have no defaults: set them in release.env.
+DEV_APPLE_ID_DEFAULT=""
+DEV_BUNDLE_DEFAULT="app.hylite.dev"
+DEV_PROFILE_DEFAULT=""
+PROD_BUNDLE_DEFAULT="app.hylite"
 
 usage() {
   cat <<'EOF'
@@ -158,9 +161,11 @@ if [ "$ENVNAME" = dev ]; then
   BUNDLE_ID="${BUNDLE_ID_DEV:-$DEV_BUNDLE_DEFAULT}"
   PROFILE_NAME="${PROFILE_NAME_DEV:-$DEV_PROFILE_DEFAULT}"
   APPLE_ID="${APP_STORE_APPLE_ID_DEV:-$DEV_APPLE_ID_DEFAULT}"
+  [ -n "$PROFILE_NAME" ] || MISSING="$MISSING PROFILE_NAME_DEV"
+  [ -n "$APPLE_ID" ] || MISSING="$MISSING APP_STORE_APPLE_ID_DEV"
 else
-  BUNDLE_ID="${BUNDLE_ID_PROD:-}"; PROFILE_NAME="${PROFILE_NAME_PROD:-}"; APPLE_ID="${APP_STORE_APPLE_ID_PROD:-}"
-  for v in BUNDLE_ID_PROD PROFILE_NAME_PROD APP_STORE_APPLE_ID_PROD; do
+  BUNDLE_ID="${BUNDLE_ID_PROD:-$PROD_BUNDLE_DEFAULT}"; PROFILE_NAME="${PROFILE_NAME_PROD:-}"; APPLE_ID="${APP_STORE_APPLE_ID_PROD:-}"
+  for v in PROFILE_NAME_PROD APP_STORE_APPLE_ID_PROD; do
     [ -n "${!v:-}" ] || MISSING="$MISSING $v"
   done
 fi
@@ -266,8 +271,10 @@ sed -e "s|__TEAM_ID__|${APPLE_TEAM_ID:-TEAMID}|g" \
     -e "s|__PROFILE_NAME__|${PROFILE_NAME:-PROFILE}|g" "$TEMPLATE" > "$EXPORT_PLIST"
 say "Generated ExportOptions in a temp dir outside the repo."
 rm -rf "$MOBILE/build/ios/ipa" "$MOBILE/build/ios/archive"
-run_in "$MOBILE" flutter build ipa --release \
-  --dart-define-from-file=secrets.local.json \
+# The flavor and its secrets file must agree (lib/config/app_flavor.dart checks).
+if [ "$ENVNAME" = prod ]; then SECRETS_FILE=secrets.prod.local.json; else SECRETS_FILE=secrets.local.json; fi
+run_in "$MOBILE" flutter build ipa --release --flavor "$ENVNAME" \
+  --dart-define-from-file="$SECRETS_FILE" \
   --build-number="$BUILD" \
   --export-options-plist="$EXPORT_PLIST"
 

@@ -13,6 +13,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 
 import 'data/repositories/account_gate/account_gate.dart';
+import 'config/app_flavor.dart';
 import 'config/dependencies.dart';
 import 'data/repositories/auth/auth_repository.dart';
 import 'data/repositories/notification/notification_repository.dart';
@@ -80,6 +81,8 @@ Future<void> main() async {
   );
 
   DefaultFirebaseOptions.ensureConfigured();
+  // A dev app on prod data (or the reverse): throws in debug, logs in release.
+  AppFlavorGuard.verifyBuild(debug: kDebugMode);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   // Crash reports (Crashlytics), off in debug builds. Right after Firebase
   // starts so the rest of startup is covered; never blocks the launch.

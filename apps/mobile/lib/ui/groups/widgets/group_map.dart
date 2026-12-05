@@ -8,7 +8,7 @@ import '../../core/ui/directions_sheet.dart';
 /// OpenStreetMap tiles. Their tile policy asks apps to identify themselves,
 /// which flutter_map does with [_packageName] in the User-Agent.
 const _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const _packageName = 'com.brianrhonea.frisbee_app';
+const _packageName = 'app.hylite';
 
 /// Widget tests have no network; they turn tiles off so maps render
 /// without trying to download them.

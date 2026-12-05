@@ -2,3 +2,5 @@
 #include "Generated.xcconfig"
 // Gitignored; copy Secrets.example.xcconfig. See CLAUDE.md.
 #include? "Secrets.xcconfig"
+// Unflavored runs are the prod app (see docs/specifications/app-flavors.md).
+APP_DISPLAY_NAME = Hylite
