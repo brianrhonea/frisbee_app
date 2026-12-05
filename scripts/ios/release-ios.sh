@@ -68,7 +68,9 @@ say()  { printf '%s\n' "$*" | tee -a "$LOG"; }
 step() { say ""; say "== $*"; }
 die()  { say "ERROR: $*" >&2; exit 1; }
 # In a dry run a failed check is a warning, so the remaining steps still show.
-check_fail() { if [ "$DRY" = 1 ]; then say "WARN (would stop a real run): $*"; else die "$*"; fi; }
+DRY_PROBLEMS=""; DRY_COUNT=0
+check_fail() { if [ "$DRY" = 1 ]; then say "WARN (would stop a real run): $*"; DRY_PROBLEMS="$DRY_PROBLEMS  - $*
+"; DRY_COUNT=$((DRY_COUNT + 1)); else die "$*"; fi; }
 run() {          # run <cmd...>
   if [ "$DRY" = 1 ]; then say "[dry-run] would run: $*"; else "$@" 2>&1 | tee -a "$LOG"; fi
 }
@@ -356,5 +358,14 @@ fi
 
 step "Done"
 say "Env: $ENVNAME  Version: ${VERSION}+${BUILD}  Commit: $SHA"
-[ "$DRY" = 1 ] && say "DRY RUN finished: nothing was built or uploaded."
+if [ "$DRY" = 1 ]; then
+  say "DRY RUN finished: nothing was built or uploaded."
+  if [ "$DRY_COUNT" -gt 0 ]; then
+    say ""
+    say "NOT READY: $DRY_COUNT problem(s) would stop a real run:"
+    printf '%b' "$DRY_PROBLEMS" | tee -a "$LOG"
+    exit 1
+  fi
+  say "READY: no problems found; a real run should get past every check."
+fi
 exit 0
