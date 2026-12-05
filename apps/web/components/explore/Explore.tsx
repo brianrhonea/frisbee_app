@@ -114,7 +114,8 @@ export function Discover({
   const { user } = useAuth();
   const upcoming = useUpcomingTournaments(upcomingLimit);
   const mine = useMyTeams<{ kind?: string; level?: string; division?: string }>(user?.uid);
-  const fresh = usePublicEvents();
+  // The server's list is fresher than a saved one, so a saved list is only used when the server gave none.
+  const fresh = usePublicEvents({ useCache: events === null });
   const [only, setOnly] = useState<ExploreFilter | null>(initialFilter);
   useEffect(() => setOnly(initialFilter), [initialFilter]);
   // Visitors can't filter to people; the chip isn't theirs.

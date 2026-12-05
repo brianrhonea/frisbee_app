@@ -45,6 +45,7 @@ import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
 import { type ShareChoice, ShareEventField, shareEvent } from "./team/ShareEvent";
 import { fromLocalInput, startOfToday, toLocalInput } from "@/lib/dates";
 import { useMyTeams } from "./useMyTeams";
+import { readCache, writeCache } from "@/lib/swrCache";
 import { useSwipe } from "./useSwipe";
 import { browserTimeZone, RepeatField, RepeatNote, repeatFormProblem, scopeQuery, useSeriesScope } from "./Repeat";
 import { type PickedPerson, PersonPicker } from "./PersonPicker";
@@ -61,6 +62,8 @@ import { ErrorNote } from "@/components/StatusViews";
 const dayMs = 86_400_000;
 const canEdit = (c: CalendarInfo | undefined) => c?.role === "owner" || c?.role === "edit";
 
+
+const scheduleCache = "schedule-list";
 
 interface Loaded {
   calendars: CalendarInfo[];
@@ -194,13 +197,24 @@ export function Schedule() {
         callApi<CalendarEventsResponse>(user, `/v1/me/calendar-events?${qs}`),
       ]);
       if (seq !== loadSeq.current) return;
-      setData({ calendars: c.calendars, invites: i.invites, events: e.events });
+      const loaded = { calendars: c.calendars, invites: i.invites, events: e.events };
+      setData(loaded);
       setError(null);
+      // Only the List's usual window is kept (another month's read isn't what opens first).
+      if (!monthRead) writeCache(user.uid, scheduleCache, loaded);
     } catch (err) {
       if (seq !== loadSeq.current) return;
       setError(problem(err));
     }
-  }, [user, rangeFrom, rangeTo]);
+  }, [user, rangeFrom, rangeTo, monthRead]);
+
+  // This member's last List, saved in this browser, shows at once (read after mounting, so nothing mismatches); the read then replaces it, and a failed read keeps it (with the error note).
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    const saved = readCache<Loaded>(uid, scheduleCache);
+    if (saved && Array.isArray(saved.calendars) && Array.isArray(saved.invites) && Array.isArray(saved.events)) setData((d) => d ?? saved);
+  }, [uid]);
 
   useEffect(() => {
     void load();
