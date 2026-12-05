@@ -271,8 +271,9 @@ sed -e "s|__TEAM_ID__|${APPLE_TEAM_ID:-TEAMID}|g" \
     -e "s|__PROFILE_NAME__|${PROFILE_NAME:-PROFILE}|g" "$TEMPLATE" > "$EXPORT_PLIST"
 say "Generated ExportOptions in a temp dir outside the repo."
 rm -rf "$MOBILE/build/ios/ipa" "$MOBILE/build/ios/archive"
-# The flavor and its secrets file must agree (lib/config/app_flavor.dart checks).
-if [ "$ENVNAME" = prod ]; then SECRETS_FILE=secrets.prod.local.json; else SECRETS_FILE=secrets.local.json; fi
+# Step 3 copied ~/hylite-secrets/$ENVNAME/secrets.local.json in as secrets.local.json, so the
+# file always has that name here; its FIREBASE_ENV must equal the flavor (lib/config/app_flavor.dart).
+SECRETS_FILE=secrets.local.json
 run_in "$MOBILE" flutter build ipa --release --flavor "$ENVNAME" \
   --dart-define-from-file="$SECRETS_FILE" \
   --build-number="$BUILD" \
