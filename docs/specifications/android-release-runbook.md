@@ -1,6 +1,6 @@
 # Android release runbook
 
-Sprint 5, AND1. Android ships at the public release (Jan 18, 2027). Signing keys live only on the owner's Mac mini build server, which signs and publishes. Keys never go in the repo, Codemagic or chat. The permanent applicationId is `com.brianrhonea.frisbee_app` (prod); it is not to be changed without an approved task.
+Sprint 5, AND1. Android ships at the public release (Jan 18, 2027). Signing keys live only on the owner's Mac mini build server, which signs and publishes. Keys never go in the repo, Codemagic or chat. The permanent applicationId is `app.hylite` (prod) and `app.hylite.dev` (dev), approved by the owner on 2026-12-05; it is not to be changed again without an approved task. The Kotlin `namespace` stays `com.brianrhonea.frisbee_app` (internal; users never see it).
 
 ## Flavors
 
@@ -8,15 +8,15 @@ Two flavors in the `env` dimension (`apps/mobile/android/app/build.gradle.kts`):
 
 | Flavor | applicationId | Launcher label |
 | --- | --- | --- |
-| `prod` | `com.brianrhonea.frisbee_app` | Stall 10 |
-| `dev` | `com.brianrhonea.frisbee_app.dev` | Stall 10 Dev |
+| `prod` | `app.hylite` | Hylite |
+| `dev` | `app.hylite.dev` | Hylite Dev |
 
 Every build names one: `--flavor dev` or `--flavor prod`. The Dart side detects it with `appFlavor` (separate task).
 
 ### Firebase files the owner must place (git-ignored, never committed)
 
-- `apps/mobile/android/app/src/dev/google-services.json`: the dev Firebase project's Android app, package `com.brianrhonea.frisbee_app.dev`.
-- `apps/mobile/android/app/src/prod/google-services.json`: the prod Firebase project's Android app, package `com.brianrhonea.frisbee_app`.
+- `apps/mobile/android/app/src/dev/google-services.json`: the dev Firebase project's Android app, package `app.hylite.dev`.
+- `apps/mobile/android/app/src/prod/google-services.json`: the prod Firebase project's Android app, package `app.hylite`.
 
 Register each Android app in its Firebase project with that package and the SHA-1 and SHA-256 fingerprints of the Play App Signing key and the upload key (needed for Google sign-in, phone auth and App Check). Until a flavor's file is present its build stops at `processDevDebugGoogleServices` or `processProdReleaseGoogleServices` with "File google-services.json is missing"; that is expected, not a code defect.
 
@@ -59,7 +59,7 @@ Upload the `.aab` in Play Console, Testing, Internal testing, create release, th
 
 ## App Links (`/.well-known/assetlinks.json`)
 
-The manifest verifies `https` links for `stall10.app`, `dev.stall10.app` and `frisbee-app-brianrhonea.web.app` under `/join/`, `/g/` and `/p/`. Each host must serve `/.well-known/assetlinks.json` (source: `apps/web/public/.well-known/assetlinks.json`) listing the package and the SHA-256 of the key that signs the installed app. Once Play App Signing is on, installs from Play are signed by Google's key, so add the SHA-256 from Play Console, App integrity, App signing key certificate. Keep the existing entry only if it is still wanted (it is probably a debug or local key). For the dev flavor add a second statement with `com.brianrhonea.frisbee_app.dev` on `dev.stall10.app`. The owner decides and edits that file; verify with Google's Digital Asset Links API after deploy.
+The manifest verifies `https` links for `stall10.app`, `dev.stall10.app` and `frisbee-app-brianrhonea.web.app` under `/join/`, `/g/` and `/p/`. Each host must serve `/.well-known/assetlinks.json` (source: `apps/web/public/.well-known/assetlinks.json`) listing the package and the SHA-256 of the key that signs the installed app. The file now has statements for `app.hylite`, `app.hylite.dev` and the old `com.brianrhonea.frisbee_app`, all with the one fingerprint that was there before (2026-12-05); replace it per package with the real keys below. Once Play App Signing is on, installs from Play are signed by Google's key, so add the SHA-256 from Play Console, App integrity, App signing key certificate. Keep the existing entry only if it is still wanted (it is probably a debug or local key). The dev flavor's statement (`app.hylite.dev`) is already in the file. The owner decides and edits that file; verify with Google's Digital Asset Links API after deploy.
 
 ## Google Pay
 

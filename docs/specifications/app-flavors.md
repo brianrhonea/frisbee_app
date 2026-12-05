@@ -1,20 +1,27 @@
-# App flavors: dev and prod (FLV1)
+# App flavors: dev and prod (FLV1 + AND1, new IDs)
 
-Release audit Q14 (approved): the dev and prod apps are separate apps so the
-TestFlight-dev build and the App Store build install side by side. The existing
-identity stays **prod**; **dev** is new.
+Release audit Q14 (approved): the dev and prod apps are separate apps, so the
+dev TestFlight build and the store build install side by side. On 2026-12-05
+the owner moved **both** apps to new identifiers under the Hylite name.
 
 | | prod | dev |
 |---|---|---|
-| Display name | unchanged | Stall 10 Dev |
-| iOS bundle ID | `com.brianrhonea.frisbeeApp` | `com.brianrhonea.frisbeeApp.dev` |
-| Android application ID | `com.brianrhonea.frisbee_app` | `com.brianrhonea.frisbee_app.dev` (AND1 owns `android/**`) |
+| Display name | Hylite | Hylite Dev |
+| iOS bundle ID | `app.hylite` | `app.hylite.dev` |
+| iOS test bundle ID | `app.hylite.RunnerTests` | `app.hylite.dev.RunnerTests` |
+| Android applicationId | `app.hylite` | `app.hylite.dev` |
 | Firebase project | `frisbee-app-brianrhonea` | `frisbee-app-brianrhonea-dev` |
 | Secrets file | `secrets.prod.local.json` (`FIREBASE_ENV=prod`) | `secrets.local.json` (`FIREBASE_ENV=dev`) |
 | Codemagic group | `frisbee_secrets` | `frisbee_secrets_dev` |
 | Branch | `main` | `development` |
-| Icon | unchanged | same icon with a blue "DEV" band |
-| Settings > version line | `Stall 10 v0.0.86` | `Stall 10 v0.0.86 · DEV` |
+| Icon | the app icon | same icon with a "DEV" band |
+| Settings > version line | `Hylite v0.0.106` | `Hylite v0.0.106 · DEV` |
+
+The old identifiers (`com.brianrhonea.frisbeeApp` on iOS, App Store record
+6830314904; `com.brianrhonea.frisbee_app` on Android) belong to the old
+"Stall 10" app. Phones that have it keep it; it no longer receives builds. The
+Android Kotlin `namespace` stays `com.brianrhonea.frisbee_app`: it is internal
+and never shown to users.
 
 ## Run locally
 
@@ -22,143 +29,152 @@ identity stays **prod**; **dev** is new.
 cd apps/mobile
 flutter run --flavor dev  --dart-define-from-file=secrets.local.json
 flutter run --flavor prod --dart-define-from-file=secrets.prod.local.json
-flutter build ipa --release --flavor dev  --dart-define-from-file=secrets.local.json
+flutter build ipa --release --flavor dev --dart-define-from-file=secrets.local.json
+flutter build appbundle --release --flavor prod --dart-define-from-file=secrets.prod.local.json
 ```
 
-Every `flutter run` and `flutter build` still takes the secrets file (CLAUDE.md
-section 16). **The flavor and the secrets file must agree.** At startup
+**The flavor and the secrets file must agree.** At startup
 (`lib/config/app_flavor.dart`) the app compares the native flavor
 (`appFlavor`) with `FIREBASE_ENV`: a disagreement throws in debug builds and is
-logged at severe level in release builds (it does not stop a shipped app).
-A run with no `--flavor` (and `flutter test`) skips the comparison; on iOS such
-a run uses the old unflavored Debug/Release configurations, which keep the prod
-bundle ID. Prefer always passing `--flavor`.
+logged at severe level in release builds. A run with no `--flavor` (and
+`flutter test`) skips the check; on iOS such a run uses the unflavored
+configurations, which are the prod app (`app.hylite`). Always pass `--flavor`.
 
-> **CLAUDE.md note for the owner (not edited by this task):** section 10/16's
+> **CLAUDE.md wording for the owner (not edited by this task):** section 16's
 > "every `flutter run` and `flutter build` takes
-> `--dart-define-from-file=secrets.local.json`" should also say "and
+> `--dart-define-from-file=secrets.local.json`" should now also say "and
 > `--flavor dev|prod`, with `secrets.prod.local.json` for prod".
-> Android needs AND1 to have merged first (its `dev`/`prod` productFlavors).
 
-## What changed in the repo (iOS)
+## What is in the repo
 
-- `ios/Runner.xcodeproj`: new build configurations `Debug-dev`, `Release-dev`,
-  `Profile-dev`, `Debug-prod`, `Release-prod`, `Profile-prod` (project, Runner
-  and RunnerTests), and shared schemes `dev` and `prod`. The original
-  `Debug`/`Release`/`Profile` and the `Runner` scheme are untouched. The dev
-  Runner configurations set the bundle ID with the `.dev` suffix and the
-  `AppIcon-Dev` icon set. Entitlements (`Runner.entitlements`: push, Sign in
-  with Apple) are shared by both flavors.
-- `ios/Flutter/{Debug,Release,Profile}-{dev,prod}.xcconfig`: one per configuration
-  (each includes its own CocoaPods config, `Generated.xcconfig` and the
-  gitignored `Secrets.xcconfig`).
-- `ios/Podfile`: maps the six new configurations to debug/release.
-- `ios/Runner/Assets.xcassets/AppIcon-Dev.appiconset`: regenerate with
-  `python scripts/ios/make_dev_icon.py apps/mobile/ios/Runner/Assets.xcassets`
-  (needs Pillow) after the prod icon changes.
-- `GoogleService-Info.plist` is still written by Codemagic from
-  `GOOGLE_SERVICE_INFO_PLIST` into `ios/Runner/` (never committed), now one
-  per Firebase iOS app (see F1/F4).
-- The display name "Stall 10 Dev" is set in CI only (a PlistBuddy step in
-  `codemagic.yaml`), because the task rules keep agents out of `*.plist`
-  files. A local dev build therefore shows the prod name but has the dev icon,
-  bundle ID and "DEV" version line. To make it permanent, change
-  `CFBundleDisplayName` in `ios/Runner/Info.plist` to `$(APP_DISPLAY_NAME)`
-  (already defined as "Stall 10 Dev" in the `*-dev.xcconfig` files) and give
-  the prod xcconfigs `APP_DISPLAY_NAME = <current name>`.
-- `lib/firebase_options.dart`: `devIos.iosBundleId` is now the `.dev` ID. Its
-  `appId` is still the old shared iOS app until step F2.
+- **iOS** (`ios/Runner.xcodeproj`): configurations `Debug/Release/Profile-dev`
+  and `-prod` plus the original unflavored ones; shared schemes `dev` and
+  `prod`. Bundle IDs as in the table. `ios/Flutter/*-{dev,prod}.xcconfig` (and
+  the unflavored `Debug.xcconfig`/`Release.xcconfig`) set `APP_DISPLAY_NAME`.
+  `ios/Podfile` maps the new configurations. `AppIcon-Dev` is the dev icon set
+  (regenerate with `python scripts/ios/make_dev_icon.py
+  apps/mobile/ios/Runner/Assets.xcassets` after the icon changes).
+  Entitlements (push, Sign in with Apple) are shared.
+- **Android** (`android/app/build.gradle.kts`): flavors `dev` (suffix `.dev`)
+  and `prod`; labels through the `appLabel` manifest placeholder. Release
+  builds refuse to run without the upload key (`key.properties`); see
+  `docs/specifications/android-release-runbook.md`. Each flavor's
+  `google-services.json` goes in `android/app/src/dev/` and
+  `android/app/src/prod/` (git-ignored; never committed).
+- **Dart**: `lib/firebase_options.dart` has the new bundle IDs per environment.
+  Its four `appId` values are still the **old** Firebase apps' (marked
+  `TODO(owner F2/F3)`) until the owner registers the new apps. Play Store link
+  (`lib/config/store_links.dart`) and the map tile identifier use `app.hylite`.
+- **Universal links**: `apps/web/public/.well-known/` and
+  `firebase/hosting/.well-known/` list `UR7V8Z48NR.app.hylite`,
+  `UR7V8Z48NR.app.hylite.dev` and the old iOS ID in
+  `apple-app-site-association`, and `app.hylite`, `app.hylite.dev` and the old
+  package in `assetlinks.json`. Every Android statement still carries the one
+  SHA-256 fingerprint that was there before; replace it per package with the
+  real signing keys (step F3). Remove the old IDs when the old app is retired.
+- **Codemagic** (`codemagic.yaml`): `development` builds `--flavor dev` for
+  `app.hylite.dev`, `main` builds `--flavor prod` for `app.hylite`. Both
+  `APP_STORE_APPLE_ID` values are `0000000000`, so **both workflows stop at
+  "Build IPA" until step A3 is done.** The display name is set per flavor in CI
+  until Info.plist reads `$(APP_DISPLAY_NAME)` (step I1).
+- **Mac mini** (`scripts/ios/release-ios.sh`): builds with
+  `--flavor dev|prod` and the matching secrets file; the profile names and App
+  Store IDs of the new records must be set in `release.env`.
 
 ## Owner checklist (nothing here can be done from the repo)
 
-Until A1-A4 and F1-F4 are done, **development-branch builds fail by design**
-(the dev workflow stops at "Build IPA" while `APP_STORE_APPLE_ID` is
-`0000000000`). The prod workflow (main) is unaffected except that it now passes
-`--flavor prod`.
+Agents may not open `*.plist`, `google-services.json` or other secret files, so
+these steps are yours. Do them before pushing `development` with this change,
+or the dev TestFlight build fails at "Build IPA".
 
-Apple Developer / App Store Connect:
+**Info.plist**
+- **I1.** In `apps/mobile/ios/Runner/Info.plist`, set `CFBundleDisplayName`
+  (and `CFBundleName` if present) to `$(APP_DISPLAY_NAME)`. If it has a
+  `CFBundleURLTypes` entry containing the old bundle ID as a URL scheme, change
+  it to `$(PRODUCT_BUNDLE_IDENTIFIER)`. Then the CI rename step can be removed.
 
-- **A1.** Register the App ID `com.brianrhonea.frisbeeApp.dev` with the same
-  capabilities as the prod one: Push Notifications, Sign in with Apple (and
-  anything else enabled on the prod ID; the entitlements file lists only those
-  two).
-- **A2.** Create an App Store distribution provisioning profile for the dev ID
-  and upload/refresh it in Codemagic > Team settings > codemagic.yaml settings >
-  Code signing identities (the existing Apple Distribution certificate serves both).
-- **A3.** Create a new App Store Connect app record for the dev ID (name
-  "Stall 10 Dev", for TestFlight only; it is never submitted for review). Copy
-  its numeric Apple ID into `APP_STORE_APPLE_ID` in the `ios-testflight`
-  workflow of `codemagic.yaml` (replace `0000000000`) and commit that change.
-  Add the internal testers to its TestFlight group.
-- **A4.** Push notifications: the APNs auth key (.p8) is per team and already
-  covers the new ID. Make sure it is uploaded to Firebase **dev** (Project
-  settings > Cloud Messaging > the new iOS app) in F1.
+**Apple Developer / App Store Connect**
+- **A1.** Register App IDs `app.hylite` and `app.hylite.dev` with the same
+  capabilities as the old ID: Push Notifications, Sign in with Apple (and
+  anything else enabled on `com.brianrhonea.frisbeeApp`).
+- **A2.** Create App Store distribution provisioning profiles for both IDs and
+  upload them to Codemagic (Team settings > Code signing identities) and to the
+  Mac mini (Xcode). The existing distribution certificate serves both.
+- **A3.** Create two App Store Connect app records: "Hylite" (`app.hylite`, the
+  public app) and "Hylite Dev" (`app.hylite.dev`, TestFlight only, never
+  submitted). Put their numeric Apple IDs in `codemagic.yaml`
+  (`APP_STORE_APPLE_ID` in the `ios-testflight` and production workflows) and
+  in the Mac mini's `release.env`; hand the yaml change to an agent to commit.
+- **A4.** Re-invite TestFlight testers to "Hylite Dev" (they install a new app;
+  the old Stall 10 build stays on their phones until they delete it).
+- **A5.** Sign in with Apple: if a Services ID or the API's Apple sign-in
+  audience lists the old bundle ID, add the new ones (Firebase Auth uses the
+  bundle ID as the audience for native sign-in).
 
-Firebase **dev** project (`frisbee-app-brianrhonea-dev`):
+**Firebase dev project (`frisbee-app-brianrhonea-dev`)**
+- **F1.** Add an iOS app `app.hylite.dev`; upload the APNs auth key (.p8, one
+  per team) to it; register it for App Check with the same provider as the
+  current iOS app (and a debug token for simulators).
+- **F2.** Copy the new iOS app's `appId` (`1:971051401974:ios:...`, not a
+  secret) into `devIos.appId` in `lib/firebase_options.dart` (an agent can
+  commit it).
+- **F3.** Add an Android app `app.hylite.dev` with the SHA-1 and SHA-256 of the
+  upload key (and later the Play App Signing key); copy its `appId` into
+  `devAndroid.appId`; put the SHA-256 in `assetlinks.json` for `app.hylite.dev`.
+- **F4.** Download the new `GoogleService-Info.plist` (dev iOS app), base64 it
+  and replace `GOOGLE_SERVICE_INFO_PLIST` in the Codemagic group
+  `frisbee_secrets_dev`; put the new `google-services.json` in
+  `android/app/src/dev/` on the Mac mini. The new plist carries the new
+  Google Sign-In client IDs, which the build reads from it automatically.
 
-- **F1.** Add an iOS app with bundle ID `com.brianrhonea.frisbeeApp.dev`;
-  upload the APNs key to it; register it for App Check (the provider the prod
-  iOS app uses) and add its debug token if you test on a simulator.
-- **F2.** Copy that app's new `appId` (`1:971051401974:ios:...`, not a secret)
-  into `devIos.appId` in `lib/firebase_options.dart` (hand to Flutter to commit).
-  Until then dev builds register for push under the old iOS app's ID.
-- **F3.** Add an Android app with `com.brianrhonea.frisbee_app.dev` (for AND1);
-  add its SHA-1/SHA-256 of the upload key; copy its `appId` into
-  `devAndroid.appId`.
-- **F4.** Download the new `GoogleService-Info.plist` for the dev iOS app, base64
-  it, and replace `GOOGLE_SERVICE_INFO_PLIST` in the Codemagic group
-  `frisbee_secrets_dev` (the group name and variable name do not change). Do
-  not paste it anywhere else. `frisbee_secrets` (prod) is unchanged. The new
-  plist carries the new `CLIENT_ID`/`REVERSED_CLIENT_ID`; the build's
-  "Google Sign-In config" step reads them from it, so sign-in works with no code
-  change. Android `google-services.json` for the dev app goes wherever AND1's
-  runbook says.
-- **F5.** If the dev iOS API key is restricted by bundle ID (Google Cloud >
-  Credentials), add `com.brianrhonea.frisbeeApp.dev` to the allowed list. Check
-  Authentication > Sign-in method > Apple and Google are enabled in dev (they
-  are project-wide, not per app).
-- **F6.** Check the Codemagic variable `SECRETS_LOCAL_JSON` in each group has
-  `FIREBASE_ENV` equal to its flavor (dev group: `dev`, prod group: `prod`).
-  The workflow fails at its first step otherwise.
+**Firebase prod project (`frisbee-app-brianrhonea`)**
+- **P1–P4.** The same as F1–F4 for `app.hylite`: iOS app with APNs key and
+  App Check, its `appId` into `ios.appId`; Android app with fingerprints, its
+  `appId` into `android.appId`; new plist into `frisbee_secrets`; new
+  `google-services.json` into `android/app/src/prod/`.
 
-Stripe:
+**Google Cloud / sign-in**
+- **G1.** If the iOS or Android API keys are restricted by app (Google Cloud >
+  Credentials), add `app.hylite` / `app.hylite.dev` (Android needs the package
+  plus SHA-1).
+- **G2.** Google Sign-In: the OAuth client IDs are per app; the new Firebase
+  apps create them. Check Authentication > Sign-in method (Apple, Google) is
+  enabled in both projects.
 
-- **S1.** Apple Pay is configured in code with a merchant ID
-  (`STRIPE_MERCHANT_ID` in the secrets file; the entitlements file has no
-  merchant entry today). If you test Apple Pay on the dev app, add the dev
-  bundle ID to the merchant's Apple Pay setup in the Apple developer portal and
-  Stripe (test mode), or reuse the test merchant. Not needed otherwise.
+**Stripe**
+- **S1.** Apple Pay (only when payments return): add the new bundle IDs to the
+  merchant ID's setup in the Apple developer portal and Stripe.
 
-Website: links shared from the dev app already use `dev.stall10.app`
-(`InviteLinks`); there is no associated-domains entitlement on iOS, so no
-change is needed for the new bundle ID.
+**Codemagic**
+- **C1.** `SECRETS_LOCAL_JSON` in each group has `FIREBASE_ENV` equal to its
+  flavor (dev group `dev`, prod group `prod`); the workflow fails at its first
+  step otherwise.
+
+**Retiring the old app (later)**
+- **R1.** Once testers are on Hylite Dev, remove the old IDs from the two
+  universal-link files and stop using App Store record 6830314904.
 
 ## Release flow
 
-1. Build a feature on a branch; merge it to `development` (owner approves the push).
-2. Codemagic builds `development` with `--flavor dev` and the dev secrets, and
-   uploads **Stall 10 Dev** to TestFlight. Test it there on a phone, next to the
-   store app.
-3. After testing, release by merging `development` into `main`. Codemagic builds
-   `--flavor prod` with the prod secrets and uploads to the Stall 10 app's
-   TestFlight. **`submit_to_app_store` is `false` and stays so (INF-1)**: the
-   owner submits for review by hand in App Store Connect, or turns it on
-   deliberately later. This is the setting as found; nothing was changed.
-4. Android: the owner builds on the Mac mini with
-   `flutter build appbundle --release --flavor dev|prod ...` per the AND1
-   runbook. The commented Android workflows at the end of `codemagic.yaml` are
-   stubs only.
+1. Build on a branch; merge to `development` (owner approves the push).
+2. Codemagic (or the Mac mini) builds `--flavor dev` and uploads **Hylite Dev**
+   to TestFlight. Test it next to the store app.
+3. Release by merging `development` into `main`: `--flavor prod`, uploaded to
+   the Hylite record's TestFlight. `submit_to_app_store` stays `false`
+   (INF-1): submit for review by hand.
+4. Android: build on the Mac mini with `flutter build appbundle --release
+   --flavor dev|prod` per the AND1 runbook.
 
 ## Verification still needed (cannot run on Windows)
 
-- A Codemagic or Mac run that `flutter build ipa --release --flavor dev` and
-  `--flavor prod` both succeed, `pod install` generates
-  `Pods-Runner.{debug,release}-{dev,prod}.xcconfig` for the new configurations,
-  and the Xcode project opens without a "configuration not found" error.
-  (The project edits were made by script and checked for balanced structure and
-  unique, resolved object IDs, not opened in Xcode.)
-- The installed dev IPA has bundle ID `com.brianrhonea.frisbeeApp.dev`, the DEV
-  icon, the name "Stall 10 Dev", and installs next to the prod app.
-- Sign in with Apple, Google sign-in, push (FCM on the new app), App Check and
-  the DEV marker on a physical iPhone.
-- `xcode-project use-profiles` picks up the dev profile (A2).
+- `flutter build ipa --release --flavor dev` and `--flavor prod` succeed on the
+  Mac mini or Codemagic; `pod install` generates
+  `Pods-Runner.{debug,release,profile}-{dev,prod}.xcconfig`; Xcode opens the
+  project without "configuration not found".
+- The installed dev IPA is `app.hylite.dev`, named "Hylite Dev", with the DEV
+  icon, and installs next to the prod app.
+- On a physical iPhone: Sign in with Apple, Google sign-in, push (FCM on the
+  new apps), App Check and the DEV marker.
+- Android: `flutter build apk --flavor dev` with the dev
+  `google-services.json` present, and universal links verified with Google's
+  Digital Asset Links API after the website deploy.
