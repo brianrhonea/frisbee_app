@@ -381,7 +381,7 @@ describe("a team, group or club header", () => {
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Choose a design", "Remove cover"]);
   });
 
-  it("picking saves through the team details with the current ones, updating the cover at once", async () => {
+  it("picking saves through the cover-only route with just the design, updating the cover at once", async () => {
     viewer = member(true);
     let done!: (v: unknown) => void;
     callApi.mockReturnValue(new Promise((r) => (done = r)));
@@ -390,8 +390,8 @@ describe("a team, group or club header", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Choose a design" }));
     fireEvent.click(screen.getByRole("radio", { name: "Teal" }));
     expect(coverOf(container).querySelector("img")).toHaveAttribute("src", full("solid-teal"));
-    expect(callApi.mock.calls[0]![1]).toBe("/v1/teams/t1");
-    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PATCH", body: { name: "Haze", city: "Austin", level: "club", coverPreset: "solid-teal" } });
+    expect(callApi.mock.calls[0]![1]).toBe("/v1/teams/t1/cover");
+    expect(callApi.mock.calls[0]![2]).toEqual({ method: "PUT", body: { coverPreset: "solid-teal" } });
     await act(async () => done(undefined));
     expect(coverOf(container).querySelector("img")).toHaveAttribute("src", full("solid-teal"));
   });

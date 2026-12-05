@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.95.1 — 2026-12-05
+
+Cover saves use the cover-only route (security review P2-2, P3-2; API 0.65.0).
+
+- Team, group and club cover saves now call `PUT /v1/teams/:id/cover` with exactly `{ coverPreset }` (a design id, or null to remove) instead of the whole-details `PATCH /v1/teams/:id`, so a cover change can no longer overwrite another admin's name, city or level edit.
+- `TeamCoverHeader`: the cover just chosen is shown only until the live team doc reflects it, then cleared, so a later change by another admin shows without a remount. For a member the live doc is authoritative (no cover there means none), so a stale server-rendered listing value can't bring back a removed cover. Visitors still see the listing's.
+- Tests: `tests/unit/CoverQa.test.tsx` (QA's 15 plus the route, the exact body, URL-encoding, and the live-doc cases).
+
 ## 0.95.0 — 2026-12-04
 
 Cover designs: the website draws and lets people choose the ready-made covers (owner-approved; the Flutter app gets the same in `feature/cover-picker-app`, exact parity). Backend: API 0.60-0.63, `packages/shared/src/covers.ts`.
