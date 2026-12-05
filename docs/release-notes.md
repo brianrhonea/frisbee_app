@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.105
+
+- **Safer cover changes:** changing a cover design now sends only the design to the server, so it can't touch anything else on the team, group or club.
+- **Saved data and sign-in:** data the app keeps for faster loading is now cleared for any other account the first time the app opens, not only when you switch accounts while it is open.
+
 ## 0.0.104
 
 - **Cover designs:** pick a ready-made cover for your profile, or for a team, group or club you manage. Tap Change cover, then Choose a design, and pick from scenes, sport and colors. Remove cover goes back to the default design.

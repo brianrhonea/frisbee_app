@@ -93,6 +93,23 @@ void main() {
     expect(await cache.read('events'), isNull);
   });
 
+  test(
+    'clearUsers(except:) keeps only that user and the public lists',
+    () async {
+      await cache.write('home', [1], uid: 'u1');
+      await cache.write('home', [2], uid: 'u2');
+      await cache.write('events', [3]);
+      await cache.clearUsers(except: 'u1');
+      expect(await cache.read('home', uid: 'u1'), [1]);
+      expect(await cache.read('home', uid: 'u2'), isNull);
+      expect(await cache.read('events'), [3]);
+      await cache.clearUsers(except: 'nobody');
+      expect(await cache.read('home', uid: 'u1'), isNull);
+      // No users folder at all is fine.
+      await cache.clearUsers(except: 'u1');
+    },
+  );
+
   test('keys and uids that could leave the folder are refused', () async {
     await cache.write('../evil', [1]);
     await cache.write('k', [1], uid: '../x');
