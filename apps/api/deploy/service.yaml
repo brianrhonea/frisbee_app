@@ -18,8 +18,8 @@ spec:
       labels:
         app: stall10-api
       annotations:
-        # Scale to zero when idle: no requests, no cost.
-        autoscaling.knative.dev/minScale: "0"
+        # One instance stays warm: the first request after idle took 10 s on dev. "0" scales to zero (no idle cost).
+        autoscaling.knative.dev/minScale: "1"
         autoscaling.knative.dev/maxScale: "${MAX_INSTANCES}"
         # CPU only while handling requests (request-based billing).
         run.googleapis.com/cpu-throttling: "true"
