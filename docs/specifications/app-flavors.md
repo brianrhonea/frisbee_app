@@ -76,8 +76,8 @@ configurations, which are the prod app (`app.hylite`). Always pass `--flavor`.
   `app.hylite.dev`, `main` builds `--flavor prod` for `app.hylite`. The dev
   workflow uploads to Hylite Dev (Apple ID 6843377921). The prod
   `APP_STORE_APPLE_ID` is still `0000000000`, so **the prod workflow stops at
-  "Build IPA" until the Hylite record exists (step A3).** The display name is set per flavor in CI
-  until Info.plist reads `$(APP_DISPLAY_NAME)` (step I1).
+  "Build IPA" until the Hylite record exists (step A3).** The home-screen name comes from
+  `APP_DISPLAY_NAME` through Info.plist (step I1, done 2026-12-05).
 - **Mac mini** (`scripts/ios/release-ios.sh`): builds with
   `--flavor dev|prod` and the matching secrets file; the profile names and App
   Store IDs of the new records must be set in `release.env`.
@@ -89,10 +89,12 @@ these steps are yours. Do them before pushing `development` with this change,
 or the dev TestFlight build fails at "Build IPA".
 
 **Info.plist**
-- **I1.** In `apps/mobile/ios/Runner/Info.plist`, set `CFBundleDisplayName`
+- **I1 (done 2026-12-05).** In `apps/mobile/ios/Runner/Info.plist`, set `CFBundleDisplayName`
   (and `CFBundleName` if present) to `$(APP_DISPLAY_NAME)`. If it has a
   `CFBundleURLTypes` entry containing the old bundle ID as a URL scheme, change
-  it to `$(PRODUCT_BUNDLE_IDENTIFIER)`. Then the CI rename step can be removed.
+  it to `$(PRODUCT_BUNDLE_IDENTIFIER)`. The CI rename step has been removed.
+  The `stall10://` link scheme stays (invites, join page, payment return);
+  renaming it is a separate task.
 
 **Apple Developer / App Store Connect**
 - **A1.** Register App IDs `app.hylite` and `app.hylite.dev` with the same

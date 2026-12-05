@@ -97,15 +97,6 @@ workflows:
             echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' "$PLIST")"
             echo "GOOGLE_IOS_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' "$PLIST")"
           } > ios/Flutter/Secrets.xcconfig
-      - name: App name (Hylite / Hylite Dev)
-        script: |
-          set -euo pipefail
-          # Sets the home-screen name per flavor, in this CI checkout only,
-          # until Info.plist reads $(APP_DISPLAY_NAME) (owner step in
-          # docs/specifications/app-flavors.md).
-          if [ "$FLAVOR" = "dev" ]; then NAME="Hylite Dev"; else NAME="Hylite"; fi
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName '$NAME'" ios/Runner/Info.plist || \
-            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string '$NAME'" ios/Runner/Info.plist
       - name: Code signing
         script: xcode-project use-profiles
       - name: Flutter packages
