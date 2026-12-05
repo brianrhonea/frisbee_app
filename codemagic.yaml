@@ -9,10 +9,17 @@
 # Pushes that only touch apps/api, apps/web, firebase/ or docs (not this
 # file) skip the build (when: changeset).
 #
-#   development branch -> TestFlight, talking to the dev Firebase project
+#   development branch -> TestFlight, the "Stall 10 Dev" app (flavor dev,
+#                         bundle ID com.brianrhonea.frisbeeApp.dev), talking
+#                         to the dev Firebase project
 #                         (frisbee-app-brianrhonea-dev)
-#   main branch        -> App Store, talking to production
+#   main branch        -> the Stall 10 app (flavor prod, bundle ID
+#                         com.brianrhonea.frisbeeApp), talking to production
 #                         (frisbee-app-brianrhonea)
+# The two are different apps on the phone and in App Store Connect, so
+# TestFlight-dev and the App Store app install side by side. New features are
+# tested on the dev app (development branch) before they reach main. Setup:
+# docs/specifications/app-flavors.md.
 #
 # Secrets never live in this file. Each workflow gets them from its
 # Codemagic environment group (base64-encoded, marked Secure):
@@ -43,10 +50,17 @@ workflows:
         # Codemagic > Team settings > codemagic.yaml settings > Code signing
         # identities (see docs/ios-release.md); Codemagic doesn't make them.
         distribution_type: app_store
-        bundle_identifier: com.brianrhonea.frisbeeApp
+        bundle_identifier: com.brianrhonea.frisbeeApp.dev
       vars:
-        # The app's numeric Apple ID from App Store Connect > App Information.
-        APP_STORE_APPLE_ID: "6830314904"
+        # The native flavor (ios/Runner.xcodeproj schemes "dev" and "prod");
+        # must match FIREBASE_ENV in the group's SECRETS_LOCAL_JSON, which the
+        # first script checks.
+        FLAVOR: dev
+        # The dev app's numeric Apple ID from App Store Connect > App
+        # Information, once its app record exists (owner step A3 in
+        # docs/specifications/app-flavors.md). While it is 0000000000 the
+        # Build IPA step stops before building.
+        APP_STORE_APPLE_ID: "0000000000"
     # Every push to development builds and uploads to TestFlight. A newer
     # push cancels a build still running, to save build minutes.
     triggering:
@@ -72,6 +86,10 @@ workflows:
           # Without API_BASE_URL the app can't reach the API (reports,
           # blocks, the Everyone feed...): stop before paying for a build.
           # Checks the key is set without printing any value.
+          # The group must hold this workflow's project: FIREBASE_ENV has to
+          # equal the flavor, or a dev app would ship against prod (or the
+          # reverse). Prints no values.
+          python3 -c 'import json,os,sys; e=json.load(open("secrets.local.json")).get("FIREBASE_ENV"); f=os.environ["FLAVOR"]; sys.exit(0 if e==f else "FIREBASE_ENV in SECRETS_LOCAL_JSON does not match FLAVOR (" + f + "). Wrong environment group for this workflow.")'
           python3 -c 'import json,sys; v=json.load(open("secrets.local.json")).get("API_BASE_URL"); sys.exit(0 if isinstance(v,str) and v.startswith("https://") else "SECRETS_LOCAL_JSON has no API_BASE_URL (https://...). Add it to the frisbee_secrets group and run again.")'
       - name: Google Sign-In config (ios/Flutter/Secrets.xcconfig)
         script: |
@@ -81,6 +99,15 @@ workflows:
             echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' "$PLIST")"
             echo "GOOGLE_IOS_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' "$PLIST")"
           } > ios/Flutter/Secrets.xcconfig
+      - name: Dev app name (Stall 10 Dev)
+        script: |
+          set -euo pipefail
+          # The unflavored Info.plist keeps the production name; only the
+          # dev build is renamed, in this CI checkout only.
+          if [ "$FLAVOR" = "dev" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Stall 10 Dev'" ios/Runner/Info.plist || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Stall 10 Dev'" ios/Runner/Info.plist
+          fi
       - name: Code signing
         script: xcode-project use-profiles
       - name: Flutter packages
@@ -107,7 +134,7 @@ workflows:
           LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
           TESTFLIGHT=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
           BUILD_NUMBER=$(( (LATEST > TESTFLIGHT ? LATEST : TESTFLIGHT) + 1 ))
-          flutter build ipa --release \
+          flutter build ipa --release --flavor "$FLAVOR" \
             --dart-define-from-file=secrets.local.json \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
@@ -123,6 +150,7 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+        submit_to_app_store: false
 
   ios-app-store:
     <<: *ios
@@ -131,6 +159,14 @@ workflows:
       <<: *environment
       groups:
         - frisbee_secrets
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.brianrhonea.frisbeeApp
+      vars:
+        FLAVOR: prod
+        # The Stall 10 app's numeric Apple ID (App Store Connect > App
+        # Information).
+        APP_STORE_APPLE_ID: "6830314904"
     # Every push to main builds against production and uploads it to
     # TestFlight. Submitting for App Store review is off until prod is set up
     # (release-audit INF-1): submit by hand in App Store Connect, or turn
@@ -151,3 +187,22 @@ workflows:
         # Codemagic refuses the whole file (dev workflow included) when
         # release_type is set without App Store submission. When turning
         # submit_to_app_store back on, add `release_type: MANUAL` with it.
+
+  # Android (not live). The owner signs and uploads Android builds on his Mac
+  # mini for now; steps, flavors (dev = com.brianrhonea.frisbee_app.dev,
+  # prod = com.brianrhonea.frisbee_app) and the upload key are in the AND1
+  # runbook. Sketch for when Codemagic takes over, left commented so nothing
+  # builds or publishes:
+  #
+  # android-dev:      # development -> --flavor dev, group frisbee_secrets_dev
+  #   name: Android internal testing (dev)
+  #   working_directory: apps/mobile
+  #   environment: { flutter: 3.41.2, groups: [frisbee_secrets_dev], vars: { FLAVOR: dev } }
+  #   scripts:
+  #     - flutter build appbundle --release --flavor dev --dart-define-from-file=secrets.local.json
+  # android-prod:     # main -> --flavor prod, group frisbee_secrets
+  #   name: Android (production)
+  #   working_directory: apps/mobile
+  #   environment: { flutter: 3.41.2, groups: [frisbee_secrets], vars: { FLAVOR: prod } }
+  #   scripts:
+  #     - flutter build appbundle --release --flavor prod --dart-define-from-file=secrets.local.json

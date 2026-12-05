@@ -10,10 +10,19 @@ $FirebaseSDKVersion = '12.19.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
+# Debug/Profile/Release are the unflavored builds (the prod identity). The
+# -dev and -prod ones are used by `flutter run|build --flavor dev|prod`
+# (docs/specifications/app-flavors.md).
 project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
   'Release' => :release,
+  'Debug-dev' => :debug,
+  'Profile-dev' => :release,
+  'Release-dev' => :release,
+  'Debug-prod' => :debug,
+  'Profile-prod' => :release,
+  'Release-prod' => :release,
 }
 
 def flutter_root

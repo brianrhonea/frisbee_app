@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/themes/theme.dart';
@@ -126,7 +127,8 @@ class ChatDrawer extends StatelessWidget {
 /// (Discord-style): the page under it shifts a little left as it arrives
 /// ([chatPageParallax]) and back reverses it. iOS and macOS get the native
 /// page, so swiping from the left edge drags it back with the finger and
-/// can be cancelled; Android goes back with its system gesture.
+/// can be cancelled; Android's back swipe drags it the same way, following
+/// the finger and cancelling if let go early ([BackGestureFollower]).
 ///
 /// [instant] shows the page without sliding in (on iOS the native page
 /// always slides), for one a chat page covers at the same moment.
@@ -170,7 +172,8 @@ CustomTransitionPage<void> _slidePage(
       curve: AppMotion.easing,
       reverseCurve: AppMotion.easing,
     );
-    return SlideTransition(
+    final route = ModalRoute.of(context);
+    final slide = SlideTransition(
       // This page, shifting left as another chat page covers it.
       position: Tween(
         begin: Offset.zero,
@@ -197,8 +200,86 @@ CustomTransitionPage<void> _slidePage(
         ),
       ),
     );
+    return route == null
+        ? slide
+        : BackGestureFollower(route: route, child: slide);
   },
 );
+
+/// Lets Android's system back swipe (predictive back, API 34+; the manifest
+/// opts in with enableOnBackInvokedCallback) drive [route]'s transition: the
+/// page follows the finger, and letting go early cancels the pop. Material's
+/// own predictive-back builder does this for ordinary routes; this does it
+/// for pages with their own transition, like [chatPage]. Where the system
+/// sends no gesture (iOS, desktop, older Android, the back button) it does
+/// nothing and back pops as usual.
+class BackGestureFollower extends StatefulWidget {
+  const BackGestureFollower({
+    super.key,
+    required this.route,
+    required this.child,
+  });
+
+  final ModalRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<BackGestureFollower> createState() => _BackGestureFollowerState();
+}
+
+class _BackGestureFollowerState extends State<BackGestureFollower>
+    with WidgetsBindingObserver {
+  /// Whether this follower took the current gesture.
+  bool _active = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    final route = widget.route;
+    // Only the top page takes the gesture; a button press just pops.
+    _active =
+        !backEvent.isButtonEvent && route.isCurrent && route.popGestureEnabled;
+    if (_active) route.handleStartBackGesture(progress: 1 - backEvent.progress);
+    return _active;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    if (_active) {
+      widget.route.handleUpdateBackGestureProgress(
+        progress: 1 - backEvent.progress,
+      );
+    }
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    if (!_active) return;
+    _active = false;
+    widget.route.handleCancelBackGesture();
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    if (!_active) return;
+    _active = false;
+    widget.route.handleCommitBackGesture();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// The bar above an open conversation: [avatar], [title] over [subtitle],
 /// and [actions], on the card color with a line below.

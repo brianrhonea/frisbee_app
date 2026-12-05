@@ -78,7 +78,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '275864055352',
     projectId: 'frisbee-app-brianrhonea',
     storageBucket: 'frisbee-app-brianrhonea.firebasestorage.app',
-    iosBundleId: 'com.brianrhonea.frisbeeApp',
+    iosBundleId: 'com.brianrhonea.frisbeeApp.dev',
   );
 
   // Development: frisbee-app-brianrhonea-dev.
@@ -91,6 +91,10 @@ class DefaultFirebaseOptions {
     storageBucket: 'frisbee-app-brianrhonea-dev.firebasestorage.app',
   );
 
+  // The dev app's bundle ID is the prod one plus ".dev". Its appId below is
+  // still the old shared iOS app's until the owner registers the .dev app in
+  // the dev Firebase project and pastes the new appId here
+  // (docs/specifications/app-flavors.md, owner step F2).
   static const FirebaseOptions devIos = FirebaseOptions(
     apiKey: _appleKey,
     appId: '1:971051401974:ios:3d03077ff2eaa7182ba2d7',
