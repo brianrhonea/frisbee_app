@@ -67,4 +67,18 @@ describe("cover designs on the emulator", () => {
     expect((await db.doc("teams/cv-t1").get()).data()).not.toHaveProperty("coverPreset");
     expect((await db.doc("teamDirectory/cv-t1").get()).data()).not.toHaveProperty("coverPreset");
   });
+
+  it("PUT /cover sets and clears only the design, on the team and its listing", async () => {
+    const before = (await db.doc("teams/cv-t1").get()).data()!;
+    expect((await call("PUT", "/v1/teams/cv-t1/cover", "cv-p", { coverPreset: "beach" })).statusCode).toBe(403);
+    const res = await call("PUT", "/v1/teams/cv-t1/cover", "cv-own", { coverPreset: "beach" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ coverPreset: "beach" });
+    expect((await db.doc("teams/cv-t1").get()).data()).toEqual({ ...before, coverPreset: "beach" });
+    expect((await db.doc("teamDirectory/cv-t1").get()).data()).toMatchObject({ coverPreset: "beach", name: "Cover Team" });
+    expect((await call("PUT", "/v1/teams/cv-t1/cover", "cv-own", { coverPreset: "nope" })).statusCode).toBe(400);
+    expect((await call("PUT", "/v1/teams/cv-t1/cover", "cv-own", { coverPreset: null })).statusCode).toBe(200);
+    expect((await db.doc("teams/cv-t1").get()).data()).toEqual(before);
+    expect((await db.doc("teamDirectory/cv-t1").get()).data()).not.toHaveProperty("coverPreset");
+  });
 });
