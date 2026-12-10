@@ -89,10 +89,10 @@ export class PostService {
 
   /**
    * Sets the caller's reaction on the post (its original, for a repost), or
-   * with [to] null takes it back (contract section 3.1). Reacting needs a
+   * with [to] null takes it back (contract sections 3.1 and 8b S3). Reacting needs a
    * visible post (a private profile's: the author and their followers),
    * nobody blocked either way with its author, and an account that isn't
-   * muted or suspended; taking one back skips only the mute. With [hide],
+   * muted or suspended; taking one back needs only that the post exists. With [hide],
    * a post the caller can't see is a 404 (the reaction routes); the old
    * like routes keep their 403.
    */
@@ -101,13 +101,17 @@ export class PostService {
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     return reactionTransact(this.store, p.post(id), async (tx) => {
       const t = await this.target(tx, id);
-      try {
-        await this.checkSees(tx, caller.uid, id, t);
-      } catch (e) {
-        if (hide && e instanceof ApiError && e.code === "permission_denied") throw noPost();
-        throw e;
+      // Taking your own reaction back is always allowed (S3): after a block, a profile going
+      // private or a team change, only the item itself has to exist.
+      if (to !== null) {
+        try {
+          await this.checkSees(tx, caller.uid, id, t);
+        } catch (e) {
+          if (hide && e instanceof ApiError && e.code === "permission_denied") throw noPost();
+          throw e;
+        }
+        await refuseBlocked(tx, caller.uid, t.data.authorId);
       }
-      await refuseBlocked(tx, caller.uid, t.data.authorId);
       return reactTx(tx, {
         parentPath: p.post(t.id),
         parent: t.data,

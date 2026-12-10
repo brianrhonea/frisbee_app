@@ -3,7 +3,7 @@
 import { postReactionMax, reactorPageSize, teamPostStateLimit } from "@stall10/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { decodeCursor, encodeCursor } from "../src/reactions/reactors.js";
+import { CursorCodec } from "../src/reactions/cursor.js";
 import { FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 const now = Date.UTC(2026, 11, 9, 12);
@@ -32,6 +32,10 @@ beforeEach(() => {
   s = setup();
   // t1: an open team the caller "me" is on; "out" is a stranger.
   s.store.put("teams/t1", { name: "T1", kind: "team", memberIds: ["me", "pat"], members: { me: "player", pat: "owner" } });
+  // Directory listings, as a real team has (the who-reacted list checks the host: S1).
+  s.store.put("teamDirectory/t1", { name: "T1", kind: "team" });
+  s.store.put("teamDirectory/tp1", { name: "closed", kind: "community", requiresApproval: true });
+  s.store.put("teamDirectory/off", { name: "off", kind: "team", publicPage: false });
   s.store.put("teams/tp1", { name: "closed", kind: "community", requiresApproval: true, memberIds: ["pat"] });
   s.store.put("teams/off", { name: "off", kind: "team", publicPage: false, memberIds: ["pat"] });
   s.store.put("teams/t1/posts/tp", { title: "T", body: "B", public: true, authorId: "pat", authorName: "Pat", createdAt: new Date(now) });
@@ -78,7 +82,9 @@ describe("PUT and DELETE …/teams/:teamId/posts/:postId/reaction", () => {
   it("is a 404 for a non-public post, a private group's, a team with its public page off, a missing post or team", async () => {
     for (const url of ["/v1/teams/t1/posts/inner", "/v1/teams/tp1/posts/pub", "/v1/teams/off/posts/pub", "/v1/teams/t1/posts/none", "/v1/teams/nope/posts/tp"]) {
       expect((await s.call("PUT", `${url}/reaction`, { type: "like" }, "out")).statusCode).toBe(404);
-      expect((await s.call("DELETE", `${url}/reaction`, undefined, "out")).statusCode).toBe(404);
+      // Taking one back skips the visibility check (S3, contract 8b): a no-op where the post exists, a 404 where it doesn't.
+      const exists = !url.includes("none") && !url.includes("nope");
+      expect((await s.call("DELETE", `${url}/reaction`, undefined, "out")).statusCode).toBe(exists ? 200 : 404);
     }
     // Members still see their team's non-public posts.
     expect((await s.call("PUT", "/v1/teams/t1/posts/inner/reaction", { type: "like" })).statusCode).toBe(200);
@@ -96,14 +102,30 @@ describe("PUT and DELETE …/teams/:teamId/posts/:postId/reaction", () => {
     expect((await s.call("DELETE", `${P}/reaction`, undefined, "me", "noterms")).statusCode).toBe(403);
   });
 
-  it("is refused to either side of a block, to react and to remove", async () => {
+  it("is refused to either side of a block to react, but taking a reaction back stays allowed (S3)", async () => {
+    await s.call("PUT", `${P}/reaction`, { type: "like" });
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
-    expect((await s.call("PUT", `${P}/reaction`, { type: "like" })).statusCode).toBe(403);
-    expect((await s.call("DELETE", `${P}/reaction`)).statusCode).toBe(403);
+    expect((await s.call("PUT", `${P}/reaction`, { type: "fire" })).statusCode).toBe(403);
+    expect((await s.call("DELETE", `${P}/reaction`)).statusCode).toBe(200);
+    expect(doc("teams/t1/posts/tp/reactions/me")).toBeUndefined();
+    expect(doc("teams/t1/posts/tp")).toMatchObject({ reactionCount: 0 });
     s.store.docs.delete("users/me/blocks/pat");
     s.store.put("users/pat/blocks/me", { blockedAt: new Date(now) });
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${P}/reaction`, { type: "like" })).statusCode).toBe(403);
+  });
+
+  it("taking a reaction back works after leaving the team, and 404s for a missing post (S3)", async () => {
+    await s.call("PUT", "/v1/teams/t1/posts/inner/reaction", { type: "love" });
+    s.store.put("teams/t1", { ...doc("teams/t1")!, memberIds: ["pat"], members: { pat: "owner" } });
+    // No longer a member of a team whose post is not public: reacting is a 404, removing still works.
+    expect((await s.call("PUT", "/v1/teams/t1/posts/inner/reaction", { type: "fire" })).statusCode).toBe(404);
+    const del = await s.call("DELETE", "/v1/teams/t1/posts/inner/reaction");
+    expect(del.statusCode).toBe(200);
+    expect(del.json()).toMatchObject({ reaction: null, total: 0 });
+    expect(doc("teams/t1/posts/inner/reactions/me")).toBeUndefined();
+    expect(doc("teams/t1/posts/inner")).toMatchObject({ reactionCount: 0 });
+    expect((await s.call("DELETE", "/v1/teams/t1/posts/none/reaction")).statusCode).toBe(404);
   });
 
   it("a muted account can't react but can take a reaction back", async () => {
@@ -150,7 +172,18 @@ describe("team post comments: …/comments/:commentId/reaction", () => {
 
   it("is members only: a stranger gets 404, even on a public post", async () => {
     expect((await s.call("PUT", `${C}/reaction`, { type: "like" }, "out")).statusCode).toBe(404);
-    expect((await s.call("DELETE", `${C}/reaction`, undefined, "out")).statusCode).toBe(404);
+    // Taking one back is a no-op, not a 404 (S3), and works after leaving the team.
+    expect((await s.call("DELETE", `${C}/reaction`, undefined, "out")).statusCode).toBe(200);
+  });
+
+  it("a member who leaves the team can still take their comment reaction back (S3); a missing comment is a 404", async () => {
+    await s.call("PUT", `${C}/reaction`, { type: "like" });
+    s.store.put("teams/t1", { ...doc("teams/t1")!, memberIds: ["pat"], members: { pat: "owner" } });
+    expect((await s.call("PUT", `${C}/reaction`, { type: "fire" })).statusCode).toBe(404);
+    expect((await s.call("DELETE", `${C}/reaction`)).statusCode).toBe(200);
+    expect(doc("teams/t1/posts/tp/comments/c1/reactions/me")).toBeUndefined();
+    expect(doc("teams/t1/posts/tp/comments/c1")).toMatchObject({ reactionCount: 0 });
+    expect((await s.call("DELETE", `${P}/comments/none/reaction`)).statusCode).toBe(404);
   });
 
   it("404s a missing comment, post or team; refuses blocks and mutes; needs a sign-in", async () => {
@@ -161,7 +194,7 @@ describe("team post comments: …/comments/:commentId/reaction", () => {
     expect((await s.call("PUT", `${C}/reaction`, { type: "nope" })).statusCode).toBe(400);
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${C}/reaction`, { type: "like" })).statusCode).toBe(403);
-    expect((await s.call("DELETE", `${C}/reaction`)).statusCode).toBe(403);
+    expect((await s.call("DELETE", `${C}/reaction`)).statusCode).toBe(200); // S3
   });
 });
 
@@ -306,6 +339,37 @@ describe("who reacted: GET …/reactions", () => {
     expect((await s.call("GET", url(P), undefined, "out")).statusCode).toBe(200);
   });
 
+  it("S1: a stranger gets 404 on who reacted for a youth, private-host or drafted-league team's public post, but can still react and see totals; a member gets 200", async () => {
+    const hosts: Array<[string, Record<string, unknown>, Record<string, unknown>]> = [
+      ["youthy", { name: "Y", kind: "team", level: "youth", memberIds: ["pat", "me"] }, { name: "Y", kind: "team", level: "youth" }],
+      // A listing that disagrees with the team document about its kind is private (isPrivateHost).
+      ["odd", { name: "O", kind: "team", memberIds: ["pat", "me"] }, { name: "O", kind: "community", requiresApproval: false }],
+      ["league_x1", { name: "L", kind: "team", memberIds: ["pat", "me"] }, { name: "L", kind: "team" }],
+      ["adult", { name: "A", kind: "team", memberIds: ["pat", "me"] }, { name: "A", kind: "team" }],
+    ];
+    for (const [id, team, listing] of hosts) {
+      s.store.put(`teams/${id}`, team);
+      s.store.put(`teamDirectory/${id}`, listing);
+      s.store.put(`teams/${id}/posts/pub`, { title: "T", body: "B", public: true, authorId: "pat", createdAt: new Date(now) });
+      seed(`teams/${id}/posts/pub`, 2);
+    }
+    for (const id of ["youthy", "odd", "league_x1"]) {
+      // The stranger can react and see the totals ...
+      expect((await s.call("PUT", `/v1/teams/${id}/posts/pub/reaction`, { type: "fire" }, "out")).statusCode).toBe(200);
+      const states = (await s.call("GET", `/v1/teams/posts/state?refs=${id}/pub`, undefined, "out")).json();
+      expect(states[`${id}/pub`]).toMatchObject({ myReaction: "fire", reactions: { total: 1 } });
+      // ... but never the list of who reacted.
+      expect((await s.call("GET", url(`/v1/teams/${id}/posts/pub`), undefined, "out")).statusCode).toBe(404);
+      // A member gets it.
+      expect((await s.call("GET", url(`/v1/teams/${id}/posts/pub`))).statusCode).toBe(200);
+    }
+    // An adult, open team: strangers see who reacted.
+    expect((await s.call("GET", url("/v1/teams/adult/posts/pub"), undefined, "out")).statusCode).toBe(200);
+    // A team with no directory listing is treated as private.
+    s.store.docs.delete("teamDirectory/adult");
+    expect((await s.call("GET", url("/v1/teams/adult/posts/pub"), undefined, "out")).statusCode).toBe(404);
+  });
+
   it("team comment: members only", async () => {
     seed("teams/t1/posts/tp/comments/c1", 2);
     expect((await s.call("GET", url(`${P}/comments/c1`))).json().reactors).toHaveLength(2);
@@ -345,11 +409,27 @@ describe("who reacted: GET …/reactions", () => {
 });
 
 describe("cursor", () => {
-  it("round-trips and rejects junk", () => {
-    const c = { at: [1_700_000_000, 123_456_000] as [number, number], id: "u1" };
-    expect(decodeCursor(encodeCursor(c))).toEqual(c);
+  const codec = new CursorCodec("a-shared-secret");
+  const c = { at: [1_700_000_000, 123_456_000] as [number, number], id: "u1" };
+
+  it("round-trips, hides the position and the id, and rejects junk", () => {
+    const token = codec.encode(c);
+    expect(codec.decode(token)).toEqual(c);
+    expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain("u1");
+    expect(token).not.toContain("u1");
     for (const junk of ["", "x", Buffer.from("{}").toString("base64url"), Buffer.from('[1,2,""]').toString("base64url"), Buffer.from('[1,-1,"a"]').toString("base64url")]) {
-      expect(() => decodeCursor(junk)).toThrow();
+      expect(() => codec.decode(junk)).toThrow();
     }
+  });
+
+  it("is sealed: a marker from another key, a tampered one and an unsigned plain one are all refused", () => {
+    const token = codec.encode(c);
+    expect(() => new CursorCodec("another-secret").decode(token)).toThrow();
+    const bytes = Buffer.from(token, "base64url");
+    bytes[bytes.length - 1] ^= 1;
+    expect(() => codec.decode(bytes.toString("base64url"))).toThrow();
+    expect(() => codec.decode(Buffer.from(JSON.stringify([1, 2, "u1"])).toString("base64url"))).toThrow();
+    // Different every time (random IV), same position.
+    expect(codec.encode(c)).not.toBe(token);
   });
 });

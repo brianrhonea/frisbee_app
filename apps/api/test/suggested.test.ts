@@ -306,11 +306,11 @@ describe("exclusions (each one)", () => {
     expect((await s.ids()).sort()).toEqual(["not-yet", "tnot"]);
   });
 
-  it("a deleted team post author's account, and a post whose author is missing from a team post", async () => {
+  it("a deleted team post author's account, and a post whose author is missing from a team post (fails closed: its age can't be confirmed)", async () => {
     s.team("t1");
     s.teamPost("t1", "gone", "nobody");
     s.teamPost("t1", "system", "", { authorId: undefined, authorName: undefined });
-    expect(await s.ids()).toEqual(["system"]);
+    expect(await s.ids()).toEqual([]);
   });
 });
 

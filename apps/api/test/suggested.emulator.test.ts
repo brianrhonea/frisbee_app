@@ -14,11 +14,18 @@ import { FakeUsers, FakeVerifier } from "./fakes.js";
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Run with `pnpm test:emulator` (needs the Firestore emulator).");
 
+/** Suggestions fail closed without an age claim lookup, so every account here counts as a confirmed adult. */
+class Users extends FakeUsers {
+  async ageOkOf(uids: string[]) {
+    return new Set(uids);
+  }
+}
+
 const firebase = initializeApp({ projectId: "demo-stall10" }, "suggested-emulator-test");
 const db = getFirestore(firebase);
 const app = buildApp({
   verifier: new FakeVerifier(),
-  users: new FakeUsers(),
+  users: new Users(),
   teams: new FirestoreTeamRepository(db),
   store: new FirestoreDocStore(db),
   me: { repo: new FirestoreMeRepository(db), imageUrl: (p) => `https://img.test/${p}`, suggested: new FirestoreSuggestedQueries(db) },

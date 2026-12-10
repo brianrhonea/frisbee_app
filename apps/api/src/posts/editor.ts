@@ -343,14 +343,17 @@ export class PostEditor {
       const [c, post] = await Promise.all([tx.get(path), tx.get(p.post(postId))]);
       if (!c) throw noComment();
       if (!post) throw noPost();
-      try {
-        await checkSeesPost(tx, caller.uid, post);
-      } catch (e) {
-        if (hide && e instanceof ApiError && e.code === "permission_denied") throw noComment();
-        throw e;
+      // Taking your own reaction back is always allowed (S3): only the comment and its post must exist.
+      if (to !== null) {
+        try {
+          await checkSeesPost(tx, caller.uid, post);
+        } catch (e) {
+          if (hide && e instanceof ApiError && e.code === "permission_denied") throw noComment();
+          throw e;
+        }
+        await refuseBlocked(tx, caller.uid, c.authorId);
+        await refuseBlocked(tx, caller.uid, post.authorId);
       }
-      await refuseBlocked(tx, caller.uid, c.authorId);
-      await refuseBlocked(tx, caller.uid, post.authorId);
       return reactTx(tx, {
         parentPath: path,
         parent: c,

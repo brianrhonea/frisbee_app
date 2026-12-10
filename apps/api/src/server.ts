@@ -146,6 +146,7 @@ const app = buildApp({
   },
   teams: new FirestoreTeamRepository(db),
   reactorQueries: new FirestoreReactorQueries(db),
+  cursorSecret: webServerKey,
   me: { repo: new FirestoreMeRepository(db), imageUrl, suggested: new FirestoreSuggestedQueries(db) },
   exports: new FirestoreExportRepository(db),
   calendar: new FirestoreCalendarRepository(db),

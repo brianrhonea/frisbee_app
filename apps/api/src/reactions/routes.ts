@@ -45,10 +45,10 @@ export function reactionRoutes(
     reply.header("cache-control", noStore).send(await team.states(reader(req, "postStates"), req.query.refs)),
   );
   app.get<Post>("/v1/posts/:id/comments/reactions/mine", async (req, reply) =>
-    reply.header("cache-control", noStore).send(await posts.commentReactions(reader(req, "postStates"), req.params.id)),
+    reply.header("cache-control", noStore).send(await posts.commentReactions(reader(req, "reactionsMine"), req.params.id)),
   );
   app.get<Team>("/v1/teams/:teamId/posts/:postId/comments/reactions/mine", async (req, reply) =>
-    reply.header("cache-control", noStore).send(await team.commentReactions(reader(req, "postStates"), req.params.teamId, req.params.postId)),
+    reply.header("cache-control", noStore).send(await team.commentReactions(reader(req, "reactionsMine"), req.params.teamId, req.params.postId)),
   );
 
   // Who reacted.
