@@ -218,6 +218,62 @@
 - **State.** `lib/postState.ts` is extended for team-post refs (`/v1/teams/posts/state`).
 - **Also:** `TeamPostCard.tsx` and `Comments.tsx` and `TeamPostComments.tsx` get reactions. Notification copy changes in `Notifications.tsx:223`.
 
+## 8a. Post footer layout: Facebook/LinkedIn style (owner, 2026-12-10)
+This replaces the footer layout in §7 and §8 on **both** platforms. It applies to player posts (including reposts and suggested posts) and team posts. Each platform keeps its own design system.
+
+**1. Counts line** (shown only when there is something to count)
+- **Left:** the top 3 reaction emoji as a small overlapping stack.
+  - If the user reacted: "You and N others", or "You" alone.
+  - Otherwise the total, e.g. "12".
+  - Tapping it opens who reacted (sheet in the app, dialog on the website).
+- **Right:** "4 comments · 2 reposts". Each part is hidden at zero.
+  - Tapping comments opens the comments, the same as the Comment button.
+- Muted caption style. If every count is zero, the line is hidden.
+
+**2. Divider:** a thin full-width line in the `border` / `--line` token.
+
+**3. Action row:** equal-width buttons with an icon and a word.
+- Player posts: **Like · Comment · Repost · Send**.
+- Team posts: **Like · Comment** for members, **Like** alone for non-members.
+- Not reacted: 👍 outline icon + "Like", in muted.
+- Reacted: the reaction's emoji + its name ("🔥 Fire"), in its colour:
+
+| Reaction | App token | Website token |
+|---|---|---|
+| like | `accentInk` | `--accent-ink` |
+| love | `error` | `--error` |
+| fire, clap, haha, wow | `highlightInk` | the website's highlight-ink equivalent |
+
+  - No new colour tokens.
+- Tap: 👍, or remove your reaction.
+- Press and hold (app and touch web), or hover for 400 ms (web mouse): opens the picker above the button, as before.
+- Repost keeps its current behaviour (repost or undo, plus a note), shown as "Reposted" in the accent colour once reposted.
+- Words drop to icon-only when the row is too narrow: card width under 320 dp/px, or text scale of 1.5 or more. Every button keeps its full name for screen readers. Targets are at least 48 dp in the app and 44 px on the website.
+
+**4. Website keyboard and screen readers**
+- The separate ▾ button is removed.
+- The Like button opens the picker with ArrowDown or ArrowUp. It carries `aria-haspopup="menu"`, `aria-expanded` and a visually hidden hint ("Press down arrow for more reactions").
+- It keeps `aria-pressed` and the click toggle, per the 2026-12-10 Enter decision.
+
+**5. Comments: Facebook comment style**
+- The meta line under a comment reads "2h · Like · Reply".
+- "Like" becomes the reaction's name in its colour once you react. Press and hold or hover opens the picker.
+- A small pill on the comment's bottom corner shows the top emoji + total. Tapping it opens who reacted.
+
+**6. UI review fixes in the same change (2026-12-10)**
+- **App:**
+  - The picker is placed correctly with a notch or status bar inset. It flips below when there's no room and is clamped on screen. Test this with a 59 dp top padding.
+  - The picker has the semantic label "Choose a reaction".
+  - "All reactions, 12" is read with its count.
+  - Literal paddings and sizes in the reactors sheet move to tokens.
+- **Website:**
+  - The picker is measured against both edges and the top. It flips below and is clamped, and re-measured on resize. Test at 320 px.
+  - Picker choices are at least 44 px. The counts line's targets are at least 44 px tall.
+  - The reaction button's state-load failure shows a retry, not a button that stays disabled.
+  - The reactors dialog falls back to "Someone" for an empty name.
+  - The Home feed error has a Try again button (shared `ErrorState`) and loading has `role="status"`.
+  - Touch long-press suppresses the iOS callout and text selection.
+
 ## 9. Tests that change on purpose (owner sees each one in the completion report)
 **Removed for D1**
 - `apps/web/tests/e2e/h1-home.world.spec.ts`: three tabs becomes one feed plus a Suggested card.
