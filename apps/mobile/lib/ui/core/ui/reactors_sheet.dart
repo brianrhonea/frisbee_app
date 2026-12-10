@@ -44,6 +44,12 @@ Future<void> showReactorsSheet(
   if (chosen case final uid?) onOpenProfile(uid);
 }
 
+// Sizes with no spacing token: the list's height in the sheet, a person's
+// picture and their reaction emoji.
+const _listHeight = 420.0;
+const _avatarRadius = 18.0;
+const _emojiSize = 20.0;
+
 /// The tabs and lists of [showReactorsSheet].
 class ReactorsSheet extends StatefulWidget {
   const ReactorsSheet({
@@ -94,7 +100,12 @@ class _ReactorsSheetState extends State<ReactorsSheet>
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, AppSpace.sm),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.pageEdge,
+              0,
+              AppSpace.pageEdge,
+              AppSpace.sm,
+            ),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
@@ -109,12 +120,15 @@ class _ReactorsSheetState extends State<ReactorsSheet>
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(
-                height: 48,
-                child: Text('All ${vm.total}', semanticsLabel: 'All reactions'),
+                height: AppSpace.xxxl,
+                child: Text(
+                  'All ${vm.total}',
+                  semanticsLabel: 'All reactions, ${vm.total}',
+                ),
               ),
               for (final t in vm.types)
                 Tab(
-                  height: 48,
+                  height: AppSpace.xxxl,
                   child: Text(
                     '${t.emoji} ${vm.counts[t] ?? 0}',
                     semanticsLabel: '${t.label}, ${vm.counts[t] ?? 0}',
@@ -124,7 +138,7 @@ class _ReactorsSheetState extends State<ReactorsSheet>
           ),
           Flexible(
             child: SizedBox(
-              height: 420,
+              height: _listHeight,
               child: TabBarView(
                 controller: _tabs,
                 children: [
@@ -219,13 +233,15 @@ class _ReactorList extends StatelessWidget {
             final name = r.name.isEmpty ? 'Someone' : r.name;
             return ListTile(
               key: ValueKey('reactor-${r.uid}'),
-              minTileHeight: 56,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              minTileHeight: AppSpace.xxxl + AppSpace.sm,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.pageEdge,
+              ),
               leading: UserAvatar(
                 uid: r.uid,
                 name: name,
                 photoUrl: r.photoUrl,
-                radius: 18,
+                radius: _avatarRadius,
               ),
               title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: Semantics(
@@ -233,7 +249,7 @@ class _ReactorList extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Text(
                     r.type.emoji,
-                    style: const TextStyle(fontSize: 20),
+                    style: const TextStyle(fontSize: _emojiSize),
                   ),
                 ),
               ),

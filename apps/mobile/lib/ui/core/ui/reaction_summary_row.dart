@@ -3,24 +3,45 @@ import 'package:flutter/material.dart';
 import '../../../domain/models/reactions.dart';
 import '../themes/theme.dart';
 
-/// "👍🔥❤️ 12": the most used reactions and everyone who reacted. Nothing
-/// when nobody has. With [onTap] it opens the list of who reacted, as a
-/// 48 dp-high target.
+/// The left of a post's counts line: the top reactions as an overlapping
+/// stack, then "12", or "You and 11 others" once [mine] (the user has
+/// reacted), or "You" alone. Nothing when nobody has reacted. With [onTap] it
+/// opens the list of who reacted, as a 48 dp-high target.
 class ReactionSummaryRow extends StatelessWidget {
-  const ReactionSummaryRow({super.key, required this.summary, this.onTap});
+  const ReactionSummaryRow({
+    super.key,
+    required this.summary,
+    this.onTap,
+    this.mine = false,
+  });
 
   final ReactionSummary summary;
   final VoidCallback? onTap;
+  final bool mine;
 
-  /// "12 reactions: Like, Fire and Love" for screen readers.
-  static String describe(ReactionSummary s) {
+  /// What the counts line says: "12", "You" or "You and 11 others".
+  static String text(ReactionSummary s, {bool mine = false}) {
+    if (!mine) return '${s.total}';
+    final others = s.total - 1;
+    return switch (others) {
+      <= 0 => 'You',
+      1 => 'You and 1 other',
+      _ => 'You and $others others',
+    };
+  }
+
+  /// "12 reactions: Like, Fire and Love" for screen readers ("You and 11
+  /// others reacted: ..." once [mine]).
+  static String describe(ReactionSummary s, {bool mine = false}) {
     final names = [for (final t in s.top) t.label];
     final list = switch (names.length) {
       0 => '',
       1 => names.first,
       _ => '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}',
     };
-    final n = s.total == 1 ? '1 reaction' : '${s.total} reactions';
+    final n = mine
+        ? '${text(s, mine: true)} reacted'
+        : (s.total == 1 ? '1 reaction' : '${s.total} reactions');
     return list.isEmpty ? n : '$n: $list';
   }
 
@@ -28,29 +49,35 @@ class ReactionSummaryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (summary.total <= 0) return const SizedBox.shrink();
     final c = AppColors.of(context);
+    final top = summary.top;
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final t in summary.top)
-          Padding(
-            padding: const EdgeInsets.only(right: 2),
+        // Overlapping: each but the last takes 65% of its width.
+        for (var i = 0; i < top.length; i++)
+          Align(
+            widthFactor: i == top.length - 1 ? 1 : 0.65,
             child: Text(
-              t.emoji,
+              top[i].emoji,
               style: const TextStyle(fontSize: 15, height: 1.2),
             ),
           ),
         const SizedBox(width: AppSpace.xs),
-        Text(
-          '${summary.total}',
-          style: AppText.caption.copyWith(color: c.muted),
+        Flexible(
+          child: Text(
+            text(summary, mine: mine),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.caption.copyWith(color: c.muted),
+          ),
         ),
       ],
     );
     return Semantics(
       button: onTap != null,
       label: onTap == null
-          ? describe(summary)
-          : '${describe(summary)}. Double tap to see who reacted.',
+          ? describe(summary, mine: mine)
+          : '${describe(summary, mine: mine)}. Double tap to see who reacted.',
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(

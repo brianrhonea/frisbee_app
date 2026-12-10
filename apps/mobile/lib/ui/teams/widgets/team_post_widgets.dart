@@ -4,12 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../domain/models/follow.dart';
 import '../../../domain/models/score_post.dart';
-import '../../../routing/open_link.dart';
 import '../../../routing/routes.dart';
 import '../../../domain/models/reactions.dart';
-import '../../core/ui/reaction_button.dart';
-import '../../core/ui/reaction_summary_row.dart';
-import '../../core/ui/reactors_sheet.dart';
+import '../../core/ui/post_footer.dart';
 import '../../posts/view_models/reactions_controller.dart';
 import '../../tournaments/widgets/dashboard/live_game_card.dart';
 import '../../posts/widgets/add_photos_button.dart';
@@ -296,12 +293,13 @@ class TeamPostCard extends StatelessWidget {
                       onTap: () => _open(context, Uri.parse(l)),
                     ),
                   if (reactions != null && team != null)
-                    _ReactionsFooter(
+                    PostFooter(
                       controller: reactions!,
                       target: ReactionTarget.teamPost(team, post.id),
                       live: post.reactions,
+                      // Non-members don't see the team's comments, nor how many.
+                      commentCount: onComments == null ? 0 : post.commentCount,
                       onComments: onComments,
-                      commentLabel: teamPostCommentLabel(post.commentCount),
                     )
                   else if (onComments != null) ...[
                     const SizedBox(height: 8),
@@ -329,77 +327,6 @@ class TeamPostCard extends StatelessWidget {
   }
 
   static String _short(String link) => shortLink(link);
-}
-
-/// Who reacted, then React and (for members) Comments.
-class _ReactionsFooter extends StatelessWidget {
-  const _ReactionsFooter({
-    required this.controller,
-    required this.target,
-    required this.live,
-    required this.onComments,
-    required this.commentLabel,
-  });
-
-  final ReactionsController controller;
-  final ReactionTarget target;
-  final ReactionSummary live;
-  final VoidCallback? onComments;
-  final String commentLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final narrow = box.maxWidth < 480 * (scale < 1 ? 1 : scale);
-        return ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            final summary = controller.summary(target, live);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ReactionSummaryRow(
-                  summary: summary,
-                  onTap: () => showReactorsSheet(
-                    context,
-                    backend: controller.backend,
-                    target: target,
-                    summary: summary,
-                    onOpenProfile: (uid) =>
-                        openPage(context, Routes.player(uid)),
-                  ),
-                ),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ReactionButton(
-                      controller: controller,
-                      target: target,
-                      live: live,
-                      compact: narrow,
-                    ),
-                    if (onComments != null)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: c.muted,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        onPressed: onComments,
-                        icon: const Icon(Icons.mode_comment_outlined, size: 18),
-                        label: Text(commentLabel),
-                      ),
-                  ],
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
 }
 
 /// The "Post to the team" box at the top of a team's feed, for those who
