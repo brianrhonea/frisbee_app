@@ -8,6 +8,7 @@ import 'package:frisbee_app/data/repositories/user_post/user_post_repository.dar
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/chat.dart';
 import 'package:frisbee_app/domain/models/direct_message.dart';
+import 'package:frisbee_app/domain/models/feed_item.dart';
 import 'package:frisbee_app/domain/models/follow.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
 import 'package:frisbee_app/domain/models/reactions.dart';
@@ -325,6 +326,24 @@ class FakeUserPostRepository implements UserPostRepository {
   /// Holds watchPostsByIds' first snapshot until completed, as Firestore
   /// takes a moment.
   Completer<void>? idsGate;
+
+  /// What [fetchSuggested] gives (the API's ranking).
+  var suggested = <SuggestedRef>[];
+
+  /// Fails [fetchSuggested] while set.
+  Exception? suggestedError;
+
+  /// Holds [fetchSuggested] until completed.
+  Completer<void>? suggestedGate;
+  var suggestedRequests = 0;
+
+  @override
+  Future<Result<List<SuggestedRef>>> fetchSuggested() async {
+    suggestedRequests++;
+    if (suggestedGate case final gate?) await gate.future;
+    if (suggestedError case final e?) return Result.error(e);
+    return Result.ok(List.of(suggested));
+  }
 
   @override
   Stream<List<UserPost>> watchPostsByIds(List<String> ids) async* {

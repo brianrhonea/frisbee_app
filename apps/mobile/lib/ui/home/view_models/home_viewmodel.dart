@@ -21,10 +21,10 @@ import '../../../domain/models/team_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/pending_removals.dart';
 import '../../../utils/result.dart';
-import '../../../domain/models/user_post.dart';
 import '../../posts/view_models/home_feed.dart';
 import '../../posts/view_models/inline_composer_viewmodel.dart';
 import '../../posts/view_models/post_actions.dart';
+import '../../posts/view_models/suggested_feed.dart';
 import '../../schedule/view_models/my_schedule.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
 
@@ -94,6 +94,11 @@ class HomeViewModel extends ChangeNotifier {
       teamPostRepository: teamPostRepository,
       userPostRepository: userPostRepository,
     )..addListener(_onPosts);
+    suggested = SuggestedFeed(
+      userPostRepository: userPostRepository,
+      teamPostRepository: teamPostRepository,
+    )..addListener(_onPosts);
+    unawaited(suggested.refresh());
     composer = InlineComposerViewModel(
       authRepository: authRepository,
       userPostRepository: userPostRepository,
@@ -242,8 +247,24 @@ class HomeViewModel extends ChangeNotifier {
   /// Posts from the user, their teams and everything they follow.
   late final HomeFeed feed;
 
+  /// Popular public posts mixed into the feed; never an error (see
+  /// [SuggestedFeed]).
+  late final SuggestedFeed suggested;
+
   bool get postsLoaded => feed.loaded;
   List<FeedItem> get posts => removals.visible(feed.items);
+
+  /// The feed as shown: [posts] with a suggested post after every
+  /// [suggestedEvery], and the rest after the last post once the feed has
+  /// ended (`interleaveSuggested`).
+  List<Placed<FeedItem, FeedItem>> get entries =>
+      interleaveSuggested<FeedItem, FeedItem>(
+        posts,
+        removals.visible(suggested.items),
+        mainKey: (m) => m.id,
+        suggestedKey: (s) => s.id,
+        mainEnded: feed.ended,
+      );
   bool get hasMorePosts => feed.hasMore;
   bool get loadingMorePosts => feed.loadingMore;
 
@@ -256,7 +277,7 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> refreshFeed() async {
     // Cards ask again for the user's own reactions.
     actions.reactions.invalidate();
-    await feed.refresh();
+    await Future.wait([feed.refresh(), suggested.refresh()]);
   }
 
   /// Whether the user follows anything yet, for the empty feed's advice.
@@ -364,6 +385,8 @@ class HomeViewModel extends ChangeNotifier {
     actions.track([
       for (final item in feed.items)
         if (item case UserPostItem(:final post)) post,
+      for (final item in suggested.items)
+        if (item case UserPostItem(:final post)) post,
     ]);
     notifyListeners();
   }
@@ -385,6 +408,9 @@ class HomeViewModel extends ChangeNotifier {
     for (final sub in _requestSubs.values) {
       sub.cancel();
     }
+    suggested
+      ..removeListener(_onPosts)
+      ..dispose();
     feed
       ..removeListener(_onPosts)
       ..dispose();

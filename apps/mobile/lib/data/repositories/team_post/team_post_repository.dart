@@ -15,6 +15,10 @@ abstract class TeamPostRepository {
     int? limit,
   });
 
+  /// One post, kept up to date; null once it's deleted, or when the user may
+  /// no longer read it (a post made members-only).
+  Stream<TeamPost?> watchPostById(String teamId, String postId);
+
   /// One page of older posts: up to [limit] made before [before], newest
   /// first ([publicOnly] as for [watchPosts]).
   Future<Result<List<TeamPost>>> fetchPostsBefore(

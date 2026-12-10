@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/feed_item.dart' show SuggestedRef;
 import '../../../domain/models/user_post.dart';
 import '../../../utils/result.dart';
 import '../reaction/reaction_backend.dart';
@@ -77,6 +78,12 @@ abstract class UserPostRepository {
   /// [before] a cursor from the last page (null for the newest). A page
   /// can be short, even empty, with more after it.
   Future<Result<CommunityFeedPage>> fetchCommunityPage({int? before});
+
+  /// Popular public posts to mix into Home (`GET /v1/me/suggested`), best
+  /// first, at most [suggestedMax]. The posts themselves are watched live
+  /// ([watchPostsByIds], and a team post's watchPostById); this only names
+  /// them. Errors without the API.
+  Future<Result<List<SuggestedRef>>> fetchSuggested();
 
   /// The posts with these [ids], newest first, kept up to date; deleted
   /// ones, and ones the user may no longer see, are left out.

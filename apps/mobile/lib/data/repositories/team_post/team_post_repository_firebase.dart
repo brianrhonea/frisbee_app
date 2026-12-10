@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -94,6 +95,25 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
       ]..sort(TeamPost.newestFirst),
     );
   });
+
+  @override
+  Stream<TeamPost?> watchPostById(String teamId, String postId) =>
+      _posts(teamId)
+          .doc(postId)
+          .snapshots()
+          .map<TeamPost?>(
+            (d) =>
+                d.exists ? TeamPost.fromMap(d.id, plainData(d.data())) : null,
+          )
+          .transform(
+            // A post the rules won't let this user read is gone to them.
+            StreamTransformer<TeamPost?, TeamPost?>.fromHandlers(
+              handleError: (e, stack, sink) =>
+                  e is FirebaseException && e.code == 'permission-denied'
+                  ? sink.add(null)
+                  : sink.addError(e, stack),
+            ),
+          );
 
   @override
   Future<Result<List<TeamPost>>> fetchPostsBefore(

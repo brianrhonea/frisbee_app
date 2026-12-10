@@ -2785,6 +2785,26 @@ class FakeTeamPostRepository implements TeamPostRepository {
     yield* _changes.stream.map((_) => page());
   }
 
+  /// Post ids [watchPostById] fails for (the rules say no).
+  final unreadable = <String>{};
+
+  /// Tells watchers that [posts] changed (after editing it directly).
+  void changed() => _changes.add(null);
+
+  @override
+  Stream<TeamPost?> watchPostById(String teamId, String postId) async* {
+    TeamPost? now() {
+      if (unreadable.contains('$teamId/$postId')) return null;
+      for (final p in posts[teamId] ?? const <TeamPost>[]) {
+        if (p.id == postId) return p;
+      }
+      return null;
+    }
+
+    yield now();
+    yield* _changes.stream.map((_) => now());
+  }
+
   @override
   Future<Result<List<TeamPost>>> fetchPostsBefore(
     String teamId, {

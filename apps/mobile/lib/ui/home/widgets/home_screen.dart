@@ -347,10 +347,13 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [SkeletonPost(), SizedBox(height: 14), SkeletonPost()],
         ),
       ),
-    for (final item in vm.posts)
-      switch (item) {
-        UserPostItem(:final post) => _userPostCard(post),
-        final TeamPostItem p => _teamPostCard(p),
+    // A new member's checklist comes before what's suggested to them.
+    if (vm.showOnboarding && !vm.postsError && !vm.hasMorePosts)
+      GetStartedCard(steps: vm.onboarding, onStep: _onboardingStep),
+    for (final entry in vm.entries)
+      switch (entry) {
+        PlacedMain(:final item) => _feedCard(item),
+        PlacedSuggested(:final item) => SuggestedPost(child: _feedCard(item)),
       },
     if (vm.postsError)
       _FeedNote(
@@ -372,11 +375,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: const Text('Show older posts'),
               ),
       )
-    else if (vm.showOnboarding)
-      GetStartedCard(steps: vm.onboarding, onStep: _onboardingStep)
-    else if (vm.postsLoaded)
+    else if (vm.postsLoaded && !vm.showOnboarding)
       _CaughtUp(empty: vm.posts.isEmpty, followsAnything: vm.followsAnything),
   ];
+
+  Widget _feedCard(FeedItem item) => switch (item) {
+    UserPostItem(:final post) => _userPostCard(post),
+    final TeamPostItem p => _teamPostCard(p),
+  };
 
   Widget _teamPostCard(TeamPostItem p) => TeamPostCard(
     key: ValueKey(p.id),

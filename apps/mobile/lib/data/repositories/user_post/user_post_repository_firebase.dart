@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/feed_item.dart' show SuggestedRef, suggestedMax;
 import '../../../domain/models/user_post.dart';
 import '../../../utils/result.dart';
 import '../../services/api_client.dart';
@@ -265,6 +266,22 @@ class UserPostRepositoryFirebase implements UserPostRepository {
           next: next is num ? next.toInt() : null,
         );
       });
+
+  @override
+  Future<Result<List<SuggestedRef>>> fetchSuggested() => guard(() async {
+    final api = _api;
+    if (api == null) {
+      throw const ApiException(
+        'unavailable',
+        "Suggestions aren't available in this build.",
+      );
+    }
+    final page = await api.send('GET', '/v1/me/suggested');
+    return [
+      for (final item in (page['items'] as List?) ?? const [])
+        ?SuggestedRef.fromJson(item),
+    ].take(suggestedMax).toList();
+  });
 
   @override
   Stream<List<UserPost>> watchPostsByIds(List<String> ids) {
