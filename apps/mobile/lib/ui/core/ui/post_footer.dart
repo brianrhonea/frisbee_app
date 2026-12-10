@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/reactions.dart';
@@ -24,7 +26,7 @@ class PostFooterRepost {
 
 /// The footer of a player post or a team post, Facebook / LinkedIn style
 /// (contract §8a): a counts line (top reactions, "You and 11 others", and
-/// "4 comments · 2 reposts"), a divider, then equal-width labelled actions:
+/// "4 comments · 2 reposts"), a divider, then content-sized labelled actions spread evenly:
 /// Like, then Comment, Repost and Send where the card has them.
 ///
 /// - Like is a [ReactionButton]: tap = 👍 or take it back, long-press = the
@@ -61,15 +63,50 @@ class PostFooter extends StatelessWidget {
   static String commentsText(int n) => n == 1 ? '1 comment' : '$n comments';
   static String repostsText(int n) => n == 1 ? '1 repost' : '$n reposts';
 
+  /// Whether the content-sized buttons, each with its word, fit the row at
+  /// the normal size. If not, the whole row goes icon-only together: labels
+  /// are never scaled down one by one.
+  bool _labelsFit(BuildContext context, double width, TextScaler scaler) {
+    final direction = Directionality.of(context);
+    double textWidth(String t) {
+      final p = TextPainter(
+        text: TextSpan(text: t, style: AppText.label),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    // Icon, gap and the button's horizontal padding around each word.
+    const chrome = 20 + AppSpace.xs + AppSpace.xs * 2;
+    // Like is measured at its widest reaction name (so the row doesn't
+    // flip when a reaction changes); the emoji can be a little wider than
+    // the outline icon.
+    var total =
+        ReactionType.values.map((t) => textWidth(t.label)).reduce(math.max) +
+        chrome +
+        4;
+    if (onComments != null) total += textWidth('Comment') + chrome;
+    if (repost case final r?) {
+      total += textWidth(r.reposted ? 'Reposted' : 'Repost') + chrome;
+    }
+    if (onSend != null) total += textWidth('Send') + chrome;
+    return total <= width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final scaler = MediaQuery.textScalerOf(context);
         final narrow =
             box.maxWidth < postFooterNarrowWidth ||
-            scale >= postFooterNarrowScale;
+            scaler.scale(1) >= postFooterNarrowScale ||
+            !_labelsFit(context, box.maxWidth, scaler);
         return ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
@@ -101,45 +138,38 @@ class PostFooter extends StatelessWidget {
                 ),
                 Row(
                   key: const Key('post-footer-actions'),
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Expanded(
-                      child: ReactionButton(
-                        controller: controller,
-                        target: target,
-                        live: live,
-                        compact: narrow,
-                      ),
+                    ReactionButton(
+                      controller: controller,
+                      target: target,
+                      live: live,
+                      compact: narrow,
                     ),
                     if (onComments != null)
-                      Expanded(
-                        child: PostFooterAction(
-                          icon: Icons.chat_bubble_outline,
-                          label: 'Comment',
-                          color: c.muted,
-                          compact: narrow,
-                          onTap: onComments,
-                        ),
+                      PostFooterAction(
+                        icon: Icons.chat_bubble_outline,
+                        label: 'Comment',
+                        color: c.muted,
+                        compact: narrow,
+                        onTap: onComments,
                       ),
                     if (repost case final r?)
-                      Expanded(
-                        child: PostFooterAction(
-                          icon: r.reposted ? Icons.repeat_on : Icons.repeat,
-                          label: r.reposted ? 'Reposted' : 'Repost',
-                          semanticLabel: r.reposted ? 'Undo repost' : 'Repost',
-                          color: r.reposted ? c.accentInk : c.muted,
-                          compact: narrow,
-                          onTap: r.onTap,
-                        ),
+                      PostFooterAction(
+                        icon: r.reposted ? Icons.repeat_on : Icons.repeat,
+                        label: r.reposted ? 'Reposted' : 'Repost',
+                        semanticLabel: r.reposted ? 'Undo repost' : 'Repost',
+                        color: r.reposted ? c.accentInk : c.muted,
+                        compact: narrow,
+                        onTap: r.onTap,
                       ),
                     if (onSend != null)
-                      Expanded(
-                        child: PostFooterAction(
-                          icon: Icons.send_outlined,
-                          label: 'Send',
-                          color: c.muted,
-                          compact: narrow,
-                          onTap: onSend,
-                        ),
+                      PostFooterAction(
+                        icon: Icons.send_outlined,
+                        label: 'Send',
+                        color: c.muted,
+                        compact: narrow,
+                        onTap: onSend,
                       ),
                   ],
                 ),
@@ -211,57 +241,78 @@ class _CountsLine extends StatelessWidget {
       );
     }
 
-    return Row(
-      children: [
-        Expanded(
-          child: hasReactions
-              ? Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ReactionSummaryRow(
-                    summary: summary,
-                    mine: mine,
-                    onTap: onReactions,
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-        if (commentCount > 0 || repostCount > 0)
-          Flexible(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: onComments == null || commentCount <= 0
-                    ? AppSpace.sm
-                    : 0,
-                vertical: AppSpace.sm,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (commentCount > 0) Flexible(child: comments()),
-                  if (commentCount > 0 && repostCount > 0)
-                    Text(' · ', style: style),
-                  if (repostCount > 0)
-                    Flexible(
-                      child: Text(
-                        PostFooter.repostsText(repostCount),
-                        key: const Key('post-footer-reposts'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: style,
-                      ),
-                    ),
-                ],
-              ),
+    final right = commentCount > 0 || repostCount > 0
+        ? Padding(
+            padding: EdgeInsetsDirectional.only(
+              // The Comment count carries its own side padding as a 48 dp
+              // target; any other end of the line is inset like the left.
+              start: onComments == null || commentCount <= 0 ? AppSpace.sm : 0,
+              end: onComments == null || repostCount > 0 || commentCount <= 0
+                  ? AppSpace.sm
+                  : 0,
+              top: AppSpace.sm,
+              bottom: AppSpace.sm,
             ),
-          ),
-      ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (commentCount > 0) Flexible(child: comments()),
+                if (commentCount > 0 && repostCount > 0)
+                  Text(' \u00b7 ', style: style),
+                if (repostCount > 0)
+                  Flexible(
+                    child: Text(
+                      PostFooter.repostsText(repostCount),
+                      key: const Key('post-footer-reposts'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style,
+                    ),
+                  ),
+              ],
+            ),
+          )
+        : null;
+    final left = hasReactions
+        ? ReactionSummaryRow(summary: summary, mine: mine, onTap: onReactions)
+        : null;
+    // The left takes the room it needs and the right sits against the end
+    // edge: the right is laid out first at its natural width (never wider
+    // than the line), and the left gets what remains, so it truncates only
+    // when both truly don't fit, never while there is free space.
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The right never squeezes the left below its emojis (and a few
+        // characters), which scale with the text.
+        final leftMin = left == null
+            ? 0.0
+            : 72 * MediaQuery.textScalerOf(context).scale(1);
+        final rightMax = (box.maxWidth - leftMin).clamp(0.0, box.maxWidth);
+        return Row(
+          children: [
+            Expanded(
+              child: left == null
+                  ? const SizedBox.shrink()
+                  : Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: left,
+                    ),
+            ),
+            if (right != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: rightMax),
+                child: right,
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
 /// One labelled action of a [PostFooter] (Comment, Repost, Send): an icon
-/// and a word, the word dropped when [compact]. A 48 dp target that fills
-/// its equal share of the row; [semanticLabel] (default [label]) is read
+/// and a word, the word dropped when [compact]. A 48 dp target as wide as
+/// its content (at least 48 dp); [semanticLabel] (default [label]) is read
 /// either way. [onTap] null shows it disabled.
 class PostFooterAction extends StatelessWidget {
   const PostFooterAction({
@@ -298,18 +349,15 @@ class PostFooterAction extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
           textStyle: AppText.label,
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20),
-              if (!compact) ...[
-                const SizedBox(width: AppSpace.xs),
-                Text(label),
-              ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20),
+            if (!compact) ...[
+              const SizedBox(width: AppSpace.xs),
+              Text(label, maxLines: 1, softWrap: false),
             ],
-          ),
+          ],
         ),
       ),
     );

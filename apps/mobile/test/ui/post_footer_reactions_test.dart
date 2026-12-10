@@ -58,6 +58,8 @@ void main() {
     double scale = 1,
     ThemeData? theme,
   }) async {
+    // Real glyph widths: the footer measures its labels to decide icon-only.
+    await loadAppFonts(tester);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthRepository>.value(
         value: FakeAuthRepository(user: testUser),

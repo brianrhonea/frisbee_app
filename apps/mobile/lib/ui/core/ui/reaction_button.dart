@@ -161,18 +161,15 @@ class _ReactionButtonState extends State<ReactionButton> {
             ),
             child: widget.inline
                 ? Text(label)
-                : FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        icon,
-                        if (!widget.compact) ...[
-                          const SizedBox(width: AppSpace.xs),
-                          Text(label),
-                        ],
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      icon,
+                      if (!widget.compact) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        Text(label, maxLines: 1, softWrap: false),
                       ],
-                    ),
+                    ],
                   ),
           ),
         );

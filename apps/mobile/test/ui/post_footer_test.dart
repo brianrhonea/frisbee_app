@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/reactions.dart';
@@ -11,6 +11,7 @@ import 'package:frisbee_app/ui/core/ui/reaction_picker.dart';
 import 'package:frisbee_app/ui/posts/view_models/reactions_controller.dart';
 
 import '../testing/reaction_fakes.dart';
+import '../ui_harness/harness.dart';
 
 /// The shared footer of player posts and team posts (contract §8a), the
 /// comment meta line and pill, and the reaction picker's placement.
@@ -52,6 +53,8 @@ void main() {
     bool reposted = false,
     ThemeData? theme,
   }) async {
+    // Real glyph widths: the footer measures its labels to decide icon-only.
+    await loadAppFonts(tester);
     if (mine != null) backend.mine[target.key] = mine;
     final live = summarizeReactions(counts);
     backend.counts[target.key] = live.counts;
@@ -114,6 +117,74 @@ void main() {
       expect(find.text('4 comments'), findsOneWidget);
       expect(find.byKey(const Key('post-footer-reposts')), findsNothing);
       expect(find.textContaining('·'), findsNothing);
+    });
+
+    testWidgets('330 dp: "You and 11 others" is not truncated and the '
+        'comments sit against the end edge', (tester) async {
+      await pump(
+        tester,
+        width: 330,
+        counts: {'like': 12},
+        mine: ReactionType.like,
+        commentCount: 4,
+      );
+      expect(find.text('You and 11 others'), findsOneWidget);
+      final left = tester.renderObject<RenderParagraph>(
+        find.text('You and 11 others'),
+      );
+      expect(left.didExceedMaxLines, isFalse);
+      final tap = tester.getRect(
+        find.byKey(const Key('post-footer-comments-tap')),
+      );
+      final rowEnd = tester
+          .getRect(find.byKey(const Key('post-footer-actions')))
+          .right;
+      expect(tap.right, closeTo(rowEnd, 0.5));
+      final text = tester.getRect(
+        find.byKey(const Key('post-footer-comments')),
+      );
+      expect(text.right, closeTo(rowEnd - AppSpace.sm, 0.5));
+      // Free space between the two sides, not a 50/50 split.
+      final leftBox = tester.getRect(countsLine());
+      expect(leftBox.right, lessThan(tap.left - 20));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reposts too: the right side ends at the end edge', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        width: 330,
+        counts: {'like': 12},
+        mine: ReactionType.like,
+        commentCount: 4,
+        repostCount: 2,
+      );
+      expect(find.text('You and 11 others'), findsOneWidget);
+      final rowEnd = tester
+          .getRect(find.byKey(const Key('post-footer-actions')))
+          .right;
+      final reposts = tester.getRect(
+        find.byKey(const Key('post-footer-reposts')),
+      );
+      expect(reposts.right, closeTo(rowEnd - AppSpace.sm, 0.5));
+    });
+
+    testWidgets('only comments aligns to the end edge', (tester) async {
+      await pump(tester, width: 330, commentCount: 1);
+      final rowEnd = tester
+          .getRect(find.byKey(const Key('post-footer-actions')))
+          .right;
+      final tap = tester.getRect(
+        find.byKey(const Key('post-footer-comments-tap')),
+      );
+      expect(tap.right, closeTo(rowEnd, 0.5));
+      // Same when Comment is not a button (a plain text count).
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, width: 330, commentCount: 1, withComment: false);
+      final text = tester.getRect(find.text('1 comment'));
+      expect(text.right, closeTo(rowEnd - AppSpace.sm, 0.5));
     });
 
     testWidgets('comments and reposts, singular and plural', (tester) async {
@@ -185,35 +256,41 @@ void main() {
   });
 
   group('action row', () {
-    testWidgets('player post: Like, Comment, Repost, Send, equal width', (
-      tester,
-    ) async {
-      await pump(tester);
+    testWidgets('player post: Like, Comment, Repost, Send, sized to content '
+        'and spread evenly', (tester) async {
+      await pump(tester, width: 330);
       for (final w in ['Like', 'Comment', 'Repost', 'Send']) {
         expect(find.text(w), findsOneWidget, reason: w);
       }
-      final widths = [
+      final buttons = <Rect>[
         for (final f in [
           find.byType(ReactionButton),
           find.byType(PostFooterAction),
         ])
-          ...tester
-              .widgetList(f)
-              .map((w) => tester.getSize(find.byWidget(w)).width),
-      ];
-      expect(widths, hasLength(4));
-      expect(widths.toSet().length, 1, reason: 'equal widths $widths');
-      for (final f in [
-        find.byType(ReactionButton),
-        find.byType(PostFooterAction),
-      ]) {
-        for (final w in tester.widgetList(f)) {
-          expect(
-            tester.getSize(find.byWidget(w)).height,
-            greaterThanOrEqualTo(48),
-          );
-        }
+          ...tester.widgetList(f).map((w) => tester.getRect(find.byWidget(w))),
+      ]..sort((a, b) => a.left.compareTo(b.left));
+      expect(buttons, hasLength(4));
+      // Sized to content: not all the same width.
+      expect(
+        buttons.map((r) => r.width.round()).toSet().length,
+        greaterThan(1),
+      );
+      final row = tester.getRect(find.byKey(const Key('post-footer-actions')));
+      for (final r in buttons) {
+        expect(r.height, greaterThanOrEqualTo(48));
+        expect(r.width, greaterThanOrEqualTo(48));
+        expect(r.left, greaterThanOrEqualTo(row.left - 0.01));
+        expect(r.right, lessThanOrEqualTo(row.right + 0.01));
       }
+      // Spread evenly: the gaps between neighbours are equal.
+      final gaps = [
+        for (var i = 1; i < buttons.length; i++)
+          buttons[i].left - buttons[i - 1].right,
+      ];
+      for (final g in gaps) {
+        expect(g, closeTo(gaps.first, 0.5), reason: 'gaps $gaps');
+      }
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('team post: Like and Comment for members', (tester) async {
@@ -336,9 +413,80 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('320 dp at normal text keeps the words', (tester) async {
-      await pump(tester, width: 320);
+    testWidgets('320 dp at normal text keeps the words that fit', (
+      tester,
+    ) async {
+      await pump(tester, width: 320, withRepost: false, withSend: false);
       expect(find.text('Comment'), findsOneWidget);
+      expect(find.text('Like'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('four words show at 330 dp (a 390 dp phone), no overflow', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        width: 330,
+        counts: {'like': 12},
+        mine: ReactionType.like,
+        commentCount: 4,
+      );
+      for (final t in ['Like', 'Comment', 'Repost', 'Send']) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('1.3x text at 330 dp: words that do not fit go icon-only '
+        'together', (tester) async {
+      await pump(tester, width: 330, scale: 1.3);
+      final shown = [
+        for (final t in ['Like', 'Comment', 'Repost', 'Send'])
+          find.text(t).evaluate().isNotEmpty,
+      ];
+      // All four together, never a mix.
+      expect(shown.toSet(), hasLength(1), reason: '$shown');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('where the four words do not fit they all go icon-only '
+        'together, no overflow', (tester) async {
+      // Wide enough for the 320 dp rule, too narrow for the words.
+      await pump(tester, width: 322, scale: 1.4);
+      for (final t in ['Like', 'Comment', 'Repost', 'Send']) {
+        expect(find.text(t), findsNothing, reason: t);
+      }
+      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(find.byIcon(Icons.repeat), findsOneWidget);
+      expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('four labels that fit show at one size, none scaled', (
+      tester,
+    ) async {
+      await pump(tester, width: 480);
+      final sizes = <double>{};
+      for (final t in ['Like', 'Comment', 'Repost', 'Send']) {
+        expect(find.text(t), findsOneWidget, reason: t);
+        final style = DefaultTextStyle.of(tester.element(find.text(t))).style;
+        final text = tester.widget<Text>(find.text(t));
+        sizes.add((text.style ?? style).fontSize ?? style.fontSize!);
+        // Rendered at its natural size: no FittedBox scales a label.
+        expect(
+          find.ancestor(of: find.text(t), matching: find.byType(FittedBox)),
+          findsNothing,
+          reason: t,
+        );
+      }
+      expect(sizes, hasLength(1));
+      // The rendered glyph height is the same for every label.
+      final heights = {
+        for (final t in ['Like', 'Comment', 'Repost', 'Send'])
+          tester.getSize(find.text(t)).height,
+      };
+      expect(heights, hasLength(1));
       expect(tester.takeException(), isNull);
     });
 
