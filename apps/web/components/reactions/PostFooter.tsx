@@ -19,8 +19,10 @@ export const iconOnlyFromScale = 1.5;
 export function useIconOnly(ref: RefObject<HTMLElement | null>): boolean {
   const [iconOnly, setIconOnly] = useState(false);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const footer = ref.current;
+    if (!footer) return;
+    // The card's width, padding included, is what the spec means (the footer is narrower by the card's padding).
+    const el = footer.closest(".post") ?? footer;
     const measure = () => {
       const width = el.getBoundingClientRect().width;
       const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;

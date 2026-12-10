@@ -83,7 +83,7 @@
   padding: 1px var(--space-sm); font-size: 0.75rem; gap: 3px; min-height: 0;
 }
 .reaction-pill.reaction-summary-button { min-height: 0; }
-.reaction-pill.reaction-summary-button::before { content: ""; position: absolute; inset: -11px -6px; }
+.reaction-pill.reaction-summary-button::before { content: ""; position: absolute; inset: -22px -6px 0; }
 
 /* A comment's Like: text in the "2h · Like · Reply" line, with a 44 px target that does not move its neighbours. */
 .comment-meta .reaction-wrap { display: inline-flex; }

@@ -87,7 +87,7 @@ describe("PostFooter counts line", () => {
     expect(screen.getByRole("dialog", { name: "Who reacted" })).toBeInTheDocument();
   });
 
-  it("the counts targets are at least 44 px tall (reactions.css), checked here as the classes that carry it", () => {
+  it("the counts targets carry the classes that give them a 44 px height (reactions.css; measured in the world spec)", () => {
     render(<PostFooter summary={some({ like: 2 })} listPath="/v1/posts/p1" commentCount={1} onComment={() => {}} like={like()} />);
     expect(screen.getByRole("button", { name: /See who reacted/ })).toHaveClass("reaction-summary-button");
     expect(screen.getByRole("button", { name: "1 comment" })).toHaveClass("post-count-link");
@@ -163,6 +163,24 @@ describe("PostFooter icon-only", () => {
     document.documentElement.style.fontSize = "24px";
     render(<PostFooter summary={none} like={like()} onComment={() => {}} />);
     expect(screen.getByRole("button", { name: "Comment" })).not.toHaveTextContent("Comment");
+  });
+
+  it("measures the card, not the footer inside its padding: a 330 px card keeps its words though the footer is 298 px", () => {
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const w = this.classList.contains("post") ? 330 : 298;
+      return { left: 0, top: 0, right: w, bottom: 40, x: 0, y: 0, width: w, height: 40, toJSON() {} } as DOMRect;
+    };
+    render(
+      <article className="post">
+        <PostFooter summary={none} like={like()} onComment={() => {}} />
+      </article>,
+    );
+    expect(screen.getByRole("button", { name: "Comment" })).toHaveTextContent("Comment");
+  });
+
+  it("the unreacted Like shows the thumb outline, not a heart", () => {
+    render(<PostFooter summary={none} like={like()} />);
+    expect(screen.getByRole("button", { name: "Like" }).querySelector("svg path")).toHaveAttribute("d", expect.stringMatching(/^M7 11v9H4/));
   });
 
   it("follows a resize of the window", () => {

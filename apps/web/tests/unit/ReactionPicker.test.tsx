@@ -66,6 +66,18 @@ describe("visibleBounds", () => {
     expect(b.bottom).toBe(400);
   });
 
+  it("keeps clear of the shell's sticky top bar and fixed tab bar", () => {
+    document.body.innerHTML = `<header class="top-bar"></header><nav class="tab-bar" style="position:fixed"></nav><span id="anchor"></span>`;
+    const at = (sel: string, top: number, bottom: number) => {
+      document.querySelector(sel)!.getBoundingClientRect = () => ({ ...rect(0, top, 320, bottom - top), x: 0, y: top, width: 320, height: bottom - top, toJSON() {} }) as DOMRect;
+    };
+    at(".top-bar", 0, 64);
+    at(".tab-bar", 580, 640);
+    const b = visibleBounds(document.getElementById("anchor")!);
+    expect(b.top).toBe(64);
+    expect(b.bottom).toBe(580);
+  });
+
   it("ignores ancestors that do not clip", () => {
     document.body.innerHTML = `<div><span id="anchor"></span></div>`;
     const b = visibleBounds(document.getElementById("anchor")!);

@@ -161,7 +161,7 @@ export function ReactionButton({
           <span aria-hidden="true">{shown}</span>
         ) : (
           <>
-            {value ? <span aria-hidden="true">{reactionEmoji[value]}</span> : <NavIcon name="heart" size={18} />}
+            {value ? <span aria-hidden="true">{reactionEmoji[value]}</span> : <NavIcon name="thumb" size={18} />}
             {!iconOnly && <span aria-hidden="true">{shown}</span>}
           </>
         )}

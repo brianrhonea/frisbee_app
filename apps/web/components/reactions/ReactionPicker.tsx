@@ -36,6 +36,11 @@ export function visibleBounds(from: Element): Rect {
       b.bottom = Math.min(b.bottom, r.bottom);
     }
   }
+  // The shell's sticky top bar and fixed bottom tab bar sit above the picker's layer: keep clear of them.
+  const bar = document.querySelector(".top-bar");
+  if (bar) b.top = Math.max(b.top, bar.getBoundingClientRect().bottom);
+  const tabs = document.querySelector(".tab-bar");
+  if (tabs && getComputedStyle(tabs).position === "fixed") b.bottom = Math.min(b.bottom, tabs.getBoundingClientRect().top);
   return b;
 }
 

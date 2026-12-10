@@ -32,6 +32,16 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   const menu = page.getByRole("menu", { name: "Choose a reaction" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitemradio")).toHaveCount(6);
+  // Choices are at least 44 px, and the whole picker sits inside the window (at 320 px too), on either side of the button.
+  for (const b of await menu.getByRole("menuitemradio").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
+    expect(b.width).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+  }
+  const pbox = (await menu.boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  expect(pbox.x).toBeGreaterThanOrEqual(0);
+  expect(pbox.x + pbox.width).toBeLessThanOrEqual(vw);
+  expect(pbox.y).toBeGreaterThanOrEqual(0);
   await menu.getByRole("menuitemradio", { name: "Love" }).click();
   await expect(menu).toBeHidden();
   const mine = card.getByRole("button", { name: "Reaction: Love" });
