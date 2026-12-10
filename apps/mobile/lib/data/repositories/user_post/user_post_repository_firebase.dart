@@ -11,6 +11,8 @@ import '../../services/api_client.dart';
 import '../../services/attachment_storage.dart';
 import '../../services/upload_client.dart';
 import '../../services/firestore_utils.dart';
+import '../reaction/reaction_backend.dart';
+import '../reaction/reaction_backend_api.dart';
 import 'user_post_repository.dart';
 import '../../../domain/models/outbox.dart';
 import '../outbox/outbox_payloads.dart';
@@ -32,7 +34,8 @@ class UserPostRepositoryFirebase implements UserPostRepository {
        _db = firestore ?? FirebaseFirestore.instance,
        _api = api,
        _uploads = uploads ?? UploadClient(api: api),
-       _outbox = outbox {
+       _outbox = outbox,
+       reactions = ReactionBackendApi(api: api) {
     outbox?.register(
       OutboxKind.userPost,
       OutboxHandler(
@@ -477,6 +480,9 @@ class UserPostRepositoryFirebase implements UserPostRepository {
     await api.patch('/v1/posts/${Uri.encodeComponent(post.id)}', body);
     return post.id;
   });
+
+  @override
+  final ReactionBackend reactions;
 
   @override
   Future<Result<void>> setLiked(String postId, String uid, bool liked) => guard(

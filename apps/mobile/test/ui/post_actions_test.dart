@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/posts/view_models/post_actions.dart';
 
@@ -29,13 +30,29 @@ void main() {
 
   tearDown(() => actions.dispose());
 
-  test('likes and unlikes a post', () async {
+  test('reacts to a post and takes the reaction back', () async {
     posts.posts.add(by('p1', 'sam'));
-    await actions.toggleLike.execute(current('p1'));
+    final target = actions.reactionTarget(current('p1'));
+    // A tap gives a 👍; the post's counts follow, and the user's reaction.
+    await actions.reactions.toggle(target, live: current('p1').reactions);
+    expect(actions.reactions.myReaction(target), ReactionType.like);
+    expect(posts.reactions.setCalls, [('user/p1', ReactionType.like)]);
+    await pumpEventQueue();
+    expect(current('p1').reactions.counts, {ReactionType.like: 1});
+    await actions.reactions.toggle(target, live: current('p1').reactions);
+    expect(actions.reactions.myReaction(target), isNull);
+    expect(current('p1').reactions.total, 0);
+  });
+
+  test('the old like route still counts a like as a 👍 (alias)', () async {
+    posts.posts.add(by('p1', 'sam'));
+    await posts.setLiked('p1', testUser.uid, true);
     expect(current('p1').likedBy, [testUser.uid]);
-    expect(actions.isLiked(current('p1')), isTrue);
-    await actions.toggleLike.execute(current('p1'));
+    expect(current('p1').reactions.counts, {ReactionType.like: 1});
+    expect(current('p1').likeCount, 1);
+    await posts.setLiked('p1', testUser.uid, false);
     expect(current('p1').likedBy, isEmpty);
+    expect(current('p1').reactions.total, 0);
   });
 
   test("reposts someone's post once, and takes it back", () async {
@@ -96,9 +113,14 @@ void main() {
     expect(actions.originalLoaded(echo), isTrue);
     expect(actions.originalOf(echo)!.id, 'p1');
 
-    await actions.toggleLike.execute(echo);
-    expect(current('p1').likedBy, [testUser.uid]);
-    expect(current('r_p1_zed').likedBy, isEmpty);
+    // Reacting to a repost reacts to its original.
+    final target = actions.reactionTarget(echo);
+    expect(target.key, 'user/p1');
+    await actions.reactions.toggle(target, live: actions.reactionsOf(echo));
+    await pumpEventQueue();
+    expect(posts.reactions.setCalls, [('user/p1', ReactionType.like)]);
+    expect(current('p1').reactions.total, 1);
+    expect(current('r_p1_zed').reactions.total, 0);
 
     await actions.repost.execute((post: echo, note: ''));
     expect(posts.posts.map((p) => p.id), contains('r_p1_${testUser.uid}'));

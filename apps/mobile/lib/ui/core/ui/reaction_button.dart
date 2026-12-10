@@ -1,0 +1,166 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+
+import '../../../domain/models/reactions.dart';
+import '../../../utils/result.dart';
+import '../../posts/view_models/reactions_controller.dart';
+import '../themes/theme.dart';
+import 'error_message.dart';
+import 'reaction_picker.dart';
+
+/// The Like button of a post, team post or comment, with reactions.
+///
+/// - **Tap** gives 👍, or takes the user's reaction back.
+/// - **Long press** opens the [ReactionPicker], with a haptic tick.
+/// - **Screen readers** hear the current reaction ("Reaction: Fire. Double
+///   tap to remove.") and get one custom action per reaction, plus "Remove
+///   reaction" while there is one.
+///
+/// [live] is the item's own counts, which [ReactionsController.summary]
+/// adds the user's pending change to. A failed change goes back and shows
+/// in a snack bar. With [compact] only the icon shows (a narrow row).
+class ReactionButton extends StatefulWidget {
+  const ReactionButton({
+    super.key,
+    required this.controller,
+    required this.target,
+    required this.live,
+    this.compact = false,
+    this.enabled = true,
+  });
+
+  final ReactionsController controller;
+  final ReactionTarget target;
+  final ReactionSummary live;
+  final bool compact;
+  final bool enabled;
+
+  @override
+  State<ReactionButton> createState() => _ReactionButtonState();
+}
+
+class _ReactionButtonState extends State<ReactionButton> {
+  final _box = GlobalKey();
+
+  ReactionsController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.enabled) controller.ensureState(widget.target);
+  }
+
+  @override
+  void didUpdateWidget(ReactionButton old) {
+    super.didUpdateWidget(old);
+    if (widget.enabled &&
+        (old.target != widget.target || old.controller != controller)) {
+      controller.ensureState(widget.target);
+    }
+  }
+
+  Future<void> _settle(Future<Result<void>> change) async {
+    // The messenger first: the card may be gone when the answer comes.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await change;
+    if (result is Error<void> && messenger != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              "Couldn't save your reaction. ${errorMessage(result.error)}",
+            ),
+          ),
+        );
+    }
+  }
+
+  void _toggle() =>
+      _settle(controller.toggle(widget.target, live: widget.live));
+
+  void _pick(ReactionType? type) =>
+      _settle(controller.react(widget.target, type, live: widget.live));
+
+  Future<void> _openPicker() async {
+    if (!widget.enabled) return;
+    final box = _box.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    HapticFeedback.mediumImpact();
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    final mine = controller.myReaction(widget.target);
+    final picked = await showReactionPicker(
+      context,
+      anchor: anchor,
+      selected: mine,
+    );
+    if (picked == null || !mounted) return;
+    // Choosing the reaction the user has takes it back.
+    _pick(picked == mine ? null : picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final c = AppColors.of(context);
+        final mine = controller.myReaction(widget.target);
+        final label = mine?.label ?? ReactionType.like.label;
+        final semantic = mine == null
+            ? 'Like. Double tap to react, touch and hold for more reactions.'
+            : 'Reaction: ${mine.label}. Double tap to remove.';
+        final color = mine == null ? c.muted : c.accent;
+        final icon = mine == null
+            ? Icon(Icons.thumb_up_outlined, size: 20, color: color)
+            : ExcludeSemantics(
+                child: Text(
+                  mine.emoji,
+                  style: const TextStyle(fontSize: 18, height: 1.1),
+                ),
+              );
+        return Semantics(
+          container: true,
+          button: true,
+          enabled: widget.enabled,
+          selected: mine != null,
+          label: semantic,
+          excludeSemantics: true,
+          onTap: widget.enabled ? _toggle : null,
+          onLongPress: widget.enabled ? _openPicker : null,
+          customSemanticsActions: widget.enabled
+              ? {
+                  for (final t in ReactionType.values)
+                    CustomSemanticsAction(label: 'React: ${t.label}'): () =>
+                        _pick(t),
+                  if (mine != null)
+                    const CustomSemanticsAction(label: 'Remove reaction'): () =>
+                        _pick(null),
+                }
+              : const {},
+          child: TextButton(
+            key: _box,
+            onPressed: widget.enabled ? _toggle : null,
+            onLongPress: widget.enabled ? _openPicker : null,
+            style: TextButton.styleFrom(
+              foregroundColor: color,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                if (!widget.compact) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  Text(label),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

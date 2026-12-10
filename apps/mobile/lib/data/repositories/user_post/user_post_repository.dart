@@ -4,6 +4,7 @@ import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../utils/result.dart';
+import '../reaction/reaction_backend.dart';
 import '../../../domain/models/follow.dart';
 
 /// Posts people write themselves, at `posts/{id}`; photos in Cloud Storage
@@ -86,8 +87,12 @@ abstract class UserPostRepository {
   /// the post id.
   Future<Result<String>> savePost(UserPostDraft draft, AppUser author);
 
-  /// Likes or unlikes post [postId] as [uid].
+  /// Likes or unlikes post [postId] as [uid]. The old like route (kept for
+  /// older builds): reactions go through [reactions].
   Future<Result<void>> setLiked(String postId, String uid, bool liked);
+
+  /// Reactions on posts, team posts and comments, through the API.
+  ReactionBackend get reactions;
 
   /// Reposts [original] (or what it reposts) to [me]'s followers, with
   /// [note]. Each person reposts a post at most once; returns the repost's

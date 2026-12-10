@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/domain/models/team_event.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/routing/routes.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
@@ -228,14 +229,16 @@ void main() {
     expect(find.text('Go see this'), findsOneWidget);
     expect(find.text('Fall showcase'), findsOneWidget);
 
-    // Liking the repost likes the original.
+    // Reacting to the repost reacts to the original.
     await tester.tap(find.text('Like'));
     await tester.pumpAndSettle();
-    expect(posts.posts.first.likedBy, [testUser.uid]);
+    expect(posts.reactions.setCalls, [('user/p1', ReactionType.like)]);
+    expect(posts.posts.first.reactions.counts, {ReactionType.like: 1});
     // Screens rebuild on the view model; here, draw it again.
     await pumpCard(tester, repost, actions: actions, onRepost: () {});
     expect(find.text('1'), findsOneWidget);
-    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.text('👍'), findsWidgets);
+    expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
   });
 
   testWidgets('a repost of a deleted post says so', (tester) async {

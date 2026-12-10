@@ -261,6 +261,8 @@ class HomeViewModel extends ChangeNotifier {
   /// Back to the newest posts (Home tapped again, or pulled down), in the
   /// community feed too once it's been opened.
   Future<void> refreshFeed() async {
+    // Cards ask again for the user's own reactions.
+    actions.reactions.invalidate();
     await Future.wait([
       feed.refresh(),
       community.refresh(),

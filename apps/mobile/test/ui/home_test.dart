@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/ui/posts/view_models/home_feed.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -489,10 +490,11 @@ void main() {
         vm.openCommunity();
         await pumpEventQueue();
         final a = vm.communityPosts.first;
-        expect(vm.actions.isLiked(a), isFalse);
-        await vm.actions.toggleLike.execute(a);
+        final t = vm.actions.reactionTarget(a);
+        expect(vm.actions.reactions.myReaction(t), isNull);
+        await vm.actions.reactions.toggle(t, live: a.reactions);
         await pumpEventQueue();
-        expect(vm.actions.isLiked(vm.communityPosts.first), isTrue);
+        expect(vm.actions.reactions.myReaction(t), ReactionType.like);
 
         userPosts.posts.removeWhere((p) => p.id == 'b');
         userPosts.changed();
@@ -833,10 +835,11 @@ void main() {
     // Not Your teams or Following: no composer.
     expect(find.byKey(const Key('composer-body')), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.favorite_border));
+    await tester.tap(find.byIcon(Icons.thumb_up_outlined));
     await tester.pump();
     await tester.pump();
-    expect(find.byIcon(Icons.favorite), findsOneWidget, reason: 'liked');
+    expect(find.byIcon(Icons.thumb_up_outlined), findsNothing, reason: 'liked');
+    expect(find.text('👍'), findsWidgets);
 
     await tester.scrollUntilVisible(
       find.text('Show older posts'),
