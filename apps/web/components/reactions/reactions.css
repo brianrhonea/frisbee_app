@@ -34,10 +34,10 @@
 .post-count-link:hover { color: var(--ink); background: var(--field); }
 .post-count-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .post-footer-rule { border: 0; border-top: 1px solid var(--line); margin: 0; }
-.post-footer-row { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: var(--space-xs); padding-top: var(--space-xs); }
+.post-footer-row { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; padding-top: var(--space-xs); }
 /* Each button is as wide as its icon and word; the row spreads them. The footer turns every word off together when they do not fit (never one label squeezed). */
 .post-footer-row > .post-action, .post-footer-row > .reaction-wrap { flex: none; }
-.post-footer-row .post-action { gap: var(--space-xs); padding-inline: var(--space-xs); white-space: nowrap; font-size: 0.85rem; }
+.post-footer-row .post-action { gap: var(--space-xs); padding-inline: 0; white-space: nowrap; font-size: 0.85rem; }
 .post-footer-row .post-action-label { white-space: nowrap; }
 .like-label { display: inline-grid; }
 .like-label > * { grid-area: 1 / 1; }
