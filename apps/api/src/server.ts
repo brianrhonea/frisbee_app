@@ -12,6 +12,7 @@ import { configureImageBuckets } from "./browse/model.js";
 import { FirestoreRateLimiter } from "./limits/limiter.js";
 import { FirestoreCalendarRepository } from "./calendar/repository.js";
 import { FirestoreMeRepository } from "./me/repository.js";
+import { FirestoreSuggestedQueries } from "./me/suggested_repository.js";
 import { FirestoreExportRepository } from "./export/repository.js";
 import { buildApp, trustHops } from "./app.js";
 import { parseCorsOrigins } from "./cors.js";
@@ -143,7 +144,7 @@ const app = buildApp({
     },
   },
   teams: new FirestoreTeamRepository(db),
-  me: { repo: new FirestoreMeRepository(db), imageUrl },
+  me: { repo: new FirestoreMeRepository(db), imageUrl, suggested: new FirestoreSuggestedQueries(db) },
   exports: new FirestoreExportRepository(db),
   calendar: new FirestoreCalendarRepository(db),
   publicUrl: process.env.PUBLIC_API_URL || undefined,

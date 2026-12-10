@@ -44,6 +44,7 @@ import { BrowseService } from "./browse/service.js";
 import type { MeRepository } from "./me/repository.js";
 import { meRoutes } from "./me/routes.js";
 import { MeService } from "./me/service.js";
+import { type SuggestedQueries, SuggestedService } from "./me/suggested.js";
 import type { ExportRepository } from "./export/repository.js";
 import { exportRoutes } from "./export/routes.js";
 import { ExportService } from "./export/service.js";
@@ -94,7 +95,7 @@ export interface AppDeps {
   teams: TeamRepository;
   /** The website's public reads (`/v1/public/*`); off when not given. */
   /** The signed-in member's dashboard (`/v1/me/home`); off when not given. */
-  me?: { repo: MeRepository; imageUrl: (path: string) => string };
+  me?: { repo: MeRepository; imageUrl: (path: string) => string; /** With [store], enables `GET /v1/me/suggested`. */ suggested?: SuggestedQueries };
   /** "Download your data" (`GET /v1/me/export`); with [store], else off. */
   exports?: ExportRepository;
   browse?: {
@@ -210,7 +211,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // D-1317: legacy accounts without `ageOk` are left out of public results and DMs when enforcing.
   const adults = new AdultVisibility(deps.users, deps.accountGateMode ?? "enforce", deps.now);
   teamRoutes(app, new TeamService(deps.teams, deps.users, deps.now, clubAges));
-  if (deps.me) meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined);
+  if (deps.me) {
+    const suggested =
+      deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now) : undefined;
+    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined, suggested);
+  }
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];
     const roster = deps.store ? new RosterService(deps.store, buckets, adults) : undefined;
