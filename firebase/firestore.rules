@@ -6,6 +6,17 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+
+    // Reactions on player posts, team posts and their comments
+    // (docs/specifications/contracts/reactions-and-home-feed.md): one
+    // document per person at {item}/reactions/{uid}. Only the API writes
+    // them (Admin SDK, which skips these rules), with the totals on the
+    // item (reactionCounts, reactionCount). Nobody reads them from a client
+    // either: the "who reacted" list is the API's, which hides blocked and
+    // deleted accounts. This also covers collection-group queries.
+    match /{path=**}/reactions/{reactorId} {
+      allow read, write: if false;
+    }
     function uid() { return request.auth.uid; }
     // A complete account (apps/api/src/account/gate.ts, docs/specifications/
     // contracts/account-gate.md): verified email, an adult (the API sets the
@@ -2698,8 +2709,8 @@ service cloud.firestore {
               || validString(p.tournamentName, 100));
       }
 
-      // likedBy and repostedBy: anyone signed in adds or removes only
-      // themselves (UserPost.likedBy / repostedBy).
+      // repostedBy: anyone signed in adds or removes only themselves
+      // (UserPost.repostedBy).
       function onlySelfToggled(field) {
         let before = resource.data.get(field, []).toSet();
         let after = request.resource.data.get(field, []);
@@ -2776,13 +2787,14 @@ service cloud.firestore {
         && (!('event' in changed())
             || (!isRepost(request.resource.data)
                 && sharesOwnTeamEvent(request.resource.data)));
-      // Anyone likes it or reposts it (reposts of reposts go to the
-      // original, so a repost's own repostedBy never changes).
+      // Anyone reposts it (reposts of reposts go to the original, so a
+      // repost's own repostedBy never changes). Reactions are the API's
+      // (reactions/{uid}, reactionCounts, reactionCount, and likedBy kept
+      // in step for older apps): no client writes any of them.
       allow update: if accountOk()
         && canSeePost(resource.data)
         && !blockedWith(resource.data.authorId)
-        && changed().hasOnly(['likedBy', 'repostedBy'])
-        && onlySelfToggled('likedBy')
+        && changed().hasOnly(['repostedBy'])
         && onlySelfToggled('repostedBy')
         && (!('repostedBy' in changed())
             || (!isRepost(resource.data)
@@ -2793,7 +2805,7 @@ service cloud.firestore {
       // Anyone signed in comments on a post that isn't a repost (a repost's
       // comments go on its original). A reply names a top-level comment on
       // the same post as its parentId (one level deep). The comment's
-      // author edits its body; anyone likes it (likedBy, only themselves).
+      // author edits its body; reactions are the API's.
       // The comment's author or the post's author deletes it, and the
       // follows-commentCount function deletes its replies with it. The
       // post's commentCount is kept by that function, so nobody writes it.
@@ -2838,10 +2850,8 @@ service cloud.firestore {
           && validString(request.resource.data.body, 1000)
           && request.resource.data.body.size() > 0
           && request.resource.data.editedAt == request.time;
-        // Anyone likes it or takes their like back.
-        allow update: if accountOk() && canSeePost(post())
-          && changed().hasOnly(['likedBy'])
-          && onlySelfToggled('likedBy');
+        // Reactions on it are the API's (reactions/{uid}, reactionCounts,
+        // reactionCount, likedBy): no client writes them.
         allow delete: if accountOk()
           && (resource.data.authorId == uid() || post().authorId == uid());
       }

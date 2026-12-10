@@ -1,5 +1,7 @@
+import { type ReactionType, setReactionRequestSchema } from "@stall10/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireCaller } from "../auth.js";
+import { fromZod } from "../errors.js";
 import type { MemoryRateLimiter } from "../limits/memory.js";
 import { readCaller } from "../limits/reads.js";
 import { noRevalidate, type Revalidate, webTags } from "../web/revalidate.js";
@@ -7,6 +9,13 @@ import type { PostEditor } from "./editor.js";
 import type { PostService } from "./service.js";
 
 const postBodyLimit = 192 * 1024;
+
+/** The reaction in a `PUT …/reaction` body (`{type}`), or a 400. */
+export function parseReaction(body: unknown): ReactionType {
+  const parsed = setReactionRequestSchema.safeParse(body ?? {});
+  if (!parsed.success) throw fromZod(parsed.error);
+  return parsed.data.type;
+}
 
 type Id = { Params: { id: string } };
 type CommentId = { Params: { id: string; commentId: string } };
@@ -21,6 +30,12 @@ export function postRoutes(app: FastifyInstance, posts: PostService, revalidate:
   app.get("/v1/me/tag-tournaments", async (req, reply) =>
     reply.header("cache-control", "private, no-store").send(await posts.tagTournaments(reader(req, "tagTournaments"))),
   );
+  // Reactions (docs/specifications/contracts/reactions-and-home-feed.md section 3.1).
+  app.put<Id>("/v1/posts/:id/reaction", async (req) =>
+    posts.react(requireCaller(req), req.params.id, parseReaction(req.body)),
+  );
+  app.delete<Id>("/v1/posts/:id/reaction", async (req) => posts.react(requireCaller(req), req.params.id, null));
+  // The old like routes stay for app builds older than reactions.
   app.put<Id>("/v1/posts/:id/like", async (req) => posts.setLiked(requireCaller(req), req.params.id, true));
   app.delete<Id>("/v1/posts/:id/like", async (req) => posts.setLiked(requireCaller(req), req.params.id, false));
   // A repost is a post of the reposter's: their page and the feed change.
@@ -75,6 +90,12 @@ export function postEditorRoutes(app: FastifyInstance, editor: PostEditor, reval
     await editor.deleteComment(requireCaller(req), req.params.id, req.params.commentId);
     return reply.code(204).send();
   });
+  app.put<CommentId>("/v1/posts/:id/comments/:commentId/reaction", async (req) =>
+    editor.react(requireCaller(req), req.params.id, req.params.commentId, parseReaction(req.body)),
+  );
+  app.delete<CommentId>("/v1/posts/:id/comments/:commentId/reaction", async (req) =>
+    editor.react(requireCaller(req), req.params.id, req.params.commentId, null),
+  );
   app.put<CommentId>("/v1/posts/:id/comments/:commentId/like", async (req) =>
     editor.setCommentLiked(requireCaller(req), req.params.id, req.params.commentId, true),
   );

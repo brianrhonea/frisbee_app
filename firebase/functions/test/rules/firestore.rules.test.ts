@@ -10,6 +10,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  collectionGroup,
   deleteDoc,
   deleteField,
   doc,
@@ -1690,6 +1691,20 @@ describe("posts", () => {
     await assertFails(updateDoc(ref(PLAYER, "pub"), { body: "Hijack" }));
     await assertFails(deleteDoc(ref(PLAYER, "pub")));
     await assertSucceeds(deleteDoc(ref(OWNER, "pub")));
+  });
+
+  it("no client writes reaction counts or likedBy, not even the editors (the API does)", async () => {
+    await seed();
+    for (const uid of [OWNER, COACH, CAPTAIN, PLAYER, OUTSIDER]) {
+      await assertFails(updateDoc(ref(uid, "pub"), { reactionCounts: { like: 1 } }));
+      await assertFails(updateDoc(ref(uid, "pub"), { reactionCount: 1 }));
+      await assertFails(updateDoc(ref(uid, "pub"), { likedBy: [uid] }));
+    }
+    // Editors still edit the post itself, and a new post can't start with counts.
+    await assertSucceeds(updateDoc(ref(COACH, "pub"), { body: "Edited", updatedAt: serverTimestamp() }));
+    await assertFails(setDoc(ref(COACH, "n1"), post(COACH, { reactionCounts: { like: 4 } })));
+    await assertFails(setDoc(ref(COACH, "n2"), post(COACH, { reactionCount: 4 })));
+    await assertFails(setDoc(ref(COACH, "n3"), post(COACH, { likedBy: [] })));
   });
 });
 
@@ -3697,18 +3712,64 @@ describe("user posts", () => {
     await assertSucceeds(updateDoc(ref(PLAYER), { body: "Edited", event: null, updatedAt: serverTimestamp() }));
   });
 
-  it("lets anyone like a post, toggling only themselves", async () => {
+  // Reactions replaced likes (contract section 2): the API writes reactionCounts, reactionCount,
+  // likedBy (kept for older apps) and reactions/{uid}; no client does.
+  it("no client writes likedBy or reaction counts on a post", async () => {
     await assertSucceeds(setDoc(ref(PLAYER), post(PLAYER)));
     const as = (uid: string) => doc(db(uid), "posts", "p1");
-    await assertSucceeds(updateDoc(as(OUTSIDER), { likedBy: arrayUnion(OUTSIDER) }));
-    await assertSucceeds(updateDoc(as(PLAYER), { likedBy: arrayUnion(PLAYER) }));
-    await assertSucceeds(updateDoc(as(OUTSIDER), { likedBy: arrayRemove(OUTSIDER) }));
-    // Not someone else, and nothing else at the same time.
-    await assertFails(updateDoc(as(OUTSIDER), { likedBy: arrayRemove(PLAYER) }));
-    await assertFails(updateDoc(as(OUTSIDER), { likedBy: [OUTSIDER, "fake"] }));
+    for (const uid of [OUTSIDER, PLAYER, CAPTAIN]) {
+      await assertFails(updateDoc(as(uid), { likedBy: arrayUnion(uid) }));
+      await assertFails(updateDoc(as(uid), { likedBy: [uid] }));
+      await assertFails(updateDoc(as(uid), { reactionCount: 1 }));
+      await assertFails(updateDoc(as(uid), { reactionCounts: { like: 1 } }));
+      await assertFails(updateDoc(as(uid), { reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [uid] }));
+    }
     await assertFails(updateDoc(as(OUTSIDER), { likedBy: arrayUnion(OUTSIDER), body: "Hijack" }));
     // repostedBy only comes with a repost.
     await assertFails(updateDoc(as(OUTSIDER), { repostedBy: arrayUnion(OUTSIDER) }));
+  });
+
+  it("a new post can't carry likedBy or reaction counts", async () => {
+    for (const extra of [{ likedBy: ["x"] }, { reactionCount: 5 }, { reactionCounts: { like: 5 } }, { likedBy: [] }, { reactionCounts: {} }]) {
+      await assertFails(setDoc(ref(PLAYER, "withcounts"), post(PLAYER, extra)));
+    }
+    await assertSucceeds(setDoc(ref(PLAYER, "clean"), post(PLAYER)));
+  });
+
+  it("nobody reads or writes reaction documents, not even the author or the reactor", async () => {
+    await assertSucceeds(setDoc(ref(PLAYER), post(PLAYER)));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const fs = ctx.firestore();
+      const reaction = { uid: OUTSIDER, type: "like", createdAt: new Date(), updatedAt: new Date() };
+      await setDoc(doc(fs, "posts", "p1", "reactions", OUTSIDER), reaction);
+      await setDoc(doc(fs, "posts", "p1", "comments", "c1"), { body: "Hi", authorId: OUTSIDER, authorName: "O", createdAt: new Date() });
+      await setDoc(doc(fs, "posts", "p1", "comments", "c1", "reactions", OUTSIDER), reaction);
+      await setDoc(doc(fs, "teams", TEAM, "posts", "tp1", "reactions", OUTSIDER), reaction);
+      await setDoc(doc(fs, "teams", TEAM, "posts", "tp1", "comments", "c1", "reactions", OUTSIDER), reaction);
+    });
+    const paths: string[][] = [
+      ["posts", "p1", "reactions"],
+      ["posts", "p1", "comments", "c1", "reactions"],
+      ["teams", TEAM, "posts", "tp1", "reactions"],
+      ["teams", TEAM, "posts", "tp1", "comments", "c1", "reactions"],
+    ];
+    for (const [first, ...rest] of paths) {
+      for (const uid of [OUTSIDER, PLAYER, CAPTAIN, OWNER]) {
+        const mine = doc(db(uid), first, ...rest, uid);
+        const theirs = doc(db(uid), first, ...rest, OUTSIDER);
+        const reaction = { uid, type: "fire", createdAt: new Date(), updatedAt: new Date() };
+        await assertFails(getDoc(theirs));
+        await assertFails(getDoc(mine));
+        await assertFails(setDoc(mine, reaction));
+        await assertFails(updateDoc(theirs, { type: "love" }));
+        await assertFails(deleteDoc(theirs));
+        await assertFails(getDocs(query(collection(db(uid), first, ...rest), limit(10))));
+      }
+    }
+    // The collection-group query account deletion uses is the Admin SDK's; a client can't run it.
+    await assertFails(getDocs(query(collectionGroup(db(OUTSIDER), "reactions"), where("uid", "==", OUTSIDER), limit(10))));
+    // Nor can anyone create one on a post that doesn't exist.
+    await assertFails(setDoc(doc(db(PLAYER), "posts", "gone", "reactions", PLAYER), { uid: PLAYER, type: "like" }));
   });
 
   it("lets people repost someone's post, once, with a note", async () => {
@@ -3810,18 +3871,29 @@ describe("user posts", () => {
     await assertFails(setDoc(comment(PLAYER, "r6"), data(PLAYER, { parentId: "top", replyToName: "x".repeat(81) })));
   });
 
-  it("anyone likes a comment, toggling only themselves", async () => {
+  it("no client writes likedBy or reaction counts on a comment", async () => {
     await assertSucceeds(setDoc(ref(PLAYER), post(PLAYER)));
     const comment = (uid: string) => doc(db(uid), "posts", "p1", "comments", "c1");
     await assertSucceeds(
       setDoc(comment(OUTSIDER), { body: "Nice!", authorId: OUTSIDER, authorName: "O", createdAt: serverTimestamp() }),
     );
-    await assertSucceeds(updateDoc(comment(CAPTAIN), { likedBy: arrayUnion(CAPTAIN) }));
-    await assertSucceeds(updateDoc(comment(PLAYER), { likedBy: arrayUnion(PLAYER) }));
-    await assertFails(updateDoc(comment(PLAYER), { likedBy: [PLAYER] }));
-    await assertFails(updateDoc(comment(OUTSIDER), { likedBy: arrayUnion("someone-else") }));
-    await assertFails(updateDoc(comment(CAPTAIN), { likedBy: arrayUnion(CAPTAIN), body: "Mine now" }));
-    await assertSucceeds(updateDoc(comment(CAPTAIN), { likedBy: arrayRemove(CAPTAIN) }));
+    for (const uid of [CAPTAIN, PLAYER, OUTSIDER]) {
+      await assertFails(updateDoc(comment(uid), { likedBy: arrayUnion(uid) }));
+      await assertFails(updateDoc(comment(uid), { likedBy: [uid] }));
+      await assertFails(updateDoc(comment(uid), { reactionCount: 1 }));
+      await assertFails(updateDoc(comment(uid), { reactionCounts: { like: 1 } }));
+    }
+    await assertFails(updateDoc(comment(OUTSIDER), { likedBy: arrayUnion(OUTSIDER), body: "Mine now", editedAt: serverTimestamp() }));
+    // A new comment can't start with counts.
+    for (const extra of [{ likedBy: [] }, { reactionCount: 3 }, { reactionCounts: { like: 3 } }]) {
+      await assertFails(
+        setDoc(doc(db(OUTSIDER), "posts", "p1", "comments", "c9"), {
+          body: "Nice!", authorId: OUTSIDER, authorName: "O", createdAt: serverTimestamp(), ...extra,
+        }),
+      );
+    }
+    // Its author still edits the text.
+    await assertSucceeds(updateDoc(comment(OUTSIDER), { body: "Edited", editedAt: serverTimestamp() }));
   });
 
   it("comments on a repost go on its original", async () => {
@@ -4079,10 +4151,11 @@ describe("private profiles' posts", () => {
     await assertSucceeds(getDocs(query(posts(OUTSIDER), where("private", "==", false), limit(50))));
   });
 
-  it("are liked and commented on by followers only", async () => {
-    await assertSucceeds(updateDoc(doc(db(FAN), "posts", "priv"), { likedBy: arrayUnion(FAN) }));
+  it("are commented on by followers only (reactions are the API's)", async () => {
+    // Reacting is the API's now (it checks canSeePost itself): no client writes likedBy, private or not.
+    await assertFails(updateDoc(doc(db(FAN), "posts", "priv"), { likedBy: arrayUnion(FAN) }));
     await assertFails(updateDoc(doc(db(OUTSIDER), "posts", "priv"), { likedBy: arrayUnion(OUTSIDER) }));
-    await assertSucceeds(updateDoc(doc(db(OUTSIDER), "posts", "pub"), { likedBy: arrayUnion(OUTSIDER) }));
+    await assertFails(updateDoc(doc(db(OUTSIDER), "posts", "pub"), { likedBy: arrayUnion(OUTSIDER) }));
 
     await assertSucceeds(getDoc(doc(db(FAN), "posts", "priv", "comments", "c0")));
     await assertSucceeds(getDocs(query(collection(db(AUTHOR), "posts", "priv", "comments"), limit(100))));

@@ -44,6 +44,7 @@ import { BrowseService } from "./browse/service.js";
 import type { MeRepository } from "./me/repository.js";
 import { meRoutes } from "./me/routes.js";
 import { MeService } from "./me/service.js";
+import { type SuggestedQueries, SuggestedService } from "./me/suggested.js";
 import type { ExportRepository } from "./export/repository.js";
 import { exportRoutes } from "./export/routes.js";
 import { ExportService } from "./export/service.js";
@@ -69,6 +70,10 @@ import { ConversationService } from "./messages/service.js";
 import { FollowService } from "./follows/service.js";
 import { PostEditor } from "./posts/editor.js";
 import { postEditorRoutes, postRoutes } from "./posts/routes.js";
+import { TeamReactionService } from "./hub/team_reactions.js";
+import { listReactorQueries } from "./reactions/reactor_queries.js";
+import { type ReactorQueries, ReactorService } from "./reactions/reactors.js";
+import { reactionRoutes } from "./reactions/routes.js";
 import { PostService } from "./posts/service.js";
 import type { PersonalCipher } from "./personal/cipher.js";
 import { personalRoutes } from "./personal/routes.js";
@@ -94,7 +99,9 @@ export interface AppDeps {
   teams: TeamRepository;
   /** The website's public reads (`/v1/public/*`); off when not given. */
   /** The signed-in member's dashboard (`/v1/me/home`); off when not given. */
-  me?: { repo: MeRepository; imageUrl: (path: string) => string };
+  /** The ordered read behind "who reacted"; with [store], else it lists the documents (tests). */
+  reactorQueries?: ReactorQueries;
+  me?: { repo: MeRepository; imageUrl: (path: string) => string; /** With [store], enables `GET /v1/me/suggested`. */ suggested?: SuggestedQueries };
   /** "Download your data" (`GET /v1/me/export`); with [store], else off. */
   exports?: ExportRepository;
   browse?: {
@@ -210,7 +217,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // D-1317: legacy accounts without `ageOk` are left out of public results and DMs when enforcing.
   const adults = new AdultVisibility(deps.users, deps.accountGateMode ?? "enforce", deps.now);
   teamRoutes(app, new TeamService(deps.teams, deps.users, deps.now, clubAges));
-  if (deps.me) meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined);
+  if (deps.me) {
+    const suggested =
+      deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now) : undefined;
+    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined, suggested);
+  }
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];
     const roster = deps.store ? new RosterService(deps.store, buckets, adults) : undefined;
@@ -237,9 +248,20 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     rosterRoutes(app, rosterService, reads);
     teamHistoryRoutes(app, new TeamHistoryService(deps.store, queries, rosterService, adults), reads);
     teamShareRoutes(app, new TeamShareService(deps.store));
-    postRoutes(app, new PostService(deps.store, deps.users, deps.now), revalidate, reads);
+    const postService = new PostService(deps.store, deps.users, deps.now);
+    postRoutes(app, postService, revalidate, reads);
     const editor = new PostEditor(deps.store, deps.users, deps.media, deps.now);
     postEditorRoutes(app, editor, revalidate);
+    reactionRoutes(
+      app,
+      {
+        posts: postService,
+        editor,
+        team: new TeamReactionService(deps.store, deps.now),
+        reactors: new ReactorService(deps.store, deps.reactorQueries ?? listReactorQueries(deps.store), adults),
+      },
+      reads,
+    );
     followRoutes(app, new FollowService(deps.store, deps.users, deps.now));
     const hub = new HubService(deps.store, deps.users, deps.media, deps.now);
     hubRoutes(app, hub, writes);

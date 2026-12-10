@@ -72,7 +72,7 @@ export const notificationCategoryInfo: Record<NotificationCategory, { label: str
     description: "New posts from people, teams and tournaments you turned on post notifications for",
     perTeam: true,
   },
-  social: { label: "Likes, reposts and followers", description: "When someone likes or reposts your post, or starts following you", perTeam: false },
+  social: { label: "Reactions, reposts and followers", description: "When someone reacts to or reposts your post, or starts following you", perTeam: false },
 };
 
 const docId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);

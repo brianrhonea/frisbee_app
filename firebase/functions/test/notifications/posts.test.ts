@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addItem,
   commentCountChange,
-  commentLikeNotice,
+  commentReactionNotice,
   commentNotice,
   commentRecipients,
   replyNotice,
@@ -15,10 +15,9 @@ import {
   hasItem,
   itemsWithout,
   itemText,
-  likeNotice,
+  reactionChange,
+  reactionNotice,
   maxItems,
-  newLikers,
-  removedLikers,
   repostNotice,
   repostOf,
   postPreview,
@@ -114,19 +113,29 @@ describe("followCountChanges", () => {
 });
 
 describe("likes, reposts and followers", () => {
-  it("finds who newly liked a post, not its author", () => {
-    expect(newLikers({ likedBy: ["a"] }, { authorId: "me", likedBy: ["a", "b", "me", "b"] })).toEqual(["b"]);
-    expect(newLikers(undefined, { authorId: "me", likedBy: ["a"] })).toEqual(["a"]);
-    expect(newLikers({ likedBy: ["a", "b"] }, { authorId: "me", likedBy: ["a"] })).toEqual([]);
+  it("tells reactions created from changed and taken back; backfilled ones never notify", () => {
+    const fire = { uid: "a", type: "fire" };
+    expect(reactionChange(undefined, fire)).toBe("added");
+    expect(reactionChange(fire, { ...fire, type: "love" })).toBe("changed");
+    expect(reactionChange(fire, fire)).toBe("none");
+    expect(reactionChange(fire, { ...fire, updatedAt: 5 })).toBe("none");
+    expect(reactionChange(fire, undefined)).toBe("removed");
+    expect(reactionChange(undefined, undefined)).toBe("none");
+    expect(reactionChange(undefined, { ...fire, backfill: true })).toBe("none");
+    // Taking a backfilled like back still retracts (there's nothing to retract, which is harmless).
+    expect(reactionChange({ ...fire, backfill: true }, undefined)).toBe("removed");
   });
 
-  it("folds likes on one post together", () => {
-    const n = likeNotice({ postId: "p1", post: { body: "Good throws" }, likerName: "Sam" });
+  it("folds reactions on one post together, in the reactor's words", () => {
+    const n = reactionNotice({ postId: "p1", post: { body: "Good throws" }, reactorId: "sam", reactorName: "Sam", type: "fire" });
     expect(n.category).toBe("social");
     expect(n.route).toBe("/posts/p1");
     expect(n.collapseId).toBe("likes_p1");
-    expect(n.text({}, 1)).toEqual({ title: "Sam liked your post", body: "Good throws" });
-    expect(n.text({}, 3).title).toBe("3 new likes on your post");
+    expect(n.text({}, 1)).toEqual({ title: "Sam reacted \u{1F525} to your post", body: "Good throws" });
+    expect(n.text({}, 2).title).toBe("Sam and 1 other reacted to your post");
+    expect(n.text({}, 4).title).toBe("Sam and 3 others reacted to your post");
+    // No reaction type, no emoji.
+    expect(reactionNotice({ postId: "p1", post: {}, reactorId: "sam", reactorName: "Sam" }).text({}, 1).title).toBe("Sam reacted to your post");
   });
 
   it("tells the original's author about a repost", () => {
@@ -222,11 +231,11 @@ describe("comments", () => {
     });
   });
 
-  it("tells a comment's author about likes, folded per comment", () => {
-    const n = commentLikeNotice({ postId: "p1", commentId: "c1", comment: { body: "Huck it" }, likerName: "Ana" });
+  it("tells a comment's author about reactions, folded per comment", () => {
+    const n = commentReactionNotice({ postId: "p1", commentId: "c1", comment: { body: "Huck it" }, reactorId: "ana", reactorName: "Ana", type: "clap" });
     expect(n.collapseId).toBe("commentLikes_p1_c1");
-    expect(n.text({}, 1)).toEqual({ title: "Ana liked your comment", body: "Huck it" });
-    expect(n.text({}, 4).title).toBe("4 new likes on your comment");
+    expect(n.text({}, 1)).toEqual({ title: "Ana reacted \u{1F44F} to your comment", body: "Huck it" });
+    expect(n.text({}, 5).title).toBe("Ana and 4 others reacted to your comment");
   });
 
   it("counts comments added and deleted, not edits", () => {
@@ -248,13 +257,13 @@ describe("folding by item", () => {
     expect(items.map((i) => i.key)).toEqual(["ann", "sam"]);
     expect(hasItem(items, "sam")).toBe(true);
     expect(hasItem(items, "zed")).toBe(false);
-    expect(itemText("likes", items)).toEqual({ title: "2 new likes on your post", body: "Good throws" });
+    expect(itemText("likes", items)).toEqual({ title: "Sam and 1 other reacted to your post", body: "Good throws" });
   });
 
   it("re-words what's left when one is taken back, naming the newest", () => {
     const left = itemsWithout([sam, ann], "ann");
     expect(left).toEqual([sam]);
-    expect(itemText("likes", left).title).toBe("Sam liked your post");
+    expect(itemText("likes", left).title).toBe("Sam reacted to your post");
     expect(itemsWithout([sam], "sam")).toEqual([]);
   });
 
@@ -277,28 +286,20 @@ describe("folding by item", () => {
     expect(itemText("comments", one)).toEqual({ title: "Riley commented on your post", body: "Nice" });
     expect(itemText("comments", two)).toEqual({ title: "2 new comments on your post", body: "Agreed" });
     expect(itemText("replies", two).title).toBe("2 new replies to your comment");
-    expect(itemText("commentLikes", one).title).toBe("Riley liked your comment");
+    expect(itemText("commentLikes", one).title).toBe("Riley reacted to your comment");
     expect(itemText("followRequests", one).title).toBe("Riley wants to follow you");
     expect(itemText("followRequests", two).title).toBe("2 people want to follow you");
     expect(itemText("repost", one).title).toBe("Riley reposted your post");
     expect(itemText("follower", one).title).toBe("Riley started following you");
   });
 
-  it("finds likes taken back", () => {
-    expect(removedLikers({ likedBy: ["a", "b"] }, { likedBy: ["b"] })).toEqual(["a"]);
-    expect(removedLikers({ likedBy: ["a"] }, { likedBy: ["a", "c"] })).toEqual([]);
-    expect(removedLikers(undefined, { likedBy: ["a"] })).toEqual([]);
-  });
-
   it("gives social notices their item and a check against undo races", () => {
-    const like = likeNotice({ postId: "p1", post: { body: "Good throws" }, likerName: "Sam", likerId: "sam" });
+    const like = reactionNotice({ postId: "p1", post: { body: "Good throws" }, reactorName: "Sam", reactorId: "sam", type: "like" });
     expect(like.itemKind).toBe("likes");
-    expect(like.item).toEqual({ key: "sam", name: "Sam", body: "Good throws" });
-    expect(like.check?.path).toBe("posts/p1");
-    expect(like.check?.holds?.({ likedBy: ["sam"] })).toBe(true);
-    expect(like.check?.holds?.({ likedBy: [] })).toBe(false);
-    // Without the liker's id: the old count-every-event entry.
-    expect(likeNotice({ postId: "p1", post: {}, likerName: "Sam" }).item).toBeUndefined();
+    // One item per person, so the trigger running twice for one reaction counts once.
+    expect(like.item).toEqual({ key: "sam", name: "Sam", body: "Good throws", emoji: "\u{1F44D}" });
+    // The re-check is that the reaction document still exists (no likedBy any more).
+    expect(like.check).toEqual({ path: "posts/p1/reactions/sam" });
 
     const comment = commentNotice({ postId: "p1", post: {}, comment: { authorName: "Riley", body: "Nice" }, commentId: "c1" });
     expect(comment.item).toEqual({ key: "c1", name: "Riley", body: "Nice" });
@@ -308,9 +309,9 @@ describe("folding by item", () => {
     expect(reply.item?.key).toBe("c2");
     expect(reply.itemKind).toBe("replies");
 
-    const cl = commentLikeNotice({ postId: "p1", commentId: "c1", comment: { body: "Nice" }, likerName: "Sam", likerId: "sam" });
+    const cl = commentReactionNotice({ postId: "p1", commentId: "c1", comment: { body: "Nice" }, reactorName: "Sam", reactorId: "sam" });
     expect(cl.itemKind).toBe("commentLikes");
-    expect(cl.check?.holds?.({ likedBy: ["sam"] })).toBe(true);
+    expect(cl.check).toEqual({ path: "posts/p1/comments/c1/reactions/sam" });
 
     const request = followRequestNotice({ requesterId: "u9", name: "Riley", ownerId: "me" });
     expect(request.item?.key).toBe("u9");

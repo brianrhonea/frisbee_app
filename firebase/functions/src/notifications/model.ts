@@ -311,12 +311,30 @@ export interface NoticeItem {
   key: string;
   name: string;
   body: string;
+  /** A reaction's emoji ("reacted 🔥 to your post"); only on reaction items. */
+  emoji?: string;
 }
 
 export type ItemKind = "likes" | "comments" | "replies" | "commentLikes" | "followRequests" | "repost" | "follower";
 
 /** Most items one entry keeps (the count stops there too). */
 export const maxItems = 50;
+
+/** The emoji for each reaction type (packages/shared reactionEmoji; the functions package can't import it). */
+export const reactionEmoji: Record<string, string> = {
+  like: "👍",
+  love: "❤️",
+  fire: "🔥",
+  clap: "👏",
+  haha: "😂",
+  wow: "😮",
+};
+
+/** "Ben reacted 🔥 to your post", or for several "Ben and 3 others reacted to your post". */
+export function reactedTitle(name: string, n: number, emoji: string | undefined, what: string): string {
+  if (n > 1) return `${name} and ${n - 1} ${n === 2 ? "other" : "others"} reacted to your ${what}`;
+  return `${name} reacted${emoji ? ` ${emoji}` : ""} to your ${what}`;
+}
 
 /** How a folded entry reads for its items, oldest first. */
 export function itemText(kind: ItemKind, items: NoticeItem[]): Text {
@@ -326,13 +344,13 @@ export function itemText(kind: ItemKind, items: NoticeItem[]): Text {
   const body = last?.body ?? "";
   switch (kind) {
     case "likes":
-      return { title: n > 1 ? `${n} new likes on your post` : `${name} liked your post`, body };
+      return { title: reactedTitle(name, n, last?.emoji, "post"), body };
     case "comments":
       return { title: n > 1 ? `${n} new comments on your post` : `${name} commented on your post`, body };
     case "replies":
       return { title: n > 1 ? `${n} new replies to your comment` : `${name} replied to your comment`, body };
     case "commentLikes":
-      return { title: n > 1 ? `${n} new likes on your comment` : `${name} liked your comment`, body };
+      return { title: reactedTitle(name, n, last?.emoji, "comment"), body };
     case "followRequests":
       return {
         title: n > 1 ? `${n} people want to follow you` : `${name} wants to follow you`,
@@ -956,41 +974,35 @@ export function userPostNotice(a: { postId: string; post: Data }): Notice {
   };
 }
 
-/** People who liked [after] since [before], other than its author. */
-export function newLikers(before: Data | undefined, after: Data | undefined): string[] {
-  const had = new Set(likedBy(before));
-  const authorId = String(after?.authorId ?? "");
-  return [...new Set(likedBy(after))].filter((uid) => !had.has(uid) && uid !== authorId);
+/** What a write to a reaction document (`{item}/reactions/{uid}`) means for notices. */
+export type ReactionChange = "added" | "changed" | "removed" | "none";
+
+/**
+ * Created: a new reaction (told to the author), unless it's a backfilled
+ * like (`backfill: true`), which never notifies. A different type is only
+ * a change (no new notice); deleted is a take-back.
+ */
+export function reactionChange(before: Data | undefined, after: Data | undefined): ReactionChange {
+  if (!before && !after) return "none";
+  if (!before) return after?.backfill === true ? "none" : "added";
+  if (!after) return "removed";
+  return before.type !== after.type ? "changed" : "none";
 }
 
-/** Who a post's or comment's likes come from. */
-export function likedBy(d?: Data): string[] {
-  return Array.isArray(d?.likedBy) ? (d.likedBy as unknown[]).map(String) : [];
-}
-
-/** Likers who took their like back between [before] and [after]. */
-export function removedLikers(before: Data | undefined, after: Data | undefined): string[] {
-  const now = new Set(likedBy(after));
-  return [...new Set(likedBy(before))].filter((uid) => !now.has(uid));
-}
-
-/** Someone liked your post; likes on one post fold into one entry. */
-export function likeNotice(a: { postId: string; post: Data; likerName: string; likerId?: string }): Notice {
-  const name = a.likerName || "Someone";
-  const likerId = a.likerId;
+/** Someone reacted to your post; reactions on one post fold into one entry, one item per person. */
+export function reactionNotice(a: { postId: string; post: Data; reactorId: string; reactorName: string; type?: string }): Notice {
+  const name = a.reactorName || "Someone";
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
+  const preview = postPreview(a.post);
   return {
     category: "social",
     route: `/posts/${a.postId}`,
     collapseId: `likes_${a.postId}`,
-    ...(likerId && {
-      itemKind: "likes" as const,
-      item: { key: likerId, name, body: postPreview(a.post) },
-      check: { path: `posts/${a.postId}`, holds: (d: Data) => likedBy(d).includes(likerId) },
-    }),
-    text: (_, count) => ({
-      title: count > 1 ? `${count} new likes on your post` : `${name} liked your post`,
-      body: postPreview(a.post),
-    }),
+    itemKind: "likes",
+    item: { key: a.reactorId, name, body: preview, ...(emoji && { emoji }) },
+    // An un-react that raced the trigger: their reaction document is gone.
+    check: { path: `posts/${a.postId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "post"), body: preview }),
   };
 }
 
@@ -1039,30 +1051,69 @@ export function replyNotice(a: { postId: string; parentId: string; comment: Data
   };
 }
 
-/** Someone liked your comment; likes on one comment fold together. */
-export function commentLikeNotice(a: {
+/** Someone reacted to your comment; reactions on one comment fold together. */
+export function commentReactionNotice(a: {
   postId: string;
   commentId: string;
   comment: Data;
-  likerName: string;
-  likerId?: string;
+  reactorId: string;
+  reactorName: string;
+  type?: string;
 }): Notice {
-  const name = a.likerName || "Someone";
+  const name = a.reactorName || "Someone";
   const text = String(a.comment.body ?? "").trim().replace(/\s+/g, " ");
-  const likerId = a.likerId;
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
   return {
     category: "social",
     route: `/posts/${a.postId}`,
     collapseId: `commentLikes_${a.postId}_${a.commentId}`,
-    ...(likerId && {
-      itemKind: "commentLikes" as const,
-      item: { key: likerId, name, body: clip(text, 120) },
-      check: { path: `posts/${a.postId}/comments/${a.commentId}`, holds: (d: Data) => likedBy(d).includes(likerId) },
-    }),
-    text: (_, count) => ({
-      title: count > 1 ? `${count} new likes on your comment` : `${name} liked your comment`,
-      body: clip(text, 120),
-    }),
+    itemKind: "commentLikes",
+    item: { key: a.reactorId, name, body: clip(text, 120), ...(emoji && { emoji }) },
+    check: { path: `posts/${a.postId}/comments/${a.commentId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "comment"), body: clip(text, 120) }),
+  };
+}
+
+/**
+ * Someone reacted to your team post (`teams/{teamId}/posts/{postId}`): folded per post under
+ * `teamPostReactions_{teamId}_{postId}`, one item per person. Same worded entry as a player post.
+ */
+export function teamPostReactionNotice(a: { teamId: string; postId: string; post: Data; reactorId: string; reactorName: string; type?: string }): Notice {
+  const name = a.reactorName || "Someone";
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
+  const preview = clip(String(a.post.title ?? "").trim() || String(a.post.body ?? "").trim().replace(/\s+/g, " "), 120);
+  return {
+    category: "social",
+    route: `/teams/${a.teamId}`,
+    collapseId: `teamPostReactions_${a.teamId}_${a.postId}`,
+    itemKind: "likes",
+    item: { key: a.reactorId, name, body: preview, ...(emoji && { emoji }) },
+    check: { path: `teams/${a.teamId}/posts/${a.postId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "post"), body: preview }),
+  };
+}
+
+/** Someone reacted to your comment on a team post; folded per comment. */
+export function teamCommentReactionNotice(a: {
+  teamId: string;
+  postId: string;
+  commentId: string;
+  comment: Data;
+  reactorId: string;
+  reactorName: string;
+  type?: string;
+}): Notice {
+  const name = a.reactorName || "Someone";
+  const text = clip(String(a.comment.body ?? "").trim().replace(/\s+/g, " "), 120);
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
+  return {
+    category: "social",
+    route: `/teams/${a.teamId}`,
+    collapseId: `teamPostCommentReactions_${a.teamId}_${a.postId}_${a.commentId}`,
+    itemKind: "commentLikes",
+    item: { key: a.reactorId, name, body: text, ...(emoji && { emoji }) },
+    check: { path: `teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "comment"), body: text }),
   };
 }
 

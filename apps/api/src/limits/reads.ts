@@ -11,6 +11,7 @@ export const readLimits = {
   roster: { max: 60, windowMs: 60_000 },
   teamHistory: { max: 30, windowMs: 60_000 },
   postStates: { max: 120, windowMs: 60_000 },
+  reactors: { max: 120, windowMs: 60_000 },
   tagTournaments: { max: 60, windowMs: 60_000 },
   calendars: { max: 60, windowMs: 60_000 },
   calendarEvents: { max: 60, windowMs: 60_000 },
