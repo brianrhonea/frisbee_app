@@ -2,8 +2,9 @@ import { expect, test } from "@playwright/test";
 import { openMember } from "./helpers";
 
 // H1 Home (signed in, synthetic world): the greeting, the summary tiles, the upcoming events as
-// event cards, and everything Home already did (three feed tabs, the composer).
-test("Home: greeting, tiles, upcoming event cards, the three feed tabs and the composer", async ({ page }) => {
+// event cards, and one feed under the composer (the three feed tabs went on 2026-12-09: contract
+// reactions-and-home-feed.md, D1).
+test("Home: greeting, tiles, upcoming event cards, one feed with no tabs and the composer", async ({ page }) => {
   await openMember(page, "/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ada");
   const tiles = page.getByRole("list", { name: "Your week" });
@@ -16,8 +17,18 @@ test("Home: greeting, tiles, upcoming event cards, the three feed tabs and the c
   expect(await cards.count()).toBeGreaterThanOrEqual(3);
   await expect(cards.first().locator("a.ui-event-main")).toHaveAttribute("href", /\/teams\/.+\/schedule\?event=/);
   await expect(cards.first()).toContainText("Needs RSVP");
-  // Feed tabs and composer are still there.
-  for (const t of ["Your teams", "Following", "Everyone"]) await expect(page.getByRole("tab", { name: t })).toBeVisible();
+  // One feed: no feed tabs, and the composer is always there.
+  await expect(page.getByRole("tablist", { name: "Feed" })).toHaveCount(0);
+  for (const t of ["Your teams", "Following", "Everyone"]) await expect(page.getByRole("tab", { name: t })).toHaveCount(0);
+  await expect(page.getByPlaceholder("What's happening on the field?")).toBeVisible();
+  // The way on to everyone's posts is at the end of the feed.
+  await expect(page.getByRole("link", { name: "See more from the community" })).toHaveAttribute("href", "/community");
+});
+
+test("Home: an old ?tab= link opens the one feed and the address loses it", async ({ page }) => {
+  await openMember(page, "/?tab=everyone");
+  await expect.poll(() => new URL(page.url()).search).toBe("");
+  await expect(page.getByRole("tablist", { name: "Feed" })).toHaveCount(0);
   await expect(page.getByPlaceholder("What's happening on the field?")).toBeVisible();
 });
 

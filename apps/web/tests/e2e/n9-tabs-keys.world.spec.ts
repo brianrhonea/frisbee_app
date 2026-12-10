@@ -3,7 +3,8 @@ import { openMember } from "./helpers";
 
 // N9: arrow keys move between tabs. The shared tab bar's keys are unit-tested (SegmentedTabs.test.tsx),
 // Discover's chips and the gallery's tablist are browser-tested (shell-keyboard.spec.ts). These are the
-// two real signed-in pages that use the tab bar: Home's Feed tabs and Schedule's View tabs.
+// real signed-in page that uses the tab bar: Schedule's View tabs. (Home's Feed tabs were removed on
+// 2026-12-09 with the single feed: contract reactions-and-home-feed.md, section 9.)
 
 async function arrows(page: import("@playwright/test").Page, name: string) {
   const list = page.getByRole("tablist", { name });
@@ -25,11 +26,6 @@ async function arrows(page: import("@playwright/test").Page, name: string) {
   // Only the selected tab is a Tab stop (roving tabindex).
   await expect(list.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
 }
-
-test("Home's Feed tabs: arrows, Home and End move and select", async ({ page }) => {
-  await openMember(page, "/");
-  await arrows(page, "Feed");
-});
 
 test("Schedule's View tabs: arrows, Home and End move and select", async ({ page }) => {
   await openMember(page, "/schedule");

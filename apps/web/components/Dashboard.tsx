@@ -1,8 +1,9 @@
 "use client";
 import { scrollBehavior } from "@/lib/motion";
-import { type CalendarEvent, type CalendarEventsResponse, calendarWindowDays, type MeHome, type PostPage, type PublicPost } from "@stall10/shared";
+import { type CalendarEvent, type CalendarEventsResponse, calendarWindowDays, type MeHome, type PublicPost } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newPostBox, onHomeRefresh } from "@/lib/homeRefresh";
 import { callApi, problem, sessionRefused } from "@/lib/client";
@@ -12,12 +13,10 @@ import { startOfToday } from "@/lib/dates";
 import { type Audience, Composer } from "./Composer";
 import { LocalTime } from "./LocalTime";
 import { LearnPromo, PickupCard } from "./HomeCards";
-import { PostCard } from "./PostCard";
 import { UsernameStep } from "./UsernameStep";
-import { ForYouFeed, TeamsFeed } from "./home/ForYou";
+import { ForYouFeed } from "./home/ForYou";
 import { NeedsYou } from "./home/NeedsYou";
 import { TeamStrip } from "./home/TeamStrip";
-import { FeedPager } from "./home/useInfiniteFeed";
 import { TeamInvites } from "./TeamInvites";
 import { canOn } from "./tournaments/useTournament";
 import { TournamentDayCard } from "./tournaments/TournamentDayCard";
@@ -26,39 +25,10 @@ import { useMyTeams } from "./useMyTeams";
 import { needsRsvp } from "./RsvpPill";
 import "./member.css";
 import { EventCard } from "./ui/EventCard";
-import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { SummaryTiles } from "./ui/SummaryTiles";
 import { ErrorNote } from "@/components/StatusViews";
 import { isCurrentMember, readCache, removeCache, writeCache } from "@/lib/swrCache";
 
-/**
- * The feed's tabs, as the app's Home: the member's teams first (the
- * default), then what they follow (once For you: people, teams and
- * communities they follow, and their teams), then everyone's posts (once
- * Community).
- */
-export type Tab = "teams" | "following" | "everyone";
-const tabs: Array<[Tab, string]> = [
-  ["teams", "Your teams"],
-  ["following", "Following"],
-  ["everyone", "Everyone"],
-];
-/** The default tab, which the address leaves out. */
-const defaultTab: Tab = "teams";
-/** Old `?tab=` names, from links made before the tabs were renamed. */
-const oldTabs: Record<string, Tab> = { foryou: "following", community: "everyone" };
-
-/** The tab a `?tab=` value names (old names too); the default for none or an unknown one. */
-export function parseTab(value: string | null | undefined): Tab {
-  if (value === "teams" || value === "following" || value === "everyone") return value;
-  return (value && oldTabs[value]) || defaultTab;
-}
-
-/** The tab in the URL (?tab=), so it's linkable and survives a reload. */
-function tabFromUrl(): Tab {
-  if (typeof window === "undefined") return defaultTab;
-  return parseTab(new URLSearchParams(window.location.search).get("tab"));
-}
 /** What Home saves per member (lib/swrCache): the read behind the page and the personal calendar events. */
 type SavedHome = { home: MeHome; personal: CalendarEvent[] };
 const homeCache = "home";
@@ -98,9 +68,7 @@ export function Dashboard({ user }: { user: User }) {
   // The person's own and shared calendars' events, for Coming up (empty when that read fails: the team events still show).
   const [personal, setPersonal] = useState<CalendarEvent[]>([]);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>(defaultTab);
   const [older, setOlder] = useState<Feed>(emptyFeed);
-  const [community, setCommunity] = useState<Feed | null>(null);
   const audiences = useAudiences(user.uid);
   const tournamentDays = useTournamentDays(user.uid);
 
@@ -139,24 +107,6 @@ export function Dashboard({ user }: { user: User }) {
     }
   }, [user]);
 
-  const loadCommunity = useCallback(
-    async (before?: number) => {
-      setCommunity((c) => ({ ...(c ?? emptyFeed), busy: true, error: false }));
-      try {
-        const page = await callApi<PostPage>(user, before ? `/v1/feed?before=${before}` : "/v1/feed");
-        setCommunity((c) => ({
-          posts: before ? [...(c?.posts ?? []), ...page.posts.filter((p) => !c?.posts.some((x) => x.id === p.id))] : page.posts,
-          next: page.next,
-          busy: false,
-          error: false,
-        }));
-      } catch {
-        setCommunity((c) => ({ ...(c ?? emptyFeed), busy: false, error: true }));
-      }
-    },
-    [user],
-  );
-
   // This member's last Home, saved in this browser, shows at once (read after mounting, so nothing mismatches); the read above then replaces it.
   useEffect(() => {
     const saved = readCache<SavedHome>(user.uid, homeCache);
@@ -170,17 +120,24 @@ export function Dashboard({ user }: { user: User }) {
     void load();
   }, [load]);
 
-  const communityLoaded = community !== null;
   // Home clicked again: back to the top, with the newest posts.
   useEffect(
     () =>
       onHomeRefresh(() => {
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
         void load();
-        if (communityLoaded) void loadCommunity();
       }),
-    [load, loadCommunity, communityLoaded],
+    [load],
   );
+
+  // Home has one feed now: an old link's ?tab= (teams, following, everyone, foryou, community) is dropped.
+  const router = useRouter();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("tab")) return;
+    url.searchParams.delete("tab");
+    router.replace(url.pathname + url.search + url.hash);
+  }, [router]);
 
   // "Create a post" from another page lands here with #compose.
   useEffect(() => {
@@ -188,28 +145,8 @@ export function Dashboard({ user }: { user: User }) {
     const box = document.querySelector<HTMLTextAreaElement>(newPostBox);
     box?.scrollIntoView({ block: "center" });
     box?.focus({ preventScroll: true });
-    history.replaceState(null, "", window.location.pathname + window.location.search); // Drops #compose, keeps ?tab=.
+    history.replaceState(null, "", window.location.pathname + window.location.search); // Drops #compose.
   }, [home]);
-
-  function pickTab(t: Tab, push = true) {
-    setTab(t);
-    if (t === "everyone" && !community) void loadCommunity();
-    if (push) {
-      const url = new URL(window.location.href);
-      if (t === defaultTab) url.searchParams.delete("tab");
-      else url.searchParams.set("tab", t);
-      history.replaceState(null, "", url.pathname + url.search + url.hash);
-    }
-  }
-
-  // Open the tab the URL names (an old name is rewritten to the new one).
-  useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("tab");
-    const t = tabFromUrl();
-    if (t !== defaultTab) pickTab(t, raw !== t);
-    else if (raw) pickTab(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on load.
-  }, []);
 
   async function loadOlder() {
     if (older.next === null || older.busy) return;
@@ -242,7 +179,6 @@ export function Dashboard({ user }: { user: User }) {
   const events = comingUp(home.events, personal, Date.now(), loadHidden());
   const shownEvents = events.slice(0, Math.max(0, comingUpLimit - tournamentDays.length));
   const following = [...home.feed.posts, ...older.posts];
-  const shown: Feed = community ?? { ...emptyFeed, busy: true };
   const first = (user.displayName || profile.name || "").trim().split(/\s+/)[0] ?? "";
 
   return (
@@ -295,69 +231,16 @@ export function Dashboard({ user }: { user: User }) {
         {/* What's the member's to do: join requests on groups they approve for. */}
         <NeedsYou uid={user.uid} />
 
-        <SegmentedTabs
-          variant="underline"
-          className="feed-tabs"
-          label="Feed"
-          items={tabs.map(([id, label]) => ({ id, label }))}
-          value={tab}
-          onChange={(t) => pickTab(t as Tab)}
-          tabId={(t) => `feed-tab-${t}`}
-          panelId={(t) => `feed-panel-${t}`}
-        />
+        <div className="card composer-card">
+          <Composer audiences={audiences} onSaved={() => void load()} />
+        </div>
 
-        {/* As in the app: post from Your teams and Following, not Everyone. */}
-        {tab !== "everyone" && (
-          <div className="card composer-card">
-            <Composer
-              audiences={audiences}
-              onSaved={() => {
-                void load();
-                if (community) void loadCommunity();
-              }}
-            />
-          </div>
-        )}
-
-        <div role="tabpanel" id={`feed-panel-${tab}`} aria-labelledby={`feed-tab-${tab}`} className="feed-panel">
-          {tab === "following" && (
-            <ForYouFeed
-              uid={user.uid}
-              users={{ posts: following, next: older.next, loadMore: loadOlder, busy: older.busy, error: older.error }}
-              needsUsername={profile.needsUsername}
-              onCommunity={() => pickTab("everyone")}
-            />
-          )}
-          {tab === "teams" && <TeamsFeed uid={user.uid} needsUsername={profile.needsUsername} />}
-          {tab === "everyone" &&
-            (shown.posts.length === 0 ? (
-              shown.busy ? (
-                <p className="empty" aria-busy="true">
-                  Loading posts…
-                </p>
-              ) : shown.error ? (
-                <p className="post-error">Couldn&apos;t load posts. Try again.</p>
-              ) : (
-                <div className="card">
-                  <p className="muted small">No posts yet.</p>
-                </div>
-              )
-            ) : (
-              <>
-                <div className="stack">
-                  {shown.posts.map((p) => (
-                    <PostCard key={p.id} post={p} />
-                  ))}
-                </div>
-                <FeedPager
-                  hasMore={shown.next !== null}
-                  busy={shown.busy}
-                  error={shown.error}
-                  count={shown.posts.length}
-                  loadMore={() => loadCommunity(shown.next ?? undefined)}
-                />
-              </>
-            ))}
+        <div className="feed-panel">
+          <ForYouFeed
+            uid={user.uid}
+            users={{ posts: following, next: older.next, loadMore: loadOlder, busy: older.busy, error: older.error }}
+            needsUsername={profile.needsUsername}
+          />
         </div>
       </div>
 

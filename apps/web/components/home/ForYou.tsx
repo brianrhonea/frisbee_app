@@ -1,15 +1,13 @@
 "use client";
-// Home's "Following" (once For you) and "Your teams" feeds (the app's
-// HomeScreen tabs), and the new-member checklist they show while empty.
-import { limit } from "firebase/firestore";
+// Home's one feed (the app's HomeScreen, tabs gone: owner 2026-12-09) and the
+// new-member checklist it shows while empty.
 import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
-import { useLiveQuery } from "@/lib/live";
 import { useMyTeams } from "../useMyTeams";
 import { StartOrJoinButton } from "./StartOrJoin";
 import { FeedPager } from "./useInfiniteFeed";
-import { noUserPages, type UserPages, useForYou } from "./useForYou";
+import { type UserPages, useForYou } from "./useForYou";
 import "./home_feed.css";
 
 type Feed = ReturnType<typeof useForYou>;
@@ -33,6 +31,12 @@ function FeedList({ feed, busy, error }: { feed: Feed; busy: boolean; error: boo
         )}
       </div>
       <FeedPager hasMore={feed.hasMore} busy={feed.loadingMore || busy} error={error} count={feed.items.length} loadMore={feed.loadMore} />
+      {/* The end of the feed: everyone's posts are one step on, as this feed is only what the member follows. */}
+      {!feed.hasMore && (
+        <p className="feed-end">
+          <Link href="/community">See more from the community</Link>
+        </p>
+      )}
     </>
   );
 }
@@ -47,13 +51,11 @@ export function ForYouFeed({
   uid,
   users,
   needsUsername,
-  onCommunity,
 }: {
   uid: string;
   users: UserPages & { busy: boolean; error: boolean };
   /** The member hasn't picked a username yet (Home shows that step above). */
   needsUsername: boolean;
-  onCommunity: () => void;
 }) {
   const teams = useMyTeams(uid);
   const feed = useForYou(uid, teams.data ?? (teams.error ? [] : undefined), users);
@@ -75,37 +77,8 @@ export function ForYouFeed({
     <div className="card">
       <p className="muted small">
         No posts yet. News you follow shows up here.{" "}
-        <button type="button" className="link-button" onClick={onCommunity}>
-          See everyone&apos;s posts
-        </button>{" "}
-        or <Link href="/explore">find people and teams to follow</Link>.
+        <Link href="/community">See what the community is posting</Link> or <Link href="/explore">find people and teams to follow</Link>.
       </p>
-    </div>
-  );
-}
-
-/**
- * Every post of the member's teams and groups, newest first (the app's
- * "Your teams" tab, Home's first). Without a team yet, the new-member
- * checklist, as this is the tab a new member lands on.
- */
-export function TeamsFeed({ uid, needsUsername }: { uid: string; needsUsername: boolean }) {
-  const teams = useMyTeams(uid);
-  const feed = useForYou(uid, teams.data ?? (teams.error ? [] : undefined), noUserPages, { teamsOnly: true });
-  const noTeam = teams.data?.length === 0;
-  // Whether they follow anything yet, for the checklist (one document is enough).
-  const follows = useLiveQuery(noTeam ? `users/${uid}/follows` : null, [limit(1)], `${uid}:any`);
-
-  if (feed.items.length > 0) return <FeedList feed={feed} busy={false} error={false} />;
-  if (!feed.loaded) return loading;
-  if (noTeam) {
-    if (follows.data === undefined && !follows.error) return loading;
-    const steps = onboardingSteps({ needsUsername, onTeam: false, followsAnything: (follows.data ?? []).length > 0 });
-    return <GetStarted steps={steps} />;
-  }
-  return (
-    <div className="card">
-      <p className="muted small">No team posts yet. News your teams and communities post shows up here.</p>
     </div>
   );
 }

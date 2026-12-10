@@ -34,7 +34,8 @@ vi.mock("@/components/home/NeedsYou", () => ({ NeedsYou: () => null }));
 vi.mock("@/components/home/TeamStrip", () => ({ TeamStrip: () => null }));
 vi.mock("@/components/home/useInfiniteFeed", () => ({ FeedPager: () => null }));
 vi.mock("@/components/HomeCards", () => ({ LearnPromo: () => null, PickupCard: () => null }));
-vi.mock("@/components/home/ForYou", () => ({ ForYouFeed: () => null, TeamsFeed: () => null }));
+vi.mock("@/components/home/ForYou", () => ({ ForYouFeed: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 const authState = vi.hoisted(() => ({ currentUser: { uid: "me" } as { uid: string } | null }));
 vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => authState }));
 vi.mock("firebase/auth", () => ({
