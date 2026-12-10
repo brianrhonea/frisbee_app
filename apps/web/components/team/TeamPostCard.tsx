@@ -5,6 +5,7 @@ import { LocalTime } from "../LocalTime";
 import { MemberImage } from "../MemberImage";
 import { LinkedText } from "../LinkedText";
 import { ScorePostCard } from "../tournaments/ScorePostCard";
+import { TeamPostReactions } from "../reactions/TeamPostReactions";
 import { scoreViewOf } from "@/lib/scorePosts";
 
 /** A team post as the browser reads it: the public shape, plus the member-only flag. */
@@ -14,6 +15,8 @@ export type TeamPostView = PublicTeamPost & {
   location?: string;
   /** Kept by the follows functions (F24); missing reads as 0. Members only. */
   commentCount?: number;
+  /** Reactions by type, as a feed listening to the document gets them (the API gives `reactions`). */
+  reactionCounts?: unknown;
 };
 
 const isWebLink = (url: string) => /^https?:\/\//i.test(url);
@@ -30,9 +33,12 @@ export function TeamPostCard({
   actions,
   pinned = false,
   comments,
+  teamId,
 }: {
   post: TeamPostView;
   teamName: string;
+  /** The team whose post it is: with it, members can react. Without (a tournament's news), only the totals show. */
+  teamId?: string;
   showAudience?: boolean;
   /** Edit, delete and pin, for the team's admins. */
   actions?: ReactNode;
@@ -83,11 +89,14 @@ export function TeamPostCard({
           ))}
         </ul>
       )}
-      {comments && (
+      {(comments || teamId) && (
         <div className="post-actions team-post-actions">
-          <button type="button" className="text-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {teamPostCommentLabel(post.commentCount)}
-          </button>
+          {teamId && <TeamPostReactions teamId={teamId} post={post} />}
+          {comments && (
+            <button type="button" className="text-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              {teamPostCommentLabel(post.commentCount)}
+            </button>
+          )}
         </div>
       )}
       {comments && open && comments()}
