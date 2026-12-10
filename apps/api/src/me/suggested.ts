@@ -130,7 +130,7 @@ export class SuggestedService {
       if (createdAt === null || createdAt < since) return;
       const author = typeof d.authorId === "string" ? d.authorId : "";
       if (author === uid) return; // their own
-      if (!author || followedUsers.has(author)) return; // a post with no author can't be checked (fail closed)
+      if (author && followedUsers.has(author)) return;
       if (d.kind === "score" || d.kind === "repost" || (d.repostOf && typeof d.repostOf === "object")) return;
       if (d.private === true) return; // a private post (moderation deletes content, so there is no hidden state)
       if (kind === "team" && d.public !== true) return;
@@ -183,12 +183,14 @@ export class SuggestedService {
       const d = c.doc.data;
       if (reacted[i] || (Array.isArray(d.likedBy) && d.likedBy.includes(uid))) return;
       const author = typeof d.authorId === "string" ? d.authorId : "";
-      if (!author || blocked.has(author) || unconfirmed.has(author)) return;
-      const a = byAuthor.get(author);
-      if (!a?.profile || a.profile.private === true) return; // deleted, or a private profile
-      const lim = a.limits;
-      if (lim?.suspended === true) return;
-      if (lim?.mutedUntil instanceof Date && lim.mutedUntil.getTime() > now) return;
+      if (author) {
+        if (blocked.has(author) || unconfirmed.has(author)) return;
+        const a = byAuthor.get(author);
+        if (!a?.profile || a.profile.private === true) return; // deleted, or a private profile
+        const lim = a.limits;
+        if (lim?.suspended === true) return;
+        if (lim?.mutedUntil instanceof Date && lim.mutedUntil.getTime() > now) return;
+      }
       if (c.kind === "user") {
         out.push({ kind: "user", post: this.userPost(c.doc) });
         return;

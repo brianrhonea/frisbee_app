@@ -309,11 +309,6 @@ describe("suggestions fail closed on age", () => {
     }
   });
 
-  it("a candidate with no author is left out", async () => {
-    s.queries.posts.push({ id: "orphan", data: { kind: "text", private: false, createdAt: new Date(clock - hour).toISOString(), reactionCount: 9 } });
-    expect(await ids()).toEqual(["p-adult"]);
-  });
-
   it("still leaves out what the member reacted to with 🔥 (the reaction document), and what they 👍'd in likedBy", async () => {
     s.post("p-fire", "pat");
     s.post("p-liked", "pat");

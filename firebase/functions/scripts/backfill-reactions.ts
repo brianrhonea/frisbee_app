@@ -151,7 +151,7 @@ export async function retryAborted<T>(fn: () => Promise<T>, attempts = 8): Promi
       return await fn();
     } catch (e) {
       const err = e as { code?: unknown; message?: unknown } | null;
-      const aborted = err?.code === 10 || err?.code === "aborted" || /ABORTED|lock timeout|too much contention/i.test(String(err?.message ?? ""));
+      const aborted = err?.code === 10 || err?.code === "aborted" || /ABORTED|lock timeout|too much contention|transaction is invalid or closed/i.test(String(err?.message ?? ""));
       if (i >= attempts || !aborted) throw e;
       await new Promise((r) => setTimeout(r, Math.round((100 + Math.random() * 200) * i)));
     }

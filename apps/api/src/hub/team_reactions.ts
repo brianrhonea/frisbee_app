@@ -77,8 +77,8 @@ export class TeamReactionService {
     return reactionTransact(this.store, path, async (tx) => {
       if (to === null) {
         // Taking your own reaction back is always allowed (S3), even after leaving the team: only the comment must exist.
-        const comment = await tx.get(path);
-        if (!comment) throw noComment();
+        const [comment, post] = await Promise.all([tx.get(path), tx.get(p.post(teamId, postId))]);
+        if (!comment || !post) throw noComment(); // as the player-post comment route: an orphaned comment is a 404
         return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "comment" });
       }
       const [team, post, comment] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.post(teamId, postId)), tx.get(path)]);
