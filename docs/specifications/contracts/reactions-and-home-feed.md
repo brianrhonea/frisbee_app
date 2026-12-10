@@ -274,6 +274,32 @@ This replaces the footer layout in §7 and §8 on **both** platforms. It applies
   - The Home feed error has a Try again button (shared `ErrorState`) and loading has `role="status"`.
   - Touch long-press suppresses the iOS callout and text selection.
 
+## 8b. Security review follow-ups (review 2026-12-10; owner decisions the same day)
+**Owner decisions**
+- **S1. Youth teams.** On a youth team's public post, non-members may react and see the totals. Only members may see the list of who reacted; anyone else gets 404. The same members-only rule covers private-host and drafted-league teams (`isYouthHost` / `isPrivateHost`, as in `browse/service.ts`). This revises §3.2.
+- **S2. `likedBy` during the transition holds only 👍 reactors.**
+  - Changing from 👍 to another reaction removes the uid. Changing to 👍 adds it.
+  - Old builds show the 👍 count.
+  - This revises §1's "everyone who reacted".
+- **S3. Removing your own reaction is always allowed.** DELETE `…/reaction` (and the `/like` alias DELETE) skips the visibility and block checks. It only removes the caller's own document and decrements the counts. If the item is missing, it returns 404.
+
+**Fixes, no decision needed**
+- **Rate limits and pushes:**
+  - A route write limit of 30 per minute on every PUT `…/reaction` and the `/like` aliases.
+  - A per-reactor, per-item push cooldown (10 minutes) that survives a retract, so reacting and un-reacting in a loop doesn't spam the author.
+- **`comments/reactions/mine`:** its own read limit of 30 per minute.
+- **Caching:** cache the caller's block set and their suggestions for 60 seconds.
+- **Who-reacted cursor:**
+  - Make it opaque and signed (HMAC with an existing server secret, never a new secret file), or otherwise impossible to decode to a uid.
+  - A malformed or tampered cursor returns 400, never 500: Timestamp range, `isDocId`.
+- **Suggestions fail closed:** if an author's adult age can't be confirmed (report mode, or `ageOk` missing), they're left out.
+- **Blocks:** check per candidate (`getAll` on `users/{caller}/blocks/{id}`) instead of a capped list.
+- **Backfill:** recount inside a transaction.
+- **Re-notifying:** switching type from a pre-backfill `likedBy` like doesn't notify again.
+- **Account deletion:** the loop throws when a round removes nothing.
+- **Deleted team posts and team comments:** their folded reaction notices are removed.
+- **"Download your data":** includes the person's reaction documents (path, type, time).
+
 ## 9. Tests that change on purpose (owner sees each one in the completion report)
 **Removed for D1**
 - `apps/web/tests/e2e/h1-home.world.spec.ts`: three tabs becomes one feed plus a Suggested card.
