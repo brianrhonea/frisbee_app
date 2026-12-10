@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/models/reactions.dart';
 import '../../../domain/models/team_post.dart';
+import '../../core/ui/comment_reactions.dart';
+import '../../posts/view_models/reactions_controller.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/confirm_dialog.dart';
@@ -149,6 +152,12 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
                           for (final comment in vm.comments)
                             _CommentRow(
                               comment: comment,
+                              reactions: vm.reactions,
+                              target: ReactionTarget.teamComment(
+                                vm.teamId,
+                                vm.postId,
+                                comment.id,
+                              ),
                               onDelete: vm.canDelete(comment)
                                   ? () => _delete(comment)
                                   : null,
@@ -220,9 +229,17 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
 }
 
 class _CommentRow extends StatelessWidget {
-  const _CommentRow({required this.comment, this.onDelete, this.onReport});
+  const _CommentRow({
+    required this.comment,
+    required this.target,
+    this.reactions,
+    this.onDelete,
+    this.onReport,
+  });
 
   final TeamPostComment comment;
+  final ReactionTarget target;
+  final ReactionsController? reactions;
   final VoidCallback? onDelete;
   final VoidCallback? onReport;
 
@@ -262,6 +279,12 @@ class _CommentRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(comment.body, style: TextStyle(color: c.ink)),
+                if (reactions case final r?)
+                  CommentReactions(
+                    controller: r,
+                    target: target,
+                    live: comment.reactions,
+                  ),
               ],
             ),
           ),

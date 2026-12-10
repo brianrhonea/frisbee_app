@@ -5,12 +5,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/feed_item.dart' show SuggestedRef, suggestedMax;
 import '../../../domain/models/user_post.dart';
 import '../../../utils/result.dart';
 import '../../services/api_client.dart';
 import '../../services/attachment_storage.dart';
 import '../../services/upload_client.dart';
 import '../../services/firestore_utils.dart';
+import '../reaction/reaction_backend.dart';
+import '../reaction/reaction_backend_api.dart';
 import 'user_post_repository.dart';
 import '../../../domain/models/outbox.dart';
 import '../outbox/outbox_payloads.dart';
@@ -32,7 +35,8 @@ class UserPostRepositoryFirebase implements UserPostRepository {
        _db = firestore ?? FirebaseFirestore.instance,
        _api = api,
        _uploads = uploads ?? UploadClient(api: api),
-       _outbox = outbox {
+       _outbox = outbox,
+       reactions = ReactionBackendApi(api: api) {
     outbox?.register(
       OutboxKind.userPost,
       OutboxHandler(
@@ -264,6 +268,22 @@ class UserPostRepositoryFirebase implements UserPostRepository {
       });
 
   @override
+  Future<Result<List<SuggestedRef>>> fetchSuggested() => guard(() async {
+    final api = _api;
+    if (api == null) {
+      throw const ApiException(
+        'unavailable',
+        "Suggestions aren't available in this build.",
+      );
+    }
+    final page = await api.send('GET', '/v1/me/suggested');
+    return [
+      for (final item in (page['items'] as List?) ?? const [])
+        ?SuggestedRef.fromJson(item),
+    ].take(suggestedMax).toList();
+  });
+
+  @override
   Stream<List<UserPost>> watchPostsByIds(List<String> ids) {
     final unique = ids.toSet().toList();
     // One listener a post, not an `in` query: the rules check a query by
@@ -477,6 +497,9 @@ class UserPostRepositoryFirebase implements UserPostRepository {
     await api.patch('/v1/posts/${Uri.encodeComponent(post.id)}', body);
     return post.id;
   });
+
+  @override
+  final ReactionBackend reactions;
 
   @override
   Future<Result<void>> setLiked(String postId, String uid, bool liked) => guard(

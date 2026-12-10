@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 
+import '../../posts/view_models/reactions_controller.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/follow/follow_repository.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
@@ -86,6 +87,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
        _chats = chatRepository,
        _teams = teamRepository,
        _posts = postRepository,
+       reactions = postRepository == null
+           ? null
+           : ReactionsController(backend: postRepository.reactions),
        _now = now ?? DateTime.now,
        _auth = authRepository,
        _uid = authRepository.currentUser?.uid ?? '',
@@ -196,6 +200,9 @@ class HostedTournamentViewModel extends ChangeNotifier {
   final HostedTournamentRepository _repo;
   final TeamRepository _teams;
   final TeamPostRepository? _posts;
+
+  /// The user's reactions on the host's news; null without posts.
+  final ReactionsController? reactions;
   final DateTime Function() _now;
 
   /// The page's clock (tests set it): which league week opens first.
@@ -1808,6 +1815,7 @@ class HostedTournamentViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    reactions?.dispose();
     _clock?.cancel();
     for (final s in _subs) {
       s.cancel();

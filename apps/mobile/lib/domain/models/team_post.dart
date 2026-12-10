@@ -1,4 +1,5 @@
 import 'chat.dart';
+import 'reactions.dart';
 import 'model_utils.dart';
 import 'score_post.dart';
 
@@ -24,7 +25,8 @@ class TeamPost {
     this.commentCount = 0,
     this.score,
     this.kind = '',
-  });
+    ReactionSummary? reactions,
+  }) : _reactions = reactions;
 
   /// Limits firestore.rules enforces too; keep them in step.
   static const maxLinks = 5;
@@ -72,6 +74,12 @@ class TeamPost {
   /// The stored `kind` ("score" for an automatic final-score post, empty
   /// for an ordinary one).
   final String kind;
+
+  final ReactionSummary? _reactions;
+
+  /// What people reacted (`reactionCounts`); none for a post from before
+  /// reactions.
+  ReactionSummary get reactions => _reactions ?? ReactionSummary.empty;
 
   /// An automatic final-score post (see [score]).
   bool get isScore => score != null;
@@ -130,6 +138,7 @@ class TeamPost {
     commentCount: commentCount,
     score: score,
     kind: kind,
+    reactions: _reactions,
   );
 
   factory TeamPost.fromMap(String id, Map<String, dynamic> map) => TeamPost(
@@ -157,6 +166,9 @@ class TeamPost {
         ? ScorePostScore.fromMap(map['score'])
         : null,
     kind: map['kind'] is String ? map['kind'] as String : '',
+    reactions: map.containsKey('reactionCounts')
+        ? summarizeReactions(map['reactionCounts'])
+        : null,
   );
 
   /// Fields editors may change.
@@ -235,6 +247,7 @@ class TeamPostComment {
     required this.authorName,
     required this.body,
     this.createdAt,
+    this.reactions = ReactionSummary.empty,
   });
 
   /// Longest comment (`teamPostCommentLimits.body`).
@@ -249,6 +262,9 @@ class TeamPostComment {
   final String body;
   final DateTime? createdAt;
 
+  /// What people reacted (`reactionCounts`).
+  final ReactionSummary reactions;
+
   factory TeamPostComment.fromMap(String id, Map<String, dynamic> map) =>
       TeamPostComment(
         id: id,
@@ -256,6 +272,7 @@ class TeamPostComment {
         authorName: map['authorName'] as String? ?? '',
         body: map['body'] as String? ?? '',
         createdAt: parseDate(map['createdAt']),
+        reactions: summarizeReactions(map['reactionCounts']),
       );
 }
 

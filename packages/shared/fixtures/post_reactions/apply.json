@@ -1,0 +1,122 @@
+{
+  "about": "The counts after one person goes from one reaction to another (null is none): the same type twice changes nothing and no count goes below 0 or stays at 0.",
+  "cases": [
+    {
+      "name": "react from nothing",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": null,
+      "to": "love",
+      "result": {
+        "like": 1,
+        "love": 1,
+        "fire": 2
+      }
+    },
+    {
+      "name": "react again",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": null,
+      "to": "like",
+      "result": {
+        "like": 2,
+        "fire": 2
+      }
+    },
+    {
+      "name": "change type",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": "fire",
+      "to": "clap",
+      "result": {
+        "like": 1,
+        "fire": 1,
+        "clap": 1
+      }
+    },
+    {
+      "name": "remove a shared type",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": "fire",
+      "to": null,
+      "result": {
+        "like": 1,
+        "fire": 1
+      }
+    },
+    {
+      "name": "remove the last of a type",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": "like",
+      "to": null,
+      "result": {
+        "fire": 2
+      }
+    },
+    {
+      "name": "same type twice",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": "fire",
+      "to": "fire",
+      "result": {
+        "like": 1,
+        "fire": 2
+      }
+    },
+    {
+      "name": "nothing to nothing",
+      "counts": {
+        "like": 1,
+        "fire": 2
+      },
+      "from": null,
+      "to": null,
+      "result": {
+        "like": 1,
+        "fire": 2
+      }
+    },
+    {
+      "name": "from an empty item",
+      "counts": {},
+      "from": "like",
+      "to": null,
+      "result": {}
+    },
+    {
+      "name": "change on an empty item",
+      "counts": {},
+      "from": "like",
+      "to": "wow",
+      "result": {
+        "wow": 1
+      }
+    },
+    {
+      "name": "first reaction",
+      "counts": {},
+      "from": null,
+      "to": "like",
+      "result": {
+        "like": 1
+      }
+    }
+  ]
+}

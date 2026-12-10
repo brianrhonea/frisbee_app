@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
+import '../../../domain/models/feed_item.dart' show SuggestedRef;
 import '../../../domain/models/user_post.dart';
 import '../../../utils/result.dart';
+import '../reaction/reaction_backend.dart';
 import '../../../domain/models/follow.dart';
 
 /// Posts people write themselves, at `posts/{id}`; photos in Cloud Storage
@@ -77,6 +79,12 @@ abstract class UserPostRepository {
   /// can be short, even empty, with more after it.
   Future<Result<CommunityFeedPage>> fetchCommunityPage({int? before});
 
+  /// Popular public posts to mix into Home (`GET /v1/me/suggested`), best
+  /// first, at most [suggestedMax]. The posts themselves are watched live
+  /// ([watchPostsByIds], and a team post's watchPostById); this only names
+  /// them. Errors without the API.
+  Future<Result<List<SuggestedRef>>> fetchSuggested();
+
   /// The posts with these [ids], newest first, kept up to date; deleted
   /// ones, and ones the user may no longer see, are left out.
   Stream<List<UserPost>> watchPostsByIds(List<String> ids);
@@ -86,8 +94,12 @@ abstract class UserPostRepository {
   /// the post id.
   Future<Result<String>> savePost(UserPostDraft draft, AppUser author);
 
-  /// Likes or unlikes post [postId] as [uid].
+  /// Likes or unlikes post [postId] as [uid]. The old like route (kept for
+  /// older builds): reactions go through [reactions].
   Future<Result<void>> setLiked(String postId, String uid, bool liked);
+
+  /// Reactions on posts, team posts and comments, through the API.
+  ReactionBackend get reactions;
 
   /// Reposts [original] (or what it reposts) to [me]'s followers, with
   /// [note]. Each person reposts a post at most once; returns the repost's
