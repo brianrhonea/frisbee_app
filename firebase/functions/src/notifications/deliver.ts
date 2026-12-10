@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
 import type { Message, Messaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions";
 
@@ -18,6 +18,9 @@ import {
 } from "./model";
 import { ownedByOthers } from "../devices/owners";
 import { filterText } from "../moderation/word_filter";
+
+/** A push-cooldown record carries `expireAt` a day after each write, for a Firestore TTL policy on reactionPushes.expireAt (an owner deploy step; not created here). */
+export const cooldownRecordMs = 24 * 60 * 60 * 1000;
 
 // FIDs FCM no longer knows; their device docs are deleted.
 const goneCodes = new Set([
@@ -106,7 +109,7 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
       ...(notice.itemKind && { itemKind: notice.itemKind, items }),
       ...(notice.extra ?? {}),
     });
-    if (push && cooldownRef) tx.set(cooldownRef, { at: FieldValue.serverTimestamp() });
+    if (push && cooldownRef) tx.set(cooldownRef, { at: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + cooldownRecordMs) });
     return { text, push };
   });
   if (!written) return;

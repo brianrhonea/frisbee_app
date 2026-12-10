@@ -54,8 +54,9 @@ export class TeamReactionService {
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     const path = p.post(teamId, postId);
     return reactionTransact(this.store, path, async (tx) => {
-      if (to === null) {
-        // Taking your own reaction back is always allowed (S3): only the post must exist.
+      if (to === null && (await tx.get(`${path}/reactions/${caller.uid}`))) {
+        // Taking back a reaction you have is allowed whatever changed since (S3, narrowed by the owner): only the post must exist.
+        // Without one the checks below run as for a reaction, so a stranger gets the same 404 and no totals.
         const post = await tx.get(path);
         if (!post) throw noPost();
         return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "post" });
@@ -75,8 +76,8 @@ export class TeamReactionService {
     const path = p.comment(teamId, postId, docIdParam(rawComment));
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     return reactionTransact(this.store, path, async (tx) => {
-      if (to === null) {
-        // Taking your own reaction back is always allowed (S3), even after leaving the team: only the comment must exist.
+      if (to === null && (await tx.get(`${path}/reactions/${caller.uid}`))) {
+        // Taking back a reaction you have is allowed even after leaving the team (S3, narrowed by the owner); without one, the checks below run.
         const [comment, post] = await Promise.all([tx.get(path), tx.get(p.post(teamId, postId))]);
         if (!comment || !post) throw noComment(); // as the player-post comment route: an orphaned comment is a 404
         return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "comment" });

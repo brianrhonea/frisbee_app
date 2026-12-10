@@ -82,9 +82,10 @@ describe("PUT and DELETE …/teams/:teamId/posts/:postId/reaction", () => {
   it("is a 404 for a non-public post, a private group's, a team with its public page off, a missing post or team", async () => {
     for (const url of ["/v1/teams/t1/posts/inner", "/v1/teams/tp1/posts/pub", "/v1/teams/off/posts/pub", "/v1/teams/t1/posts/none", "/v1/teams/nope/posts/tp"]) {
       expect((await s.call("PUT", `${url}/reaction`, { type: "like" }, "out")).statusCode).toBe(404);
-      // Taking one back skips the visibility check (S3, contract 8b): a no-op where the post exists, a 404 where it doesn't.
-      const exists = !url.includes("none") && !url.includes("nope");
-      expect((await s.call("DELETE", `${url}/reaction`, undefined, "out")).statusCode).toBe(exists ? 200 : 404);
+      // A stranger with no reaction gets the same 404 on DELETE, with no totals (S3 narrowed, contract 8b).
+      const del = await s.call("DELETE", `${url}/reaction`, undefined, "out");
+      expect(del.statusCode).toBe(404);
+      expect(JSON.stringify(del.json())).not.toMatch(/counts|total/);
     }
     // Members still see their team's non-public posts.
     expect((await s.call("PUT", "/v1/teams/t1/posts/inner/reaction", { type: "like" })).statusCode).toBe(200);
@@ -172,8 +173,8 @@ describe("team post comments: …/comments/:commentId/reaction", () => {
 
   it("is members only: a stranger gets 404, even on a public post", async () => {
     expect((await s.call("PUT", `${C}/reaction`, { type: "like" }, "out")).statusCode).toBe(404);
-    // Taking one back is a no-op, not a 404 (S3), and works after leaving the team.
-    expect((await s.call("DELETE", `${C}/reaction`, undefined, "out")).statusCode).toBe(200);
+    // No reaction of their own: the same 404 (S3 narrowed).
+    expect((await s.call("DELETE", `${C}/reaction`, undefined, "out")).statusCode).toBe(404);
   });
 
   it("a member who leaves the team can still take their comment reaction back (S3); a missing comment is a 404", async () => {
@@ -194,7 +195,8 @@ describe("team post comments: …/comments/:commentId/reaction", () => {
     expect((await s.call("PUT", `${C}/reaction`, { type: "nope" })).statusCode).toBe(400);
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${C}/reaction`, { type: "like" })).statusCode).toBe(403);
-    expect((await s.call("DELETE", `${C}/reaction`)).statusCode).toBe(200); // S3
+    // Blocked with no reaction of their own: refused like a PUT (S3 narrowed); with one, 200 (tested above).
+    expect((await s.call("DELETE", `${C}/reaction`)).statusCode).toBe(403);
   });
 });
 

@@ -9,6 +9,7 @@ import type { Messaging } from "firebase-admin/messaging";
 import { describe, expect, it, vi } from "vitest";
 
 import { cleanUpTeamComment, cleanUpTeamPost } from "../../src/follows/functions";
+import { cooldownRecordMs } from "../../src/notifications/deliver";
 import { reactionPushCooldownMs } from "../../src/notifications/model";
 import { notifyCommentReaction, notifyPostReaction, notifyTeamCommentReaction, notifyTeamPostReaction } from "../../src/notifications/triggers";
 import { createMissing, recount, retryAborted } from "../../scripts/backfill-reactions";
@@ -97,6 +98,10 @@ describe("push cooldown: react, take back, react again is one push", () => {
       expect(e?.items).toHaveLength(1);
       const cd = await db.doc(`users/${author}/reactionPushes/${k.entryId}__${sam}`).get();
       expect(cd.exists).toBe(true);
+      // expireAt: a day after the write, for a TTL policy on reactionPushes.expireAt.
+      const written = (cd.get("at") as Timestamp).toMillis();
+      expect((cd.get("expireAt") as Timestamp).toMillis() - written).toBeGreaterThan(cooldownRecordMs - 60_000);
+      expect((cd.get("expireAt") as Timestamp).toMillis() - written).toBeLessThan(cooldownRecordMs + 60_000);
 
       // Someone else reacting is their own push.
       await db.doc(k.reactionPath(ann)).set(react(ann, "like"));

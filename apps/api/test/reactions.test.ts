@@ -162,14 +162,32 @@ describe("who may react", () => {
   it("a private profile's post is a 404 for non-followers on the reaction routes, and the 403 on the old like routes", async () => {
     const res = await s.call("PUT", "/v1/posts/secret/reaction", { type: "like" });
     expect(res.statusCode).toBe(404);
-    // S3 (contract 8b): taking a reaction back skips the visibility check, so this is a no-op, not a 404 or 403.
+    // S3 narrowed (contract 8b): a stranger with no reaction gets the same refusal as a PUT, and no totals.
+    s.store.put("posts/secret", { ...post("secret"), reactionCounts: { like: 4 }, reactionCount: 4 });
     const del = await s.call("DELETE", "/v1/posts/secret/reaction");
-    expect(del.statusCode).toBe(200);
-    expect(del.json()).toEqual({ reaction: null, counts: {}, total: 0, top: [] });
+    expect(del.statusCode).toBe(404);
+    expect(JSON.stringify(del.json())).not.toMatch(/counts|total/);
     expect((await s.call("PUT", "/v1/posts/secret/like")).statusCode).toBe(403);
-    expect((await s.call("DELETE", "/v1/posts/secret/like")).statusCode).toBe(200);
+    expect((await s.call("DELETE", "/v1/posts/secret/like")).statusCode).toBe(403);
+    s.store.put("posts/secret", { ...post("secret"), reactionCounts: undefined, reactionCount: undefined });
+    delete post("secret").reactionCounts;
+    delete post("secret").reactionCount;
     expect(post("secret").reactionCounts).toBeUndefined();
     expect(s.store.doc("posts/secret/reactions/me")).toBeUndefined();
+  });
+
+  it("a legacy like (in likedBy, no document) can be taken back after a block; a stranger without one can't (S3 narrowed)", async () => {
+    s.store.put("posts/old", { kind: "text", authorId: "pat", likedBy: ["me", "y"], private: false });
+    s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
+    expect((await s.call("DELETE", "/v1/posts/old/like")).json()).toEqual({ liked: false, likeCount: 1 });
+    expect(post("old").likedBy).toEqual(["y"]);
+    // Not in likedBy and no document: blocked, so refused.
+    expect((await s.call("DELETE", "/v1/posts/old/like")).statusCode).toBe(403);
+    expect((await s.call("DELETE", "/v1/posts/old/reaction")).statusCode).toBe(403);
+    // The same on a comment.
+    s.store.put("posts/old/comments/c", { body: "x", authorId: "sam", likedBy: ["me"] });
+    expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(200);
+    expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(403);
   });
 
   it("taking your own reaction back works after you stop following a private profile (S3), and a missing post is still a 404", async () => {
@@ -393,8 +411,9 @@ describe("comments on a player's post", () => {
     s.store.put("posts/secret/comments/c", { body: "Hi", authorId: "pat" });
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/reaction", { type: "like" })).statusCode).toBe(404);
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/like")).statusCode).toBe(403);
-    // Taking one back skips the visibility check (S3): a no-op here, not a 404.
-    expect((await s.call("DELETE", "/v1/posts/secret/comments/c/reaction")).statusCode).toBe(200);
+    // No reaction of their own: the same 404 as a PUT (S3 narrowed).
+    expect((await s.call("DELETE", "/v1/posts/secret/comments/c/reaction")).statusCode).toBe(404);
+    expect((await s.call("DELETE", "/v1/posts/secret/comments/c/like")).statusCode).toBe(403);
     s.store.put("users/me/follows/user_pat", { key: "user_pat" });
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/reaction", { type: "like" })).statusCode).toBe(200);
   });

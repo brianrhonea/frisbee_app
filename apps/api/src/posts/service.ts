@@ -101,9 +101,10 @@ export class PostService {
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     return reactionTransact(this.store, p.post(id), async (tx) => {
       const t = await this.target(tx, id);
-      // Taking your own reaction back is always allowed (S3): after a block, a profile going
-      // private or a team change, only the item itself has to exist.
-      if (to !== null) {
+      // Taking your own reaction back is allowed once you have one (S3, narrowed by the owner): after a
+      // block, a profile going private or a team change. Without one, the checks run as for a reaction.
+      const mine = to === null && (await this.hasReaction(tx, caller.uid, t));
+      if (!mine) {
         try {
           await this.checkSees(tx, caller.uid, id, t);
         } catch (e) {
@@ -122,6 +123,11 @@ export class PostService {
         noun: "post",
       });
     });
+  }
+
+  /** The caller has a reaction document on [t], or a legacy like in its likedBy. */
+  private async hasReaction(tx: Reader, uid: string, t: Target): Promise<boolean> {
+    return Boolean(await tx.get(`${p.post(t.id)}/reactions/${uid}`)) || people(t.data.likedBy).includes(uid);
   }
 
   /**

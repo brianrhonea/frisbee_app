@@ -343,8 +343,10 @@ export class PostEditor {
       const [c, post] = await Promise.all([tx.get(path), tx.get(p.post(postId))]);
       if (!c) throw noComment();
       if (!post) throw noPost();
-      // Taking your own reaction back is always allowed (S3): only the comment and its post must exist.
-      if (to !== null) {
+      // Taking your own reaction back is allowed once you have one (S3, narrowed by the owner); without
+      // one the checks run as for a reaction, so a stranger learns nothing from a DELETE.
+      const has = to === null && (Boolean(await tx.get(`${path}/reactions/${caller.uid}`)) || people(c.likedBy).includes(caller.uid));
+      if (!has) {
         try {
           await checkSeesPost(tx, caller.uid, post);
         } catch (e) {
