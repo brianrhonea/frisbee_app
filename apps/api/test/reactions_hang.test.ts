@@ -2,6 +2,7 @@
 // (orchestrator's browser run, 2026-12-10: a DELETE then a PUT on one post never completed). Every write
 // settles in bounded time: a 503 when the transaction is stuck, and the next request on the item goes through.
 import { request } from "node:http";
+import { connect } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.js";
 import { reactionTimeouts, withTimeout } from "../src/reactions/core.js";
@@ -89,6 +90,36 @@ describe("a stuck reaction transaction", () => {
     const put = await s.call("PUT", "/v1/posts/p/reaction", { type: "clap" });
     expect(put.statusCode).toBe(200);
     expect(s.store.hung).toBe(1);
+    await s.app.close();
+  });
+});
+
+describe("a client that goes away right after sending", () => {
+  // The website's reaction buttons answer at once and send behind them; a page that closes (a test ending, a tab
+  // closed) drops the connection with the DELETE in flight. The API still applies it, logs no "request completed"
+  // (the response had nowhere to go), and the next write to the post is not held up. (Passes with or without the
+  // bounds above: the browser-run "hang" was the client leaving, not the API; see the Playwright spec's reactionWritten.)
+  it("applies a DELETE whose client hung up, and answers the next PUT on the post at once", async () => {
+    const s = setup();
+    s.store.put("posts/p/reactions/me", { uid: "me", type: "fire", createdAt: new Date(now), updatedAt: new Date(now) });
+    await s.app.listen({ port: 0, host: "127.0.0.1" });
+    const addr = s.app.server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+    await new Promise<void>((resolve) => {
+      const sock = connect(port, "127.0.0.1", () => {
+        sock.write("DELETE /v1/posts/p/reaction HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer token:me\r\n\r\n");
+        sock.destroy();
+        resolve();
+      });
+      sock.on("error", () => undefined);
+    });
+    const started = Date.now();
+    const put = await s.call("PUT", "/v1/posts/p/reaction", { type: "clap" });
+    expect(put.statusCode).toBe(200);
+    expect(Date.now() - started).toBeLessThan(1000);
+    const gone = await s.call("DELETE", "/v1/posts/p/reaction");
+    expect(gone.statusCode).toBe(200);
+    expect(s.store.doc("posts/p/reactions/me")).toBeUndefined();
     await s.app.close();
   });
 });

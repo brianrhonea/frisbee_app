@@ -8,6 +8,16 @@ test.setTimeout(180_000);
 
 const pickup = "Looking for a pickup game on Sunday";
 
+/**
+ * Resolves when the API has answered the reaction write (PUT or DELETE …/reaction) with 2xx. The button changes at
+ * once (optimistic) and the write goes out behind it, one after another, so a test that ends on the button alone can
+ * close the page with the write still unsent or in flight: the server then stores whatever came before (the pick) and
+ * never sees the Remove. Register it BEFORE the click that sends the write.
+ */
+function reactionWritten(page: import("@playwright/test").Page, method: "PUT" | "DELETE") {
+  return page.waitForResponse((r) => r.request().method() === method && /\/v1\/posts\/[^/]+\/reaction$/.test(new URL(r.url()).pathname) && r.ok());
+}
+
 /** The id of Cam's seeded post, read from its time link on Home (where it is suggested to Ada). */
 async function pickupPostId(page: import("@playwright/test").Page) {
   await openMember(page, "/");
@@ -42,19 +52,24 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   expect(pbox.x).toBeGreaterThanOrEqual(0);
   expect(pbox.x + pbox.width).toBeLessThanOrEqual(vw);
   expect(pbox.y).toBeGreaterThanOrEqual(0);
+  const loved = reactionWritten(page, "PUT");
   await menu.getByRole("menuitemradio", { name: "Love" }).click();
+  await loved;
   await expect(menu).toBeHidden();
   const mine = card.getByRole("button", { name: "Reaction: Love" });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
   await expect(mine).toHaveClass(/reaction-tone-love/);
   // The counts line says "You and 1 other" (Ben and me) and opens who reacted.
   await expect(card.getByRole("button", { name: /2 reactions/ })).toContainText("You and 1 other");
-  // The action row: equal-width labelled buttons, each at least 44 px tall.
+  // The action row (contract 8a, owner 2026-12-10: content-sized buttons spread evenly, replacing equal widths): each at
+  // least 44 px tall, none overlapping the next, and the gaps between neighbours equal.
   const boxes = await card.locator(".post-footer-row > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
   expect(boxes.length).toBeGreaterThanOrEqual(2);
-  for (const b of boxes) {
-    expect(b.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+  for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
+  const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i]!.x + boxes[i]!.width));
+  for (const g of gaps) {
+    expect(g).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(g - gaps[0]!)).toBeLessThanOrEqual(2);
   }
 
   // The post's own page reads it back from the API.
@@ -76,8 +91,10 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   await expect(who).toBeHidden();
 
   // A click on the button takes the reaction back.
+  const removed = reactionWritten(page, "DELETE");
   await again.click();
   await expect(article.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await removed;
   await expect(article.getByRole("button", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
 });
 
@@ -108,7 +125,9 @@ test("Reactions: the keyboard opens the picker, arrows move, Enter picks and Esc
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(menu.getByRole("menuitemradio", { name: "Fire" })).toBeFocused();
+  const picked = reactionWritten(page, "PUT");
   await page.keyboard.press("Enter");
+  await picked;
   await expect(menu).toBeHidden();
   const fire = article.getByRole("button", { name: "Reaction: Fire" });
   await expect(fire).toHaveAttribute("aria-pressed", "true");
@@ -116,7 +135,9 @@ test("Reactions: the keyboard opens the picker, arrows move, Enter picks and Esc
   await expect(article.getByRole("button", { name: /2 reactions \(Fire 2\)/ })).toBeVisible();
 
   // Remove it, so the world is as it was.
+  const taken = reactionWritten(page, "DELETE");
   await page.keyboard.press("Space");
   await expect(article.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await taken;
   await expect(article.getByRole("button", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
 });
