@@ -90,23 +90,32 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
               <Avatar name={name} size={34} />
             </Link>
             <div className="comment-main">
+              <CommentReactions
+                user={me}
+                commentPath={`${base}/${encodeURIComponent(c.id)}`}
+                commentId={c.id}
+                reactionCounts={c.reactionCounts}
+                mine={mine.mine}
+                mineFailed={mine.failed}
+                onError={setProblem}
+              >
+                {({ like, pill }) => (
+                  <>
+              <div className="comment-bubble-wrap">
               <div className="comment-bubble">
                 <Link href={`/players/${encodeURIComponent(c.authorId)}`} className="comment-author">
                   {name}
                 </Link>
                 <p>{c.body}</p>
               </div>
+              {pill}
+              </div>
               <div className="comment-meta">
                 <LocalTime iso={c.createdAt} style="relative" />
-                <CommentReactions
-                  user={me}
-                  commentPath={`${base}/${encodeURIComponent(c.id)}`}
-                  commentId={c.id}
-                  reactionCounts={c.reactionCounts}
-                  mine={mine.mine}
-                  mineFailed={mine.failed}
-                  onError={setProblem}
-                />
+                <span className="comment-dot" aria-hidden="true">
+                  ·
+                </span>
+                {like}
                 {c.authorId !== me.uid && (
                   <ReportButton
                     className=""
@@ -126,6 +135,9 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
                   </button>
                 )}
               </div>
+                  </>
+                )}
+              </CommentReactions>
             </div>
           </div>
         );

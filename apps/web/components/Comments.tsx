@@ -152,6 +152,19 @@ function CommentRow({
         <Avatar name={name} url={c.authorPhotoUrl ?? undefined} size={reply ? 28 : 34} />
       </Link>
       <div className="comment-main">
+        <CommentReactions
+          user={me}
+          commentPath={path}
+          commentId={c.id}
+          reactionCounts={c.reactionCounts}
+          likedBy={c.likedBy}
+          mine={myReactions.mine}
+          mineFailed={myReactions.failed}
+          onError={setError}
+        >
+          {({ like, pill }) => (
+            <>
+        <div className="comment-bubble-wrap">
         <div className="comment-bubble">
           <Link href={`/players/${encodeURIComponent(c.authorId)}`} className="comment-author">
             {name}
@@ -171,19 +184,18 @@ function CommentRow({
             </p>
           )}
         </div>
+        {pill}
+        </div>
         <div className="comment-meta">
           <LocalTime iso={c.createdAt} style="relative" />
           {c.editedAt && <span>edited</span>}
-          <CommentReactions
-            user={me}
-            commentPath={path}
-            commentId={c.id}
-            reactionCounts={c.reactionCounts}
-            likedBy={c.likedBy}
-            mine={myReactions.mine}
-            mineFailed={myReactions.failed}
-            onError={setError}
-          />
+          <span className="comment-dot" aria-hidden="true">
+            ·
+          </span>
+          {like}
+          <span className="comment-dot" aria-hidden="true">
+            ·
+          </span>
           <button type="button" onClick={onReply}>
             Reply
           </button>
@@ -211,6 +223,9 @@ function CommentRow({
             </button>
           )}
         </div>
+            </>
+          )}
+        </CommentReactions>
         {error && <p className="post-error">{error}</p>}
       </div>
     </div>

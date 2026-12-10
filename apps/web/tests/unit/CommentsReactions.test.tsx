@@ -47,6 +47,24 @@ describe("Comments reactions", () => {
     mineAnswer = () => Promise.reject(new ApiError("Not found", 404));
     render(<Comments postId="p1" />);
     await waitFor(() => expect(within(row("Second")).getByRole("button", { name: "Like" })).toBeEnabled());
-    expect(screen.getAllByRole("button", { name: /More reactions for this comment/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Like" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /More reactions/ })).toBeNull();
+  });
+
+  it("the meta line reads 'time · Like · Reply', Like becomes the reaction's name once reacted, and the pill sits on the bubble", async () => {
+    render(<Comments postId="p1" />);
+    const first = within(row("First"));
+    await waitFor(() => expect(first.getByRole("button", { name: "Reaction: Fire" })).toBeEnabled());
+    const meta = row("First").querySelector(".comment-meta") as HTMLElement;
+    const names = Array.from(meta.querySelectorAll("button")).map((b) => b.textContent);
+    expect(names.slice(0, 2)).toEqual(["Fire", "Reply"]);
+    expect(meta.querySelectorAll(".comment-dot")).toHaveLength(2);
+    expect(first.getByRole("button", { name: "Reaction: Fire" })).toHaveClass("reaction-tone-fire");
+    // The pill: the top emoji and the total, a child of the bubble's wrapper (not of the meta line), opening who reacted.
+    const pill = first.getByRole("button", { name: /1 reaction \(Fire 1\).*See who reacted/ });
+    expect(pill).toHaveTextContent("🔥1");
+    expect(pill).toHaveClass("reaction-pill");
+    expect(pill.parentElement).toHaveClass("comment-bubble-wrap");
+    expect(meta.contains(pill)).toBe(false);
   });
 });

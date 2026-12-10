@@ -114,11 +114,24 @@ describe("TeamPostCard reactions", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("any other failure of the state read says so, and the button stays off", async () => {
+  it("any other failure of the state read says so with a Retry, the button waits, and Retry reads it again", async () => {
     stateFor = () => Promise.reject(new ApiError("Down", 500));
     card();
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load your reactions");
     expect(like()).toBeDisabled();
+    stateFor = () => Promise.resolve({ myReaction: "clap", reactions: summary({ clap: 1 }) });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Reaction: Clap" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(asked).toHaveLength(2);
+  });
+
+  it("a Retry that fails again stays available (never a button disabled for good)", async () => {
+    stateFor = () => Promise.reject(new ApiError("Down", 500));
+    card();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeEnabled();
   });
 
   it("a visitor sees the totals and no button, and nothing is asked", () => {

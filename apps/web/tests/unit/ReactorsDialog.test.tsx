@@ -63,6 +63,14 @@ describe("ReactorsDialog", () => {
     expect(screen.getByRole("img", { name: "Fire" })).toBeInTheDocument();
   });
 
+  it("shows 'Someone' for a reactor whose name is empty", async () => {
+    respond = () => Promise.resolve(page([{ uid: "u1", name: "", type: "like" }, { uid: "u2", name: "   ", type: "like" }, person(3)]));
+    open();
+    expect(await screen.findByRole("link", { name: /Person 3/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Someone/ })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /Someone/ })[0]).toHaveAttribute("href", "/players/u1");
+  });
+
   it("has an All tab and a tab for each type that has people, with counts", async () => {
     open();
     const tabs = within(screen.getByRole("tablist", { name: "Reactions" })).getAllByRole("tab");

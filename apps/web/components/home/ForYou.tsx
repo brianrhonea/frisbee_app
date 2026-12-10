@@ -5,6 +5,7 @@ import { interleaveSuggested, type Placed, type SuggestedItem, suggestedFeedKey,
 import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
+import { ErrorState, LoadingState } from "@/components/ui/States";
 import { useMyTeams } from "../useMyTeams";
 import { StartOrJoinButton } from "./StartOrJoin";
 import { FeedPager } from "./useInfiniteFeed";
@@ -76,11 +77,7 @@ function FeedList({ feed, suggested, busy, error }: { feed: Feed; suggested: Sug
   );
 }
 
-const loading = (
-  <p className="empty" aria-busy="true">
-    Loading posts…
-  </p>
-);
+const loading = <LoadingState label="Loading posts…" />;
 
 export function ForYouFeed({
   uid,
@@ -108,7 +105,7 @@ export function ForYouFeed({
     );
   }
   if (!feed.loaded || users.busy) return loading;
-  if (users.error) return <p className="post-error">Couldn&apos;t load posts. Try again.</p>;
+  if (users.error) return <ErrorState onRetry={() => void users.loadMore()}>Couldn&apos;t load posts.</ErrorState>;
   const steps = onboardingSteps({ needsUsername, onTeam: (teams.data ?? []).length > 0, followsAnything: feed.followsAnything });
   const note = steps.some((s) => !s.done) ? (
     <GetStarted steps={steps} />

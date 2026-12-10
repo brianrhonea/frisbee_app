@@ -14,12 +14,9 @@ import { postState } from "@/lib/postState";
 import { reactionStateOf, summaryKey, summaryOf } from "@/lib/reactions";
 import { useAuth } from "./AuthProvider";
 import { NavIcon } from "./NavIcons";
-import { ReactionButton } from "./reactions/ReactionButton";
-import { ReactionSummary } from "./reactions/ReactionSummary";
+import { PostFooter } from "./reactions/PostFooter";
 import { useReaction } from "./reactions/useReaction";
 import { postUrl, ShareButton } from "./ShareButton";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * A post's reactions, reposts and comments. Members react and repost here (a
@@ -35,6 +32,9 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   const [composing, setComposing] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Reading my reactions failed: say so with a Retry (the Like button waits for the answer, so it must not stay disabled for good).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const react = useReaction(
     (next) =>
@@ -46,18 +46,19 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   useEffect(() => {
     if (!user || !target) return;
     let live = true;
+    setLoadFailed(false);
     postState(user, post.id).then(
       (s) => {
         if (!live || !s) return;
         setState(s);
         load(reactionStateOf(s));
       },
-      () => live && setError("Couldn't load your reactions. Refresh to try again."),
+      () => live && setLoadFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [user, post.id, target, load]);
+  }, [user, post.id, target, load, attempt]);
 
   // Counts from a live page (someone else reacted or reposted) win over ours.
   const liveSummary = target ? summaryOf(target) : undefined;
@@ -73,30 +74,23 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   }, [liveReposts]);
   if (!target) return null;
   const repostCount = state?.repostCount ?? target.repostCount;
-  const stats = (
-    <div className="post-stats">
-      <span>
-        <ReactionSummary summary={react.summary} listPath={user ? `/v1/posts/${encodeURIComponent(post.id)}` : undefined} />
-      </span>
-      <span>
-        {plural(target.commentCount ?? 0, "comment", "comments")} · {plural(repostCount, "repost", "reposts")}
-      </span>
-    </div>
-  );
+  const commentCount = target.commentCount ?? 0;
 
   if (!user) {
     return (
-      <>
-        {stats}
-        <footer className="post-actions">
-          <ShareButton url={postUrl(post.id)} />
-          {user === null && (
+      <PostFooter
+        summary={react.summary}
+        commentCount={commentCount}
+        repostCount={repostCount}
+        actions={(iconOnly) => <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} />}
+        notice={
+          user === null && (
             <Link className="post-join" href="/sign-up">
               Sign up to react and reply
             </Link>
-          )}
-        </footer>
-      </>
+          )
+        }
+      />
     );
   }
 
@@ -121,62 +115,78 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
 
   const ready = state !== null && !busy;
   const reposted = state?.reposted ?? false;
+  const errorText = error ?? react.error;
   return (
-    <>
-      {stats}
-      <footer className="post-actions">
-        <ReactionButton value={react.mine} disabled={!react.ready} onChange={react.set} />
-        {onComment && (
-          <button type="button" className="post-action" onClick={onComment}>
-            <NavIcon name="comment" size={18} /> Comment
-          </button>
-        )}
-        {(!state || state.canRepost) && (
-          <button
-            type="button"
-            className={`post-action${reposted ? " on" : ""}`}
-            aria-pressed={reposted}
-            title={reposted ? "Undo your repost" : "Repost to your followers"}
-            disabled={!ready}
-            onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
-          >
-            <NavIcon name="repost" size={18} /> {reposted ? "Reposted" : "Repost"}
-          </button>
-        )}
-        <ShareButton url={postUrl(post.id)} />
-      </footer>
-      {composing && !reposted && (
-        <form
-          className="repost-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void repost(false);
-          }}
-        >
-          <label htmlFor={`note-${post.id}`}>Repost to your followers</label>
-          <textarea
-            id={`note-${post.id}`}
-            value={note}
-            maxLength={repostNoteMax}
-            rows={2}
-            placeholder="Add a note (optional)"
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <div className="repost-buttons">
-            <button className="btn btn-small" type="button" onClick={() => setComposing(false)}>
-              Cancel
+    <PostFooter
+      summary={react.summary}
+      listPath={`/v1/posts/${encodeURIComponent(post.id)}`}
+      like={{ value: react.mine, ready: react.ready, onChange: react.set }}
+      commentCount={commentCount}
+      onComment={onComment}
+      repostCount={repostCount}
+      actions={(iconOnly) => (
+        <>
+          {(!state || state.canRepost) && (
+            <button
+              type="button"
+              className={`post-action${reposted ? " on" : ""}`}
+              aria-pressed={reposted}
+              aria-label={reposted ? "Reposted" : "Repost"}
+              title={reposted ? "Undo your repost" : "Repost to your followers"}
+              disabled={!ready}
+              onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
+            >
+              <NavIcon name="repost" size={18} />
+              {!iconOnly && <span aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
             </button>
-            <button className="btn btn-primary btn-small" type="submit" disabled={!ready}>
-              {busy ? "Reposting…" : "Repost"}
-            </button>
-          </div>
-        </form>
+          )}
+          <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} />
+        </>
       )}
-      {(error ?? react.error) && (
-        <p className="post-error" role="alert">
-          {error ?? react.error}
-        </p>
-      )}
-    </>
+      notice={
+        <>
+          {composing && !reposted && (
+            <form
+              className="repost-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void repost(false);
+              }}
+            >
+              <label htmlFor={`note-${post.id}`}>Repost to your followers</label>
+              <textarea
+                id={`note-${post.id}`}
+                value={note}
+                maxLength={repostNoteMax}
+                rows={2}
+                placeholder="Add a note (optional)"
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <div className="repost-buttons">
+                <button className="btn btn-small" type="button" onClick={() => setComposing(false)}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary btn-small" type="submit" disabled={!ready}>
+                  {busy ? "Reposting…" : "Repost"}
+                </button>
+              </div>
+            </form>
+          )}
+          {loadFailed && (
+            <p className="post-error post-retry" role="alert">
+              Couldn&apos;t load your reactions.{" "}
+              <button type="button" className="text-btn" onClick={() => setAttempt((a) => a + 1)}>
+                Retry
+              </button>
+            </p>
+          )}
+          {errorText && (
+            <p className="post-error" role="alert">
+              {errorText}
+            </p>
+          )}
+        </>
+      }
+    />
   );
 }

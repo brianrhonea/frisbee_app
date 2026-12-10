@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReactionButton } from "@/components/reactions/ReactionButton";
 
-// The reaction button: a click gives 👍 or removes the reaction; the picker opens by hover, ▾, long press and Arrow-down.
+// The reaction button: a click gives 👍 or removes the reaction; the picker opens by hover, long press, Arrow-down and Arrow-up (there is no ▾ button).
 
 // jsdom has no PointerEvent: React reads pointerType from the event.
 class TestPointerEvent extends MouseEvent {
@@ -19,6 +19,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const main = (name: string | RegExp) => screen.getByRole("button", { name });
+// The picker opens with Arrow-down on the Like button (there is no separate ▾ button).
+const open = () => fireEvent.keyDown(screen.getByRole("button", { name: /^(Like|Reaction: )/ }), { key: "ArrowDown" });
 
 describe("ReactionButton click and labels", () => {
   it("a click on an empty button gives a like", () => {
@@ -48,18 +50,79 @@ describe("ReactionButton click and labels", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("names what is reacted to", () => {
+  it("names what is reacted to, and has no separate ▾ button", () => {
     render(<ReactionButton value={null} subject="comment" onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "More reactions for this comment" })).toBeInTheDocument();
+    expect(main("Like")).toHaveAttribute("title", "Like this comment. Hold for more reactions");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByText("▾")).toBeNull();
+  });
+
+  it("is a menu button with a hint for screen readers", () => {
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    const b = main("Like");
+    expect(b).toHaveAttribute("aria-haspopup", "menu");
+    expect(b).toHaveAttribute("aria-expanded", "false");
+    const hint = screen.getByText("Press down arrow for more reactions");
+    expect(hint).toHaveClass("sr-only");
+    expect(b.getAttribute("aria-describedby")).toBe(hint.id);
+  });
+
+  it("Enter and Space on the button do not open the picker; the click they cause toggles the like", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    fireEvent.keyDown(main("Like"), { key: "Enter" });
+    fireEvent.keyDown(main("Like"), { key: " " });
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(main("Like")); // what the browser does for either key
+    expect(onChange).toHaveBeenCalledWith("like");
+  });
+
+  it("a reacted button shows the emoji and the name in the reaction's tone: like accent, love error, the rest the highlight ink", () => {
+    for (const t of ["like", "love", "fire", "clap", "haha", "wow"] as const) {
+      const { unmount } = render(<ReactionButton value={t} onChange={() => {}} />);
+      const b = screen.getByRole("button", { name: /^Reaction: / });
+      expect(b).toHaveClass(`reaction-tone-${t}`);
+      expect(b).toHaveTextContent(new RegExp(`${t[0]!.toUpperCase()}${t.slice(1)}$`));
+      unmount();
+    }
+  });
+
+  it("icon-only keeps the emoji and drops the word; the name stays in aria-label", () => {
+    render(<ReactionButton value="fire" iconOnly onChange={() => {}} />);
+    const b = main("Reaction: Fire");
+    expect(b).toHaveTextContent("🔥");
+    expect(b).not.toHaveTextContent("Fire");
+  });
+
+  it("a comment's compact Like turns into the reaction name, without the emoji", () => {
+    const { rerender } = render(<ReactionButton compact subject="comment" value={null} onChange={() => {}} />);
+    expect(main("Like")).toHaveTextContent(/^Like$/);
+    rerender(<ReactionButton compact subject="comment" value="love" onChange={() => {}} />);
+    const b = main("Reaction: Love");
+    expect(b).toHaveTextContent(/^Love$/);
+    expect(b).toHaveClass("reaction-tone-love");
+  });
+
+  it("a comment's Like opens the picker on hover and on long press too", () => {
+    vi.useFakeTimers();
+    const { unmount } = render(<ReactionButton compact subject="comment" value={null} onChange={() => {}} />);
+    fireEvent.pointerEnter(main("Like").parentElement!, { pointerType: "mouse" });
+    act(() => void vi.advanceTimersByTime(400));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    unmount();
+    render(<ReactionButton compact subject="comment" value={null} onChange={() => {}} />);
+    fireEvent.pointerDown(main("Like"), { pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 });
 
 describe("ReactionButton picker", () => {
-  it("the ▾ button opens a menu of six reactions, focus on the first, and a pick sends it", () => {
+  it("Arrow-down opens a menu of six reactions, focus on the first, and a pick sends it", () => {
     const onChange = vi.fn();
     render(<ReactionButton value={null} onChange={onChange} />);
     expect(screen.queryByRole("menu")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     const menu = screen.getByRole("menu", { name: "Choose a reaction" });
     const items = screen.getAllByRole("menuitemradio");
     expect(items.map((i) => i.getAttribute("aria-label"))).toEqual(["Like", "Love", "Fire", "Clap", "Haha", "Wow"]);
@@ -73,7 +136,7 @@ describe("ReactionButton picker", () => {
 
   it("opens on the current reaction", () => {
     render(<ReactionButton value="clap" onChange={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     expect(screen.getByRole("menuitemradio", { name: "Clap" })).toHaveFocus();
     expect(screen.getByRole("menuitemradio", { name: "Clap" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("menuitemradio", { name: "Like" })).toHaveAttribute("aria-checked", "false");
@@ -106,7 +169,7 @@ describe("ReactionButton picker", () => {
   it("Escape closes it and returns focus to the button without reacting", () => {
     const onChange = vi.fn();
     render(<ReactionButton value={null} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(main("Like")).toHaveFocus();
@@ -115,7 +178,7 @@ describe("ReactionButton picker", () => {
 
   it("Tab leaves the menu closed", () => {
     render(<ReactionButton value={null} onChange={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Tab" });
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -123,20 +186,22 @@ describe("ReactionButton picker", () => {
   it("picking the reaction you already have changes nothing", () => {
     const onChange = vi.fn();
     render(<ReactionButton value="love" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Love" }));
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("the ▾ button reports the open state", () => {
+  it("the button reports the open state; ArrowUp opens it too and Escape on the button closes it", () => {
     render(<ReactionButton value={null} onChange={() => {}} />);
-    const more = screen.getByRole("button", { name: /More reactions/ });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(more).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
-    fireEvent.click(more);
+    const b = main("Like");
+    expect(b).toHaveAttribute("aria-expanded", "false");
+    fireEvent.keyDown(b, { key: "ArrowUp" });
+    expect(b).toHaveAttribute("aria-expanded", "true");
+    expect(b).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
+    // Opened by keyboard, focus is on the first choice; Escape from the button itself also closes it.
+    fireEvent.keyDown(b, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
+    expect(b).toHaveAttribute("aria-expanded", "false");
   });
 
   it("a pointer press outside closes it", () => {
@@ -146,7 +211,7 @@ describe("ReactionButton picker", () => {
         <p>elsewhere</p>
       </div>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    open();
     fireEvent.pointerDown(screen.getByText("elsewhere"));
     expect(screen.queryByRole("menu")).toBeNull();
   });

@@ -16,9 +16,13 @@ const hoverCloseMs = 250;
  * The reaction button of a post or comment, in place of Like.
  *
  * - A click gives 👍, or removes the reaction you have.
- * - The picker (`role="menu"`) opens on hovering 400 ms, with the ▾ button,
- *   on a long press, and with Arrow-down or Arrow-up on the button. Enter
- *   and Space on the button are a click, as for any button.
+ * - The picker (`role="menu"`) opens on hovering 400 ms, on a long press, and
+ *   with Arrow-down or Arrow-up on the button. There is no separate ▾
+ *   button: a visually hidden hint tells screen readers about the arrows.
+ *   Enter and Space on the button are a click, as for any button.
+ * - Reacted, the button shows the emoji and the reaction's name in its tone
+ *   (`reaction-tone-<type>`, reactions.css). [compact] is the text-only Like
+ *   of a comment's "2h · Like · Reply" line.
  * - `aria-pressed` says whether you reacted and the name says which: "Like",
  *   or "Reaction: Fire".
  *
@@ -29,6 +33,7 @@ export function ReactionButton({
   onChange,
   disabled = false,
   compact = false,
+  iconOnly = false,
   subject = "post",
 }: {
   value: ReactionType | null;
@@ -37,10 +42,13 @@ export function ReactionButton({
   disabled?: boolean;
   /** The text-link look of a comment's actions. */
   compact?: boolean;
+  /** The footer button with the emoji only (a narrow card or large text); the name stays in aria-label. */
+  iconOnly?: boolean;
   /** What is reacted to, for the names ("post", "comment"). */
   subject?: string;
 }) {
   const menuId = useId();
+  const hintId = useId();
   const [open, setOpen] = useState<null | { focus: boolean }>(null);
   const button = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
@@ -82,7 +90,8 @@ export function ReactionButton({
   };
 
   const label = value ? `Reaction: ${reactionLabel[value]}` : reactionLabel[defaultReaction];
-  const title = value ? `Remove your ${reactionLabel[value]} reaction` : `Like this ${subject}. Hold or use ▾ for more reactions`;
+  const title = value ? `Remove your ${reactionLabel[value]} reaction` : `Like this ${subject}. Hold for more reactions`;
+  const shown = reactionLabel[value ?? defaultReaction];
 
   return (
     <span
@@ -103,9 +112,10 @@ export function ReactionButton({
       <button
         ref={button}
         type="button"
-        className={compact ? (value ? "on" : "") : `post-action reaction-main${value ? " on" : ""}`}
+        className={`${compact ? "reaction-text" : "post-action reaction-main"}${value ? ` on reaction-tone-${value}` : ""}`}
         aria-pressed={value !== null}
         aria-label={label}
+        aria-describedby={hintId}
         aria-haspopup="menu"
         aria-expanded={open !== null}
         aria-controls={open ? menuId : undefined}
@@ -147,34 +157,18 @@ export function ReactionButton({
           if (longPressed.current) e.preventDefault();
         }}
       >
-        {value ? (
-          <>
-            <span aria-hidden="true">{reactionEmoji[value]}</span> <span aria-hidden="true">{reactionLabel[value]}</span>
-          </>
+        {compact ? (
+          <span aria-hidden="true">{shown}</span>
         ) : (
           <>
-            {!compact && <NavIcon name="heart" size={18} />} <span aria-hidden="true">{reactionLabel[defaultReaction]}</span>
+            {value ? <span aria-hidden="true">{reactionEmoji[value]}</span> : <NavIcon name="thumb" size={18} />}
+            {!iconOnly && <span aria-hidden="true">{shown}</span>}
           </>
         )}
       </button>
-      <button
-        type="button"
-        className={compact ? "reaction-more" : "post-action reaction-more"}
-        aria-label={`More reactions for this ${subject}`}
-        aria-haspopup="menu"
-        aria-expanded={open !== null}
-        aria-controls={open ? menuId : undefined}
-        disabled={disabled}
-        onClick={() => (open ? close(false) : setOpen({ focus: true }))}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            e.preventDefault();
-            close(true);
-          }
-        }}
-      >
-        <span aria-hidden="true">▾</span>
-      </button>
+      <span id={hintId} className="sr-only">
+        Press down arrow for more reactions
+      </span>
       {open && <ReactionPicker id={menuId} current={value} focusFirst={open.focus} onPick={pick} onClose={close} />}
     </span>
   );

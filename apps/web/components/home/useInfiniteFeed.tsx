@@ -6,6 +6,7 @@
 // of those in a row, or a failed page, or without IntersectionObserver, an
 // "Older posts" button takes over.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ErrorState } from "@/components/ui/States";
 
 /** Pages in a row that showed nothing new before handing over to the button. */
 const maxEmptyPages = 3;
@@ -84,7 +85,7 @@ export function FeedPager(feed: InfiniteFeed & { errorText?: string }) {
           {feed.busy ? "Loading…" : "Older posts"}
         </button>
       )}
-      {feed.error && <p className="post-error">{feed.errorText ?? "Couldn't load more posts. Try again."}</p>}
+      {feed.error && <ErrorState onRetry={more}>{feed.errorText ?? "Couldn't load more posts."}</ErrorState>}
     </nav>
   );
 }

@@ -25,7 +25,16 @@ const me = { uid: "me" } as User;
 const path = "/v1/posts/p1/comments/c1";
 
 function Row(props: Partial<React.ComponentProps<typeof CommentReactions>>) {
-  return <CommentReactions user={me} commentPath={path} commentId="c1" mine={{}} mineFailed={false} {...props} />;
+  return (
+    <CommentReactions user={me} commentPath={path} commentId="c1" mine={{}} mineFailed={false} {...props}>
+      {({ like, pill }) => (
+        <>
+          <span className="comment-meta">{like}</span>
+          <span data-testid="pill">{pill}</span>
+        </>
+      )}
+    </CommentReactions>
+  );
 }
 const like = () => screen.getByRole("button", { name: /^(Like|Reaction: )/ });
 

@@ -3,12 +3,72 @@ import { type ReactionType, reactionEmoji, reactionLabel, reactionTypes } from "
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./reactions.css";
 
+export interface Rect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+export interface Placement {
+  /** Sideways shift from the button's left edge, in px. */
+  dx: number;
+  /** Opens under the button, there being no room above. */
+  below: boolean;
+}
+/** Space kept between the picker and the edge of what shows. */
+const edge = 8;
+/** The gap between the button and the picker (matches reactions.css). */
+const gap = 8;
+
+/**
+ * The area the picker may use: the window, cut down by every ancestor that
+ * clips what overflows it (a card with `overflow: hidden`).
+ */
+export function visibleBounds(from: Element): Rect {
+  const b: Rect = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: window.innerHeight };
+  for (let el = from.parentElement; el && el !== document.body; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if ([cs.overflow, cs.overflowX, cs.overflowY].some((o) => o && o !== "visible")) {
+      const r = el.getBoundingClientRect();
+      b.left = Math.max(b.left, r.left);
+      b.top = Math.max(b.top, r.top);
+      b.right = Math.min(b.right, r.right);
+      b.bottom = Math.min(b.bottom, r.bottom);
+    }
+  }
+  // The shell's sticky top bar and fixed bottom tab bar sit above the picker's layer: keep clear of them.
+  const bar = document.querySelector(".top-bar");
+  if (bar) b.top = Math.max(b.top, bar.getBoundingClientRect().bottom);
+  const tabs = document.querySelector(".tab-bar");
+  if (tabs && getComputedStyle(tabs).position === "fixed") b.bottom = Math.min(b.bottom, tabs.getBoundingClientRect().top);
+  return b;
+}
+
+/**
+ * Where a picker the size of [box] goes by [anchor] (all in viewport px): its
+ * left edge on the button's, moved left or right until both edges are inside
+ * [bounds]; above the button, or below it when the top has no room and the
+ * bottom does.
+ */
+export function placePicker(anchor: Rect, box: Rect, bounds: Rect): Placement {
+  const w = box.right - box.left;
+  const h = box.bottom - box.top;
+  const min = bounds.left + edge;
+  const max = bounds.right - edge - w;
+  const left = max < min ? min : Math.min(Math.max(anchor.left, min), max);
+  const roomAbove = anchor.top - gap - h >= bounds.top + edge;
+  const roomBelow = anchor.bottom + gap + h <= bounds.bottom - edge;
+  return { dx: Math.round(left - anchor.left), below: !roomAbove && roomBelow };
+}
+
 /**
  * The six reactions as a menu (`role="menu"`) that opens above the reaction
- * button. Arrow keys move along it and wrap, Home and End jump, Enter picks,
- * Escape closes (the button takes focus back), Tab leaves it. [focusFirst]
- * puts focus in it on opening (keyboard and the ▾ button); opened by
- * hovering or a long press it leaves focus where it was.
+ * button (below it when there is no room above), kept inside the window and
+ * any clipping card, and placed again when the window resizes. Arrow keys
+ * move along it and wrap, Home and End jump, Enter picks, Escape closes (the
+ * button takes focus back), Tab leaves it. [focusFirst] puts focus in it on
+ * opening (keyboard); opened by hovering or a long press it leaves focus
+ * where it was.
  */
 export function ReactionPicker({
   current,
@@ -25,11 +85,18 @@ export function ReactionPicker({
 }) {
   const items = useRef<Array<HTMLButtonElement | null>>([]);
   const box = useRef<HTMLDivElement>(null);
-  // Opens to the right of the button; where that runs off the screen (a button at the right edge) it opens to the left.
-  const [toLeft, setToLeft] = useState(false);
+  const [place, setPlace] = useState<Placement>({ dx: 0, below: false });
   useLayoutEffect(() => {
-    const r = box.current?.getBoundingClientRect();
-    if (r && r.right > document.documentElement.clientWidth - 8) setToLeft(true);
+    const measure = () => {
+      const el = box.current;
+      const anchor = el?.parentElement;
+      if (!el || !anchor) return;
+      const next = placePicker(anchor.getBoundingClientRect(), el.getBoundingClientRect(), visibleBounds(anchor));
+      setPlace((p) => (p.dx === next.dx && p.below === next.below ? p : next));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, []);
 
   useEffect(() => {
@@ -84,7 +151,15 @@ export function ReactionPicker({
   }
 
   return (
-    <div ref={box} id={id} className={`reaction-picker${toLeft ? " to-left" : ""}`} role="menu" aria-label="Choose a reaction" onKeyDown={onKeyDown}>
+    <div
+      ref={box}
+      id={id}
+      className={`reaction-menu${place.below ? " below" : ""}`}
+      style={place.dx ? { left: place.dx } : undefined}
+      role="menu"
+      aria-label="Choose a reaction"
+      onKeyDown={onKeyDown}
+    >
       {reactionTypes.map((t, i) => (
         <button
           key={t}
