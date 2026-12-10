@@ -480,7 +480,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pickup tonight at 6'), findsOneWidget);
 
-    await tester.tap(find.text('Send'));
+    await tester.tap(find.byIcon(Icons.send_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Search for someone to send this post to.'), findsOne);
     await tester.enterText(

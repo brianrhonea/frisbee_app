@@ -58,6 +58,8 @@ void main() {
     double scale = 1,
     ThemeData? theme,
   }) async {
+    // Real glyph widths: the footer measures its labels to decide icon-only.
+    await loadAppFonts(tester);
     await tester.pumpWidget(
       ChangeNotifierProvider<AuthRepository>.value(
         value: FakeAuthRepository(user: testUser),
@@ -209,11 +211,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a phone width keeps the words, with no overflow', (
+  testWidgets('a width with room for every label keeps the words', (
     tester,
   ) async {
     posts.posts.add(by('p1', counts: {'like': 4}));
-    await pump(tester, ['p1'], width: 411);
+    // 411 dp is too tight for four labels at the normal size, so the whole
+    // row goes icon-only; 480 dp has room.
+    await pump(tester, ['p1'], width: 480);
     expect(find.text('Like'), findsOneWidget);
     expect(find.text('Repost'), findsOneWidget);
     expect(find.text('Send'), findsOneWidget);
