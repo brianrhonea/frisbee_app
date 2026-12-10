@@ -10,6 +10,7 @@ import {
 } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import { callApi } from "./client";
+import { footerTimeoutMs } from "./footerTimeout";
 
 // The signed-in member's reactions and reposts of the posts on a page. Every
 // card asks for its own post; the asks made together go to the API as one
@@ -55,8 +56,8 @@ function batcher<V>(limit: number, fetchChunk: (user: User, keys: string[]) => P
 
 const ids = (keys: string[]) => keys.map(encodeURIComponent).join(",");
 
-const playerPosts = batcher<PostState>(postStateLimit, (user, keys) => callApi<PostStates>(user, `/v1/posts/state?ids=${ids(keys)}`));
-const teamPosts = batcher<ReactionState>(teamPostStateLimit, (user, keys) => callApi<TeamPostStates>(user, `/v1/teams/posts/state?refs=${ids(keys)}`));
+const playerPosts = batcher<PostState>(postStateLimit, (user, keys) => callApi<PostStates>(user, `/v1/posts/state?ids=${ids(keys)}`, { timeoutMs: footerTimeoutMs }));
+const teamPosts = batcher<ReactionState>(teamPostStateLimit, (user, keys) => callApi<TeamPostStates>(user, `/v1/teams/posts/state?refs=${ids(keys)}`, { timeoutMs: footerTimeoutMs }));
 
 /** [user]'s state for post [id] (undefined when it's gone, or they can't see it). */
 export function postState(user: User, id: string): Promise<PostState | undefined> {

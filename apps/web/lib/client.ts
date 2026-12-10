@@ -36,6 +36,9 @@ export function sessionRefused(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 401 || (e.status === 403 && e.code !== "account_incomplete"));
 }
 
+
+const slow = () => new ApiError("Hylite took too long to answer. Check your connection and try again.", 0, "timeout");
+
 const offline = () => new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
 
 const statusPath = "/v1/me/personal/status";
@@ -63,7 +66,16 @@ const isIncomplete = (e: unknown): e is ApiError => e instanceof ApiError && e.s
  * status call and one retry per call. Any answer carrying
  * `refreshToken: true` refreshes the token.
  */
-export async function callApi<T>(user: User, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export type CallInit = {
+  method?: string;
+  body?: unknown;
+  /** Gives up after this long (a hung API): aborts the request and throws a status-0 `timeout` ApiError. */
+  timeoutMs?: number;
+  /** The caller's own cancel; aborting it cancels the request. */
+  signal?: AbortSignal;
+};
+
+export async function callApi<T>(user: User, path: string, init: CallInit = {}): Promise<T> {
   try {
     return await callOnce<T>(user, path, init);
   } catch (e) {
@@ -88,7 +100,30 @@ export async function callApi<T>(user: User, path: string, init: { method?: stri
   }
 }
 
-async function callOnce<T>(user: User, path: string, init: { method?: string; body?: unknown }): Promise<T> {
+async function callOnce<T>(user: User, path: string, init: CallInit): Promise<T> {
+  if (init.timeoutMs === undefined) return callBounded<T>(user, path, init, init.signal);
+  // One bound for the whole call (token, request and body). The race also frees a caller whose fetch ignores the abort.
+  const controller = new AbortController();
+  const outer = init.signal;
+  const onOuter = () => controller.abort();
+  if (outer?.aborted) controller.abort();
+  else outer?.addEventListener("abort", onOuter, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(slow());
+    }, init.timeoutMs);
+  });
+  try {
+    return await Promise.race([callBounded<T>(user, path, init, controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", onOuter);
+  }
+}
+
+async function callBounded<T>(user: User, path: string, init: CallInit, signal?: AbortSignal): Promise<T> {
   let token: string;
   try {
     token = await user.getIdToken();
@@ -108,9 +143,10 @@ async function callOnce<T>(user: User, path: string, init: { method?: string; bo
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
+      signal,
     });
   } catch {
-    throw new ApiError("Couldn't reach Hylite. Check your connection and try again.", 0);
+    throw offline();
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiErrorBody | null;

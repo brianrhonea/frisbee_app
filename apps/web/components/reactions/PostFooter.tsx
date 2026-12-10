@@ -8,6 +8,8 @@ import "./reactions.css";
 
 /** Below this card width the action buttons drop their words. */
 export const iconOnlyBelowPx = 320;
+/** Below this card width the icon sits over its word, so four words fit across; at or above it they sit side by side. */
+export const stackedBelowPx = 480;
 /** From this text scale (the root font size over 16 px) the words drop too. */
 export const iconOnlyFromScale = 1.5;
 
@@ -16,8 +18,8 @@ export const iconOnlyFromScale = 1.5;
  * or the text enlarged 1.5 times or more. Measured on mount, when the
  * element resizes and when the window does.
  */
-export function useIconOnly(ref: RefObject<HTMLElement | null>): boolean {
-  const [iconOnly, setIconOnly] = useState(false);
+export function useFooterLayout(ref: RefObject<HTMLElement | null>): { iconOnly: boolean; stacked: boolean } {
+  const [layout, setLayout] = useState({ iconOnly: false, stacked: false });
   useLayoutEffect(() => {
     const footer = ref.current;
     if (!footer) return;
@@ -26,7 +28,8 @@ export function useIconOnly(ref: RefObject<HTMLElement | null>): boolean {
     const measure = () => {
       const width = el.getBoundingClientRect().width;
       const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
-      setIconOnly((width > 0 && width < iconOnlyBelowPx) || scale >= iconOnlyFromScale);
+      const next = { iconOnly: (width > 0 && width < iconOnlyBelowPx) || scale >= iconOnlyFromScale, stacked: width > 0 && width < stackedBelowPx };
+      setLayout((cur) => (cur.iconOnly === next.iconOnly && cur.stacked === next.stacked ? cur : next));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -37,7 +40,7 @@ export function useIconOnly(ref: RefObject<HTMLElement | null>): boolean {
       observer?.disconnect();
     };
   }, [ref]);
-  return iconOnly;
+  return layout;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -83,13 +86,13 @@ export function PostFooter({
   notice?: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const iconOnly = useIconOnly(root);
+  const { iconOnly, stacked } = useFooterLayout(root);
   const counted = summary.total > 0 || commentCount > 0 || repostCount > 0;
   const commentsText = commentCount > 0 ? plural(commentCount, "comment", "comments") : null;
   const repostsText = repostCount > 0 ? plural(repostCount, "repost", "reposts") : null;
   if (!counted && !like && !onComment && !actions && !notice) return null;
   return (
-    <div ref={root} className={`post-footer${iconOnly ? " icon-only" : ""}`}>
+    <div ref={root} className={`post-footer${iconOnly ? " icon-only" : stacked ? " stacked" : ""}`}>
       {counted && (
         <div className="post-counts">
           <span className="post-counts-reactions">
@@ -114,8 +117,8 @@ export function PostFooter({
         {like && <ReactionButton value={like.value} disabled={!like.ready} onChange={like.onChange} iconOnly={iconOnly} />}
         {onComment && (
           <button type="button" className="post-action" aria-label="Comment" aria-expanded={commentsOpen} onClick={onComment}>
-            <NavIcon name="comment" size={18} />
-            {!iconOnly && <span aria-hidden="true">Comment</span>}
+            <NavIcon name="comment" size={20} />
+            {!iconOnly && <span className="post-action-label" aria-hidden="true">Comment</span>}
           </button>
         )}
         {actions?.(iconOnly)}
