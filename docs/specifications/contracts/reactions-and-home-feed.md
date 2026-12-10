@@ -232,7 +232,7 @@ This replaces the footer layout in §7 and §8 on **both** platforms. It applies
 
 **2. Divider:** a thin full-width line in the `border` / `--line` token.
 
-**3. Action row:** equal-width buttons with an icon and a word.
+**3. Action row:** buttons with an icon and a word side by side. Each button is as wide as its content (plus padding), and the buttons are spread evenly across the row (space-between / space-around), as on Facebook and LinkedIn phones. Owner, 2026-12-10, replacing equal-width buttons: these never fit four words on a 390-wide phone. No stacked icon-over-word variant.
 - Player posts: **Like · Comment · Repost · Send**.
 - Team posts: **Like · Comment** for members, **Like** alone for non-members.
 - Not reacted: 👍 outline icon + "Like", in muted.
@@ -248,7 +248,7 @@ This replaces the footer layout in §7 and §8 on **both** platforms. It applies
 - Tap: 👍, or remove your reaction.
 - Press and hold (app and touch web), or hover for 400 ms (web mouse): opens the picker above the button, as before.
 - Repost keeps its current behaviour (repost or undo, plus a note), shown as "Reposted" in the accent colour once reposted.
-- Words drop to icon-only when the row is too narrow: card width under 320 dp/px, or text scale of 1.5 or more. Every button keeps its full name for screen readers. Targets are at least 48 dp in the app and 44 px on the website.
+- Words drop to icon-only, all four together, when the content-sized buttons don't fit at their normal size (measured), when the card is under 320 dp/px wide, or at a text scale of 1.5 or more. Labels are never scaled down individually. Every button keeps its full name for screen readers. Targets are at least 48 dp in the app and 44 px on the website.
 
 **4. Website keyboard and screen readers**
 - The separate ▾ button is removed.
@@ -281,7 +281,8 @@ This replaces the footer layout in §7 and §8 on **both** platforms. It applies
   - Changing from 👍 to another reaction removes the uid. Changing to 👍 adds it.
   - Old builds show the 👍 count.
   - This revises §1's "everyone who reacted".
-- **S3. Removing your own reaction is always allowed.** DELETE `…/reaction` (and the `/like` alias DELETE) skips the visibility and block checks. It only removes the caller's own document and decrements the counts. If the item is missing, it returns 404.
+- **S3. Removing your own reaction is always allowed.** DELETE `…/reaction` (and the `/like` alias DELETE) skips the visibility and block checks only when the caller has a reaction document on the item. It then removes that document and decrements the counts. A caller with no reaction goes through the normal visibility and block checks, so the totals of an item they can't see never leak (owner, 2026-12-10). If the item is missing, it returns 404.
+- **Notification cooldown record (owner-approved schema addition, 2026-12-10).** `users/{uid}/reactionPushes/{entryId}__{reactor}` records the last reaction push, with an `expireAt` timestamp one day ahead. Rules deny all client access. A Firestore TTL policy on `reactionPushes.expireAt` deletes old records; setting that policy on dev is a deploy step for the owner.
 
 **Fixes, no decision needed**
 - **Rate limits and pushes:**
