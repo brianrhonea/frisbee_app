@@ -3,6 +3,7 @@ import { type Reactor, type ReactorPage, type ReactionSummary, type ReactionType
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { Dialog } from "../Dialog";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
@@ -48,7 +49,7 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
       if (which !== "all") qs.set("type", which);
       if (after) qs.set("after", after);
       try {
-        const page = await callApi<ReactorPage>(user, `${path}/reactions${qs.size ? `?${qs}` : ""}`);
+        const page = await callApi<ReactorPage>(user, `${path}/reactions${qs.size ? `?${qs}` : ""}`, { timeoutMs: footerTimeoutMs });
         setColumns((all) => {
           const prev = all[which] ?? blank;
           // A page asked twice (a double click) adds each person once.

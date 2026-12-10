@@ -1,44 +1,13 @@
 "use client";
 import type { ReactionSummary as Summary, ReactionType } from "@stall10/shared";
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 import { NavIcon } from "../NavIcons";
 import { ReactionButton } from "./ReactionButton";
 import { ReactionSummary } from "./ReactionSummary";
 import "./reactions.css";
+import { useIconOnly } from "./useIconOnly";
 
-/** Below this card width the action buttons drop their words. */
-export const iconOnlyBelowPx = 320;
-/** From this text scale (the root font size over 16 px) the words drop too. */
-export const iconOnlyFromScale = 1.5;
-
-/**
- * Whether the footer in [ref] is too narrow for words: the card under 320 px,
- * or the text enlarged 1.5 times or more. Measured on mount, when the
- * element resizes and when the window does.
- */
-export function useIconOnly(ref: RefObject<HTMLElement | null>): boolean {
-  const [iconOnly, setIconOnly] = useState(false);
-  useLayoutEffect(() => {
-    const footer = ref.current;
-    if (!footer) return;
-    // The card's width, padding included, is what the spec means (the footer is narrower by the card's padding).
-    const el = footer.closest(".post") ?? footer;
-    const measure = () => {
-      const width = el.getBoundingClientRect().width;
-      const scale = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
-      setIconOnly((width > 0 && width < iconOnlyBelowPx) || scale >= iconOnlyFromScale);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(el);
-    return () => {
-      window.removeEventListener("resize", measure);
-      observer?.disconnect();
-    };
-  }, [ref]);
-  return iconOnly;
-}
+export { iconOnlyBelowPx, iconOnlyFromScale } from "./useIconOnly";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -114,8 +83,8 @@ export function PostFooter({
         {like && <ReactionButton value={like.value} disabled={!like.ready} onChange={like.onChange} iconOnly={iconOnly} />}
         {onComment && (
           <button type="button" className="post-action" aria-label="Comment" aria-expanded={commentsOpen} onClick={onComment}>
-            <NavIcon name="comment" size={18} />
-            {!iconOnly && <span aria-hidden="true">Comment</span>}
+            <NavIcon name="comment" size={20} />
+            {!iconOnly && <span className="post-action-label" aria-hidden="true">Comment</span>}
           </button>
         )}
         {actions?.(iconOnly)}

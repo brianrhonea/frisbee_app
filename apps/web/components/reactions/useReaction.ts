@@ -1,7 +1,8 @@
 "use client";
 import { emptyReactions, type ReactionResult, type ReactionState, type ReactionSummary, type ReactionType } from "@stall10/shared";
 import { useCallback, useRef, useState } from "react";
-import { problem } from "@/lib/client";
+import { ApiError, problem } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { optimistic, summaryKey } from "@/lib/reactions";
 
 /**
@@ -58,7 +59,7 @@ export function useReaction(send: (next: ReactionType | null) => Promise<Reactio
       pending.current += 1;
       chain.current = chain.current.then(async () => {
         try {
-          const r = await sendRef.current(next);
+          const r = await withinTime(sendRef.current(next));
           confirmed.current = { myReaction: r.reaction, reactions: { counts: r.counts, total: r.total, top: r.top } };
           if (pending.current === 1) show(confirmed.current);
         } catch (e) {
@@ -74,4 +75,13 @@ export function useReaction(send: (next: ReactionType | null) => Promise<Reactio
   );
 
   return { mine, summary, ready, error, set, load, syncLive };
+}
+
+/** [call]'s answer, or a `timeout` error after [footerTimeoutMs]: a hung API must not hold the queue (callApi's own bound aborts the request itself). */
+function withinTime<T>(call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ApiError("Hylite took too long to answer. Check your connection and try again.", 0, "timeout")), footerTimeoutMs);
+  });
+  return Promise.race([call, expired]).finally(() => clearTimeout(timer));
 }

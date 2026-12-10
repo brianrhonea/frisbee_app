@@ -47,6 +47,7 @@ export function ShareButton({
   className = "post-action",
   label = "Share",
   iconOnly = false,
+  iconSize = 18,
 }: {
   url: string;
   title?: string;
@@ -55,6 +56,8 @@ export function ShareButton({
   label?: string;
   /** The icon alone (a narrow footer); the name stays in aria-label. */
   iconOnly?: boolean;
+  /** The icon's size in px (a post footer's actions all use 20). */
+  iconSize?: number;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -67,8 +70,8 @@ export function ShareButton({
 
   return (
     <button type="button" className={className} onClick={() => void share()} title="Share or copy the link" aria-label={iconOnly ? (copied ? "Link copied" : label) : undefined}>
-      <NavIcon name="share" size={18} />
-      {iconOnly ? null : <> {copied ? "Link copied" : label}</>}
+      <NavIcon name="share" size={iconSize} />
+      {iconOnly ? null : <span className="post-action-label">{copied ? "Link copied" : label}</span>}
     </button>
   );
 }

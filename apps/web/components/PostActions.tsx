@@ -10,6 +10,7 @@ import type { User } from "firebase/auth";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { postState } from "@/lib/postState";
 import { reactionStateOf, summaryKey, summaryOf } from "@/lib/reactions";
 import { useAuth } from "./AuthProvider";
@@ -38,7 +39,7 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
 
   const react = useReaction(
     (next) =>
-      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }),
+      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
     summaryOf(target),
   );
   const { load, syncLive } = react;
@@ -82,7 +83,7 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
         summary={react.summary}
         commentCount={commentCount}
         repostCount={repostCount}
-        actions={(iconOnly) => <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} />}
+        actions={(iconOnly) => <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />}
         notice={
           user === null && (
             <Link className="post-join" href="/sign-up">
@@ -136,11 +137,11 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
               disabled={!ready}
               onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
             >
-              <NavIcon name="repost" size={18} />
-              {!iconOnly && <span aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
+              <NavIcon name="repost" size={20} />
+              {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
             </button>
           )}
-          <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} />
+          <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />
         </>
       )}
       notice={

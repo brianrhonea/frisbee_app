@@ -2,6 +2,7 @@
 import { type ReactionResult, type ReactionSummary as Summary, summarizeReactions } from "@stall10/shared";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, callApi } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { teamPostState } from "@/lib/postState";
 import { summaryKey } from "@/lib/reactions";
 import { useAuth } from "../AuthProvider";
@@ -31,7 +32,7 @@ export function TeamPostReactions({
   const live = useMemo(() => post.reactions ?? summarizeReactions(post.reactionCounts), [post.reactions, post.reactionCounts]);
   const path = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(post.id)}`;
   const react = useReaction(
-    (next) => callApi<ReactionResult>(user!, `${path}/reaction`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }),
+    (next) => callApi<ReactionResult>(user!, `${path}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
     live,
   );
   const { load, syncLive } = react;

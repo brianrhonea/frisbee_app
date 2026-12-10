@@ -3,6 +3,7 @@ import { type MyCommentReactions, type ReactionResult, summarizeReactions } from
 import type { User } from "firebase/auth";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { callApi } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { likesAsReactions, summaryKey } from "@/lib/reactions";
 import { ReactionButton } from "./ReactionButton";
 import { ReactionSummary } from "./ReactionSummary";
@@ -21,7 +22,7 @@ export function useMyCommentReactions(user: User | null | undefined, path: strin
     if (!user) return;
     let live = true;
     setState({ mine: null, failed: false });
-    callApi<MyCommentReactions>(user, path).then(
+    callApi<MyCommentReactions>(user, path, { timeoutMs: footerTimeoutMs }).then(
       (mine) => live && setState({ mine: mine && typeof mine === "object" ? mine : {}, failed: false }),
       () => live && setState({ mine: null, failed: true }),
     );
@@ -62,7 +63,7 @@ export function CommentReactions({
 }) {
   const live = useMemo(() => (reactionCounts ? summarizeReactions(reactionCounts) : likesAsReactions(likedBy?.length)), [reactionCounts, likedBy]);
   const react = useReaction(
-    (next) => callApi<ReactionResult>(user, `${commentPath}/reaction`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }),
+    (next) => callApi<ReactionResult>(user, `${commentPath}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
     live,
   );
   const { load, syncLive } = react;
