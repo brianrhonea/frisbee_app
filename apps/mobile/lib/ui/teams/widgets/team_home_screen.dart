@@ -1444,6 +1444,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
           post: p,
           teamId: vm.teamId,
           loadImage: vm.imageData,
+          reactions: vm.reactions,
           showVisibility: vm.isMember,
           pinned: p.isPinned,
           onEdit: vm.canPost ? () => _editPost(p) : null,

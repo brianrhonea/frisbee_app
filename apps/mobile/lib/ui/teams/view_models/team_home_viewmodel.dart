@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../posts/view_models/reactions_controller.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import '../../../data/repositories/hosted_tournament/tournament_days.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
@@ -62,6 +63,7 @@ class TeamHomeViewModel extends ChangeNotifier {
        _hints = hints ?? TeamHintsRepositoryMemory(),
        _events = eventRepository,
        _posts = teamPostRepository,
+       reactions = ReactionsController(backend: teamPostRepository.reactions),
        _auth = authRepository,
        _picker = filePicker,
        _groupTournaments = groupTournamentRepository,
@@ -138,6 +140,9 @@ class TeamHomeViewModel extends ChangeNotifier {
   final TeamRepository _teams;
   final EventRepository _events;
   final TeamPostRepository _posts;
+
+  /// The user's reactions on the team's posts.
+  final ReactionsController reactions;
   final AuthRepository _auth;
   final FilePickerService _picker;
   final GroupTournamentRepository? _groupTournaments;
@@ -687,6 +692,7 @@ class TeamHomeViewModel extends ChangeNotifier {
         teamId: teamId,
         postId: post.id,
         repository: _posts,
+        reactions: reactions,
         uid: uid,
         canModerate: canPost,
       );
@@ -861,6 +867,7 @@ class TeamHomeViewModel extends ChangeNotifier {
     _requestSub?.cancel();
     _joinRequestsSub?.cancel();
     _enteredSub?.cancel();
+    reactions.dispose();
     chooseCover.dispose();
     removeCover.dispose();
     _teamSub?.cancel();

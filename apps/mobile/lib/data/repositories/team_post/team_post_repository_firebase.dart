@@ -15,6 +15,8 @@ import '../../services/shared_streams.dart';
 import '../../services/upload_client.dart';
 import '../outbox/outbox_payloads.dart';
 import '../outbox/outbox_repository.dart';
+import '../reaction/reaction_backend.dart';
+import '../reaction/reaction_backend_api.dart';
 import 'team_post_repository.dart';
 import '../../../domain/models/word_filter.dart';
 
@@ -35,7 +37,8 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
        _db = firestore ?? FirebaseFirestore.instance,
        _shared = sharedStreams ?? SharedStreams.instance,
        _uploads = uploads ?? UploadClient(api: api),
-       _outbox = outbox {
+       _outbox = outbox,
+       reactions = ReactionBackendApi(api: api) {
     outbox?.register(
       OutboxKind.teamPost,
       OutboxHandler(
@@ -55,6 +58,9 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
       ),
     );
   }
+
+  @override
+  final ReactionBackend reactions;
 
   final UploadClient _uploads;
 

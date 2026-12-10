@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/post_comment.dart';
+import '../../../domain/models/reactions.dart';
+import '../../core/ui/comment_reactions.dart';
+import '../view_models/reactions_controller.dart';
 import '../../../routing/open_link.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
@@ -146,6 +149,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   CommentTile _tile(PostComment c) => CommentTile(
     comment: c,
+    reactions: vm.actions.reactions,
     liked: c.likedByUser(vm.uid),
     onLike: vm.uid.isEmpty ? null : () => vm.toggleCommentLike.execute(c),
     onReply: () => _reply(c),
@@ -334,9 +338,13 @@ class CommentTile extends StatelessWidget {
     this.onReply,
     this.onEdit,
     this.onDelete,
+    this.reactions,
   });
 
   final PostComment comment;
+
+  /// Reactions on the comment, in place of the plain Like.
+  final ReactionsController? reactions;
 
   /// Whether the signed-in user likes it.
   final bool liked;
@@ -434,27 +442,35 @@ class CommentTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    TextButton.icon(
-                      style: liked
-                          ? action.copyWith(
-                              foregroundColor: WidgetStatePropertyAll(
-                                theme.colorScheme.error,
-                              ),
-                            )
-                          : action,
-                      onPressed: onLike,
-                      icon: Icon(
-                        liked ? Icons.favorite : Icons.favorite_border,
-                        size: 16,
+                    if (reactions case final r?)
+                      CommentReactions(
+                        controller: r,
+                        target: ReactionTarget.comment(c.postId, c.id),
+                        live: c.reactions,
+                      )
+                    else
+                      TextButton.icon(
+                        style: liked
+                            ? action.copyWith(
+                                foregroundColor: WidgetStatePropertyAll(
+                                  theme.colorScheme.error,
+                                ),
+                              )
+                            : action,
+                        onPressed: onLike,
+                        icon: Icon(
+                          liked ? Icons.favorite : Icons.favorite_border,
+                          size: 16,
+                        ),
+                        label: Text(
+                          c.likeCount == 0 ? 'Like' : '${c.likeCount}',
+                          semanticsLabel:
+                              '${liked ? 'Unlike' : 'Like'}, ${c.likeCount} likes',
+                        ),
                       ),
-                      label: Text(
-                        c.likeCount == 0 ? 'Like' : '${c.likeCount}',
-                        semanticsLabel:
-                            '${liked ? 'Unlike' : 'Like'}, ${c.likeCount} likes',
-                      ),
-                    ),
                     if (onReply != null)
                       TextButton(
                         style: action,

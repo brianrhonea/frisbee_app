@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'reaction_fakes.dart';
 import 'package:frisbee_app/data/repositories/agreement/agreement_repository.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/domain/models/calendar.dart';
@@ -2754,6 +2755,9 @@ class FakeNotificationRepository implements NotificationRepository {
 }
 
 class FakeTeamPostRepository implements TeamPostRepository {
+  @override
+  final FakeReactionBackend reactions = FakeReactionBackend();
+
   /// teamId → posts.
   final posts = <String, List<TeamPost>>{};
   final _changes = StreamController<void>.broadcast();

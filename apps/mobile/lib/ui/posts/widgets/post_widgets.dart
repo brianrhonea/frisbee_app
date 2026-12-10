@@ -16,6 +16,7 @@ import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/linkified_text.dart';
 import '../../core/ui/reaction_button.dart';
+import '../../core/ui/reactors_sheet.dart';
 import '../../core/ui/reaction_summary_row.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/tap_outside_unfocus.dart';
@@ -528,7 +529,16 @@ class _PostFooter extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ReactionSummaryRow(summary: summary),
+              ReactionSummaryRow(
+                summary: summary,
+                onTap: () => showReactorsSheet(
+                  context,
+                  backend: actions.reactions.backend,
+                  target: reactionTarget,
+                  summary: summary,
+                  onOpenProfile: (uid) => openPage(context, Routes.player(uid)),
+                ),
+              ),
               Row(
                 children: [
                   ReactionButton(

@@ -391,6 +391,7 @@ class _HomeScreenState extends State<HomeScreen> {
     teamId: p.teamId,
     now: vm.now,
     loadImage: vm.imageData,
+    reactions: vm.actions.reactions,
     showVisibility: vm.teamOf(p) != null,
     onOpenTeam: () => context.go(Routes.team(p.teamId)),
     onEdit: vm.canEditPost(p) ? () => _edit(p) : null,
