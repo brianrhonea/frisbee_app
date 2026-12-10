@@ -25,7 +25,7 @@ function FeedPost({ item }: { item: FeedItem }) {
       <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
         {item.teamName}
       </Link>
-      <TeamPostCard post={item.post} teamName={item.teamName} showAudience={item.member} />
+      <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={item.member} />
     </div>
   );
 }
@@ -44,7 +44,7 @@ function SuggestedPost({ item }: { item: SuggestedItem }) {
           <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
             {item.teamName}
           </Link>
-          <TeamPostCard post={item.post} teamName={item.teamName} showAudience={false} />
+          <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={false} />
         </div>
       )}
     </div>

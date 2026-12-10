@@ -48,7 +48,7 @@ describe("PostActions reactions", () => {
     render(<PostActions post={post()} />);
     const b = await screen.findByRole("button", { name: "Reaction: Fire" });
     expect(b).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("img", { name: /3 reactions \(Fire 2, Like 1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /3 reactions \(Fire 2, Like 1\).*See who reacted/ })).toBeInTheDocument();
   });
 
   it("is disabled until the state arrives", async () => {
@@ -68,10 +68,10 @@ describe("PostActions reactions", () => {
     fireEvent.click(like());
     // Optimistic: pressed and counted before the API answers.
     expect(screen.getByRole("button", { name: "Reaction: Like" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("img", { name: /1 reaction \(Like 1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /1 reaction \(Like 1\).*See who reacted/ })).toBeInTheDocument();
     await waitFor(() => expect(calls).toEqual([{ path: "/v1/posts/p1/reaction", method: "PUT", body: { type: "like" } }]));
     await act(async () => answer({ reaction: "like", counts: { like: 5 }, total: 5, top: ["like"] }));
-    expect(screen.getByRole("img", { name: /5 reactions \(Like 5\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /5 reactions \(Like 5\).*See who reacted/ })).toBeInTheDocument();
   });
 
   it("clicking again removes it with DELETE", async () => {
@@ -79,7 +79,7 @@ describe("PostActions reactions", () => {
     respond = () => Promise.resolve({ reaction: null, counts: {}, total: 0, top: [] });
     render(<PostActions post={post()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Reaction: Love" }));
-    expect(screen.queryByRole("img", { name: /reaction/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /reaction.*See who reacted/ })).toBeNull();
     await waitFor(() => expect(calls).toEqual([{ path: "/v1/posts/p1/reaction", method: "DELETE", body: undefined }]));
     expect(await screen.findByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
   });
@@ -92,7 +92,7 @@ describe("PostActions reactions", () => {
     await screen.findByRole("button", { name: "Reaction: Like" });
     fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Fire" }));
-    expect(screen.getByRole("img", { name: /2 reactions \(Like 1, Fire 1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2 reactions \(Like 1, Fire 1\).*See who reacted/ })).toBeInTheDocument();
     await waitFor(() => expect(calls[0]).toEqual({ path: "/v1/posts/p1/reaction", method: "PUT", body: { type: "fire" } }));
     await act(async () => answer({ reaction: "fire", counts: { like: 1, fire: 1 }, total: 2, top: ["like", "fire"] }));
     expect(screen.getByRole("button", { name: "Reaction: Fire" })).toBeInTheDocument();
@@ -105,11 +105,11 @@ describe("PostActions reactions", () => {
     render(<PostActions post={post()} />);
     await waitFor(() => expect(like()).toBeEnabled());
     fireEvent.click(like());
-    expect(screen.getByRole("img", { name: /2 reactions/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2 reactions.*See who reacted/ })).toBeInTheDocument();
     await waitFor(() => expect(calls).toHaveLength(1));
     await act(async () => fail(new ApiError("You can't react to this post.", 403)));
     expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("img", { name: /1 reaction \(Like 1\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /1 reaction \(Like 1\).*See who reacted/ })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("You can't react to this post.");
   });
 
@@ -144,14 +144,14 @@ describe("PostActions reactions", () => {
     stateFor = () => Promise.resolve({ ...baseState, liked: true, likeCount: 3 } as PostState);
     render(<PostActions post={post({ likeCount: 3 })} />);
     expect(await screen.findByRole("button", { name: "Reaction: Like" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("img", { name: /3 reactions \(Like 3\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /3 reactions \(Like 3\).*See who reacted/ })).toBeInTheDocument();
   });
 
   it("an older API: the post's likeCount shows before the state arrives, and an unliked state is not pressed", async () => {
     let done!: (s: PostState) => void;
     stateFor = () => new Promise((r) => (done = r));
     render(<PostActions post={post({ likeCount: 2 })} />);
-    expect(screen.getByRole("img", { name: /2 reactions \(Like 2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /2 reactions \(Like 2\).*See who reacted/ })).toBeInTheDocument();
     await act(async () => done({ ...baseState, liked: false, likeCount: 2 } as PostState));
     expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
   });
@@ -161,7 +161,7 @@ describe("PostActions reactions", () => {
     const { rerender } = render(<PostActions post={post({ reactions: summary({ like: 1 }) })} />);
     await waitFor(() => expect(like()).toBeEnabled());
     rerender(<PostActions post={post({ reactions: summary({ like: 1, love: 2 }) })} />);
-    await waitFor(() => expect(screen.getByRole("img", { name: /3 reactions/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /3 reactions.*See who reacted/ })).toBeInTheDocument());
   });
 
   it("a repost's reactions go to its original", async () => {

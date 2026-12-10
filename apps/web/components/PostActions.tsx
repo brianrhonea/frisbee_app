@@ -76,7 +76,7 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   const stats = (
     <div className="post-stats">
       <span>
-        <ReactionSummary summary={react.summary} />
+        <ReactionSummary summary={react.summary} listPath={user ? `/v1/posts/${encodeURIComponent(post.id)}` : undefined} />
       </span>
       <span>
         {plural(target.commentCount ?? 0, "comment", "comments")} · {plural(repostCount, "repost", "reposts")}

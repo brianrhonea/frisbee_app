@@ -1,6 +1,6 @@
 "use client";
 import { type ReactionType, reactionEmoji, reactionLabel, reactionTypes } from "@stall10/shared";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./reactions.css";
 
 /**
@@ -24,6 +24,13 @@ export function ReactionPicker({
   id?: string;
 }) {
   const items = useRef<Array<HTMLButtonElement | null>>([]);
+  const box = useRef<HTMLDivElement>(null);
+  // Opens to the right of the button; where that runs off the screen (a button at the right edge) it opens to the left.
+  const [toLeft, setToLeft] = useState(false);
+  useLayoutEffect(() => {
+    const r = box.current?.getBoundingClientRect();
+    if (r && r.right > document.documentElement.clientWidth - 8) setToLeft(true);
+  }, []);
 
   useEffect(() => {
     if (!focusFirst) return;
@@ -77,7 +84,7 @@ export function ReactionPicker({
   }
 
   return (
-    <div id={id} className="reaction-picker" role="menu" aria-label="Choose a reaction" onKeyDown={onKeyDown}>
+    <div ref={box} id={id} className={`reaction-picker${toLeft ? " to-left" : ""}`} role="menu" aria-label="Choose a reaction" onKeyDown={onKeyDown}>
       {reactionTypes.map((t, i) => (
         <button
           key={t}

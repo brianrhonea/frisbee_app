@@ -10,10 +10,11 @@
 
 /* Above the button; the padding under it keeps the pointer inside while it crosses the gap. */
 .reaction-picker {
-  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; gap: 2px;
+  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; flex-wrap: nowrap; width: max-content; gap: 2px;
   margin-bottom: var(--space-xs); padding: var(--space-xs);
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
 }
+.reaction-picker.to-left { left: auto; right: 0; }
 .reaction-picker::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-sm); }
 .reaction-choice {
   border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1;
@@ -43,3 +44,8 @@
 .reactors-person span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reactors-type { font-size: 1.25rem; }
 dialog.dialog:has(.reactors-dialog) { width: min(100% - 32px, 26rem); }
+
+/* Under a team post: the totals sit at the far end of the row. */
+.team-post-summary { margin-left: auto; padding-right: var(--space-sm); }
+.team-post-actions .post-error { flex-basis: 100%; margin: 0; }
+.comment-meta .reaction-summary { font-size: 0.78rem; }

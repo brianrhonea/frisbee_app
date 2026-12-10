@@ -20,7 +20,7 @@ async function pickupPostId(page: import("@playwright/test").Page) {
 test("Reactions: pick one from the menu on Home, it persists on the post's page, and Remove takes it back", async ({ page }) => {
   const { id, card } = await pickupPostId(page);
   // Ben's fire is the one reaction there.
-  await expect(card.getByRole("img", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
   const like = card.getByRole("button", { name: "Like", exact: true });
   await expect(like).toHaveAttribute("aria-pressed", "false");
   await expect(like).toBeEnabled();
@@ -33,19 +33,30 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   await expect(menu).toBeHidden();
   const mine = card.getByRole("button", { name: "Reaction: Love" });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("img", { name: /2 reactions/ })).toBeVisible();
+  await expect(card.getByRole("button", { name: /2 reactions/ })).toBeVisible();
 
   // The post's own page reads it back from the API.
   await openMember(page, `/posts/${id}`);
   const article = page.locator("article").filter({ hasText: pickup }).first();
   const again = article.getByRole("button", { name: "Reaction: Love" });
   await expect(again).toHaveAttribute("aria-pressed", "true");
-  await expect(article.getByRole("img", { name: /2 reactions/ })).toBeVisible();
+  await expect(article.getByRole("button", { name: /2 reactions/ })).toBeVisible();
+
+  // Who reacted: Ben (fire) and Ada (love), by tab; Escape closes it.
+  await article.getByRole("button", { name: /See who reacted/ }).click();
+  const who = page.getByRole("dialog", { name: "Who reacted" });
+  await expect(who.getByRole("link", { name: /Ben Okafor/ })).toBeVisible();
+  await expect(who.getByRole("link", { name: /Ada/ })).toBeVisible();
+  await who.getByRole("tab", { name: /Fire/ }).click();
+  await expect(who.getByRole("link", { name: /Ben Okafor/ })).toBeVisible();
+  await expect(who.getByRole("link", { name: /Ada/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(who).toBeHidden();
 
   // A click on the button takes the reaction back.
   await again.click();
   await expect(article.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await expect(article.getByRole("img", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
+  await expect(article.getByRole("button", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
 });
 
 test("Reactions: the keyboard opens the picker, arrows move, Enter picks and Escape returns focus; no axe violations", async ({ page }) => {
@@ -80,10 +91,10 @@ test("Reactions: the keyboard opens the picker, arrows move, Enter picks and Esc
   const fire = article.getByRole("button", { name: "Reaction: Fire" });
   await expect(fire).toHaveAttribute("aria-pressed", "true");
   await expect(fire).toBeFocused();
-  await expect(article.getByRole("img", { name: /2 reactions \(Fire 2\)/ })).toBeVisible();
+  await expect(article.getByRole("button", { name: /2 reactions \(Fire 2\)/ })).toBeVisible();
 
   // Remove it, so the world is as it was.
   await page.keyboard.press("Space");
   await expect(article.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await expect(article.getByRole("img", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
+  await expect(article.getByRole("button", { name: /1 reaction \(Fire 1\)/ })).toBeVisible();
 });

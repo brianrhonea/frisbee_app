@@ -5,7 +5,8 @@ const callApi = vi.fn();
 const user = { uid: "me" };
 vi.mock("@/lib/client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/client")>("@/lib/client");
-  return { ...actual, callApi: (...a: unknown[]) => callApi(...a) };
+  // The thread's "my reactions" read (made once when a thread opens) is not what these tests count.
+  return { ...actual, callApi: (...a: unknown[]) => (String(a[1]).endsWith("/comments/reactions/mine") ? Promise.resolve({}) : callApi(...a)) };
 });
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
 vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }), useLiveDoc: () => ({ data: null }) }));

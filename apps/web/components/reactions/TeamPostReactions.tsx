@@ -1,0 +1,68 @@
+"use client";
+import { type ReactionResult, type ReactionSummary as Summary, summarizeReactions } from "@stall10/shared";
+import { useEffect, useMemo, useState } from "react";
+import { ApiError, callApi } from "@/lib/client";
+import { teamPostState } from "@/lib/postState";
+import { summaryKey } from "@/lib/reactions";
+import { useAuth } from "../AuthProvider";
+import { ReactionButton } from "./ReactionButton";
+import { ReactionSummary } from "./ReactionSummary";
+import { useReaction } from "./useReaction";
+
+/**
+ * A team post's reaction button and totals (for the row under the post). The
+ * member's own reaction comes from the batched `GET /v1/teams/posts/state`;
+ * the totals are the post's live ones (its `reactions` from the API, or the
+ * `reactionCounts` of the document a feed listens to). Visitors, and posts
+ * the member can't react to (the state leaves them out), see the totals only.
+ */
+export function TeamPostReactions({ teamId, post }: { teamId: string; post: { id: string; reactions?: Summary; reactionCounts?: unknown } }) {
+  const { user } = useAuth();
+  const live = useMemo(() => post.reactions ?? summarizeReactions(post.reactionCounts), [post.reactions, post.reactionCounts]);
+  const path = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(post.id)}`;
+  const react = useReaction(
+    (next) => callApi<ReactionResult>(user!, `${path}/reaction`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }),
+    live,
+  );
+  const { load, syncLive } = react;
+  const [status, setStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+
+  useEffect(() => {
+    if (!user) return;
+    let current = true;
+    teamPostState(user, teamId, post.id).then(
+      (s) => {
+        if (!current) return;
+        if (!s) return setStatus("unavailable");
+        load(s);
+        setStatus("ready");
+      },
+      // An API older than team-post reactions has no such route: the totals alone.
+      (e) => current && setStatus(e instanceof ApiError && e.status === 404 ? "unavailable" : "error"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [user, teamId, post.id, load]);
+
+  const key = summaryKey(live);
+  useEffect(() => {
+    syncLive(live);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for live's content.
+  }, [key, syncLive]);
+
+  if (!user || status === "unavailable") return <ReactionSummary summary={react.summary} />;
+  return (
+    <>
+      <ReactionButton value={react.mine} disabled={!react.ready} onChange={react.set} />
+      <span className="team-post-summary">
+        <ReactionSummary summary={react.summary} listPath={path} />
+      </span>
+      {(status === "error" || react.error) && (
+        <p className="post-error" role="alert">
+          {react.error ?? "Couldn't load your reactions. Refresh to try again."}
+        </p>
+      )}
+    </>
+  );
+}
