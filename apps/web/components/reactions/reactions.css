@@ -1,0 +1,45 @@
+/* Reactions: the button with its picker, the summary and the "who reacted" list. Tokens only. */
+.reaction-wrap { position: relative; display: inline-flex; align-items: center; }
+.reaction-wrap .reaction-main { padding-right: var(--space-sm); }
+.post-action.reaction-more { padding: 7px 6px; font-size: 0.75rem; }
+.reaction-wrap.compact .reaction-more {
+  border: 0; background: none; padding: 0 0 0 2px; font: inherit; font-size: 0.7rem; color: var(--muted); cursor: pointer;
+}
+.reaction-wrap.compact .reaction-more:hover:not(:disabled) { color: var(--ink); }
+.reaction-wrap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Above the button; the padding under it keeps the pointer inside while it crosses the gap. */
+.reaction-picker {
+  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; gap: 2px;
+  margin-bottom: var(--space-xs); padding: var(--space-xs);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
+}
+.reaction-picker::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-sm); }
+.reaction-choice {
+  border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1;
+  width: 2.5rem; height: 2.5rem; border-radius: var(--radius-pill);
+  transition: transform var(--dur-fast, 120ms) var(--ease, ease);
+}
+.reaction-choice:hover, .reaction-choice:focus-visible { background: var(--field); transform: scale(1.15); }
+.reaction-choice.on { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+.reaction-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .reaction-choice { transition: none; }
+  .reaction-choice:hover, .reaction-choice:focus-visible { transform: none; }
+}
+
+.reaction-summary { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.82rem; }
+.reaction-faces { display: inline-flex; gap: 1px; }
+.reaction-summary-button { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer; border-radius: var(--radius-control); }
+.reaction-summary-button:hover { color: var(--ink); background: var(--field); }
+.reaction-summary-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.reactors-dialog { display: grid; gap: var(--space-md); width: min(100%, 26rem); }
+.reactors-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.reactors-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
+.reactors-list li { display: flex; align-items: center; gap: var(--space-md); }
+.reactors-person { display: flex; align-items: center; gap: var(--space-md); flex: 1; min-width: 0; padding: var(--space-xs); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; font-weight: 600; }
+.reactors-person:hover { background: var(--field); }
+.reactors-person span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reactors-type { font-size: 1.25rem; }
+dialog.dialog:has(.reactors-dialog) { width: min(100% - 32px, 26rem); }

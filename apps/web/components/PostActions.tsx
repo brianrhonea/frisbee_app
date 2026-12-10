@@ -1,23 +1,28 @@
 "use client";
 import {
-  type LikeResult,
   type PostState,
   type PublicPost,
+  type ReactionResult,
   type RepostResult,
   repostNoteMax,
 } from "@stall10/shared";
+import type { User } from "firebase/auth";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { postState } from "@/lib/postState";
+import { reactionStateOf, summaryKey, summaryOf } from "@/lib/reactions";
 import { useAuth } from "./AuthProvider";
 import { NavIcon } from "./NavIcons";
+import { ReactionButton } from "./reactions/ReactionButton";
+import { ReactionSummary } from "./reactions/ReactionSummary";
+import { useReaction } from "./reactions/useReaction";
 import { postUrl, ShareButton } from "./ShareButton";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * A post's likes, reposts and comments. Members like and repost here (a
+ * A post's reactions, reposts and comments. Members react and repost here (a
  * repost's go to its original, as in the app) and open the comments with
  * [onComment]; visitors are asked to sign up.
  */
@@ -31,31 +36,48 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  const react = useReaction(
+    (next) =>
+      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next } } : { method: "DELETE" }),
+    summaryOf(target),
+  );
+  const { load, syncLive } = react;
+
   useEffect(() => {
     if (!user || !target) return;
     let live = true;
     postState(user, post.id).then(
-      (s) => live && s && setState(s),
-      () => live && setError("Couldn't load your likes. Refresh to try again."),
+      (s) => {
+        if (!live || !s) return;
+        setState(s);
+        load(reactionStateOf(s));
+      },
+      () => live && setError("Couldn't load your reactions. Refresh to try again."),
     );
     return () => {
       live = false;
     };
-  }, [user, post.id, target]);
+  }, [user, post.id, target, load]);
 
-  // Counts from a live page (someone else liked or reposted) win over ours.
-  const liveLikes = target?.likeCount;
+  // Counts from a live page (someone else reacted or reposted) win over ours.
+  const liveSummary = target ? summaryOf(target) : undefined;
+  const liveKey = liveSummary ? summaryKey(liveSummary) : "";
   const liveReposts = target?.repostCount;
   useEffect(() => {
-    if (liveLikes === undefined || liveReposts === undefined) return;
-    setState((s) => (s ? { ...s, likeCount: liveLikes, repostCount: liveReposts } : s));
-  }, [liveLikes, liveReposts]);
+    if (liveSummary) syncLive(liveSummary);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- liveKey stands for liveSummary's content.
+  }, [liveKey, syncLive]);
+  useEffect(() => {
+    if (liveReposts === undefined) return;
+    setState((s) => (s ? { ...s, repostCount: liveReposts } : s));
+  }, [liveReposts]);
   if (!target) return null;
-  const likeCount = state?.likeCount ?? target.likeCount;
   const repostCount = state?.repostCount ?? target.repostCount;
   const stats = (
     <div className="post-stats">
-      <span>{plural(likeCount, "like", "likes")}</span>
+      <span>
+        <ReactionSummary summary={react.summary} />
+      </span>
       <span>
         {plural(target.commentCount ?? 0, "comment", "comments")} · {plural(repostCount, "repost", "reposts")}
       </span>
@@ -70,29 +92,12 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
           <ShareButton url={postUrl(post.id)} />
           {user === null && (
             <Link className="post-join" href="/sign-up">
-              Sign up to like and reply
+              Sign up to react and reply
             </Link>
           )}
         </footer>
       </>
     );
-  }
-
-  async function toggleLike() {
-    if (!user || !state) return;
-    const liked = !state.liked;
-    const before = state;
-    setError(null);
-    setState({ ...state, liked, likeCount: state.likeCount + (liked ? 1 : -1) });
-    try {
-      const r = await callApi<LikeResult>(user, `/v1/posts/${encodeURIComponent(post.id)}/like`, {
-        method: liked ? "PUT" : "DELETE",
-      });
-      setState((s) => (s ? { ...s, ...r } : s));
-    } catch (e) {
-      setState(before);
-      setError(problem(e));
-    }
   }
 
   async function repost(undo: boolean) {
@@ -115,21 +120,12 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   }
 
   const ready = state !== null && !busy;
-  const liked = state?.liked ?? false;
   const reposted = state?.reposted ?? false;
   return (
     <>
       {stats}
       <footer className="post-actions">
-        <button
-          type="button"
-          className={`post-action${liked ? " on" : ""}`}
-          aria-pressed={liked}
-          disabled={!state}
-          onClick={() => void toggleLike()}
-        >
-          <NavIcon name="heart" size={18} /> {liked ? "Liked" : "Like"}
-        </button>
+        <ReactionButton value={react.mine} disabled={!react.ready} onChange={react.set} />
         {onComment && (
           <button type="button" className="post-action" onClick={onComment}>
             <NavIcon name="comment" size={18} /> Comment
@@ -176,9 +172,9 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
           </div>
         </form>
       )}
-      {error && (
+      {(error ?? react.error) && (
         <p className="post-error" role="alert">
-          {error}
+          {error ?? react.error}
         </p>
       )}
     </>
