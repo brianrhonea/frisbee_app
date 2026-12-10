@@ -1,10 +1,11 @@
 "use client";
-import { type PublicTeamPost, teamPostCommentLabel } from "@stall10/shared";
+import { type PublicTeamPost, type ReactionSummary, summarizeReactions } from "@stall10/shared";
 import { type ReactNode, useState } from "react";
 import { LocalTime } from "../LocalTime";
 import { MemberImage } from "../MemberImage";
 import { LinkedText } from "../LinkedText";
 import { ScorePostCard } from "../tournaments/ScorePostCard";
+import { PostFooter } from "../reactions/PostFooter";
 import { TeamPostReactions } from "../reactions/TeamPostReactions";
 import { scoreViewOf } from "@/lib/scorePosts";
 
@@ -89,15 +90,17 @@ export function TeamPostCard({
           ))}
         </ul>
       )}
-      {(comments || teamId) && (
-        <div className="post-actions team-post-actions">
-          {teamId && <TeamPostReactions teamId={teamId} post={post} />}
-          {comments && (
-            <button type="button" className="text-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {teamPostCommentLabel(post.commentCount)}
-            </button>
-          )}
-        </div>
+      {teamId ? (
+        <TeamPostReactions teamId={teamId} post={post} onComment={comments ? () => setOpen((o) => !o) : undefined} commentsOpen={comments ? open : undefined} />
+      ) : (
+        comments && (
+          <PostFooter
+            summary={(post as { reactions?: ReactionSummary }).reactions ?? summarizeReactions(post.reactionCounts)}
+            commentCount={post.commentCount ?? 0}
+            onComment={() => setOpen((o) => !o)}
+            commentsOpen={open}
+          />
+        )
       )}
       {comments && open && comments()}
     </article>

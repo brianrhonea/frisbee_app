@@ -5,18 +5,28 @@ import { ApiError, callApi } from "@/lib/client";
 import { teamPostState } from "@/lib/postState";
 import { summaryKey } from "@/lib/reactions";
 import { useAuth } from "../AuthProvider";
-import { ReactionButton } from "./ReactionButton";
-import { ReactionSummary } from "./ReactionSummary";
+import { PostFooter } from "./PostFooter";
 import { useReaction } from "./useReaction";
 
 /**
- * A team post's reaction button and totals (for the row under the post). The
+ * A team post's footer: the counts line, then Like and, for members, Comment
+ * ([onComment] opens the thread, as the "N comments" count does). The
  * member's own reaction comes from the batched `GET /v1/teams/posts/state`;
  * the totals are the post's live ones (its `reactions` from the API, or the
  * `reactionCounts` of the document a feed listens to). Visitors, and posts
  * the member can't react to (the state leaves them out), see the totals only.
  */
-export function TeamPostReactions({ teamId, post }: { teamId: string; post: { id: string; reactions?: Summary; reactionCounts?: unknown } }) {
+export function TeamPostReactions({
+  teamId,
+  post,
+  onComment,
+  commentsOpen,
+}: {
+  teamId: string;
+  post: { id: string; reactions?: Summary; reactionCounts?: unknown; commentCount?: number };
+  onComment?: () => void;
+  commentsOpen?: boolean;
+}) {
   const { user } = useAuth();
   const live = useMemo(() => post.reactions ?? summarizeReactions(post.reactionCounts), [post.reactions, post.reactionCounts]);
   const path = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(post.id)}`;
@@ -26,10 +36,12 @@ export function TeamPostReactions({ teamId, post }: { teamId: string; post: { id
   );
   const { load, syncLive } = react;
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     let current = true;
+    setStatus("loading");
     teamPostState(user, teamId, post.id).then(
       (s) => {
         if (!current) return;
@@ -43,7 +55,7 @@ export function TeamPostReactions({ teamId, post }: { teamId: string; post: { id
     return () => {
       current = false;
     };
-  }, [user, teamId, post.id, load]);
+  }, [user, teamId, post.id, load, attempt]);
 
   const key = summaryKey(live);
   useEffect(() => {
@@ -51,18 +63,36 @@ export function TeamPostReactions({ teamId, post }: { teamId: string; post: { id
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for live's content.
   }, [key, syncLive]);
 
-  if (!user || status === "unavailable") return <ReactionSummary summary={react.summary} />;
+  const commentCount = post.commentCount ?? 0;
+  if (!user || status === "unavailable") {
+    return <PostFooter summary={react.summary} commentCount={commentCount} onComment={onComment} commentsOpen={commentsOpen} />;
+  }
   return (
-    <>
-      <ReactionButton value={react.mine} disabled={!react.ready} onChange={react.set} />
-      <span className="team-post-summary">
-        <ReactionSummary summary={react.summary} listPath={path} />
-      </span>
-      {(status === "error" || react.error) && (
-        <p className="post-error" role="alert">
-          {react.error ?? "Couldn't load your reactions. Refresh to try again."}
-        </p>
-      )}
-    </>
+    <PostFooter
+      summary={react.summary}
+      listPath={path}
+      like={{ value: react.mine, ready: react.ready, onChange: react.set }}
+      commentCount={commentCount}
+      onComment={onComment}
+      commentsOpen={commentsOpen}
+      notice={
+        <>
+          {status === "error" && (
+            <p className="post-error post-retry" role="alert">
+              Couldn&apos;t load your reactions.{" "}
+              <button type="button" className="text-btn" onClick={() => setAttempt((a) => a + 1)}>
+                Retry
+              </button>
+            </p>
+          )}
+          {react.error && (
+            <p className="post-error" role="alert">
+              {react.error}
+            </p>
+          )}
+        </>
+      }
+    />
   );
 }
+

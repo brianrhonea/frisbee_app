@@ -25,7 +25,10 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   await expect(like).toHaveAttribute("aria-pressed", "false");
   await expect(like).toBeEnabled();
 
-  await card.getByRole("button", { name: /More reactions/ }).click();
+  // No separate ▾ button: the Like button is a menu button, and hovering it for 400 ms opens the picker.
+  await expect(card.getByRole("button", { name: /More reactions/ })).toHaveCount(0);
+  await expect(like).toHaveAttribute("aria-haspopup", "menu");
+  await like.hover();
   const menu = page.getByRole("menu", { name: "Choose a reaction" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitemradio")).toHaveCount(6);
@@ -33,7 +36,16 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   await expect(menu).toBeHidden();
   const mine = card.getByRole("button", { name: "Reaction: Love" });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("button", { name: /2 reactions/ })).toBeVisible();
+  await expect(mine).toHaveClass(/reaction-tone-love/);
+  // The counts line says "You and 1 other" (Ben and me) and opens who reacted.
+  await expect(card.getByRole("button", { name: /2 reactions/ })).toContainText("You and 1 other");
+  // The action row: equal-width labelled buttons, each at least 44 px tall.
+  const boxes = await card.locator(".post-footer-row > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  expect(boxes.length).toBeGreaterThanOrEqual(2);
+  for (const b of boxes) {
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+  }
 
   // The post's own page reads it back from the API.
   await openMember(page, `/posts/${id}`);

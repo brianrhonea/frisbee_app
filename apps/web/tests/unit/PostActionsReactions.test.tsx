@@ -90,7 +90,7 @@ describe("PostActions reactions", () => {
     respond = () => new Promise((r) => (answer = r));
     render(<PostActions post={post()} />);
     await screen.findByRole("button", { name: "Reaction: Like" });
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    fireEvent.keyDown(like(), { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Fire" }));
     expect(screen.getByRole("button", { name: /2 reactions \(Like 1, Fire 1\).*See who reacted/ })).toBeInTheDocument();
     await waitFor(() => expect(calls[0]).toEqual({ path: "/v1/posts/p1/reaction", method: "PUT", body: { type: "fire" } }));
@@ -128,7 +128,7 @@ describe("PostActions reactions", () => {
     render(<PostActions post={post()} />);
     await waitFor(() => expect(like()).toBeEnabled());
     fireEvent.click(like());
-    fireEvent.click(screen.getByRole("button", { name: /More reactions/ }));
+    fireEvent.keyDown(like(), { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Wow" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     await act(async () => {}); // the second waits for the first
@@ -172,6 +172,48 @@ describe("PostActions reactions", () => {
     fireEvent.click(like());
     // The API resolves the original from the repost's id, as it does for likes.
     await waitFor(() => expect(calls[0]?.path).toBe("/v1/posts/r_orig_u/reaction"));
+  });
+});
+
+describe("PostActions footer", () => {
+  it("Like · Comment · Repost · Send in one equal row, the counts line above, 'You' once I have reacted", async () => {
+    stateFor = () => Promise.resolve({ ...baseState, myReaction: "like", reactions: summary({ like: 1 }), repostCount: 2 } as PostState);
+    render(<PostActions post={post({ commentCount: 3, repostCount: 2 })} onComment={() => {}} />);
+    await screen.findByRole("button", { name: "Reaction: Like" });
+    const names = Array.from(document.querySelectorAll(".post-footer-row button")).map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+    expect(names).toEqual(["Reaction: Like", "Comment", "Repost"]); // Send is the mocked ShareButton (null)
+    expect(document.querySelector(".post-counts-reactions")).toHaveTextContent("You");
+    expect(document.querySelector(".post-counts-more")).toHaveTextContent("3 comments · 2 reposts");
+  });
+
+  it("the comments count and the Comment button open the comments", async () => {
+    const onComment = vi.fn();
+    render(<PostActions post={post({ commentCount: 3 })} onComment={onComment} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "3 comments" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(onComment).toHaveBeenCalledTimes(2);
+  });
+
+  it("a reaction shows its name in its tone on the Like button", async () => {
+    stateFor = () => Promise.resolve({ ...baseState, myReaction: "love", reactions: summary({ love: 1 }) } as PostState);
+    render(<PostActions post={post()} />);
+    const b = await screen.findByRole("button", { name: "Reaction: Love" });
+    expect(b).toHaveClass("reaction-tone-love");
+    expect(b).toHaveTextContent("Love");
+  });
+
+  it("when reading my reactions fails there is a Retry, the Like button waits, and Retry asks again", async () => {
+    let n = 0;
+    stateFor = () => (++n === 1 ? Promise.reject(new Error("offline")) : Promise.resolve({ ...baseState, myReaction: "fire", reactions: summary({ fire: 1 }) } as PostState));
+    render(<PostActions post={post()} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't load your reactions");
+    expect(like()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Reaction: Fire" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(n).toBe(2);
   });
 });
 

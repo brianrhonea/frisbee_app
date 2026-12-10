@@ -1,7 +1,7 @@
 "use client";
 import { type MyCommentReactions, type ReactionResult, summarizeReactions } from "@stall10/shared";
 import type { User } from "firebase/auth";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { callApi } from "@/lib/client";
 import { likesAsReactions, summaryKey } from "@/lib/reactions";
 import { ReactionButton } from "./ReactionButton";
@@ -47,6 +47,7 @@ export function CommentReactions({
   mine,
   mineFailed,
   onError,
+  children,
 }: {
   user: User;
   commentPath: string;
@@ -56,6 +57,8 @@ export function CommentReactions({
   mine: MyCommentReactions | null;
   mineFailed: boolean;
   onError?: (message: string | null) => void;
+  /** Lays the two parts out: [like] goes in the "2h · Like · Reply" line, [pill] on the bubble's bottom corner. */
+  children: (parts: { like: ReactNode; pill: ReactNode }) => ReactNode;
 }) {
   const live = useMemo(() => (reactionCounts ? summarizeReactions(reactionCounts) : likesAsReactions(likedBy?.length)), [reactionCounts, likedBy]);
   const react = useReaction(
@@ -81,8 +84,10 @@ export function CommentReactions({
 
   return (
     <>
-      <ReactionButton compact subject="comment" value={react.mine} disabled={!react.ready} onChange={react.set} />
-      <ReactionSummary summary={react.summary} listPath={commentPath} />
+      {children({
+        like: <ReactionButton compact subject="comment" value={react.mine} disabled={!react.ready} onChange={react.set} />,
+        pill: <ReactionSummary variant="pill" summary={react.summary} listPath={commentPath} />,
+      })}
     </>
   );
 }

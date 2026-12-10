@@ -167,15 +167,12 @@ export function Dashboard({ user }: { user: User }) {
     return (
       <div className="page">
         <div className="card">
-          <ErrorNote>{error}</ErrorNote>
-          <button className="btn btn-small" type="button" onClick={() => void load()}>
-            Try again
-          </button>
+          <ErrorNote onRetry={() => void load()}>{error}</ErrorNote>
         </div>
       </div>
     );
   }
-  if (!home) return <div className="page dash-loading" aria-busy="true">Loading your home…</div>;
+  if (!home) return <div className="page dash-loading" role="status" aria-busy="true">Loading your home…</div>;
 
   const { profile, teams } = home;
   // The soonest events across the whole schedule; the cards are cut to the limit, a tournament-day card counting as one.

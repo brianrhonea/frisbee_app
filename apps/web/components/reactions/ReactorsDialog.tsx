@@ -103,8 +103,8 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
             {col.reactors.map((r) => (
               <li key={r.uid}>
                 <Link className="reactors-person" href={`/players/${encodeURIComponent(r.uid)}`} onClick={onClose}>
-                  <Avatar name={r.name} url={r.photoUrl} size={36} />
-                  <span className="name">{r.name}</span>
+                  <Avatar name={r.name?.trim() || "Someone"} url={r.photoUrl} size={36} />
+                  <span className="name">{r.name?.trim() || "Someone"}</span>
                 </Link>
                 <span className="reactors-type" role="img" aria-label={reactionLabel[r.type]}>
                   {reactionEmoji[r.type]}

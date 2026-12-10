@@ -1,24 +1,60 @@
-/* Reactions: the button with its picker, the summary and the "who reacted" list. Tokens only. */
-.reaction-wrap { position: relative; display: inline-flex; align-items: center; }
-.reaction-wrap .reaction-main { padding-right: var(--space-sm); }
-.post-action.reaction-more { padding: 7px 6px; font-size: 0.75rem; }
-.reaction-wrap.compact .reaction-more {
-  border: 0; background: none; padding: 0 0 0 2px; font: inherit; font-size: 0.7rem; color: var(--muted); cursor: pointer;
+/* Reactions: the post footer, the button with its picker, the summary and the "who reacted" list. Tokens only. */
+
+/* The reaction controls are held, not selected: no iOS callout, no text selection, no double-tap zoom. */
+.reaction-wrap, .reaction-wrap button, .reaction-menu, .reaction-choice, .reaction-pill {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
 }
-.reaction-wrap.compact .reaction-more:hover:not(:disabled) { color: var(--ink); }
+
+.reaction-wrap { position: relative; display: inline-flex; align-items: center; }
 .reaction-wrap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Above the button; the padding under it keeps the pointer inside while it crosses the gap. */
-.reaction-picker {
-  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; flex-wrap: nowrap; width: max-content; gap: 2px;
-  margin-bottom: var(--space-xs); padding: var(--space-xs);
+/* A reaction's name takes its colour: like the accent, love the error red, the rest the highlight (disc) ink. */
+.post-footer .post-action.reaction-main.on { background: transparent; }
+.reaction-tone-like { color: var(--accent-ink); }
+.reaction-tone-love { color: var(--error); }
+.reaction-tone-fire, .reaction-tone-clap, .reaction-tone-haha, .reaction-tone-wow { color: var(--disc-ink); }
+.post-footer .post-action.reaction-main.on.reaction-tone-like, .comment-meta .reaction-text.on.reaction-tone-like { color: var(--accent-ink); }
+.post-footer .post-action.reaction-main.on.reaction-tone-love, .comment-meta .reaction-text.on.reaction-tone-love { color: var(--error); }
+.post-footer .post-action.reaction-main.on.reaction-tone-fire, .comment-meta .reaction-text.on.reaction-tone-fire,
+.post-footer .post-action.reaction-main.on.reaction-tone-clap, .comment-meta .reaction-text.on.reaction-tone-clap,
+.post-footer .post-action.reaction-main.on.reaction-tone-haha, .comment-meta .reaction-text.on.reaction-tone-haha,
+.post-footer .post-action.reaction-main.on.reaction-tone-wow, .comment-meta .reaction-text.on.reaction-tone-wow { color: var(--disc-ink); }
+
+/* The post footer: counts line, divider, equal-width action row. */
+.post-footer { margin-top: var(--space-md); }
+.post-counts {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap;
+  color: var(--muted); font-size: 0.82rem; min-height: 44px;
+}
+.post-counts-more { display: inline-flex; align-items: center; gap: 0; }
+.post-count-link {
+  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: 44px; padding: 0 var(--space-xs);
+  border-radius: var(--radius-control);
+}
+.post-count-link:hover { color: var(--ink); background: var(--field); }
+.post-count-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.post-footer-rule { border: 0; border-top: 1px solid var(--line); margin: 0; }
+.post-footer-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-xs); padding-top: var(--space-xs); }
+.post-footer-row > .post-action, .post-footer-row > .reaction-wrap { min-width: 0; }
+.post-footer .post-action { min-height: 44px; min-width: 44px; justify-content: center; }
+.post-footer .reaction-wrap { display: flex; }
+.post-footer .reaction-wrap .post-action { flex: 1; }
+.post-footer .post-join { display: inline-block; margin: var(--space-xs) var(--space-sm); font-size: 0.9rem; }
+.post-footer .post-error { margin: var(--space-xs) 0 0; }
+.post-footer .post-retry .text-btn { min-height: 44px; }
+
+/* Above the button (below it with no room above); the padding under it keeps the pointer inside while it crosses the gap. */
+.reaction-menu {
+  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; flex-wrap: nowrap; width: max-content; max-width: calc(100vw - 16px); gap: 2px;
+  margin: 0 0 var(--space-xs); padding: var(--space-xs);
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
 }
-.reaction-picker.to-left { left: auto; right: 0; }
-.reaction-picker::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-sm); }
+.reaction-menu.below { bottom: auto; top: 100%; margin: var(--space-xs) 0 0; }
+.reaction-menu::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-sm); }
+.reaction-menu.below::after { top: auto; bottom: 100%; }
 .reaction-choice {
-  border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1;
-  width: 2.5rem; height: 2.5rem; border-radius: var(--radius-pill);
+  border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1; padding: 0;
+  width: 2.75rem; height: 2.75rem; min-width: 44px; min-height: 44px; border-radius: var(--radius-pill);
   transition: transform var(--dur-fast, 120ms) var(--ease, ease);
 }
 .reaction-choice:hover, .reaction-choice:focus-visible { background: var(--field); transform: scale(1.15); }
@@ -30,10 +66,30 @@
 }
 
 .reaction-summary { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.82rem; }
-.reaction-faces { display: inline-flex; gap: 1px; }
-.reaction-summary-button { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer; border-radius: var(--radius-control); }
+.reaction-faces { display: inline-flex; }
+/* The emoji overlap as a small stack. */
+.reaction-faces > span + span { margin-left: -4px; }
+.reaction-faces > span { display: inline-block; line-height: 1; }
+.reaction-summary-button { border: 0; background: none; padding: 0 var(--space-xs); min-height: 44px; font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer; border-radius: var(--radius-control); }
 .reaction-summary-button:hover { color: var(--ink); background: var(--field); }
 .reaction-summary-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* A comment's pill: the top emoji and the total on the bubble's bottom corner. */
+.comment-bubble-wrap { position: relative; width: fit-content; max-width: 100%; }
+.comment-bubble-wrap:has(.reaction-pill) { margin-bottom: var(--space-sm); }
+.reaction-pill {
+  position: absolute; right: calc(-1 * var(--space-sm)); bottom: calc(-1 * var(--space-sm));
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
+  padding: 1px var(--space-sm); font-size: 0.75rem; gap: 3px; min-height: 0;
+}
+.reaction-pill.reaction-summary-button { min-height: 0; }
+.reaction-pill.reaction-summary-button::before { content: ""; position: absolute; inset: -11px -6px; }
+
+/* A comment's Like: text in the "2h · Like · Reply" line, with a 44 px target that does not move its neighbours. */
+.comment-meta .reaction-wrap { display: inline-flex; }
+.comment-meta .reaction-text { padding: 12px 4px; margin: -12px -4px; font-weight: 700; }
+.comment-meta .reaction-text:disabled { cursor: default; opacity: 0.6; }
+.comment-meta .comment-dot { color: var(--muted); }
 
 .reactors-dialog { display: grid; gap: var(--space-md); width: min(100%, 26rem); }
 .reactors-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
@@ -44,8 +100,3 @@
 .reactors-person span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reactors-type { font-size: 1.25rem; }
 dialog.dialog:has(.reactors-dialog) { width: min(100% - 32px, 26rem); }
-
-/* Under a team post: the totals sit at the far end of the row. */
-.team-post-summary { margin-left: auto; padding-right: var(--space-sm); }
-.team-post-actions .post-error { flex-basis: 100%; margin: 0; }
-.comment-meta .reaction-summary { font-size: 0.78rem; }
