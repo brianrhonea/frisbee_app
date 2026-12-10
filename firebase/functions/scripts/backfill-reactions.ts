@@ -8,7 +8,8 @@
 //
 // - Safe to rerun: a reaction document that already exists is kept (a person
 //   who changed their reaction since keeps the new one), and the totals are
-//   recounted from the documents.
+//   recounted from the documents inside a transaction, so a reaction the API
+//   writes at the same moment is never lost from the count.
 // - No notices: the notification triggers skip reaction documents with
 //   `backfill: true`, so nobody is told about a like that is years old.
 // - Dry run by default (reads only, prints each parent that would change).
@@ -133,23 +134,76 @@ async function backfillParent(
   if (!apply) return;
 
   const at = Timestamp.fromDate(dateOf(data.updatedAt) ?? dateOf(data.createdAt) ?? now);
-  const writer = db.bulkWriter();
-  let failed = 0;
-  writer.onWriteError((e) => {
-    // Someone reacted through the API between the read and the write: theirs stands.
-    if (e.code === 6) return false;
-    failed++;
-    return e.failedAttempts < 5;
-  });
-  for (const uid of plan.toCreate) {
-    void writer.create(parent.collection("reactions").doc(uid), { uid, type: "like", createdAt: at, updatedAt: at, backfill: true }).catch(() => undefined);
+  await retryAborted(() => createMissing(db, parent, plan.toCreate, at));
+  // Recount from what is stored at this moment, in a transaction: a reaction the API writes meanwhile
+  // (it changes the documents and the totals in one transaction) either lands before the recount reads
+  // or makes it retry, so the totals can't be written from a stale count.
+  if (await retryAborted(() => recount(db, parent))) summary.written++;
+}
+
+/**
+ * Runs [fn] again, after a short jittered wait, when its transaction was aborted for contention (a popular
+ * item takes many reactions at once; the SDK's own few retries can run out). Anything else is thrown.
+ */
+export async function retryAborted<T>(fn: () => Promise<T>, attempts = 8): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const err = e as { code?: unknown; message?: unknown } | null;
+      const aborted = err?.code === 10 || err?.code === "aborted" || /ABORTED|lock timeout|too much contention/i.test(String(err?.message ?? ""));
+      if (i >= attempts || !aborted) throw e;
+      await new Promise((r) => setTimeout(r, Math.round((100 + Math.random() * 200) * i)));
+    }
   }
-  await writer.close();
-  if (failed > 0) throw new Error(`${failed} reaction writes failed under ${parent.path}`);
-  // Recount from what is stored now, so a reaction made meanwhile is counted.
-  const final = planParent({ likedBy: [], existing: await existingReactions(parent), storedCounts: undefined, storedTotal: undefined });
-  await parent.update({ reactionCounts: final.counts, reactionCount: final.total });
-  summary.written++;
+}
+
+/** Documents a transaction creates at once (well inside Firestore's limits). */
+const createChunk = 400;
+
+/**
+ * Writes the like documents for [uids], [createChunk] at a time, each chunk in a transaction that reads the
+ * parent again and only makes one for someone still in its likedBy and without a document: a person who
+ * took their like back, or reacted through the API, since the plan was made keeps what they did. A parent
+ * deleted meanwhile is skipped. Returns how many it made.
+ */
+export async function createMissing(db: Firestore, parent: DocumentReference, uids: string[], at: Timestamp): Promise<number> {
+  let made = 0;
+  for (let i = 0; i < uids.length; i += createChunk) {
+    const slice = uids.slice(i, i + createChunk);
+    made += await db.runTransaction(async (tx) => {
+      const snap = await tx.get(parent);
+      if (!snap.exists) return 0;
+      const still = new Set(likers(snap.get("likedBy")));
+      const refs = slice.filter((u) => still.has(u)).map((u) => parent.collection("reactions").doc(u));
+      if (refs.length === 0) return 0;
+      const found = await tx.getAll(...refs);
+      let n = 0;
+      found.forEach((d, j) => {
+        if (d.exists) return;
+        tx.create(refs[j]!, { uid: refs[j]!.id, type: "like", createdAt: at, updatedAt: at, backfill: true });
+        n++;
+      });
+      return n;
+    });
+  }
+  return made;
+}
+
+/**
+ * Sets the parent's `reactionCounts` and `reactionCount` from its reaction documents, reading the parent
+ * and the documents in one transaction. False (nothing written) when the parent has been deleted.
+ */
+export async function recount(db: Firestore, parent: DocumentReference): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(parent);
+    if (!snap.exists) return false;
+    const docs = await tx.get(parent.collection("reactions").select("type"));
+    const existing = new Map<string, string>(docs.docs.map((d) => [d.id, String(d.get("type") ?? "")]));
+    const final = planParent({ likedBy: [], existing, storedCounts: undefined, storedTotal: undefined });
+    tx.update(parent, { reactionCounts: final.counts, reactionCount: final.total });
+    return true;
+  });
 }
 
 export async function runBackfill(db: Firestore, apply: boolean, log: (m: string) => void = console.log, now: Date = new Date()): Promise<Summary> {

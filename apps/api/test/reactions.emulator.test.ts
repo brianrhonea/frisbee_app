@@ -34,7 +34,8 @@ async function expectConsistent(parentPath: string, keepsLikedBy: boolean) {
   for (const d of docs.docs) byType[d.get("type")] = (byType[d.get("type")] ?? 0) + 1;
   expect(parent.reactionCounts).toEqual(byType);
   expect(parent.reactionCount).toBe(docs.size);
-  if (keepsLikedBy) expect([...(parent.likedBy as string[])].sort()).toEqual(docs.docs.map((d) => d.id).sort());
+  // S2 (contract 8b): likedBy holds only the 👍 reactors.
+  if (keepsLikedBy) expect([...(parent.likedBy as string[])].sort()).toEqual(docs.docs.filter((d) => d.get("type") === "like").map((d) => d.id).sort());
   return docs.size;
 }
 
@@ -88,7 +89,8 @@ describe("reactions in the real transaction", () => {
     expect(mine.json()).toEqual({ liked: true, likeCount: 3 });
     const parent = (await db.doc("posts/rx-legacy").get()).data()!;
     expect(parent.reactionCounts).toEqual({ like: 2, fire: 1 });
-    expect([...(parent.likedBy as string[])].sort()).toEqual(["l1", "l2", "rx-new"]);
+    expect([...(parent.likedBy as string[])].sort()).toEqual(["l2", "rx-new"]); // l1 changed to fire: out (S2)
+    expect((await db.doc("posts/rx-legacy/reactions/l1").get()).data()).toMatchObject({ type: "fire", backfill: true });
   });
 
   it("reacting to a post that is deleted meanwhile fails cleanly", async () => {
