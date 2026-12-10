@@ -1,5 +1,5 @@
 "use client";
-import { defaultReaction, type ReactionType, reactionEmoji, reactionLabel } from "@stall10/shared";
+import { defaultReaction, type ReactionType, reactionEmoji, reactionLabel, reactionTypes } from "@stall10/shared";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { NavIcon } from "../NavIcons";
 import { ReactionPicker } from "./ReactionPicker";
@@ -162,7 +162,15 @@ export function ReactionButton({
         ) : (
           <>
             {value ? <span aria-hidden="true">{reactionEmoji[value]}</span> : <NavIcon name="thumb" size={20} />}
-            {!iconOnly && <span className="post-action-label" aria-hidden="true">{shown}</span>}
+            {!iconOnly && (
+              <span className="post-action-label like-label" aria-hidden="true">
+                <span className="label-now">{shown}</span>
+                {/* Hidden copies of every name keep the button as wide as the longest, so a pick never moves the row. */}
+                {reactionTypes.map((t) => (
+                  <span key={t} className="label-sizer" data-label={reactionLabel[t]} />
+                ))}
+              </span>
+            )}
           </>
         )}
       </button>

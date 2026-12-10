@@ -67,14 +67,42 @@ describe("post footer icons", () => {
     expect(container.querySelector(".post-footer.icon-only")).toBeNull();
   });
 
-  it("a narrow card stacks the icon over the word; a wide one keeps them side by side", () => {
-    cardWidth(375);
-    const narrow = renderFull();
-    expect(narrow.container.querySelector(".post-footer.stacked")).not.toBeNull();
-    narrow.unmount();
-    cardWidth(1440);
-    const wide = renderFull();
-    expect(wide.container.querySelector(".post-footer.stacked")).toBeNull();
+  it("no stacked variant: four words show side by side at a 343 px card (375 px phone) and at 1440 px", () => {
+    for (const w of [343, 1440]) {
+      cardWidth(w);
+      const { container, unmount } = renderFull();
+      expect(container.querySelector(".post-footer.stacked")).toBeNull();
+      expect(container.querySelector(".post-footer.icon-only")).toBeNull();
+      expect(actionButtons(container).map((b) => b.textContent)).toEqual(["Like", "Comment", "Repost", "Send"]);
+      unmount();
+    }
+  });
+
+  it("when the content-sized buttons do not fit the row, all four drop their words together, and come back once there is room", () => {
+    const need = 360;
+    let rowWidth = 311;
+    cardWidth(343);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => rowWidth);
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("post-footer-row") && this.querySelector(".post-action-label") ? need : 0;
+    });
+    const { container, rerender } = renderFull();
+    expect(container.querySelector(".post-footer.icon-only")).not.toBeNull();
+    expect(container.querySelectorAll(".post-action-label")).toHaveLength(0);
+    expectOneIconSize(actionButtons(container));
+    // Same card, same row: still icons (no flicker back to words that did not fit).
+    rerender(
+      <div className="post">
+        <PostActions post={post} onComment={() => {}} />
+      </div>,
+    );
+    expect(container.querySelector(".post-footer.icon-only")).not.toBeNull();
+    // A wider card: the words return.
+    cardWidth(600);
+    rowWidth = 560;
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(container.querySelector(".post-footer.icon-only")).toBeNull();
+    expect(actionButtons(container).map((b) => b.textContent)).toEqual(["Like", "Comment", "Repost", "Send"]);
   });
 
   it("icon-only drops every word together and keeps every name and icon", () => {

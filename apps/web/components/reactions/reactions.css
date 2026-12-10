@@ -34,17 +34,20 @@
 .post-count-link:hover { color: var(--ink); background: var(--field); }
 .post-count-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .post-footer-rule { border: 0; border-top: 1px solid var(--line); margin: 0; }
-.post-footer-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-xs); padding-top: var(--space-xs); }
-.post-footer-row > .post-action, .post-footer-row > .reaction-wrap { min-width: 0; }
+.post-footer-row { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: var(--space-xs); padding-top: var(--space-xs); }
+/* Each button is as wide as its icon and word; the row spreads them. The footer turns every word off together when they do not fit (never one label squeezed). */
+.post-footer-row > .post-action, .post-footer-row > .reaction-wrap { flex: none; }
+.post-footer-row .post-action { gap: var(--space-xs); padding-inline: var(--space-xs); white-space: nowrap; font-size: 0.85rem; }
+.post-footer-row .post-action-label { white-space: nowrap; }
+.like-label { display: inline-grid; }
+.like-label > * { grid-area: 1 / 1; }
+.like-label .label-sizer { visibility: hidden; height: 0; overflow: hidden; }
+.like-label .label-sizer::after { content: attr(data-label); }
 .post-footer .post-action { min-height: 44px; min-width: 44px; justify-content: center; }
-/* Every action's icon is the same size and never shrinks (a long word used to squeeze it to a dot); the word gives way instead. */
-.post-footer-row .post-action { gap: var(--space-xs); padding-inline: var(--space-xs); min-width: 0; }
+/* Every action's icon is the same size and never shrinks. */
 .post-footer-row .post-action svg { flex: none; width: 20px; height: 20px; }
-.post-footer-row .post-action-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A narrow card (the footer measures it): the icon over its word, so four words fit across. Under 320 px (or large text) the words drop for all four together. */
-.post-footer.stacked .post-footer-row .post-action { flex-direction: column; gap: 2px; padding-block: var(--space-xs); font-size: 0.75rem; line-height: 1.2; }
 .post-footer .reaction-wrap { display: flex; }
-.post-footer .reaction-wrap .post-action { flex: 1; }
+.post-footer .reaction-wrap .post-action { flex: none; }
 .post-footer .post-join { display: inline-block; margin: var(--space-xs) var(--space-sm); font-size: 0.9rem; }
 .post-footer .post-error { margin: var(--space-xs) 0 0; }
 .post-footer .post-retry .text-btn { min-height: 44px; }
