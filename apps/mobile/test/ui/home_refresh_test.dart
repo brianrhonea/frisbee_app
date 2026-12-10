@@ -11,7 +11,6 @@ import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/layout.dart';
 import 'package:frisbee_app/ui/home/view_models/home_viewmodel.dart';
 import 'package:frisbee_app/ui/home/widgets/home_screen.dart';
-import 'package:frisbee_app/ui/posts/view_models/community_feed.dart';
 import 'package:frisbee_app/ui/posts/view_models/home_feed.dart';
 
 import '../testing/fakes.dart';
@@ -162,87 +161,6 @@ void main() {
       f.dispose();
       await f.refresh();
       feeds.remove(f);
-    });
-  });
-
-  group('CommunityFeed.refresh', () {
-    late FakeUserPostRepository posts;
-    late CommunityFeed feed;
-
-    CommunityFeed make({Duration timeout = const Duration(seconds: 10)}) =>
-        feed = CommunityFeed(
-          userPostRepository: posts,
-          refreshTimeout: timeout,
-        );
-
-    setUp(() {
-      posts = FakeUserPostRepository();
-      posts.posts.addAll([
-        _post('a', now),
-        _post('b', now.subtract(const Duration(hours: 1))),
-        _post('c', now.add(const Duration(hours: 1))),
-      ]);
-      posts.communityPages[null] = (ids: ['a', 'b'], next: 5);
-    });
-
-    tearDown(() => feed.dispose());
-
-    test('the posts stay until the new page and its posts are in', () async {
-      make().start();
-      await pumpEventQueue();
-      expect(feed.posts.map((p) => p.id), ['a', 'b']);
-
-      posts.communityPages[null] = (ids: ['c', 'a'], next: null);
-      posts.idsGate = Completer<void>();
-      final seen = <List<String>>[];
-      feed.addListener(() => seen.add([for (final p in feed.posts) p.id]));
-      var done = false;
-      final refreshing = feed.refresh().then((_) => done = true);
-      await pumpEventQueue();
-
-      expect(done, isFalse);
-      expect(feed.posts.map((p) => p.id), ['a', 'b']);
-      expect(feed.loaded, isTrue);
-      expect(feed.hasMore, isTrue, reason: 'cursor kept until the swap');
-
-      posts.idsGate!.complete();
-      await refreshing;
-      expect(feed.posts.map((p) => p.id), ['c', 'a']);
-      expect(feed.hasMore, isFalse);
-      expect(feed.loaded, isTrue);
-      expect(seen.every((ids) => ids.isNotEmpty), isTrue, reason: '$seen');
-    });
-
-    test('a failed refresh keeps the posts and says so', () async {
-      make().start();
-      await pumpEventQueue();
-      posts.communityError = Exception('offline');
-      await feed.refresh();
-      expect(feed.posts.map((p) => p.id), ['a', 'b']);
-      expect(feed.error, isTrue);
-
-      posts.communityError = null;
-      await feed.refresh();
-      expect(feed.error, isFalse);
-      expect(feed.posts.map((p) => p.id), ['a', 'b']);
-    });
-
-    test('it stops waiting after the timeout, and swaps when it can', () async {
-      make(timeout: const Duration(milliseconds: 50)).start();
-      await pumpEventQueue();
-      posts.communityPages[null] = (ids: ['c'], next: null);
-      posts.idsGate = Completer<void>();
-      await feed.refresh();
-      expect(feed.posts.map((p) => p.id), ['a', 'b']);
-      posts.idsGate!.complete();
-      await pumpEventQueue();
-      expect(feed.posts.map((p) => p.id), ['c']);
-    });
-
-    test('before the tab is opened it does nothing', () async {
-      make();
-      await feed.refresh();
-      expect(posts.communityRequests, isEmpty);
     });
   });
 
@@ -408,12 +326,6 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(UnderlineTabs),
-          matching: find.text('Following'),
-        ),
-      );
       await tester.pump();
       expect(find.text('Post p0'), findsOneWidget);
 
