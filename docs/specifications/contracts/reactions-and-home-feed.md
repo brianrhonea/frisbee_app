@@ -1,6 +1,6 @@
 # Reactions and the single Home feed
 
-**Status:** DRAFT for owner approval (gate: shared contract + schema). The plan was approved on 2026-12-09.
+**Status:** APPROVED by the owner on 2026-12-09 (plan, then this contract and schema). Deploys, the dev backfill, issues and pushes are still separate gates (§11).
 **Branch:** `feature/home-feed-reactions`, from `feature/jan-4-release` at `3f18178c`.
 **Target:** Jan 4 founding beta. Slices 1–4 must land; slice 5 has a cut line on Dec 22 (§10).
 **Shared code:** `packages/shared/src/reactions.ts` and `packages/shared/src/home_feed.ts`, tested in `packages/shared/test/reactions.test.ts`.
@@ -240,7 +240,7 @@
 **Cut line:** if slice 5 isn't QA-clean by **Dec 22**, it moves to the Jan 18 release.
 
 ## 11. Owner gates
-- [ ] This contract and the shared code (schema, indexes, endpoints).
+- [x] This contract and the shared code (schema, indexes, endpoints): approved 2026-12-09.
 - [ ] The rules change, then a dev deploy of rules and indexes.
 - [ ] The API deploy to dev (Cloud Build; the owner runs services replace).
 - [ ] The `notifications` function group deploy to dev, and the clean-up triggers' group.
