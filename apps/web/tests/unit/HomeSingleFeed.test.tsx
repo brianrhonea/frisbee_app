@@ -5,13 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Home has one feed (owner, 2026-12-09): no tabs, the composer always, an old ?tab= dropped, and a link on to the community at the end.
 
 const replace = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }) }));
+let suggestedAnswer: () => Promise<unknown> = () => Promise.resolve({ items: [] });
+const router = { replace, push: vi.fn() }; // One object, as the real router is stable between renders.
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/client")>("@/lib/client");
   return {
     ...actual,
     callApi: (_u: unknown, path: string) => {
       if (path.startsWith("/v1/me/calendar-events")) return Promise.resolve({ events: [] });
+      if (path.startsWith("/v1/me/suggested")) return suggestedAnswer();
       if (path.startsWith("/v1/me/home")) return Promise.resolve({ profile: { uid: "me", name: "Sam", needsUsername: false }, teams: [], events: [], feed: { posts: [], next: null } });
       return Promise.resolve({});
     },
@@ -26,7 +29,7 @@ vi.mock("@/components/Composer", () => ({ Composer: () => <div data-testid="comp
 vi.mock("@/components/home/NeedsYou", () => ({ NeedsYou: () => null }));
 vi.mock("@/components/home/TeamStrip", () => ({ TeamStrip: () => null }));
 vi.mock("@/components/HomeCards", () => ({ LearnPromo: () => null, PickupCard: () => null }));
-vi.mock("@/components/home/ForYou", () => ({ ForYouFeed: () => <div data-testid="feed" /> }));
+vi.mock("@/components/home/ForYou", () => ({ ForYouFeed: ({ suggested }: { suggested?: unknown[] }) => <div data-testid="feed" data-suggested={suggested?.length ?? 0} /> }));
 vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({ currentUser: { uid: "me" } }) }));
 vi.mock("firebase/auth", () => ({ onAuthStateChanged: () => () => {} }));
 
@@ -37,6 +40,7 @@ const user = { uid: "me", displayName: "Sam Rivers" } as User;
 beforeEach(() => {
   localStorage.clear();
   replace.mockClear();
+  suggestedAnswer = () => Promise.resolve({ items: [] });
   window.history.replaceState(null, "", "/");
 });
 
@@ -68,5 +72,22 @@ describe("Home without tabs", () => {
     render(<Dashboard user={user} />);
     await screen.findByTestId("feed");
     expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("Home's suggested posts", () => {
+  it("hands the suggestions to the feed", async () => {
+    suggestedAnswer = () => Promise.resolve({ items: [{ kind: "user", post: { id: "a" } }, { kind: "user", post: { id: "b" } }] });
+    render(<Dashboard user={user} />);
+    await waitFor(() => expect(screen.getByTestId("feed")).toHaveAttribute("data-suggested", "2"));
+  });
+
+  it("when the suggestions fail the feed shows alone, with no error", async () => {
+    suggestedAnswer = () => Promise.reject(new Error("boom"));
+    render(<Dashboard user={user} />);
+    const feed = await screen.findByTestId("feed");
+    expect(feed).toHaveAttribute("data-suggested", "0");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/Couldn.t load/)).toBeNull();
   });
 });

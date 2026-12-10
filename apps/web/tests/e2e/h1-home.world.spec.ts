@@ -32,6 +32,17 @@ test("Home: an old ?tab= link opens the one feed and the address loses it", asyn
   await expect(page.getByPlaceholder("What's happening on the field?")).toBeVisible();
 });
 
+// Suggested posts: the seed has Cam's pickup post with a reaction from Ben, and Ada follows no one,
+// so Home mixes it in under a label (API: GET /v1/me/suggested, contract section 3.5).
+test("Home: a suggested post sits in the feed under its label", async ({ page }) => {
+  await openMember(page, "/");
+  const card = page.locator(".feed-suggested", { hasText: "Looking for a pickup game on Sunday" });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".feed-suggested-label")).toHaveText("Suggested · Popular in the community");
+  // Her own posts are never suggested to her.
+  await expect(page.locator(".feed-suggested", { hasText: "New season, new cleats" })).toHaveCount(0);
+});
+
 test("Home: the summary tiles are links to Teams and Schedule", async ({ page }) => {
   await openMember(page, "/");
   const tiles = page.getByRole("list", { name: "Your week" });

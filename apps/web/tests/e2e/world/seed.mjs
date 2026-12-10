@@ -199,7 +199,9 @@ export async function seedWorld() {
   const feed = await api(ada, "GET", "/v1/feed").catch(() => ({ posts: [] }));
   if (!(feed.posts ?? feed.items ?? []).length) {
     await api(ben, "POST", "/v1/posts", { body: "Great tournament weekend. Thanks to everyone who came out." });
-    await api(cam, "POST", "/v1/posts", { body: "Looking for a pickup game on Sunday near Capitol Hill." });
+    const pickup = await api(cam, "POST", "/v1/posts", { body: "Looking for a pickup game on Sunday near Capitol Hill." });
+    // Ben reacts, so the post has some engagement and Home suggests it to Ada (who follows no one): reactions-and-home-feed.md 3.5.
+    if (pickup?.id) await api(ben, "PUT", `/v1/posts/${pickup.id}/reaction`, { type: "fire" }).catch((e) => console.error("reaction:", String(e.message).slice(0, 200)));
     await api(ada, "POST", "/v1/posts", { body: "New season, new cleats." });
   }
   const conv = await api(ben, "POST", "/v1/conversations", { with: ada.uid });
@@ -219,7 +221,7 @@ export async function seedWorld() {
   for (const u of [ada, ben, cam]) await fsMerge(`profiles/${u.uid}`, { adult: true });
   await fsSet("profiles/unmarked-minor", { name: "Ben Minor", username: "benminor", photoUrl: null, keywords: ["b", "be", "ben", "m", "mi", "min", "mino", "minor"] });
   // Notifications (written by Cloud Functions in production).
-  await fsSet(`users/${ada.uid}/notifications/n1`, { category: "social", title: "Ben Okafor liked your post", body: "New season, new cleats.", route: "/home", createdAt: ago(1), read: false });
+  await fsSet(`users/${ada.uid}/notifications/n1`, { category: "social", title: "Ben Okafor reacted 🔥 to your post", body: "New season, new cleats.", route: "/home", createdAt: ago(1), read: false });
   await fsSet(`users/${ada.uid}/notifications/n2`, { category: "team", title: "New event: Scrimmage vs Rainiers", body: "Saturday at 10:00", route: `/teams/${teamId}/schedule`, createdAt: ago(3), read: false });
   await fsSet(`users/${ada.uid}/notifications/n3`, { category: "posts", title: "Cam Lindqvist commented on your post", body: "Nice!", route: "/home", createdAt: ago(30), read: true });
   await fsSet(`users/${ada.uid}/notifications/n4`, { category: "team", title: "Practice moved", body: "Tuesday practice is on the north field", route: `/teams/${teamId}`, createdAt: ago(80), read: true });

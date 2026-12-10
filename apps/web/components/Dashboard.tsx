@@ -15,6 +15,7 @@ import { LocalTime } from "./LocalTime";
 import { LearnPromo, PickupCard } from "./HomeCards";
 import { UsernameStep } from "./UsernameStep";
 import { ForYouFeed } from "./home/ForYou";
+import { useSuggested } from "./home/useSuggested";
 import { NeedsYou } from "./home/NeedsYou";
 import { TeamStrip } from "./home/TeamStrip";
 import { TeamInvites } from "./TeamInvites";
@@ -70,6 +71,7 @@ export function Dashboard({ user }: { user: User }) {
   const [error, setError] = useState("");
   const [older, setOlder] = useState<Feed>(emptyFeed);
   const audiences = useAudiences(user.uid);
+  const suggested = useSuggested(user);
   const tournamentDays = useTournamentDays(user.uid);
 
   // Only the newest read, for the member still signed in and on this page, may change anything: a late answer is dropped.
@@ -126,8 +128,9 @@ export function Dashboard({ user }: { user: User }) {
       onHomeRefresh(() => {
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
         void load();
+        void suggested.reload();
       }),
-    [load],
+    [load, suggested.reload],
   );
 
   // Home has one feed now: an old link's ?tab= (teams, following, everyone, foryou, community) is dropped.
@@ -240,6 +243,7 @@ export function Dashboard({ user }: { user: User }) {
             uid={user.uid}
             users={{ posts: following, next: older.next, loadMore: loadOlder, busy: older.busy, error: older.error }}
             needsUsername={profile.needsUsername}
+            suggested={suggested.items}
           />
         </div>
       </div>
