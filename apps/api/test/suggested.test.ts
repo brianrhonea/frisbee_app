@@ -268,15 +268,13 @@ describe("exclusions (each one)", () => {
     expect(await s.ids()).toEqual(["post-open"]);
   });
 
-  it("score posts, reposts, and posts hidden by moderation", async () => {
+  it("score posts and reposts", async () => {
     s.post("score", "pat", { kind: "score" });
     s.post("repost", "pat", { kind: "repost", repostOf: { postId: "x", authorId: "sam" } });
     s.post("repost-by-field", "pat", { repostOf: { postId: "x", authorId: "sam" } });
-    s.post("hidden", "pat", { hidden: true });
     s.post("fine", "pat");
     s.team("t1");
     s.teamPost("t1", "tscore", "pat", { kind: "score" });
-    s.teamPost("t1", "thidden", "pat", { hidden: true });
     expect(await s.ids()).toEqual(["fine"]);
   });
 

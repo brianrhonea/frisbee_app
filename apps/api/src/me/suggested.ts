@@ -119,7 +119,7 @@ export class SuggestedService {
       if (author === uid) return; // their own
       if (author && (followedUsers.has(author) || blocked.has(author))) return;
       if (d.kind === "score" || d.kind === "repost" || (d.repostOf && typeof d.repostOf === "object")) return;
-      if (d.hidden === true || d.private === true) return; // hidden by moderation, or a private profile's
+      if (d.private === true) return; // a private post (moderation deletes content, so there is no hidden state)
       if (kind === "team" && d.public !== true) return;
       const tournament = typeof d.tournamentKey === "string" ? d.tournamentKey : "";
       if (tournament && followedTournaments.has(tournament)) return; // already in their feed
