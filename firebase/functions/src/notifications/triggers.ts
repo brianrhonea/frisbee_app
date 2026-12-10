@@ -37,6 +37,8 @@ import {
 import {
   chatNotice,
   commentReactionNotice,
+  teamCommentReactionNotice,
+  teamPostReactionNotice,
   commentNotice,
   commentRecipients,
   type Data,
@@ -470,6 +472,92 @@ export async function notifyPostReaction(
     await deliver(db, messaging, [authorId], reactionNotice({ postId: a.postId, post, reactorId: a.uid, reactorName: reactor.name, type: String(a.after?.type ?? "") }));
   } else {
     await retract(db, authorId, `likes_${a.postId}`, a.uid, { path: `posts/${a.postId}/reactions/${a.uid}` });
+  }
+}
+
+/** Someone reacted to a team post: its author hears (a score post has none), folded per post. */
+export const teamPostReactionWritten = onDocumentWritten("teams/{teamId}/posts/{postId}/reactions/{uid}", async (event) => {
+  await notifyTeamPostReaction(getFirestore(), getMessaging(), {
+    teamId: event.params.teamId,
+    postId: event.params.postId,
+    uid: event.params.uid,
+    before: event.data?.before.exists ? event.data.before.data() : undefined,
+    after: event.data?.after.exists ? event.data.after.data() : undefined,
+  });
+});
+
+/** The body of [teamPostReactionWritten]; exported for test/server. */
+export async function notifyTeamPostReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { teamId: string; postId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const post = (await db.doc(`teams/${a.teamId}/posts/${a.postId}`).get()).data();
+  const authorId = String(post?.authorId ?? "");
+  if (!post || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
+    await deliver(
+      db,
+      messaging,
+      [authorId],
+      teamPostReactionNotice({ teamId: a.teamId, postId: a.postId, post, reactorId: a.uid, reactorName: reactor.name, type: String(a.after?.type ?? "") }),
+    );
+  } else {
+    await retract(db, authorId, `teamPostReactions_${a.teamId}_${a.postId}`, a.uid, {
+      path: `teams/${a.teamId}/posts/${a.postId}/reactions/${a.uid}`,
+    });
+  }
+}
+
+/** Someone reacted to a comment on a team post: its author hears, folded per comment. */
+export const teamPostCommentReactionWritten = onDocumentWritten(
+  "teams/{teamId}/posts/{postId}/comments/{commentId}/reactions/{uid}",
+  async (event) => {
+    await notifyTeamCommentReaction(getFirestore(), getMessaging(), {
+      teamId: event.params.teamId,
+      postId: event.params.postId,
+      commentId: event.params.commentId,
+      uid: event.params.uid,
+      before: event.data?.before.exists ? event.data.before.data() : undefined,
+      after: event.data?.after.exists ? event.data.after.data() : undefined,
+    });
+  },
+);
+
+/** The body of [teamPostCommentReactionWritten]; exported for test/server. */
+export async function notifyTeamCommentReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { teamId: string; postId: string; commentId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const comment = (await db.doc(`teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}`).get()).data();
+  const authorId = String(comment?.authorId ?? "");
+  if (!comment || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
+    await deliver(
+      db,
+      messaging,
+      [authorId],
+      teamCommentReactionNotice({
+        teamId: a.teamId,
+        postId: a.postId,
+        commentId: a.commentId,
+        comment,
+        reactorId: a.uid,
+        reactorName: reactor.name,
+        type: String(a.after?.type ?? ""),
+      }),
+    );
+  } else {
+    await retract(db, authorId, `teamPostCommentReactions_${a.teamId}_${a.postId}_${a.commentId}`, a.uid, {
+      path: `teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}/reactions/${a.uid}`,
+    });
   }
 }
 

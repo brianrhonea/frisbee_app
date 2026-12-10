@@ -140,6 +140,14 @@ export const teamPostDeleted = onDocumentDeleted("teams/{teamId}/posts/{postId}"
   const { teamId, postId } = event.params;
   const db = getFirestore();
   await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/comments`));
+  // And its reactions (reactions-and-home-feed contract section 4).
+  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/reactions`));
+});
+
+/** A comment on a team post deleted (by its author, an admin or with its post): its reactions go too. */
+export const teamPostCommentRemoved = onDocumentDeleted("teams/{teamId}/posts/{postId}/comments/{commentId}", async (event) => {
+  const { teamId, postId, commentId } = event.params;
+  await getFirestore().recursiveDelete(getFirestore().collection(`teams/${teamId}/posts/${postId}/comments/${commentId}/reactions`));
 });
 
 /**

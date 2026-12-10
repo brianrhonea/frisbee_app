@@ -1,6 +1,7 @@
 import {
   defaultReaction,
   type LikeResult,
+  type MyCommentReactions,
   type PostState,
   type PostStates,
   postReactionMax,
@@ -22,6 +23,9 @@ import { clip } from "../teams/access.js";
 import { refuseBlocked } from "../moderation/blocks.js";
 import { countsOf, currentReaction, likeResult, people, reactionTransact, reactTx } from "../reactions/core.js";
 import { tagTournaments } from "./tags.js";
+
+/** Comments one `…/comments/reactions/mine` looks through. */
+export const commentsRead = 500;
 
 const p = {
   post: (id: string) => `posts/${id}`,
@@ -114,6 +118,40 @@ export class PostService {
         noun: "post",
       });
     });
+  }
+
+  /**
+   * The path of the post whose reactions [rawId] shows (its original, for a
+   * repost), once the caller may see it: a 404 when they may not (`GET …/reactions`).
+   */
+  async reactionParent(caller: Caller, rawId: unknown): Promise<string> {
+    const id = docIdParam(rawId);
+    const reader: Reader = { get: (path) => this.store.get(path) };
+    const t = await this.target(reader, id);
+    try {
+      await this.checkSees(reader, caller.uid, id, t);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "permission_denied") throw noPost();
+      throw e;
+    }
+    return p.post(t.id);
+  }
+
+  /**
+   * `GET /v1/posts/:id/comments/reactions/mine`: the caller's reaction on each
+   * comment of the post (a repost shows its original's) that they reacted to.
+   * Looks at the first [commentsRead] comments.
+   */
+  async commentReactions(caller: Caller, rawId: unknown): Promise<MyCommentReactions> {
+    const parent = await this.reactionParent(caller, rawId);
+    const comments = await this.store.list(`${parent}/comments`, commentsRead);
+    const mine = await this.store.getAll(comments.map((c) => `${parent}/comments/${c.id}/reactions/${caller.uid}`), ["type"]);
+    const out: MyCommentReactions = {};
+    comments.forEach((c, i) => {
+      const type = currentReaction(mine[i] ?? null, c.data, caller.uid, true);
+      if (type) out[c.id] = type;
+    });
+    return out;
   }
 
   /** `PUT|DELETE /v1/posts/:id/like`, for older builds: a "like" reaction, or taking back whatever the caller had. */

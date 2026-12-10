@@ -363,6 +363,22 @@ export class PostEditor {
     });
   }
 
+  /** The comment's path for `GET …/reactions`: it and its post exist and the post is visible (404 otherwise). */
+  async reactionParent(caller: Caller, rawPostId: unknown, rawId: unknown): Promise<string> {
+    const postId = docIdParam(rawPostId);
+    const path = p.comment(postId, docIdParam(rawId));
+    const [c, post] = await Promise.all([this.store.get(path), this.store.get(p.post(postId))]);
+    if (!c) throw noComment();
+    if (!post) throw noPost();
+    try {
+      await checkSeesPost(this.store, caller.uid, post);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "permission_denied") throw noComment();
+      throw e;
+    }
+    return path;
+  }
+
   /** `PUT|DELETE /v1/posts/:id/comments/:commentId/like`, for older builds. */
   async setCommentLiked(caller: Caller, rawPostId: unknown, rawId: unknown, liked: boolean): Promise<LikeResult> {
     return likeResult(await this.react(caller, rawPostId, rawId, liked ? defaultReaction : null, false));

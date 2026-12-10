@@ -1075,6 +1075,49 @@ export function commentReactionNotice(a: {
 }
 
 /**
+ * Someone reacted to your team post (`teams/{teamId}/posts/{postId}`): folded per post under
+ * `teamPostReactions_{teamId}_{postId}`, one item per person. Same worded entry as a player post.
+ */
+export function teamPostReactionNotice(a: { teamId: string; postId: string; post: Data; reactorId: string; reactorName: string; type?: string }): Notice {
+  const name = a.reactorName || "Someone";
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
+  const preview = clip(String(a.post.title ?? "").trim() || String(a.post.body ?? "").trim().replace(/\s+/g, " "), 120);
+  return {
+    category: "social",
+    route: `/teams/${a.teamId}`,
+    collapseId: `teamPostReactions_${a.teamId}_${a.postId}`,
+    itemKind: "likes",
+    item: { key: a.reactorId, name, body: preview, ...(emoji && { emoji }) },
+    check: { path: `teams/${a.teamId}/posts/${a.postId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "post"), body: preview }),
+  };
+}
+
+/** Someone reacted to your comment on a team post; folded per comment. */
+export function teamCommentReactionNotice(a: {
+  teamId: string;
+  postId: string;
+  commentId: string;
+  comment: Data;
+  reactorId: string;
+  reactorName: string;
+  type?: string;
+}): Notice {
+  const name = a.reactorName || "Someone";
+  const text = clip(String(a.comment.body ?? "").trim().replace(/\s+/g, " "), 120);
+  const emoji = a.type ? reactionEmoji[a.type] : undefined;
+  return {
+    category: "social",
+    route: `/teams/${a.teamId}`,
+    collapseId: `teamPostCommentReactions_${a.teamId}_${a.postId}_${a.commentId}`,
+    itemKind: "commentLikes",
+    item: { key: a.reactorId, name, body: text, ...(emoji && { emoji }) },
+    check: { path: `teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}/reactions/${a.reactorId}` },
+    text: (_, count) => ({ title: reactedTitle(name, count, emoji, "comment"), body: text }),
+  };
+}
+
+/**
  * Who hears about a new comment: the post's author, and for a reply the
  * author of the comment it answers. Never the commenter, never twice.
  */

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { deliver, removeEntry, retract } from "../../src/notifications/deliver";
 import { followRequestNotice, reactionNotice } from "../../src/notifications/model";
-import { notifyCommentReaction, notifyPostReaction } from "../../src/notifications/triggers";
+import { notifyCommentReaction, notifyPostReaction, notifyTeamCommentReaction, notifyTeamPostReaction } from "../../src/notifications/triggers";
 
 initializeApp({ projectId: "demo-frisbee" });
 const db = getFirestore();
@@ -144,6 +144,68 @@ describe("reaction triggers", () => {
     expect((await entry(author, id)).data()?.count).toBe(1);
     await db.doc(`posts/${run}_p3/comments/c1/reactions/${run}_ann`).delete();
     await notifyCommentReaction(db, messaging, { ...args, after: undefined, before: args.after });
+    expect((await entry(author, id)).exists).toBe(false);
+  });
+});
+
+describe("team post reaction triggers", () => {
+  const run = `tr${Date.now()}`;
+  const team = `${run}_team`;
+  const react = (uid: string, type = "like", extra: Record<string, unknown> = {}) => ({ uid, type, createdAt: new Date(), updatedAt: new Date(), ...extra });
+
+  it("tell a team post's author once per person, quiet on a type change and for their own, retract on delete", async () => {
+    const author = `${run}_author`;
+    const sam = `${run}_sam`;
+    await db.doc(`teams/${team}/posts/tp`).set({ authorId: author, title: "Scrimmage Sunday", body: "b", public: true });
+    await db.doc(`profiles/${sam}`).set({ name: "Sam" });
+    await db.doc(`teams/${team}/posts/tp/reactions/${sam}`).set(react(sam, "fire"));
+    const added = { teamId: team, postId: "tp", uid: sam, after: react(sam, "fire") };
+    await notifyTeamPostReaction(db, messaging, added);
+    await notifyTeamPostReaction(db, messaging, added);
+    const id = `teamPostReactions_${team}_tp`;
+    let e = (await entry(author, id)).data();
+    expect(e?.count).toBe(1);
+    expect(e?.title).toBe("Sam reacted \u{1F525} to your post");
+    expect(e?.body).toBe("Scrimmage Sunday");
+
+    await notifyTeamPostReaction(db, messaging, { ...added, before: react(sam, "fire"), after: react(sam, "love") });
+    expect((await entry(author, id)).data()?.count).toBe(1);
+
+    await db.doc(`teams/${team}/posts/tp/reactions/${author}`).set(react(author));
+    await notifyTeamPostReaction(db, messaging, { teamId: team, postId: "tp", uid: author, after: react(author) });
+    expect((await entry(author, id)).data()?.count).toBe(1);
+
+    await db.doc(`teams/${team}/posts/tp/reactions/${sam}`).delete();
+    await notifyTeamPostReaction(db, messaging, { teamId: team, postId: "tp", uid: sam, before: react(sam, "love") });
+    e = (await entry(author, id)).data();
+    expect(e).toBeUndefined();
+  });
+
+  it("say nothing for a score post (no author), a backfilled reaction, or a missing post", async () => {
+    await db.doc(`teams/${team}/posts/score`).set({ kind: "score", title: "Final", body: "", public: true });
+    await notifyTeamPostReaction(db, messaging, { teamId: team, postId: "score", uid: "x", after: react("x") });
+    await expect(notifyTeamPostReaction(db, messaging, { teamId: team, postId: "none", uid: "x", after: react("x") })).resolves.toBeUndefined();
+    const author = `${run}_a2`;
+    await db.doc(`teams/${team}/posts/old`).set({ authorId: author, title: "Old", body: "", public: true });
+    await notifyTeamPostReaction(db, messaging, { teamId: team, postId: "old", uid: "y", after: react("y", "like", { backfill: true }) });
+    expect((await entry(author, `teamPostReactions_${team}_old`)).exists).toBe(false);
+  });
+
+  it("tell a team comment's author, folded per comment, and retract", async () => {
+    const author = `${run}_cauthor`;
+    const ann = `${run}_ann`;
+    await db.doc(`teams/${team}/posts/tp3`).set({ authorId: "someone", title: "t", body: "b" });
+    await db.doc(`teams/${team}/posts/tp3/comments/c1`).set({ authorId: author, body: "Huck it" });
+    await db.doc(`profiles/${ann}`).set({ name: "Ann" });
+    await db.doc(`teams/${team}/posts/tp3/comments/c1/reactions/${ann}`).set(react(ann, "clap"));
+    const args = { teamId: team, postId: "tp3", commentId: "c1", uid: ann, after: react(ann, "clap") };
+    await notifyTeamCommentReaction(db, messaging, args);
+    await notifyTeamCommentReaction(db, messaging, args);
+    const id = `teamPostCommentReactions_${team}_tp3_c1`;
+    expect((await entry(author, id)).data()?.title).toBe("Ann reacted \u{1F44F} to your comment");
+    expect((await entry(author, id)).data()?.count).toBe(1);
+    await db.doc(`teams/${team}/posts/tp3/comments/c1/reactions/${ann}`).delete();
+    await notifyTeamCommentReaction(db, messaging, { ...args, after: undefined, before: args.after });
     expect((await entry(author, id)).exists).toBe(false);
   });
 });
