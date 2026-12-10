@@ -5,6 +5,7 @@ import { FieldValue, type Firestore, getFirestore, type Query, type QueryDocumen
 import { getStorage } from "firebase-admin/storage";
 import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from "firebase-functions/v2/firestore";
 
+import { removeEntry } from "../notifications/deliver";
 import { commentCountChange, type Data, followCountChanges, followKey } from "../notifications/model";
 import { isPrivateProfile, privacyChange, stampFor } from "./privacy";
 
@@ -138,17 +139,31 @@ export const teamPostCommentCount = onDocumentWritten("teams/{teamId}/posts/{pos
  */
 export const teamPostDeleted = onDocumentDeleted("teams/{teamId}/posts/{postId}", async (event) => {
   const { teamId, postId } = event.params;
-  const db = getFirestore();
-  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/comments`));
-  // And its reactions (reactions-and-home-feed contract section 4).
-  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/reactions`));
+  await cleanUpTeamPost(getFirestore(), teamId, postId, event.data?.data());
 });
 
-/** A comment on a team post deleted (by its author, an admin or with its post): its reactions go too. */
+/** The body of [teamPostDeleted]; exported for test/server. */
+export async function cleanUpTeamPost(db: Firestore, teamId: string, postId: string, post: Data | undefined): Promise<void> {
+  // Each comment's own deletion removes its reactions and its author's folded notice (teamPostCommentRemoved).
+  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/comments`));
+  // And its reactions (reactions-and-home-feed contract section 4), and the author's folded "reacted to your post" notice.
+  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/reactions`));
+  const authorId = typeof post?.authorId === "string" ? post.authorId : "";
+  if (authorId) await removeEntry(db, authorId, `teamPostReactions_${teamId}_${postId}`);
+}
+
+/** A comment on a team post deleted (by its author, an admin or with its post): its reactions and its author's folded notice go too. */
 export const teamPostCommentRemoved = onDocumentDeleted("teams/{teamId}/posts/{postId}/comments/{commentId}", async (event) => {
   const { teamId, postId, commentId } = event.params;
-  await getFirestore().recursiveDelete(getFirestore().collection(`teams/${teamId}/posts/${postId}/comments/${commentId}/reactions`));
+  await cleanUpTeamComment(getFirestore(), teamId, postId, commentId, event.data?.data());
 });
+
+/** The body of [teamPostCommentRemoved]; exported for test/server. */
+export async function cleanUpTeamComment(db: Firestore, teamId: string, postId: string, commentId: string, comment: Data | undefined): Promise<void> {
+  await db.recursiveDelete(db.collection(`teams/${teamId}/posts/${postId}/comments/${commentId}/reactions`));
+  const authorId = typeof comment?.authorId === "string" ? comment.authorId : "";
+  if (authorId) await removeEntry(db, authorId, `teamPostCommentReactions_${teamId}_${postId}_${commentId}`);
+}
 
 /**
  * A new post's `private` flag, when its writer left it out (apps before

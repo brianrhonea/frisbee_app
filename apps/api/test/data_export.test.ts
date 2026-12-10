@@ -80,6 +80,9 @@ class FakeExportRepository implements ExportRepository {
   async likedPosts(uid: string, limit: number) {
     return this.where((d, s) => s.length === 2 && s[0] === "posts" && ((d.data.likedBy as string[]) ?? []).includes(uid), limit).map((d) => ({ ...d, data: {} }));
   }
+  async reactionsOf(uid: string, limit: number) {
+    return this.where((d, s) => s[s.length - 2] === "reactions" && d.data.uid === uid, limit);
+  }
   async calendarsOf(uid: string, limit: number) {
     return this.where((d, s) => s.length === 2 && s[0] === "calendars" && ((d.data.memberIds as string[]) ?? []).includes(uid), limit);
   }
@@ -355,12 +358,35 @@ describe("GET /v1/me/export", () => {
     });
   });
 
+  it("has their reactions (path, type, time) on posts, team posts and comments, never anyone else's (review 2026-12-10)", async () => {
+    const at = new Date(now - 3600_000);
+    const data0 = { uid: "me", type: "fire", createdAt: at, updatedAt: at };
+    s.store.put("posts/p1/reactions/me", data0);
+    s.store.put("posts/p1/reactions/you", { uid: "you", type: "like", createdAt: at, updatedAt: at });
+    s.store.put("posts/p1/comments/c1/reactions/me", { ...data0, type: "love" });
+    s.store.put("teams/t1/posts/tp1/reactions/me", { ...data0, type: "clap" });
+    s.store.put("teams/t1/posts/tp1/comments/tc1/reactions/me", { ...data0, type: "wow" });
+    s.store.put("teams/t1/posts/tp1/reactions/you", { uid: "you", type: "haha", createdAt: at, updatedAt: at });
+    const data = (await s.get()).json() as DataExport & { reactions: { items: Array<{ path: string; type: string; createdAt: string | null }>; truncated: boolean } };
+    expect(data.reactions.truncated).toBe(false);
+    expect(data.reactions.items.map((r) => `${r.path} ${r.type}`).sort()).toEqual([
+      "posts/p1/comments/c1/reactions/me love",
+      "posts/p1/reactions/me fire",
+      "teams/t1/posts/tp1/comments/tc1/reactions/me wow",
+      "teams/t1/posts/tp1/reactions/me clap",
+    ]);
+    expect(data.reactions.items.every((r) => r.createdAt === at.toISOString())).toBe(true);
+    // Nobody else's uid appears anywhere in the file's reactions.
+    expect(JSON.stringify(data.reactions)).not.toContain("you");
+  });
+
   it("an empty account still downloads, with empty sections", async () => {
     const data = (await s.get("new")).json() as DataExport;
     expect(data.profile).toBeNull();
     expect(data.joinRequests).toEqual({ items: [], truncated: false });
     expect(data.posts).toEqual({ items: [], truncated: false });
     expect(data.teams).toEqual({ items: [], truncated: false });
+    expect((data as unknown as { reactions: unknown }).reactions).toEqual({ items: [], truncated: false });
   });
 
   it("once every 10 minutes per person, kept in limits/{uid}", async () => {

@@ -72,6 +72,8 @@ import { PostEditor } from "./posts/editor.js";
 import { postEditorRoutes, postRoutes } from "./posts/routes.js";
 import { TeamReactionService } from "./hub/team_reactions.js";
 import { listReactorQueries } from "./reactions/reactor_queries.js";
+import { BlockLookup } from "./moderation/block_lookup.js";
+import { CursorCodec } from "./reactions/cursor.js";
 import { type ReactorQueries, ReactorService } from "./reactions/reactors.js";
 import { reactionRoutes } from "./reactions/routes.js";
 import { PostService } from "./posts/service.js";
@@ -101,6 +103,8 @@ export interface AppDeps {
   /** The signed-in member's dashboard (`/v1/me/home`); off when not given. */
   /** The ordered read behind "who reacted"; with [store], else it lists the documents (tests). */
   reactorQueries?: ReactorQueries;
+  /** A secret every instance shares (WEB_SERVER_KEY): seals the "who reacted" page markers. Without one, each process has its own key. */
+  cursorSecret?: string;
   me?: { repo: MeRepository; imageUrl: (path: string) => string; /** With [store], enables `GET /v1/me/suggested`. */ suggested?: SuggestedQueries };
   /** "Download your data" (`GET /v1/me/export`); with [store], else off. */
   exports?: ExportRepository;
@@ -217,9 +221,11 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // D-1317: legacy accounts without `ageOk` are left out of public results and DMs when enforcing.
   const adults = new AdultVisibility(deps.users, deps.accountGateMode ?? "enforce", deps.now);
   teamRoutes(app, new TeamService(deps.teams, deps.users, deps.now, clubAges));
+  // Who the member has blocked, asked about one person at a time and kept for a minute (reactors, suggestions).
+  const blockLookup = deps.store ? new BlockLookup(deps.store, undefined, undefined, deps.now) : undefined;
   if (deps.me) {
     const suggested =
-      deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now) : undefined;
+      deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now, blockLookup) : undefined;
     meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined, suggested);
   }
   if (deps.browse) {
@@ -258,7 +264,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
         posts: postService,
         editor,
         team: new TeamReactionService(deps.store, deps.now),
-        reactors: new ReactorService(deps.store, deps.reactorQueries ?? listReactorQueries(deps.store), adults),
+        reactors: new ReactorService(deps.store, deps.reactorQueries ?? listReactorQueries(deps.store), adults, new CursorCodec(deps.cursorSecret), blockLookup),
       },
       reads,
     );

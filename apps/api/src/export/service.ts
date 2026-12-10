@@ -30,6 +30,20 @@ import type { Data, DocStore } from "../store.js";
 import { kindOf, mapOf, own, strings } from "../teams/access.js";
 import type { ExportRepository, PathDoc } from "./repository.js";
 
+/**
+ * One reaction the person made (contract reactions-and-home-feed section 8b): the item's document path
+ * ("posts/{id}", "teams/{t}/posts/{p}/comments/{c}", with "/reactions/{uid}" after it), the type and when.
+ * Local to the API until the owner agrees a field in packages/shared DataExport.
+ */
+export interface DataExportReaction {
+  path: string;
+  type: string;
+  createdAt: string | null;
+}
+
+/** The most reaction documents one export lists (the same as liked posts). */
+const reactionsLimit = dataExportLimits.likedPosts;
+
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const isoOf = (v: unknown) => (v instanceof Date ? v.toISOString() : str(v));
 
@@ -267,7 +281,7 @@ export class ExportService {
     return { items: out, truncated };
   }
 
-  async export(caller: Caller): Promise<DataExport> {
+  async export(caller: Caller): Promise<DataExport & { reactions: DataExportSection<DataExportReaction> }> {
     const uid = caller.uid;
     await this.admit(uid);
     const L = dataExportLimits;
@@ -297,8 +311,9 @@ export class ExportService {
       this.repo.ownCollection(`users/${uid}/blocks`, L.blocks),
       this.repo.reportsBy(uid, L.reports),
     ]);
-    const [likes, sentRequests, receivedRequests, signupDocs, calendarDocs, invites, names] = await Promise.all([
+    const [likes, reactionDocs, sentRequests, receivedRequests, signupDocs, calendarDocs, invites, names] = await Promise.all([
       this.repo.likedPosts(uid, L.likedPosts),
+      this.repo.reactionsOf(uid, reactionsLimit),
       this.repo.followRequestsSent(uid, L.followRequests),
       this.repo.ownCollection(`profiles/${uid}/followRequests`, L.followRequests),
       this.repo.signupsOf(uid, L.signups),
@@ -350,6 +365,11 @@ export class ExportService {
       ),
       // Never `ageRefusals`: it only holds a sealed refused birth date, and is left out on purpose.
       likedPosts: section(likes.map((d) => ({ postId: d.id })), L.likedPosts),
+      // Their reactions on posts, team posts and comments: where (the item's path), which, when. Not the item's content.
+      reactions: section(
+        reactionDocs.flatMap((d) => (d.path.includes("/reactions/") ? [{ path: d.path, type: str(d.data.type) ?? "", createdAt: isoOf(d.data.createdAt) ?? null }] : [])),
+        reactionsLimit,
+      ),
       followRequests: {
         sent: section(
           sentRequests.map((d) => ({

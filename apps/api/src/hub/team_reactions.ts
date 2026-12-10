@@ -17,6 +17,7 @@ import {
 import type { Caller } from "../auth.js";
 import { ApiError } from "../errors.js";
 import { docIdParam, isDocId } from "../ids.js";
+import { isDraftedLeagueTeam, isPrivateHost, isYouthHost } from "../browse/visibility.js";
 import { refuseBlocked } from "../moderation/blocks.js";
 import { checkNotMuted } from "../posts/author.js";
 import { countsOf, currentReaction, reactionTransact, reactTx } from "../reactions/core.js";
@@ -53,6 +54,13 @@ export class TeamReactionService {
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     const path = p.post(teamId, postId);
     return reactionTransact(this.store, path, async (tx) => {
+      if (to === null && (await tx.get(`${path}/reactions/${caller.uid}`))) {
+        // Taking back a reaction you have is allowed whatever changed since (S3, narrowed by the owner): only the post must exist.
+        // Without one the checks below run as for a reaction, so a stranger gets the same 404 and no totals.
+        const post = await tx.get(path);
+        if (!post) throw noPost();
+        return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "post" });
+      }
       const [team, post] = await Promise.all([tx.get(p.team(teamId)), tx.get(path)]);
       if (!team || !post || !canSeeTeamPost(team, post, caller.uid)) throw noPost();
       // A score post has no author.
@@ -68,6 +76,12 @@ export class TeamReactionService {
     const path = p.comment(teamId, postId, docIdParam(rawComment));
     if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
     return reactionTransact(this.store, path, async (tx) => {
+      if (to === null && (await tx.get(`${path}/reactions/${caller.uid}`))) {
+        // Taking back a reaction you have is allowed even after leaving the team (S3, narrowed by the owner); without one, the checks below run.
+        const [comment, post] = await Promise.all([tx.get(path), tx.get(p.post(teamId, postId))]);
+        if (!comment || !post) throw noComment(); // as the player-post comment route: an orphaned comment is a 404
+        return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "comment" });
+      }
       const [team, post, comment] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.post(teamId, postId)), tx.get(path)]);
       if (!team || !isMember(team, caller.uid)) throw noComment();
       if (!post || !comment) throw noComment();
@@ -77,12 +91,21 @@ export class TeamReactionService {
     });
   }
 
-  /** The post's path for `GET …/reactions`, once the caller may see it. */
+  /**
+   * The post's path for `GET …/reactions`, once the caller may see it. Members
+   * see the list; anyone else (a public post's reader) only when the host is an
+   * open, adult team (S1, contract section 8b): not youth, not private, not a
+   * drafted league team, as the visitor pages treat them. Otherwise a 404.
+   */
   async postParent(caller: Caller, rawTeam: unknown, rawPost: unknown): Promise<string> {
     const teamId = docIdParam(rawTeam);
     const postId = docIdParam(rawPost);
     const [team, post] = await Promise.all([this.store.get(p.team(teamId)), this.store.get(p.post(teamId, postId))]);
     if (!team || !post || !canSeeTeamPost(team, post, caller.uid)) throw noPost();
+    if (!isMember(team, caller.uid)) {
+      const listing = await this.store.get(`teamDirectory/${teamId}`);
+      if (isDraftedLeagueTeam(teamId) || isPrivateHost(listing, team) || isYouthHost(listing, team)) throw noPost();
+    }
     return p.post(teamId, postId);
   }
 

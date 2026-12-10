@@ -5,13 +5,15 @@
 // API writes both in one transaction; firestore.rules lets no client
 // read or write either.
 //
-// Player posts and their comments also keep `likedBy` in step (everyone who
-// reacted, whatever the type) while older app builds are in use: they show
-// the right count and their Like button reflects "has reacted". Until the
+// Player posts and their comments also keep `likedBy` in step while older app
+// builds are in use: it holds only the 👍 (like) reactors (owner decision S1/S2,
+// contract section 8b), so old builds show the 👍 count and their Like button
+// reflects "has liked". Until the
 // backfill has run, an item may have `likedBy` and no `reactionCounts`; the
 // likes in it count as "like" reactions without a document.
 import {
   applyReaction,
+  defaultReaction,
   isReactionType,
   postReactionMax,
   type ReactionCounts,
@@ -85,11 +87,18 @@ export async function reactTx(tx: Tx, a: ReactArgs): Promise<ReactionResult> {
   if (a.keepLikedBy) {
     const liked = people(a.parent.likedBy);
     const without = liked.filter((u) => u !== a.uid);
-    patch.likedBy = a.to ? [...without, a.uid] : without;
+    // Only 👍 reactors are in likedBy: changing to another type takes the uid out, changing to 👍 puts it in.
+    patch.likedBy = a.to === defaultReaction ? [...without, a.uid] : without;
   }
   if (a.to) {
     if (doc) tx.merge(a.reactionPath, { uid: a.uid, type: a.to, updatedAt: serverTime });
-    else tx.set(a.reactionPath, { uid: a.uid, type: a.to, createdAt: serverTime, updatedAt: serverTime });
+    else {
+      // A like from before the backfill (in likedBy, with no document) that changes type:
+      // the author was told about it already, so the new document is marked as a backfilled
+      // one and the notification trigger treats it as no news (reactionChange).
+      const legacy = from !== null;
+      tx.set(a.reactionPath, { uid: a.uid, type: a.to, createdAt: serverTime, updatedAt: serverTime, ...(legacy ? { backfill: true } : {}) });
+    }
   } else {
     tx.delete(a.reactionPath);
   }
@@ -125,7 +134,34 @@ export function inLine<T>(key: string, fn: () => Promise<T>): Promise<T> {
  * this instance, and run again when aborted for contention.
  */
 export const reactionTransact = <T>(store: DocStore, key: string, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-  inLine(key, () => retryContention(() => store.transact(fn)));
+  inLine(key, () =>
+    withTimeout(() => retryContention(() => withTimeout(() => store.transact(fn), reactionTimeouts.attemptMs)), reactionTimeouts.totalMs),
+  );
+
+/**
+ * How long one transaction attempt, and a whole reaction write with its retries, may take before the request
+ * gets a 503 (mutable for tests). Without a bound, one transaction that never answers (a lock wait on the
+ * emulator, a lost connection) would hold its item's line forever and every later reaction to that item would
+ * hang behind it.
+ */
+export const reactionTimeouts = { attemptMs: 10_000, totalMs: 25_000 };
+
+/** [fn]'s result, or a 503 once [ms] have passed; the work itself isn't cancelled (a transaction is atomic either way). */
+export function withTimeout<T>(fn: () => Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ApiError("unavailable", "That took too long. Try again in a moment.")), ms);
+    fn().then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
 
 /** Firestore's ABORTED (contention on a hot document), in either of the SDK's spellings. */
 const contended = (e: unknown) => {

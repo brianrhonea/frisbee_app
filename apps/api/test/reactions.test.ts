@@ -42,7 +42,8 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     expect(res.json()).toEqual({ reaction: "fire", counts: { fire: 1 }, total: 1, top: ["fire"] });
     expect(reactionDoc("orig")).toMatchObject({ uid: "me", type: "fire" });
     expect(reactionDoc("orig")!.createdAt).toEqual(new Date(now));
-    expect(post()).toMatchObject({ reactionCounts: { fire: 1 }, reactionCount: 1, likedBy: ["me"] });
+    // S2 (contract 8b): likedBy holds only the 👍 reactors, so a 🔥 is not in it.
+    expect(post()).toMatchObject({ reactionCounts: { fire: 1 }, reactionCount: 1, likedBy: [] });
   });
 
   it("changes the type without counting the person twice, and keeps createdAt", async () => {
@@ -51,7 +52,30 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     const res = await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" });
     expect(res.json()).toEqual({ reaction: "love", counts: { love: 1 }, total: 1, top: ["love"] });
     expect(reactionDoc("orig")).toMatchObject({ type: "love", createdAt: new Date(now - 1000) });
-    expect(post()).toMatchObject({ reactionCounts: { love: 1 }, reactionCount: 1, likedBy: ["me"] });
+    expect(post()).toMatchObject({ reactionCounts: { love: 1 }, reactionCount: 1, likedBy: [] });
+  });
+
+  it("keeps likedBy to the 👍 reactors through every kind of type switch (S2)", async () => {
+    const liked = () => post().likedBy;
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" });
+    expect(liked()).toEqual(["me"]);
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" }); // 👍 to another: out
+    expect(liked()).toEqual([]);
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "fire" }); // another to another: still out
+    expect(liked()).toEqual([]);
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }); // another to 👍: in
+    expect(liked()).toEqual(["me"]);
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }); // again: once
+    expect(liked()).toEqual(["me"]);
+    await s.call("DELETE", "/v1/posts/orig/reaction"); // removed: out
+    expect(liked()).toEqual([]);
+    // Someone else's 👍 is never touched by my switches.
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }, "a");
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "wow" });
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" });
+    expect(liked()).toEqual(["a", "me"]);
+    // The old like route reads the 👍 count.
+    expect((await s.call("DELETE", "/v1/posts/orig/like", undefined, "a")).json()).toEqual({ liked: false, likeCount: 1 });
   });
 
   it("is idempotent: the same type twice, and removing none, write nothing", async () => {
@@ -74,7 +98,7 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     }
     const res = await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" });
     expect(res.json()).toEqual({ reaction: "love", counts: { like: 1, love: 1, fire: 2, wow: 1 }, total: 5, top: ["fire", "like", "love"] });
-    expect(post().likedBy).toEqual(["a", "b", "c", "d", "me"]);
+    expect(post().likedBy).toEqual(["c"]);
   });
 
   it("accepts every reaction type", async () => {
@@ -138,11 +162,46 @@ describe("who may react", () => {
   it("a private profile's post is a 404 for non-followers on the reaction routes, and the 403 on the old like routes", async () => {
     const res = await s.call("PUT", "/v1/posts/secret/reaction", { type: "like" });
     expect(res.statusCode).toBe(404);
-    expect((await s.call("DELETE", "/v1/posts/secret/reaction")).statusCode).toBe(404);
+    // S3 narrowed (contract 8b): a stranger with no reaction gets the same refusal as a PUT, and no totals.
+    s.store.put("posts/secret", { ...post("secret"), reactionCounts: { like: 4 }, reactionCount: 4 });
+    const del = await s.call("DELETE", "/v1/posts/secret/reaction");
+    expect(del.statusCode).toBe(404);
+    expect(JSON.stringify(del.json())).not.toMatch(/counts|total/);
     expect((await s.call("PUT", "/v1/posts/secret/like")).statusCode).toBe(403);
     expect((await s.call("DELETE", "/v1/posts/secret/like")).statusCode).toBe(403);
+    s.store.put("posts/secret", { ...post("secret"), reactionCounts: undefined, reactionCount: undefined });
+    delete post("secret").reactionCounts;
+    delete post("secret").reactionCount;
     expect(post("secret").reactionCounts).toBeUndefined();
     expect(s.store.doc("posts/secret/reactions/me")).toBeUndefined();
+  });
+
+  it("a legacy like (in likedBy, no document) can be taken back after a block; a stranger without one can't (S3 narrowed)", async () => {
+    s.store.put("posts/old", { kind: "text", authorId: "pat", likedBy: ["me", "y"], private: false });
+    s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
+    expect((await s.call("DELETE", "/v1/posts/old/like")).json()).toEqual({ liked: false, likeCount: 1 });
+    expect(post("old").likedBy).toEqual(["y"]);
+    // Not in likedBy and no document: blocked, so refused.
+    expect((await s.call("DELETE", "/v1/posts/old/like")).statusCode).toBe(403);
+    expect((await s.call("DELETE", "/v1/posts/old/reaction")).statusCode).toBe(403);
+    // The same on a comment.
+    s.store.put("posts/old/comments/c", { body: "x", authorId: "sam", likedBy: ["me"] });
+    expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(200);
+    expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(403);
+  });
+
+  it("taking your own reaction back works after you stop following a private profile (S3), and a missing post is still a 404", async () => {
+    s.store.put("users/me/follows/user_pat", { key: "user_pat" });
+    expect((await s.call("PUT", "/v1/posts/secret/reaction", { type: "love" })).statusCode).toBe(200);
+    s.store.docs.delete("users/me/follows/user_pat");
+    expect((await s.call("PUT", "/v1/posts/secret/reaction", { type: "fire" })).statusCode).toBe(404);
+    const del = await s.call("DELETE", "/v1/posts/secret/reaction");
+    expect(del.statusCode).toBe(200);
+    expect(del.json().total).toBe(0);
+    expect(s.store.doc("posts/secret/reactions/me")).toBeUndefined();
+    expect(post("secret")).toMatchObject({ reactionCounts: {}, reactionCount: 0 });
+    expect((await s.call("DELETE", "/v1/posts/nope/reaction")).statusCode).toBe(404);
+    expect((await s.call("DELETE", "/v1/posts/nope/like")).statusCode).toBe(404);
   });
 
   it("followers and the author react to it", async () => {
@@ -157,22 +216,25 @@ describe("who may react", () => {
     expect((await s.call("PUT", "/v1/posts/r_secret_sam/reaction", { type: "like" })).statusCode).toBe(404);
   });
 
-  it("nobody blocked either way with the author reacts, and neither takes one back", async () => {
+  it("nobody blocked either way with the author reacts (taking one back stays allowed, S3)", async () => {
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     const res = await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" });
     expect(res.statusCode).toBe(403);
     expect(res.json().error.message).toMatch(/blocked/);
     expect(reactionDoc("orig")).toBeUndefined();
-    // They reacted before the block; taking it back is refused too (the contract's removal check).
+    // They reacted before the block; taking it back is always allowed (S3, contract 8b).
     s.store.put("posts/orig/reactions/me", { uid: "me", type: "like", createdAt: new Date(now), updatedAt: new Date(now) });
     s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
-    expect((await s.call("DELETE", "/v1/posts/orig/reaction")).statusCode).toBe(403);
-    expect(reactionDoc("orig")).toBeDefined();
-    expect(post().reactionCount).toBe(1);
-    // The author blocked them: the record is stored on both sides.
-    s.store.docs.delete("users/me/blocks/pat");
-    s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
-    expect((await s.call("DELETE", "/v1/posts/orig/like")).statusCode).toBe(403);
+    expect((await s.call("DELETE", "/v1/posts/orig/reaction")).statusCode).toBe(200);
+    expect(reactionDoc("orig")).toBeUndefined();
+    expect(post()).toMatchObject({ reactionCount: 0, likedBy: [] });
+    // The author blocked them: the record is stored on both sides. The old route takes it back too.
+    s.store.put("posts/orig/reactions/me", { uid: "me", type: "like", createdAt: new Date(now), updatedAt: new Date(now) });
+    s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    expect((await s.call("DELETE", "/v1/posts/orig/like")).statusCode).toBe(200);
+    expect(reactionDoc("orig")).toBeUndefined();
+    // Reacting stays refused.
+    expect((await s.call("PUT", "/v1/posts/orig/like")).statusCode).toBe(403);
   });
 
   it("a muted account can't react but can take a reaction back", async () => {
@@ -239,7 +301,14 @@ describe("the old like routes (aliases)", () => {
     s.store.put("posts/old2", { kind: "text", authorId: "pat", likedBy: ["me", "y"] });
     const res = await s.call("PUT", "/v1/posts/old2/reaction", { type: "fire" });
     expect(res.json()).toEqual({ reaction: "fire", counts: { like: 1, fire: 1 }, total: 2, top: ["like", "fire"] });
-    expect(post("old2").likedBy).toEqual(["y", "me"]);
+    // S2: fire isn't a 👍, so the uid leaves likedBy.
+    expect(post("old2").likedBy).toEqual(["y"]);
+    // The new document is marked `backfill: true`, so the notification trigger sees no news: the author
+    // was told about the like already (review 2026-12-10, "type switch from an old like").
+    expect(s.store.doc("posts/old2/reactions/me")).toMatchObject({ type: "fire", backfill: true });
+    // A brand-new reaction is not marked.
+    await s.call("PUT", "/v1/posts/orig/reaction", { type: "fire" });
+    expect(reactionDoc("orig")!.backfill).toBeUndefined();
     // A legacy liker taking their like back, with no document to delete.
     s.store.put("posts/old3", { kind: "text", authorId: "pat", likedBy: ["me", "y"] });
     expect((await s.call("DELETE", "/v1/posts/old3/like")).json()).toEqual({ liked: false, likeCount: 1 });
@@ -304,9 +373,13 @@ describe("comments on a player's post", () => {
     let res = await s.call("PUT", `${url}/reaction`, { type: "clap" });
     expect(res.json()).toEqual({ reaction: "clap", counts: { clap: 1 }, total: 1, top: ["clap"] });
     expect(s.store.doc("posts/orig/comments/c1/reactions/me")).toMatchObject({ uid: "me", type: "clap" });
-    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCounts: { clap: 1 }, reactionCount: 1, likedBy: ["me"] });
+    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCounts: { clap: 1 }, reactionCount: 1, likedBy: [] });
     res = await s.call("PUT", `${url}/reaction`, { type: "like" });
     expect(res.json().counts).toEqual({ like: 1 });
+    expect(s.store.doc("posts/orig/comments/c1")!.likedBy).toEqual(["me"]);
+    await s.call("PUT", `${url}/reaction`, { type: "wow" });
+    expect(s.store.doc("posts/orig/comments/c1")!.likedBy).toEqual([]);
+    await s.call("PUT", `${url}/reaction`, { type: "like" });
     // The same twice: nothing changes.
     const before = structuredClone(s.store.doc("posts/orig/comments/c1"));
     await s.call("PUT", `${url}/reaction`, { type: "like" });
@@ -338,20 +411,30 @@ describe("comments on a player's post", () => {
     s.store.put("posts/secret/comments/c", { body: "Hi", authorId: "pat" });
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/reaction", { type: "like" })).statusCode).toBe(404);
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/like")).statusCode).toBe(403);
+    // No reaction of their own: the same 404 as a PUT (S3 narrowed).
     expect((await s.call("DELETE", "/v1/posts/secret/comments/c/reaction")).statusCode).toBe(404);
+    expect((await s.call("DELETE", "/v1/posts/secret/comments/c/like")).statusCode).toBe(403);
     s.store.put("users/me/follows/user_pat", { key: "user_pat" });
     expect((await s.call("PUT", "/v1/posts/secret/comments/c/reaction", { type: "like" })).statusCode).toBe(200);
   });
 
-  it("refuses a pair blocked either way with the comment's or the post's author, on react and on remove", async () => {
+  it("refuses a pair blocked either way with the comment's or the post's author on react, but taking one back stays allowed (S3)", async () => {
+    const mine = () => s.store.doc("posts/orig/comments/c1/reactions/me");
+    const react = { uid: "me", type: "like", createdAt: new Date(now), updatedAt: new Date(now) };
     s.store.put("users/me/blocks/sam", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${url}/reaction`, { type: "like" })).statusCode).toBe(403);
-    expect((await s.call("DELETE", `${url}/reaction`)).statusCode).toBe(403);
+    s.store.put("posts/orig/comments/c1/reactions/me", react);
+    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    expect((await s.call("DELETE", `${url}/reaction`)).statusCode).toBe(200);
+    expect(mine()).toBeUndefined();
+    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCount: 0, likedBy: [] });
     s.store.docs.delete("users/me/blocks/sam");
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${url}/reaction`, { type: "like" })).statusCode).toBe(403);
-    expect((await s.call("DELETE", `${url}/like`)).statusCode).toBe(403);
-    expect(s.store.doc("posts/orig/comments/c1/reactions/me")).toBeUndefined();
+    s.store.put("posts/orig/comments/c1/reactions/me", react);
+    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    expect((await s.call("DELETE", `${url}/like`)).statusCode).toBe(200);
+    expect(mine()).toBeUndefined();
   });
 
   it("muted and incomplete accounts are refused; a muted one can still take a reaction back", async () => {

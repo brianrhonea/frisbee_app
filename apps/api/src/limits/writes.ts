@@ -38,6 +38,14 @@ export const routeWriteLimits: Record<string, Limit[]> = {
   "POST /v1/posts": [{ max: 10, windowMs: minute }, { max: 200, windowMs: day }],
   "POST /v1/posts/:id/comments": [{ max: 30, windowMs: minute }],
   "PUT /v1/posts/:id/repost": [{ max: 20, windowMs: minute }],
+  // Reactions (contract reactions-and-home-feed section 8b): each new one can notify the author, and
+  // each is a transaction on a hot document. Taking one back (DELETE) stays under the any-write count only.
+  "PUT /v1/posts/:id/reaction": [{ max: 30, windowMs: minute }],
+  "PUT /v1/posts/:id/like": [{ max: 30, windowMs: minute }],
+  "PUT /v1/posts/:id/comments/:commentId/reaction": [{ max: 30, windowMs: minute }],
+  "PUT /v1/posts/:id/comments/:commentId/like": [{ max: 30, windowMs: minute }],
+  "PUT /v1/teams/:teamId/posts/:postId/reaction": [{ max: 30, windowMs: minute }],
+  "PUT /v1/teams/:teamId/posts/:postId/comments/:commentId/reaction": [{ max: 30, windowMs: minute }],
   "PUT /v1/follows": [{ max: 30, windowMs: minute }, { max: 300, windowMs: day }],
   // New events notify a whole team (and a repeat makes a series) and new roster spots
   // are the stats keeper's: their own buckets (hub "write" 30 a minute and stats 90 a minute) are shared with

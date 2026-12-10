@@ -20,14 +20,17 @@ import type { Caller } from "../auth.js";
 import { postView, teamPostView } from "../browse/model.js";
 import type { Data, Doc } from "../browse/repository.js";
 import { hostFields, isDraftedLeagueTeam, isPrivateHost, isYouthHost, draftedLeagueTeamName } from "../browse/visibility.js";
+import { BlockLookup } from "../moderation/block_lookup.js";
 import type { DocStore } from "../store.js";
+import { TtlCache } from "../ttl_cache.js";
 
 /** Candidates read of each kind. */
 export const candidateLimit = 300;
 /** Candidates checked against the profiles and teams at a time (every check is a batched read). */
 const chunkSize = 60;
-/** Blocked-either-way records read (as GET /v1/me/blocks). */
-const blocksLimit = 1000;
+/** How long one member's suggestions are reused, and for how many members (contract section 8b). */
+export const suggestedCacheMs = 60_000;
+const suggestedCacheMax = 500;
 
 /** A public team post found by the collection-group query, with the team it is in. */
 export interface TeamPostDoc extends Doc {
@@ -47,7 +50,6 @@ export interface SuggestedQueries {
 }
 
 const p = {
-  blocks: (uid: string) => `users/${uid}/blocks`,
   profile: (uid: string) => `profiles/${uid}`,
   limits: (uid: string) => `limits/${uid}`,
   listing: (teamId: string) => `teamDirectory/${teamId}`,
@@ -77,26 +79,37 @@ interface Candidate {
 }
 
 export class SuggestedService {
+  private readonly cache: TtlCache<SuggestedPage>;
+
   constructor(
     private readonly store: DocStore,
     private readonly queries: SuggestedQueries,
     private readonly adults: AdultVisibility | undefined,
     private readonly imageUrl: (path: string) => string,
     private readonly now: () => number = Date.now,
-  ) {}
+    private readonly blocks: BlockLookup = new BlockLookup(store, undefined, undefined, now),
+  ) {
+    this.cache = new TtlCache(suggestedCacheMs, suggestedCacheMax, now);
+  }
 
-  async suggested(caller: Caller): Promise<SuggestedPage> {
+  /**
+   * The member's suggestions, reused for a minute: each call reads up to 600 candidates and a batch of
+   * profiles, teams and reactions, and the Home feed asks on every refresh. A failure isn't kept.
+   */
+  suggested(caller: Caller): Promise<SuggestedPage> {
+    return this.cache.get(caller.uid, () => this.build(caller));
+  }
+
+  private async build(caller: Caller): Promise<SuggestedPage> {
     const uid = caller.uid;
     const now = this.now();
     const since = now - suggestedWindowDays * 86_400_000;
-    const [posts, teamPosts, follows, memberTeams, blockRows] = await Promise.all([
+    const [posts, teamPosts, follows, memberTeams] = await Promise.all([
       this.queries.recentPosts(since, candidateLimit),
       this.queries.recentTeamPosts(since, candidateLimit),
       this.queries.follows(uid),
       this.queries.memberTeams(uid),
-      this.store.list(p.blocks(uid), blocksLimit),
     ]);
-    const blocked = new Set(blockRows.map((r) => r.id));
     const followedUsers = new Set(follows.users);
     const followedTournaments = new Set(follows.tournaments);
     const ownTeams = new Set([...follows.teams, ...memberTeams]);
@@ -117,7 +130,7 @@ export class SuggestedService {
       if (createdAt === null || createdAt < since) return;
       const author = typeof d.authorId === "string" ? d.authorId : "";
       if (author === uid) return; // their own
-      if (author && (followedUsers.has(author) || blocked.has(author))) return;
+      if (author && followedUsers.has(author)) return;
       if (d.kind === "score" || d.kind === "repost" || (d.repostOf && typeof d.repostOf === "object")) return;
       if (d.private === true) return; // a private post (moderation deletes content, so there is no hidden state)
       if (kind === "team" && d.public !== true) return;
@@ -157,8 +170,13 @@ export class SuggestedService {
     ]);
     const byAuthor = new Map(authors.map((a, i) => [a, { profile: profiles[i] ?? null, limits: limits[i] ?? null }]));
     const host = new Map(teamIds.map((t, i) => [t, { listing: listings[i] ?? null, team: teams[i] ?? null }]));
-    // Age-hidden (no `ageOk`, so also every under 18) and deleted accounts (no profile) are left out.
-    const hiddenAdults = this.adults ? await this.adults.hidden(authors) : new Set<string>();
+    // Blocked either way: one lookup per author (cached for a minute), not a capped list of every block.
+    // Not a confirmed adult (no `ageOk`, so also every under 18, and any doubt: report mode, no claim lookup,
+    // a failed lookup) and deleted accounts (no profile) are left out: suggestions fail closed.
+    const [blocked, unconfirmed] = await Promise.all([
+      this.blocks.among(uid, authors),
+      this.adults ? this.adults.notConfirmed(authors) : Promise.resolve(new Set(authors)),
+    ]);
 
     const out: SuggestedItem[] = [];
     chunk.forEach((c, i) => {
@@ -166,9 +184,9 @@ export class SuggestedService {
       if (reacted[i] || (Array.isArray(d.likedBy) && d.likedBy.includes(uid))) return;
       const author = typeof d.authorId === "string" ? d.authorId : "";
       if (author) {
+        if (blocked.has(author) || unconfirmed.has(author)) return;
         const a = byAuthor.get(author);
         if (!a?.profile || a.profile.private === true) return; // deleted, or a private profile
-        if (hiddenAdults.has(author)) return;
         const lim = a.limits;
         if (lim?.suspended === true) return;
         if (lim?.mutedUntil instanceof Date && lim.mutedUntil.getTime() > now) return;

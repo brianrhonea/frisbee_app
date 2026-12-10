@@ -56,22 +56,29 @@ export function withoutReaction(item: Record<string, unknown>, type: unknown, ui
 /** Player posts and their comments live under `posts/` and keep likedBy. */
 const keepsLikedBy = (itemPath: string) => itemPath.startsWith("posts/");
 
-async function removeOne(db: Firestore, reaction: DocumentReference, uid: string): Promise<void> {
+/** Whether the reaction is gone now: deleted here, or already gone. False for a document that isn't [uid]'s. */
+async function removeOne(db: Firestore, reaction: DocumentReference, uid: string): Promise<boolean> {
   const item = reaction.parent.parent;
-  await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     const [snap, parent] = await Promise.all([tx.get(reaction), item ? tx.get(item) : undefined]);
-    if (!snap.exists) return;
+    if (!snap.exists) return true;
     // Someone else's reaction document can't be reached by this query, but check anyway.
-    if (snap.get("uid") !== uid) return;
+    if (snap.get("uid") !== uid) return false;
     const patch = parent?.exists ? withoutReaction(parent.data() ?? {}, snap.get("type"), uid, keepsLikedBy(item!.path)) : null;
     tx.delete(reaction);
     if (patch && item) tx.update(item, patch);
+    return true;
   });
 }
 
-/** Runs [fn] over [items], [parallel] at a time. */
-async function inBatches<T>(items: T[], fn: (item: T) => Promise<void>): Promise<void> {
-  for (let i = 0; i < items.length; i += parallel) await Promise.all(items.slice(i, i + parallel).map(fn));
+/** Runs [fn] over [items], [parallel] at a time; how many it returned true for. */
+async function inBatches<T>(items: T[], fn: (item: T) => Promise<boolean | void>): Promise<number> {
+  let done = 0;
+  for (let i = 0; i < items.length; i += parallel) {
+    const results = await Promise.all(items.slice(i, i + parallel).map(fn));
+    done += results.filter((r) => r !== false).length;
+  }
+  return done;
 }
 
 /**
@@ -84,7 +91,9 @@ export async function removeReactionsOf(db: Firestore, uid: string): Promise<voi
   for (let round = 0; round < 10_000; round++) {
     const snap = await db.collectionGroup("reactions").where("uid", "==", uid).limit(roundSize).get();
     if (snap.empty) break;
-    await inBatches(snap.docs, (d) => removeOne(db, d.ref, uid));
+    const removed = await inBatches(snap.docs, (d) => removeOne(db, d.ref, uid));
+    // The query would find the same documents again: stop with an error (the deletion is retried) instead of spinning.
+    if (removed === 0) throw new Error(`Removing a deleted account's reactions made no progress (${snap.size} found in round ${round}).`);
   }
   // Likes from before the backfill: in a post's likedBy, with no reaction document to find them by.
   // (A comment's legacy likes would need a collection-group array-contains index; the backfill
@@ -93,7 +102,8 @@ export async function removeReactionsOf(db: Firestore, uid: string): Promise<voi
   for (let round = 0; round < 1000; round++) {
     const snap = await db.collection("posts").where("likedBy", "array-contains", uid).select().limit(roundSize).get();
     if (snap.empty) break;
-    await inBatches(snap.docs, (d) => dropLegacyLike(db, d.ref, uid));
+    const dropped = await inBatches(snap.docs, (d) => dropLegacyLike(db, d.ref, uid));
+    if (dropped === 0) throw new Error(`Removing a deleted account's old likes made no progress (${snap.size} found in round ${round}).`);
   }
   for (let round = 0; round < 1000; round++) {
     const snap = await db.collection("posts").where("repostedBy", "array-contains", uid).select().limit(roundSize).get();
@@ -105,12 +115,14 @@ export async function removeReactionsOf(db: Firestore, uid: string): Promise<voi
 }
 
 /** A like with no reaction document: out of likedBy, and out of the totals if the post has them. */
-async function dropLegacyLike(db: Firestore, post: DocumentReference, uid: string): Promise<void> {
-  await db.runTransaction(async (tx) => {
+async function dropLegacyLike(db: Firestore, post: DocumentReference, uid: string): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(post);
     const data = snap.data();
-    if (!data) return;
+    if (!data) return true;
     const patch = withoutReaction(data, "like", uid, true);
-    if (patch) tx.update(post, patch);
+    if (!patch) return false;
+    tx.update(post, patch);
+    return true;
   });
 }

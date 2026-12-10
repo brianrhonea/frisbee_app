@@ -343,14 +343,19 @@ export class PostEditor {
       const [c, post] = await Promise.all([tx.get(path), tx.get(p.post(postId))]);
       if (!c) throw noComment();
       if (!post) throw noPost();
-      try {
-        await checkSeesPost(tx, caller.uid, post);
-      } catch (e) {
-        if (hide && e instanceof ApiError && e.code === "permission_denied") throw noComment();
-        throw e;
+      // Taking your own reaction back is allowed once you have one (S3, narrowed by the owner); without
+      // one the checks run as for a reaction, so a stranger learns nothing from a DELETE.
+      const has = to === null && (Boolean(await tx.get(`${path}/reactions/${caller.uid}`)) || people(c.likedBy).includes(caller.uid));
+      if (!has) {
+        try {
+          await checkSeesPost(tx, caller.uid, post);
+        } catch (e) {
+          if (hide && e instanceof ApiError && e.code === "permission_denied") throw noComment();
+          throw e;
+        }
+        await refuseBlocked(tx, caller.uid, c.authorId);
+        await refuseBlocked(tx, caller.uid, post.authorId);
       }
-      await refuseBlocked(tx, caller.uid, c.authorId);
-      await refuseBlocked(tx, caller.uid, post.authorId);
       return reactTx(tx, {
         parentPath: path,
         parent: c,

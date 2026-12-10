@@ -148,4 +148,15 @@ describe("suspended accounts", () => {
     await assertFails(setDoc(doc(db(ME), "staff", ME), { since: serverTimestamp() }));
     await assertFails(deleteDoc(doc(db(FRIEND), "staff", FRIEND)));
   });
+
+  // users/{uid}/reactionPushes/{key}: the push cooldown the notifications function keeps per reactor and item
+  // (reactions contract section 8b). Only the Admin SDK touches it; no client, not even its owner.
+  it("reactionPushes: nobody reads or writes it, the owner included", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", ME, "reactionPushes", `likes_p1__${THEM}`), { at: new Date() }));
+    for (const uid of [ME, THEM, FRIEND]) {
+      await assertFails(getDoc(doc(db(uid), "users", ME, "reactionPushes", `likes_p1__${THEM}`)));
+      await assertFails(setDoc(doc(db(uid), "users", ME, "reactionPushes", "x"), { at: new Date() }));
+    }
+    await assertFails(deleteDoc(doc(db(ME), "users", ME, "reactionPushes", `likes_p1__${THEM}`)));
+  });
 });

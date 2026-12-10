@@ -38,7 +38,7 @@ import { payoutHoldDaysFromEnv, platformFeeFromEnv } from "./payments/service.js
 import { stripeFromEnv } from "./payments/stripe.js";
 import { setMergedClaims } from "./account/claims.js";
 import { configurePhotoTrust, trustedPhotoUrl } from "./media/photo_url.js";
-import { accountGateModeFromEnv, assertStartupEnvironment, StartupConfigError } from "./startup_env.js";
+import { accountGateModeFromEnv, assertStartupEnvironment, isDeployed, StartupConfigError } from "./startup_env.js";
 
 // Fails fast (INF-6) when deployed without FIREBASE_PROJECT_ID or with a
 // Stripe key whose mode doesn't match the project; see startup_env.ts.
@@ -68,6 +68,8 @@ let credentialChecked = false;
 // Trimmed: a secret saved with a trailing newline must still match the
 // website's copy (which Vercel stores without one).
 const webServerKey = process.env.WEB_SERVER_KEY?.trim() || undefined;
+// It also seals the who-reacted page markers: without it each instance has its own key, and a marker made by one is a 400 on another.
+if (isDeployed() && !webServerKey) console.warn(JSON.stringify({ severity: "WARNING", message: "WEB_SERVER_KEY is not set: who-reacted page markers will not work across instances or restarts." }));
 /** The Storage buckets whose pictures profiles may show (this project's, either domain). */
 const profilePhotoBuckets = [...new Set([process.env.STORAGE_BUCKET?.trim(), `${projectId}.firebasestorage.app`, `${projectId}.appspot.com`].filter((b): b is string => Boolean(b)))];
 configurePhotoTrust(profilePhotoBuckets, process.env.FIREBASE_STORAGE_EMULATOR_HOST);
@@ -146,6 +148,7 @@ const app = buildApp({
   },
   teams: new FirestoreTeamRepository(db),
   reactorQueries: new FirestoreReactorQueries(db),
+  cursorSecret: webServerKey,
   me: { repo: new FirestoreMeRepository(db), imageUrl, suggested: new FirestoreSuggestedQueries(db) },
   exports: new FirestoreExportRepository(db),
   calendar: new FirestoreCalendarRepository(db),

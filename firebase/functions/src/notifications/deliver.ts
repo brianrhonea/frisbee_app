@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
 import type { Message, Messaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions";
 
@@ -9,6 +9,7 @@ import {
   type ItemKind,
   itemsWithout,
   itemText,
+  millis,
   type Notice,
   type Prefs,
   type Text,
@@ -17,6 +18,9 @@ import {
 } from "./model";
 import { ownedByOthers } from "../devices/owners";
 import { filterText } from "../moderation/word_filter";
+
+/** A push-cooldown record carries `expireAt` a day after each write, for a Firestore TTL policy on reactionPushes.expireAt (an owner deploy step; not created here). */
+export const cooldownRecordMs = 24 * 60 * 60 * 1000;
 
 // FIDs FCM no longer knows; their device docs are deleted.
 const goneCodes = new Set([
@@ -53,6 +57,9 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
   const entry = notice.collapseId ? feed.doc(notice.collapseId) : feed.doc();
   const written = await db.runTransaction(async (tx) => {
     const previous = notice.collapseId ? await tx.get(entry) : undefined;
+    // A reaction's push cooldown, apart from the entry so retracting the entry doesn't reset it.
+    const cooldownRef = notice.pushCooldown ? user.collection("reactionPushes").doc(notice.pushCooldown.key) : undefined;
+    const cooldown = cooldownRef ? await tx.get(cooldownRef) : undefined;
     // An undo that raced this trigger: the like, comment or request is gone.
     if (notice.check) {
       const source = await tx.get(db.doc(notice.check.path));
@@ -80,6 +87,9 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
       push = shouldPush(before, Date.now(), notice.pushId !== undefined);
       text = notice.text(prefs, count);
     }
+    // Reacted, took it back and reacted again soon after the last push: the feed updates, the phone stays quiet.
+    const quiet = notice.pushCooldown && cooldown?.exists ? millis(cooldown.get("at")) : undefined;
+    if (push && notice.pushCooldown && quiet !== undefined && Date.now() - quiet < notice.pushCooldown.ms) push = false;
     // Previews go out before the word filter's backstop has run: mask them,
     // and send nothing for text with a blocked word (it's being deleted).
     const title = filterText(text.title);
@@ -99,6 +109,7 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
       ...(notice.itemKind && { itemKind: notice.itemKind, items }),
       ...(notice.extra ?? {}),
     });
+    if (push && cooldownRef) tx.set(cooldownRef, { at: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + cooldownRecordMs) });
     return { text, push };
   });
   if (!written) return;
