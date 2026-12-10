@@ -63,7 +63,7 @@ export function CommentReactions({
 }) {
   const live = useMemo(() => (reactionCounts ? summarizeReactions(reactionCounts) : likesAsReactions(likedBy?.length)), [reactionCounts, likedBy]);
   const react = useReaction(
-    (next) => callApi<ReactionResult>(user, `${commentPath}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
+    (next) => callApi<ReactionResult>(user, `${commentPath}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs, keepalive: true } : { method: "DELETE", timeoutMs: footerTimeoutMs, keepalive: true }),
     live,
   );
   const { load, syncLive } = react;

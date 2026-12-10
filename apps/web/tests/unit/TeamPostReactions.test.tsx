@@ -7,12 +7,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let user: { uid: string } | null = { uid: "me" };
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
 const calls: Array<{ path: string; method?: string; body?: unknown }> = [];
+const keepalives: Array<boolean | undefined> = [];
 let respond: () => Promise<unknown>;
 vi.mock("@/lib/client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/client")>("@/lib/client");
   return {
     ...actual,
-    callApi: (_u: unknown, path: string, o?: { method?: string; body?: unknown }) => {
+    callApi: (_u: unknown, path: string, o?: { method?: string; body?: unknown; keepalive?: boolean }) => {
+      keepalives.push(o?.keepalive);
       calls.push({ path, method: o?.method, body: o?.body });
       return respond();
     },
@@ -42,6 +44,7 @@ const like = () => screen.getByRole("button", { name: /^(Like|Reaction: )/ });
 beforeEach(() => {
   user = { uid: "me" };
   calls.length = 0;
+  keepalives.length = 0;
   asked.length = 0;
   respond = () => Promise.reject(new Error("unexpected"));
   stateFor = () => Promise.resolve({ myReaction: null, reactions: summary({ like: 1 }) });
@@ -72,6 +75,7 @@ describe("TeamPostCard reactions", () => {
     expect(screen.getByRole("button", { name: "Reaction: Like" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /2 reactions/ })).toBeInTheDocument();
     await waitFor(() => expect(calls).toEqual([{ path: "/v1/teams/t1/posts/p1/reaction", method: "PUT", body: { type: "like" } }]));
+    expect(keepalives).toEqual([true]); // a reaction write survives leaving the page
     await act(async () => answer({ reaction: "like", counts: { like: 2 }, total: 2, top: ["like"] }));
     expect(screen.getByRole("button", { name: "Reaction: Like" })).toBeInTheDocument();
   });
@@ -82,6 +86,7 @@ describe("TeamPostCard reactions", () => {
     card({ reactionCounts: { fire: 1 } });
     fireEvent.click(await screen.findByRole("button", { name: "Reaction: Fire" }));
     await waitFor(() => expect(calls).toEqual([{ path: "/v1/teams/t1/posts/p1/reaction", method: "DELETE", body: undefined }]));
+    expect(keepalives).toEqual([true]);
     expect(await screen.findByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
   });
 
