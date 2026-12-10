@@ -59,6 +59,41 @@ const postFields = [
   "updatedAt",
 ] as const;
 
+const reactionTypes = ["like", "love", "fire", "clap", "haha", "wow"] as const;
+
+/**
+ * A reactions summary ({counts, total, top}) from a stored `reactionCounts`:
+ * a copy of summarizeReactions in packages/shared/src/reactions.ts (the
+ * functions package can't import it); test/browse.model.test.ts checks the
+ * two agree. Unknown types and counts below 1 are dropped.
+ */
+export function summarizeReactions(stored: unknown): { counts: Record<string, number>; total: number; top: string[] } {
+  const counts: Record<string, number> = {};
+  let total = 0;
+  if (stored && typeof stored === "object") {
+    for (const type of reactionTypes) {
+      const n = (stored as Record<string, unknown>)[type];
+      if (typeof n === "number" && Number.isInteger(n) && n > 0) {
+        counts[type] = n;
+        total += n;
+      }
+    }
+  }
+  const top = reactionTypes
+    .filter((t) => counts[t])
+    .map((t, i) => ({ t, n: counts[t]!, i }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, 3)
+    .map((x) => x.t as string);
+  return { counts, total, top };
+}
+
+/** A post's reactions: its `reactionCounts`, or before the backfill its `likedBy` as likes. */
+function postReactions(data: Data) {
+  if (data.reactionCounts && typeof data.reactionCounts === "object") return summarizeReactions(data.reactionCounts);
+  return summarizeReactions({ like: listLength(data.likedBy) });
+}
+
 /**
  * A post as visitors see it: who liked or reposted it becomes counts, and a
  * workout keeps its numbers but not its GPS route, which can show where
@@ -66,7 +101,9 @@ const postFields = [
  */
 export function postView(data: Data): Data {
   const view = pick(data, postFields);
-  view.likeCount = listLength(data.likedBy);
+  const reactions = postReactions(data);
+  view.reactions = reactions;
+  view.likeCount = reactions.total;
   view.repostCount = listLength(data.repostedBy);
   const workout = data.workout;
   if (data.kind === "workout" && workout && typeof workout === "object") {
@@ -238,11 +275,14 @@ export function isPublicTeamPost(post: Data): boolean {
   return post.public === true;
 }
 
-const teamPostFields = ["title", "body", "location", "links", "images", "authorId", "authorName", "public", "tournamentKey", "kind", "score", "createdAt", "updatedAt", "pinnedAt"] as const;
+const teamPostFields = ["title", "body", "location", "links", "images", "authorId", "authorName", "public", "tournamentKey", "kind", "score", "commentCount", "createdAt", "updatedAt", "pinnedAt"] as const;
 
-/** A team's public home-page post, without who reacted. */
+/** A team's public home-page post, with how many reacted (by type) but not who. */
 export function teamPostView(post: Data): Data {
-  return pick(post, teamPostFields);
+  const view = pick(post, teamPostFields);
+  const reactions = summarizeReactions(post.reactionCounts);
+  if (reactions.total > 0) view.reactions = reactions;
+  return view;
 }
 
 /** A profile in search results: the card, as private profiles show it. */

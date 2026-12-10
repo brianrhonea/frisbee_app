@@ -1,11 +1,13 @@
 import {
   type CommentResult,
   commentRequestSchema,
+  defaultReaction,
   editCommentRequestSchema,
   type LikeResult,
   type PostImage,
   postImagesMax,
-  postReactionMax,
+  type ReactionResult,
+  type ReactionType,
   repostId,
   type SavePostResult,
   savePostRequestSchema,
@@ -17,7 +19,8 @@ import { docIdParam, isDocId } from "../ids.js";
 import type { MediaStorage } from "../media/storage.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
 import { authorOf, checkNotMuted, checkSeesPost } from "./author.js";
-import { noPost, people } from "./service.js";
+import { likeResult, people, reactionTransact, reactTx } from "../reactions/core.js";
+import { noPost } from "./service.js";
 import { sharedEvent } from "./shared_event.js";
 import { refuseBlocked } from "../moderation/blocks.js";
 
@@ -324,22 +327,44 @@ export class PostEditor {
     });
   }
 
-  /** `PUT|DELETE /v1/posts/:id/comments/:commentId/like`. */
-  async setCommentLiked(caller: Caller, rawPostId: unknown, rawId: unknown, liked: boolean): Promise<LikeResult> {
+  /**
+   * `PUT|DELETE /v1/posts/:id/comments/:commentId/reaction`: the caller's
+   * reaction on a comment of a player's post, or [to] null to take it back
+   * (contract section 3.1). Needs the comment's post to exist and be
+   * visible to the caller, nobody blocked either way with the comment's or
+   * the post's author, and (to react) an account that isn't muted. With
+   * [hide], an invisible post is a 404; the old like routes keep their 403.
+   */
+  async react(caller: Caller, rawPostId: unknown, rawId: unknown, to: ReactionType | null, hide = true): Promise<ReactionResult> {
     const postId = docIdParam(rawPostId);
     const path = p.comment(postId, docIdParam(rawId));
-    return this.store.transact(async (tx) => {
+    if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
+    return reactionTransact(this.store, path, async (tx) => {
       const [c, post] = await Promise.all([tx.get(path), tx.get(p.post(postId))]);
       if (!c) throw noComment();
-      if (post) await checkSeesPost(tx, caller.uid, post);
-      const before = people(c.likedBy);
-      if (before.includes(caller.uid) === liked) return { liked, likeCount: before.length };
-      if (liked && before.length >= postReactionMax) {
-        throw new ApiError("failed_precondition", "This comment can't take more likes.");
+      if (!post) throw noPost();
+      try {
+        await checkSeesPost(tx, caller.uid, post);
+      } catch (e) {
+        if (hide && e instanceof ApiError && e.code === "permission_denied") throw noComment();
+        throw e;
       }
-      const after = liked ? [...before, caller.uid] : before.filter((u) => u !== caller.uid);
-      tx.update(path, { likedBy: after });
-      return { liked, likeCount: after.length };
+      await refuseBlocked(tx, caller.uid, c.authorId);
+      await refuseBlocked(tx, caller.uid, post.authorId);
+      return reactTx(tx, {
+        parentPath: path,
+        parent: c,
+        reactionPath: `${path}/reactions/${caller.uid}`,
+        uid: caller.uid,
+        to,
+        keepLikedBy: true,
+        noun: "comment",
+      });
     });
+  }
+
+  /** `PUT|DELETE /v1/posts/:id/comments/:commentId/like`, for older builds. */
+  async setCommentLiked(caller: Caller, rawPostId: unknown, rawId: unknown, liked: boolean): Promise<LikeResult> {
+    return likeResult(await this.react(caller, rawPostId, rawId, liked ? defaultReaction : null, false));
   }
 }

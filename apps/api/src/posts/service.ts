@@ -1,4 +1,5 @@
 import {
+  defaultReaction,
   type LikeResult,
   type PostState,
   type PostStates,
@@ -6,7 +7,10 @@ import {
   postStateLimit,
   type RepostResult,
   repostId,
+  type ReactionResult,
+  type ReactionType,
   repostRequestSchema,
+  summarizeReactions,
 } from "@stall10/shared";
 import type { TagTournaments } from "@stall10/shared";
 import type { Caller, UserLookup } from "../auth.js";
@@ -16,15 +20,14 @@ import { type Data, type DocStore, serverTime, type Tx } from "../store.js";
 import { authorOf, checkNotMuted, nameMax, text, checkSeesPost } from "./author.js";
 import { clip } from "../teams/access.js";
 import { refuseBlocked } from "../moderation/blocks.js";
+import { countsOf, currentReaction, likeResult, people, reactionTransact, reactTx } from "../reactions/core.js";
 import { tagTournaments } from "./tags.js";
 
 const p = {
   post: (id: string) => `posts/${id}`,
 };
 
-export const people = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-
+export { people };
 
 export const noPost = () => new ApiError("not_found", "This post was deleted.");
 
@@ -80,23 +83,42 @@ export class PostService {
     await checkSeesPost(tx, uid, t.data);
   }
 
-  /** Likes the post (its original, for a repost), or takes the like back. */
-  async setLiked(caller: Caller, rawId: unknown, liked: boolean): Promise<LikeResult> {
+  /**
+   * Sets the caller's reaction on the post (its original, for a repost), or
+   * with [to] null takes it back (contract section 3.1). Reacting needs a
+   * visible post (a private profile's: the author and their followers),
+   * nobody blocked either way with its author, and an account that isn't
+   * muted or suspended; taking one back skips only the mute. With [hide],
+   * a post the caller can't see is a 404 (the reaction routes); the old
+   * like routes keep their 403.
+   */
+  async react(caller: Caller, rawId: unknown, to: ReactionType | null, hide = true): Promise<ReactionResult> {
     const id = docIdParam(rawId);
-    return this.store.transact(async (tx) => {
+    if (to !== null) await checkNotMuted(this.store, caller.uid, this.now());
+    return reactionTransact(this.store, p.post(id), async (tx) => {
       const t = await this.target(tx, id);
-      await this.checkSees(tx, caller.uid, id, t);
-      if (liked) await refuseBlocked(tx, caller.uid, t.data.authorId);
-      const before = people(t.data.likedBy);
-      const had = before.includes(caller.uid);
-      if (had === liked) return { liked, likeCount: before.length };
-      if (liked && before.length >= postReactionMax) {
-        throw new ApiError("failed_precondition", "This post can't take more likes.");
+      try {
+        await this.checkSees(tx, caller.uid, id, t);
+      } catch (e) {
+        if (hide && e instanceof ApiError && e.code === "permission_denied") throw noPost();
+        throw e;
       }
-      const after = liked ? [...before, caller.uid] : before.filter((u) => u !== caller.uid);
-      tx.update(p.post(t.id), { likedBy: after });
-      return { liked, likeCount: after.length };
+      await refuseBlocked(tx, caller.uid, t.data.authorId);
+      return reactTx(tx, {
+        parentPath: p.post(t.id),
+        parent: t.data,
+        reactionPath: `${p.post(t.id)}/reactions/${caller.uid}`,
+        uid: caller.uid,
+        to,
+        keepLikedBy: true,
+        noun: "post",
+      });
     });
+  }
+
+  /** `PUT|DELETE /v1/posts/:id/like`, for older builds: a "like" reaction, or taking back whatever the caller had. */
+  async setLiked(caller: Caller, rawId: unknown, liked: boolean): Promise<LikeResult> {
+    return likeResult(await this.react(caller, rawId, liked ? defaultReaction : null, false));
   }
 
   /** Reposts the post (its original, for a repost) with an optional note. Again is a no-op. */
@@ -177,7 +199,11 @@ export class PostService {
     });
   }
 
-  /** The caller's likes and reposts of up to 50 posts (`ids`: comma-separated). */
+  /**
+   * The caller's reactions and reposts of up to 50 posts (`ids`: comma-separated).
+   * A post the caller can't see (a private profile's, and they don't follow)
+   * is left out, as a missing one is.
+   */
   async states(caller: Caller, rawIds: unknown): Promise<PostStates> {
     const ids = [...new Set(typeof rawIds === "string" ? rawIds.split(",") : [])].filter(isDocId);
     if (ids.length > postStateLimit) {
@@ -187,9 +213,12 @@ export class PostService {
     const found = await Promise.all(
       ids.map(async (id) => {
         try {
-          return [id, await this.target(reader, id)] as const;
+          const t = await this.target(reader, id);
+          await this.checkSees(reader, caller.uid, id, t);
+          const mine = await this.store.get(`${p.post(t.id)}/reactions/${caller.uid}`);
+          return [id, t, mine] as const;
         } catch (e) {
-          if (e instanceof ApiError && e.code === "not_found") return null;
+          if (e instanceof ApiError && (e.code === "not_found" || e.code === "permission_denied")) return null;
           throw e;
         }
       }),
@@ -197,15 +226,18 @@ export class PostService {
     const out: PostStates = {};
     for (const entry of found) {
       if (!entry) continue;
-      const [id, t] = entry;
-      const liked = people(t.data.likedBy);
+      const [id, t, mine] = entry;
       const reposted = people(t.data.repostedBy);
+      const myReaction = currentReaction(mine, t.data, caller.uid, true);
+      const reactions = summarizeReactions(countsOf(t.data, true));
       out[id] = {
-        liked: liked.includes(caller.uid),
+        myReaction,
+        reactions,
+        liked: myReaction !== null,
         reposted: reposted.includes(caller.uid),
         // Not a private profile's post (one reposted before can be taken back).
         canRepost: t.data.authorId !== caller.uid && (t.data.private !== true || reposted.includes(caller.uid)),
-        likeCount: liked.length,
+        likeCount: reactions.total,
         repostCount: reposted.length,
       } satisfies PostState;
     }
