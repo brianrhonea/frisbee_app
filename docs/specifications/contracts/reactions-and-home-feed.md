@@ -209,7 +209,8 @@
 **Reactions**
 - `PostActions.tsx` swaps Like for `ReactionButton` (`components/reactions/`):
   - A click toggles `like`.
-  - Hovering for 400 ms, the ▾ button, a long-press on touch, or Enter / Arrow-down opens a `role="menu"` picker. Arrow keys move, Enter picks, Escape closes and returns focus.
+  - Hovering for 400 ms, the ▾ button (Enter on it), a long-press on touch, or Arrow-down / Arrow-up on the main button opens a `role="menu"` picker. Arrow keys move, Enter picks, Escape closes and returns focus.
+  - Enter and Space on the main button act as a plain click (toggle 👍), as for any button (orchestrator, 2026-12-10, from lane C's question).
   - `aria-pressed` and the label say the current reaction.
 - **Counts.** `ReactionSummary` opens `ReactorsDialog` (the existing `Dialog`, with tabs per type and paging).
 - **State.** `lib/postState.ts` is extended for team-post refs (`/v1/teams/posts/state`).
