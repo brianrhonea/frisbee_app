@@ -308,4 +308,4 @@ Task board: https://claude.ai/artifact/6NYWMKQmuuRJeHrKJSM1yS
   - Unread uses indigo, per §9.
 - **UI-Q4:** body text 16, secondary 14, dense lists 14.
 - **UI-Q7:** mirrored token files (Dart and CSS) plus a parity fixture test for January; a JSON generator after launch.
-- **UI-Q10:** keep Home's three feed tabs (Your teams / Following / Everyone).
+- **UI-Q10:** ~~keep Home's three feed tabs (Your teams / Following / Everyone).~~ **Superseded by the owner on 2026-12-09:** Home has one feed (follows, teams and suggested posts), and reactions replace likes. See `contracts/reactions-and-home-feed.md`.

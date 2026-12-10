@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ScorePostScore } from "./score_posts.js";
+import type { ReactionSummary } from "./reactions.js";
 
 // Responses of the API's public routes (`GET /v1/public/...`): what anyone,
 // signed in or not, may see. Built by apps/api/src/browse from the same
@@ -58,6 +59,9 @@ export interface PublicPost {
   tournamentKey?: string;
   tournamentName?: string;
   commentCount?: number;
+  /** Everyone who reacted (the original's, for a repost). Missing from an API older than reactions. */
+  reactions?: ReactionSummary;
+  /** @deprecated Until old app builds are retired: everyone who reacted, as reactions.total. */
   likeCount: number;
   repostCount: number;
   createdAt?: string;
@@ -183,6 +187,9 @@ export interface PublicTeamPost {
   updatedAt?: string;
   /** Pinned by the team's admins (F24, team_posts.ts): shown first under "Pinned". */
   pinnedAt?: string;
+  commentCount?: number;
+  /** Everyone who reacted. */
+  reactions?: ReactionSummary;
 }
 
 export interface PublicEvent {
