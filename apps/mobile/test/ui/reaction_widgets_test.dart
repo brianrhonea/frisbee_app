@@ -419,7 +419,7 @@ void main() {
             .style!
             .foregroundColor!
             .resolve({});
-        expect(style, c.accent, reason: 'reacted is the accent');
+        expect(style, c.highlightInk, reason: 'Fire is the highlight ink');
         await tester.longPress(find.byType(TextButton));
         await tester.pumpAndSettle();
         final material = tester.widget<Material>(

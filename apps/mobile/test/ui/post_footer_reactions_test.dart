@@ -114,7 +114,7 @@ void main() {
     await tester.pump();
     expect(posts.reactions.setCalls, [('user/p1', ReactionType.like)]);
     expect(current('p1').reactions.total, 2);
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('You and 1 other'), findsOneWidget);
     expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
 
     await tester.tap(find.text('Like'));
@@ -197,11 +197,11 @@ void main() {
     expect(current('r_p1_zed').reactions.total, 0);
   });
 
-  testWidgets('a phone width drops the words and keeps the counts', (
+  testWidgets('a card under 320 dp drops the words and keeps the counts', (
     tester,
   ) async {
     posts.posts.add(by('p1', counts: {'like': 4}));
-    await pump(tester, ['p1'], width: 411);
+    await pump(tester, ['p1'], width: 300);
     expect(find.text('Like'), findsNothing);
     expect(find.text('Repost'), findsNothing);
     expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
@@ -209,12 +209,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a phone width keeps the words, with no overflow', (
+    tester,
+  ) async {
+    posts.posts.add(by('p1', counts: {'like': 4}));
+    await pump(tester, ['p1'], width: 411);
+    expect(find.text('Like'), findsOneWidget);
+    expect(find.text('Repost'), findsOneWidget);
+    expect(find.text('Send'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the counts line shows comments and reposts of the post', (
+    tester,
+  ) async {
+    posts.posts.add(
+      UserPost(
+        id: 'p1',
+        authorId: 'sam',
+        authorName: 'Sam',
+        body: 'Post p1',
+        createdAt: DateTime(2026, 11, 2),
+        commentCount: 3,
+        repostedBy: const ['a', 'b'],
+      ),
+    );
+    await pump(tester, ['p1']);
+    expect(find.text('3 comments'), findsOneWidget);
+    expect(find.text('2 reposts'), findsOneWidget);
+  });
+
   testWidgets('keeps the reposts and comments buttons', (tester) async {
     posts.posts.add(by('p1'));
     await pump(tester, ['p1']);
     expect(find.text('Repost'), findsOneWidget);
     expect(find.text('Comment'), findsOneWidget);
-    expect(find.byTooltip('Send'), findsOneWidget);
+    expect(find.text('Send'), findsOneWidget);
   });
 
   group('layout', () {

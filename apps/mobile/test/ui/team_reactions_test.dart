@@ -364,7 +364,7 @@ void main() {
     testWidgets('Comments stays beside React for members', (tester) async {
       var opened = 0;
       await pump(tester, reactions: controller, onComments: () => opened++);
-      await tester.tap(find.byIcon(Icons.mode_comment_outlined));
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
       expect(opened, 1);
       expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
     });
@@ -435,10 +435,20 @@ void main() {
         MaterialApp(
           theme: AppTheme.light,
           home: Scaffold(
-            body: CommentReactions(
-              controller: controller,
-              target: target,
-              live: live,
+            body: Column(
+              children: [
+                CommentBubble(
+                  controller: controller,
+                  target: target,
+                  live: live,
+                  child: const SizedBox(height: 40, child: Text('hi')),
+                ),
+                CommentLikeButton(
+                  controller: controller,
+                  target: target,
+                  live: live,
+                ),
+              ],
             ),
           ),
         ),
@@ -456,7 +466,7 @@ void main() {
       // My own reactions come from the post's one comments request.
       expect(backend.commentRequests, ['team/t1/p1']);
       expect(controller.myReaction(target), ReactionType.love);
-      await tester.tap(find.text(ReactionType.love.emoji).first);
+      await tester.tap(find.text('Love'));
       await tester.pump();
       await tester.pump();
       expect(backend.setCalls.single, ('teamcomment/t1/p1/c1', null));
@@ -467,8 +477,8 @@ void main() {
     ) async {
       const target = ReactionTarget.comment('p9', 'c2');
       await pump(tester, target, summarizeReactions({'clap': 2}));
-      expect(find.byKey(const Key('reaction-summary')), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      expect(find.byKey(const Key('comment-reaction-pill')), findsOneWidget);
+      await tester.tap(find.text('Like'));
       await tester.pump();
       await tester.pump();
       expect(backend.setCalls.single, ('comment/p9/c2', ReactionType.like));
@@ -513,8 +523,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('See you there'), findsOneWidget);
-      expect(find.byKey(const Key('reaction-summary')), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      expect(find.byKey(const Key('comment-reaction-pill')), findsOneWidget);
+      await tester.tap(find.text('Like'));
       await tester.pump();
       await tester.pump();
       expect(repo.reactions.setCalls.single, (
@@ -555,7 +565,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('Hello'), findsOneWidget);
-      expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
+      expect(find.text('Like'), findsNothing);
     });
 
     testWidgets('CommentTile: reactions replace the old Like', (tester) async {
@@ -586,10 +596,10 @@ void main() {
       await tester.pump();
       await tester.pump();
       // The old likes count as 👍 until the backfill.
-      expect(find.byKey(const Key('reaction-summary')), findsOneWidget);
+      expect(find.byKey(const Key('comment-reaction-pill')), findsOneWidget);
       expect(find.byIcon(Icons.favorite_border), findsNothing);
       expect(find.text('Reply'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.thumb_up_outlined));
+      await tester.tap(find.text('Like'));
       await tester.pump();
       await tester.pump();
       expect(backend.setCalls.single, ('comment/p1/c1', ReactionType.like));

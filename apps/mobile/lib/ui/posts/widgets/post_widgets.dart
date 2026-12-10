@@ -15,9 +15,7 @@ import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/linkified_text.dart';
-import '../../core/ui/reaction_button.dart';
-import '../../core/ui/reactors_sheet.dart';
-import '../../core/ui/reaction_summary_row.dart';
+import '../../core/ui/post_footer.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/tap_outside_unfocus.dart';
 import '../../core/ui/user_avatar.dart';
@@ -485,8 +483,8 @@ class _EmbeddedPost extends StatelessWidget {
   }
 }
 
-/// React, Repost, Comment and Send, with how many of each; above them, who
-/// reacted. For a repost they count toward its original.
+/// The post's footer: its counts, then Like, Comment, Repost and Send (the
+/// shared [PostFooter]). For a repost they count toward its original.
 class _PostFooter extends StatelessWidget {
   const _PostFooter({
     required this.post,
@@ -502,99 +500,26 @@ class _PostFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
     final target = actions.target(post);
     if (target == null) return const SizedBox(height: 8);
-    final reactionTarget = actions.reactionTarget(post);
-    final reposted = actions.isReposted(post);
     final canRepost = actions.canRepost(post) && onRepost != null;
-    final muted = TextButton.styleFrom(foregroundColor: c.muted);
-    // Where the row is narrow (phones, inside a card), drop the words and
-    // keep the counts. Measured from the row's own width: the screen's
-    // left the words in on 411 dp phones, overflowing the card. Larger
-    // text needs more room.
-    return LayoutBuilder(
-      builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        final narrow = box.maxWidth < 480 * (scale < 1 ? 1 : scale);
-        String count(String label, int n) =>
-            n > 0 ? '$n' : (narrow ? '' : label);
-        // The live counts, plus the user's own pending change.
-        final summary = actions.reactions.summary(
-          reactionTarget,
-          actions.reactionsOf(post),
-        );
-        return Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ReactionSummaryRow(
-                summary: summary,
-                onTap: () => showReactorsSheet(
-                  context,
-                  backend: actions.reactions.backend,
-                  target: reactionTarget,
-                  summary: summary,
-                  onOpenProfile: (uid) => openPage(context, Routes.player(uid)),
-                ),
-              ),
-              Row(
-                children: [
-                  ReactionButton(
-                    controller: actions.reactions,
-                    target: reactionTarget,
-                    live: actions.reactionsOf(post),
-                    compact: narrow,
-                  ),
-                  const SizedBox(width: 4),
-                  TextButton.icon(
-                    // Your own posts show how often they were reposted.
-                    onPressed: canRepost ? onRepost : null,
-                    style: TextButton.styleFrom(
-                      foregroundColor: reposted ? c.accent : c.muted,
-                    ),
-                    icon: Icon(
-                      reposted ? Icons.repeat_on : Icons.repeat,
-                      size: 20,
-                    ),
-                    label: Text(
-                      reposted
-                          ? (target.repostCount > 1
-                                ? '${target.repostCount}'
-                                : 'Reposted')
-                          : count('Repost', target.repostCount),
-                      semanticsLabel: reposted ? 'Undo repost' : 'Repost',
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  TextButton.icon(
-                    onPressed:
-                        onComment ??
-                        () => openPage(
-                          context,
-                          Routes.post(target.id, comment: true),
-                        ),
-                    style: muted,
-                    icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                    label: Text(
-                      count('Comment', target.commentCount),
-                      semanticsLabel: 'Comment',
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Send',
-                    onPressed: () => showSendPost(context, target),
-                    color: c.muted,
-                    icon: const Icon(Icons.send_outlined, size: 20),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: PostFooter(
+        controller: actions.reactions,
+        target: actions.reactionTarget(post),
+        live: actions.reactionsOf(post),
+        commentCount: target.commentCount,
+        repostCount: target.repostCount,
+        onComments:
+            onComment ??
+            () => openPage(context, Routes.post(target.id, comment: true)),
+        repost: PostFooterRepost(
+          reposted: actions.isReposted(post),
+          onTap: canRepost ? onRepost : null,
+        ),
+        onSend: () => showSendPost(context, target),
+      ),
     );
   }
 }

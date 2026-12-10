@@ -191,7 +191,7 @@ void main() {
       expect(pinnedY, lessThan(tester.getTopLeft(find.text('Newest news')).dy));
       expect(find.text('2 comments'), findsOneWidget);
       expect(find.text('1 comment'), findsOneWidget);
-      expect(find.text('Comment'), findsOneWidget);
+      expect(find.text('Comment'), findsNWidgets(3));
       // Players don't post or pin.
       expect(find.text('Post to the team…'), findsNothing);
       expect(find.byTooltip('Post options'), findsNothing);

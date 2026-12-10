@@ -236,7 +236,7 @@ void main() {
     expect(posts.posts.first.reactions.counts, {ReactionType.like: 1});
     // Screens rebuild on the view model; here, draw it again.
     await pumpCard(tester, repost, actions: actions, onRepost: () {});
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
     expect(find.text('👍'), findsWidgets);
     expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
   });

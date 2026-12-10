@@ -20,6 +20,10 @@ import 'reaction_picker.dart';
 /// [live] is the item's own counts, which [ReactionsController.summary]
 /// adds the user's pending change to. A failed change goes back and shows
 /// in a snack bar. With [compact] only the icon shows (a narrow row).
+///
+/// Reacted, the label is the reaction's emoji and name in its colour:
+/// [reactionColor]. With [inline] it is a text-only "Like" for a comment's
+/// meta line ("2h · Like · Reply").
 class ReactionButton extends StatefulWidget {
   const ReactionButton({
     super.key,
@@ -27,6 +31,7 @@ class ReactionButton extends StatefulWidget {
     required this.target,
     required this.live,
     this.compact = false,
+    this.inline = false,
     this.enabled = true,
   });
 
@@ -34,6 +39,7 @@ class ReactionButton extends StatefulWidget {
   final ReactionTarget target;
   final ReactionSummary live;
   final bool compact;
+  final bool inline;
   final bool enabled;
 
   @override
@@ -111,7 +117,7 @@ class _ReactionButtonState extends State<ReactionButton> {
         final semantic = mine == null
             ? 'Like. Double tap to react, touch and hold for more reactions.'
             : 'Reaction: ${mine.label}. Double tap to remove.';
-        final color = mine == null ? c.muted : c.accent;
+        final color = mine == null ? c.muted : reactionColor(c, mine);
         final icon = mine == null
             ? Icon(Icons.thumb_up_outlined, size: 20, color: color)
             : ExcludeSemantics(
@@ -146,21 +152,39 @@ class _ReactionButtonState extends State<ReactionButton> {
             style: TextButton.styleFrom(
               foregroundColor: color,
               minimumSize: const Size(48, 48),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.inline ? AppSpace.sm : AppSpace.xs,
+              ),
+              textStyle: widget.inline
+                  ? AppText.caption.copyWith(fontWeight: FontWeight.w600)
+                  : AppText.label,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                icon,
-                if (!widget.compact) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  Text(label),
-                ],
-              ],
-            ),
+            child: widget.inline
+                ? Text(label)
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        if (!widget.compact) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          Text(label),
+                        ],
+                      ],
+                    ),
+                  ),
           ),
         );
       },
     );
   }
 }
+
+/// The colour of a reacted button and its name: Like in the accent, Love in
+/// the error red, the rest in the highlight (all text-grade "ink" tokens).
+Color reactionColor(AppColors c, ReactionType type) => switch (type) {
+  ReactionType.like => c.accentInk,
+  ReactionType.love => c.error,
+  _ => c.highlightInk,
+};

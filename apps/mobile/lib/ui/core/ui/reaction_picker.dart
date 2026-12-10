@@ -24,50 +24,54 @@ class ReactionPicker extends StatelessWidget {
     // The emoji keep their 48 dp boxes at large text sizes.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
-      child: Material(
-        key: const Key('reaction-picker'),
-        color: c.card,
-        elevation: 6,
-        shape: StadiumBorder(side: BorderSide(color: c.border)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final type in ReactionType.values)
-                Semantics(
-                  button: true,
-                  selected: type == selected,
-                  label: type == selected
-                      ? '${type.label}, your reaction. Double tap to remove.'
-                      : type.label,
-                  excludeSemantics: true,
-                  onTap: () => pick(type),
-                  child: Tooltip(
-                    message: type.label,
-                    child: InkResponse(
-                      key: Key('reaction-${type.wire}'),
-                      radius: 26,
-                      onTap: () => pick(type),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: type == selected
-                            ? BoxDecoration(
-                                color: c.accentSoft,
-                                shape: BoxShape.circle,
-                              )
-                            : null,
-                        child: Text(
-                          type.emoji,
-                          style: const TextStyle(fontSize: 26, height: 1),
+      child: Semantics(
+        container: true,
+        label: 'Choose a reaction',
+        child: Material(
+          key: const Key('reaction-picker'),
+          color: c.card,
+          elevation: 6,
+          shape: StadiumBorder(side: BorderSide(color: c.border)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final type in ReactionType.values)
+                  Semantics(
+                    button: true,
+                    selected: type == selected,
+                    label: type == selected
+                        ? '${type.label}, your reaction. Double tap to remove.'
+                        : type.label,
+                    excludeSemantics: true,
+                    onTap: () => pick(type),
+                    child: Tooltip(
+                      message: type.label,
+                      child: InkResponse(
+                        key: Key('reaction-${type.wire}'),
+                        radius: 26,
+                        onTap: () => pick(type),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: type == selected
+                              ? BoxDecoration(
+                                  color: c.accentSoft,
+                                  shape: BoxShape.circle,
+                                )
+                              : null,
+                          child: Text(
+                            type.emoji,
+                            style: const TextStyle(fontSize: 26, height: 1),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -90,21 +94,25 @@ Future<ReactionType?> showReactionPicker(
   transitionDuration: AppMotion.of(context, AppMotion.fast),
   transitionBuilder: (context, animation, _, child) =>
       FadeTransition(opacity: animation, child: child),
-  pageBuilder: (context, _, _) => SafeArea(
-    child: CustomSingleChildLayout(
-      delegate: _AbovePlace(anchor),
-      child: ReactionPicker(
-        selected: selected,
-        onPick: (t) => Navigator.of(context).pop(t),
-      ),
+  // No SafeArea: the anchor is in the screen's coordinates, so the layout
+  // spans the screen and keeps clear of the insets itself.
+  pageBuilder: (context, _, _) => CustomSingleChildLayout(
+    delegate: _AbovePlace(anchor, MediaQuery.paddingOf(context)),
+    child: ReactionPicker(
+      selected: selected,
+      onPick: (t) => Navigator.of(context).pop(t),
     ),
   ),
 );
 
+/// Places the picker above [anchor], or below it when there's no room above
+/// (under the status bar or notch, [padding]), and keeps it on screen and
+/// out of the system insets.
 class _AbovePlace extends SingleChildLayoutDelegate {
-  const _AbovePlace(this.anchor);
+  const _AbovePlace(this.anchor, this.padding);
 
   final Rect anchor;
+  final EdgeInsets padding;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -112,20 +120,17 @@ class _AbovePlace extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final x = anchor.left
-        .clamp(
-          AppSpace.sm,
-          (size.width - childSize.width - AppSpace.sm).clamp(
-            AppSpace.sm,
-            double.infinity,
-          ),
-        )
-        .toDouble();
+    final minX = padding.left + AppSpace.sm;
+    final maxX = size.width - padding.right - AppSpace.sm - childSize.width;
+    final x = anchor.left.clamp(minX, maxX < minX ? minX : maxX).toDouble();
+    final minY = padding.top + AppSpace.xs;
+    final maxY = size.height - padding.bottom - AppSpace.xs - childSize.height;
     final above = anchor.top - childSize.height - AppSpace.xs;
-    final y = above >= 0 ? above : anchor.bottom + AppSpace.xs;
-    return Offset(x, y);
+    final y = above >= minY ? above : anchor.bottom + AppSpace.xs;
+    return Offset(x, y.clamp(minY, maxY < minY ? minY : maxY).toDouble());
   }
 
   @override
-  bool shouldRelayout(_AbovePlace old) => old.anchor != anchor;
+  bool shouldRelayout(_AbovePlace old) =>
+      old.anchor != anchor || old.padding != padding;
 }
