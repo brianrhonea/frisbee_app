@@ -86,6 +86,7 @@
 | Not muted or suspended (`checkNotMuted`) | yes | no (taking one back is always allowed) |
 | Account OK (the account gate) | yes | yes |
 | Comment: the parent post exists and is visible (today skipped if the parent is missing) | yes | yes |
+| Team-post comment: the caller is a member of the team (owner, 2026-12-10: members only, matching who can read team-post comments; non-members can still react to a public team post itself) | yes | yes |
 | Score posts (`kind: "score"`) | can be reacted to | — |
 
 ### 3.2 Who reacted
@@ -119,7 +120,7 @@
   - team posts with `public == true`, through a collection-group query on `posts`. Top-level player posts have no `public` field, so the query only finds team posts.
   - **[INDEX]** This needs `posts (public ASC, createdAt DESC)` with COLLECTION_GROUP scope.
 - **Score:** `suggestedScore(...)` (shared), using `reactionCount`, `commentCount` and the `repostedBy` length.
-- **Removed from the candidates (each needs a test):**
+- **Removed from the candidates (each needs a test).** Moderation deletes content (there is no hidden state), so "hidden by moderation" needs no filter (lane A, 2026-12-10):
   - the caller's own posts
   - authors the caller follows, and teams they follow or are a member of
   - posts whose tournament the caller follows (those are already in the feed)
@@ -163,7 +164,8 @@
 1. `posts`: `public ASC, createdAt DESC`, **COLLECTION_GROUP** (for suggestions).
 2. `reactions`: `type ASC, createdAt DESC`, COLLECTION (for the filtered "who reacted" list).
 3. Field override: `reactions.uid` ASC, **COLLECTION_GROUP** (for account deletion).
-4. Field overrides: exempt `reactionCounts` from indexing on `posts`. Optionally exempt `likedBy` and `repostedBy` too; it's cheap and avoids 20,000-entry index fan-out.
+4. `posts`: `private ASC, createdAt DESC`, COLLECTION (for suggested players' posts; added by lane A, approved by the owner on 2026-12-10).
+5. Field overrides: exempt `reactionCounts` from indexing on `posts`. Optionally exempt `likedBy` and `repostedBy` too; it's cheap and avoids 20,000-entry index fan-out.
 
 ## 6. Backfill (dev only) [DATA]
 - **Script:** `firebase/functions/scripts/backfill-reactions.ts`, owned by lane A.
