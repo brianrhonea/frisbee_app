@@ -14,6 +14,7 @@ import 'package:frisbee_app/ui/explore/widgets/explore_screen.dart';
 import 'package:frisbee_app/ui/explore/widgets/rankings_screen.dart';
 import 'package:frisbee_app/ui/core/ui/filter_chips.dart';
 import 'package:frisbee_app/ui/core/ui/layout.dart' show SectionCard;
+import 'package:frisbee_app/ui/core/ui/scoreboard.dart' show SectionHeader;
 import 'package:frisbee_app/ui/teams/view_models/team_search_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournaments_viewmodel.dart';
 
@@ -793,12 +794,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
-      for (final heading in [
-        'Tournaments',
-        'Leagues',
-        'Teams',
-        'Communities',
-      ]) {
+      // Teams and communities are cover cards under a plain heading (COV-3),
+      // not rows inside a SectionCard.
+      for (final heading in ['Teams', 'Communities']) {
+        expect(
+          find.descendant(
+            of: find.byType(SectionHeader),
+            matching: find.text(heading),
+          ),
+          findsOneWidget,
+          reason: heading,
+        );
+      }
+      for (final heading in ['Tournaments', 'Leagues']) {
         expect(
           find.descendant(
             of: find.byType(SectionCard),

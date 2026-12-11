@@ -1,0 +1,15 @@
+{
+  "about": "How many suggestions the API gives, how far back they look, how often one is mixed in, and the keys a post is deduped on.",
+  "cases": [
+    {
+      "name": "constants",
+      "suggestedMax": 30,
+      "suggestedWindowDays": 7,
+      "suggestedEvery": 5,
+      "userKey": "user/p1",
+      "teamKey": "team/t1/p2",
+      "suggestedUserKey": "user/p1",
+      "suggestedTeamKey": "team/t1/p2"
+    }
+  ]
+}

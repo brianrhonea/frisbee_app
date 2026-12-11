@@ -57,6 +57,14 @@
   --radius: 16px;
   --radius-control: 12px;
   --radius-pill: 999px;
+  /* Post card (docs/specifications/contracts/post-card-redesign.md, slice 0).
+     --shadow-card is an approved design-system deviation (owner, 2026-12-10, D3): the
+     UI was flat before. In dark, elevation is the lighter --card-raised step, not a shadow. */
+  --radius-card: 20px;
+  --radius-photo: 14px;
+  --card-raised: var(--card);
+  --shadow-card: 0 1px 2px rgb(24 24 27 / 0.06), 0 4px 16px rgb(24 24 27 / 0.05);
+  --photo-placeholder: var(--bg-2);
   /* Text styles (packages/shared/fixtures/design_tokens/tokens.json): "weight size/line".
      Use as `font: var(--text-body) <family>`; --text-<name>-size is the size alone. */
   --text-caption: 500 12px/16px;
@@ -147,6 +155,11 @@
     --danger: var(--error);
     --header-bg: rgba(9, 9, 11, 0.88);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    --radius-card: 20px;
+    --radius-photo: 14px;
+    --card-raised: var(--field);
+    --shadow-card: none;
+    --photo-placeholder: var(--line);
     color-scheme: dark;
   }
 }
@@ -201,6 +214,11 @@
   --danger: var(--error);
   --header-bg: rgba(9, 9, 11, 0.88);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --radius-card: 20px;
+  --radius-photo: 14px;
+  --card-raised: var(--field);
+  --shadow-card: none;
+  --photo-placeholder: var(--line);
   color-scheme: dark;
 }
 

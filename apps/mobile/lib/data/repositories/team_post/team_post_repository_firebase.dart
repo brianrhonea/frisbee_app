@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,6 +15,8 @@ import '../../services/shared_streams.dart';
 import '../../services/upload_client.dart';
 import '../outbox/outbox_payloads.dart';
 import '../outbox/outbox_repository.dart';
+import '../reaction/reaction_backend.dart';
+import '../reaction/reaction_backend_api.dart';
 import 'team_post_repository.dart';
 import '../../../domain/models/word_filter.dart';
 
@@ -34,7 +37,8 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
        _db = firestore ?? FirebaseFirestore.instance,
        _shared = sharedStreams ?? SharedStreams.instance,
        _uploads = uploads ?? UploadClient(api: api),
-       _outbox = outbox {
+       _outbox = outbox,
+       reactions = ReactionBackendApi(api: api) {
     outbox?.register(
       OutboxKind.teamPost,
       OutboxHandler(
@@ -54,6 +58,9 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
       ),
     );
   }
+
+  @override
+  final ReactionBackend reactions;
 
   final UploadClient _uploads;
 
@@ -94,6 +101,25 @@ class TeamPostRepositoryFirebase implements TeamPostRepository {
       ]..sort(TeamPost.newestFirst),
     );
   });
+
+  @override
+  Stream<TeamPost?> watchPostById(String teamId, String postId) =>
+      _posts(teamId)
+          .doc(postId)
+          .snapshots()
+          .map<TeamPost?>(
+            (d) =>
+                d.exists ? TeamPost.fromMap(d.id, plainData(d.data())) : null,
+          )
+          .transform(
+            // A post the rules won't let this user read is gone to them.
+            StreamTransformer<TeamPost?, TeamPost?>.fromHandlers(
+              handleError: (e, stack, sink) =>
+                  e is FirebaseException && e.code == 'permission-denied'
+                  ? sink.add(null)
+                  : sink.addError(e, stack),
+            ),
+          );
 
   @override
   Future<Result<List<TeamPost>>> fetchPostsBefore(

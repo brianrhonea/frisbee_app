@@ -197,11 +197,20 @@ describe("state", () => {
     const res = await s.call("GET", "/v1/posts/state?ids=orig,r_orig_sam,mine,nope");
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
-    const both = { liked: true, reposted: false, canRepost: true, likeCount: 2, repostCount: 0 };
+    // Reactions added myReaction and reactions beside the old fields (reactions.test.ts has the rest).
+    const both = {
+      myReaction: "like",
+      reactions: { counts: { like: 2 }, total: 2, top: ["like"] },
+      liked: true,
+      reposted: false,
+      canRepost: true,
+      likeCount: 2,
+      repostCount: 0,
+    };
     expect(res.json()).toEqual({
       orig: both,
       r_orig_sam: both,
-      mine: { liked: false, reposted: false, canRepost: false, likeCount: 0, repostCount: 0 },
+      mine: { myReaction: null, reactions: { counts: {}, total: 0, top: [] }, liked: false, reposted: false, canRepost: false, likeCount: 0, repostCount: 0 },
     });
   });
 

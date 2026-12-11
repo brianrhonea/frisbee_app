@@ -91,6 +91,23 @@ describe("FirestoreExportRepository", () => {
     }
   });
 
+  it("finds the caller's reactions on posts, team posts and comments through the collection-group uid query, and no one else's", async () => {
+    const at = Timestamp.fromMillis(1_000);
+    const b = db.batch();
+    b.set(db.doc("posts/exportR1/reactions/" + me), { uid: me, type: "fire", createdAt: at, updatedAt: at });
+    b.set(db.doc("posts/exportR1/reactions/someone"), { uid: "someone", type: "like", createdAt: at, updatedAt: at });
+    b.set(db.doc("posts/exportR1/comments/c1/reactions/" + me), { uid: me, type: "love", createdAt: at, updatedAt: at });
+    b.set(db.doc(`teams/${team}/posts/tp1/reactions/${me}`), { uid: me, type: "clap", createdAt: at, updatedAt: at });
+    await b.commit();
+    const found = await repo.reactionsOf(me, 10);
+    expect(found.map((d) => `${d.path} ${d.data.type} ${d.data.createdAt}`).sort()).toEqual([
+      `posts/exportR1/comments/c1/reactions/${me} love ${at.toDate().toISOString()}`,
+      `posts/exportR1/reactions/${me} fire ${at.toDate().toISOString()}`,
+      `teams/${team}/posts/tp1/reactions/${me} clap ${at.toDate().toISOString()}`,
+    ]);
+    await db.recursiveDelete(db.doc("posts/exportR1"));
+  });
+
   it("finds the caller's teams", async () => {
     expect((await repo.teamsOf(me, 10)).map((d) => d.id)).toContain(team);
   });

@@ -8,7 +8,7 @@ import { callApi, getPublicApi, problem } from "@/lib/client";
 import { listingSubtitle } from "@/lib/site";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
-import { ListRow } from "./ui/ListRow";
+import { CoverCard } from "./ui/CoverCard";
 import { Button } from "./ui/Button";
 import { useMyTeams } from "./useMyTeams";
 import "./team_finder.css";
@@ -107,13 +107,13 @@ export function TeamFinder() {
       ) : shown.length === 0 ? (
         <p className="muted small">No teams or groups match &ldquo;{q}&rdquo;.</p>
       ) : (
-        <ul className="teams-rows team-finder-list">
+        <ul className="teams-rows team-finder-list cover-card-list">
           {shown.map((t) => {
             const group = (t.kind ?? "team") !== "team";
             const sub = listingSubtitle(t);
             return (
               <li key={t.id}>
-                <ListRow
+                <CoverCard
                   href={`/teams/${encodeURIComponent(t.id)}`}
                   leading={<Avatar name={t.name} size={40} />}
                   title={t.name || "Team"}
@@ -127,6 +127,7 @@ export function TeamFinder() {
                       )
                     ) : undefined
                   }
+                  cover={{ coverPreset: t.coverPreset, docId: t.id }}
                 />
               </li>
             );

@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.107 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
 | 0.0.105 | 2026-12-05 | `fix/cover-route-app`                       |                     |
 | 0.0.104 | 2026-12-04 | `feature/cover-picker-app`                  |                     |
@@ -119,6 +120,25 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.107 — Single Home feed, reactions, post cards, cover cards (app, web 0.96.0, API 0.66.0)
+
+Branch `feature/home-feed-reactions` (owner, 2026-12-09). Contracts in
+`docs/specifications/contracts/reactions-and-home-feed.md`, `post-card-redesign.md` and `cover-cards.md`.
+
+- Data: reactions are one document per person under `posts/{id}/reactions`, team posts and both
+  kinds of comment; totals `reactionCounts`/`reactionCount` on the parent, written only by the
+  API. Rules deny client access to reactions and to the totals and `likedBy`. `likedBy` stays
+  (👍 reactors only) for older builds. Indexes: collection-group `posts(public, createdAt)`,
+  `posts(private, createdAt)`, `reactions(type, createdAt)` and a `reactions.uid` override.
+- Functions: `postReactionWritten`, `commentReactionWritten`, `teamPostReactionWritten`,
+  `teamPostCommentReactionWritten` replace `postLiked`/`commentLiked`; `reactionPushes` (TTL on
+  `expireAt`) limits repeat notices; account deletion removes a person's reactions;
+  `teamPostCommentRemoved` cleans up comment reactions. `scripts/backfill-reactions.ts` turns
+  likes into 👍 (run on dev 2026-12-11: 4 reactions on 3 posts).
+- App: one Home list with suggested posts; reaction button, picker and "who reacted" sheet;
+  post card tokens, photo grid and gallery; floating player cards and team cards; cover strips
+  on Discover, search and Teams.
 
 ## 0.0.106 — Dev and prod app flavors with the new IDs app.hylite / app.hylite.dev (app)
 

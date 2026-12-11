@@ -1,23 +1,26 @@
 "use client";
 import {
-  type LikeResult,
   type PostState,
   type PublicPost,
+  type ReactionResult,
   type RepostResult,
   repostNoteMax,
 } from "@stall10/shared";
+import type { User } from "firebase/auth";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { footerTimeoutMs } from "@/lib/footerTimeout";
 import { postState } from "@/lib/postState";
+import { reactionStateOf, summaryKey, summaryOf } from "@/lib/reactions";
 import { useAuth } from "./AuthProvider";
 import { NavIcon } from "./NavIcons";
+import { PostFooter } from "./reactions/PostFooter";
+import { useReaction } from "./reactions/useReaction";
 import { postUrl, ShareButton } from "./ShareButton";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
- * A post's likes, reposts and comments. Members like and repost here (a
+ * A post's reactions, reposts and comments. Members react and repost here (a
  * repost's go to its original, as in the app) and open the comments with
  * [onComment]; visitors are asked to sign up.
  */
@@ -30,69 +33,66 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   const [composing, setComposing] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Reading my reactions failed: say so with a Retry (the Like button waits for the answer, so it must not stay disabled for good).
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const react = useReaction(
+    (next) =>
+      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs, keepalive: true } : { method: "DELETE", timeoutMs: footerTimeoutMs, keepalive: true }),
+    summaryOf(target),
+  );
+  const { load, syncLive } = react;
 
   useEffect(() => {
     if (!user || !target) return;
     let live = true;
+    setLoadFailed(false);
     postState(user, post.id).then(
-      (s) => live && s && setState(s),
-      () => live && setError("Couldn't load your likes. Refresh to try again."),
+      (s) => {
+        if (!live || !s) return;
+        setState(s);
+        load(reactionStateOf(s));
+      },
+      () => live && setLoadFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [user, post.id, target]);
+  }, [user, post.id, target, load, attempt]);
 
-  // Counts from a live page (someone else liked or reposted) win over ours.
-  const liveLikes = target?.likeCount;
+  // Counts from a live page (someone else reacted or reposted) win over ours.
+  const liveSummary = target ? summaryOf(target) : undefined;
+  const liveKey = liveSummary ? summaryKey(liveSummary) : "";
   const liveReposts = target?.repostCount;
   useEffect(() => {
-    if (liveLikes === undefined || liveReposts === undefined) return;
-    setState((s) => (s ? { ...s, likeCount: liveLikes, repostCount: liveReposts } : s));
-  }, [liveLikes, liveReposts]);
+    if (liveSummary) syncLive(liveSummary);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- liveKey stands for liveSummary's content.
+  }, [liveKey, syncLive]);
+  useEffect(() => {
+    if (liveReposts === undefined) return;
+    setState((s) => (s ? { ...s, repostCount: liveReposts } : s));
+  }, [liveReposts]);
   if (!target) return null;
-  const likeCount = state?.likeCount ?? target.likeCount;
   const repostCount = state?.repostCount ?? target.repostCount;
-  const stats = (
-    <div className="post-stats">
-      <span>{plural(likeCount, "like", "likes")}</span>
-      <span>
-        {plural(target.commentCount ?? 0, "comment", "comments")} · {plural(repostCount, "repost", "reposts")}
-      </span>
-    </div>
-  );
+  const commentCount = target.commentCount ?? 0;
 
   if (!user) {
     return (
-      <>
-        {stats}
-        <footer className="post-actions">
-          <ShareButton url={postUrl(post.id)} />
-          {user === null && (
+      <PostFooter
+        summary={react.summary}
+        commentCount={commentCount}
+        repostCount={repostCount}
+        actions={(iconOnly) => <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />}
+        notice={
+          user === null && (
             <Link className="post-join" href="/sign-up">
-              Sign up to like and reply
+              Sign up to react and reply
             </Link>
-          )}
-        </footer>
-      </>
+          )
+        }
+      />
     );
-  }
-
-  async function toggleLike() {
-    if (!user || !state) return;
-    const liked = !state.liked;
-    const before = state;
-    setError(null);
-    setState({ ...state, liked, likeCount: state.likeCount + (liked ? 1 : -1) });
-    try {
-      const r = await callApi<LikeResult>(user, `/v1/posts/${encodeURIComponent(post.id)}/like`, {
-        method: liked ? "PUT" : "DELETE",
-      });
-      setState((s) => (s ? { ...s, ...r } : s));
-    } catch (e) {
-      setState(before);
-      setError(problem(e));
-    }
   }
 
   async function repost(undo: boolean) {
@@ -115,72 +115,79 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   }
 
   const ready = state !== null && !busy;
-  const liked = state?.liked ?? false;
   const reposted = state?.reposted ?? false;
+  const errorText = error ?? react.error;
   return (
-    <>
-      {stats}
-      <footer className="post-actions">
-        <button
-          type="button"
-          className={`post-action${liked ? " on" : ""}`}
-          aria-pressed={liked}
-          disabled={!state}
-          onClick={() => void toggleLike()}
-        >
-          <NavIcon name="heart" size={18} /> {liked ? "Liked" : "Like"}
-        </button>
-        {onComment && (
-          <button type="button" className="post-action" onClick={onComment}>
-            <NavIcon name="comment" size={18} /> Comment
-          </button>
-        )}
-        {(!state || state.canRepost) && (
-          <button
-            type="button"
-            className={`post-action${reposted ? " on" : ""}`}
-            aria-pressed={reposted}
-            title={reposted ? "Undo your repost" : "Repost to your followers"}
-            disabled={!ready}
-            onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
-          >
-            <NavIcon name="repost" size={18} /> {reposted ? "Reposted" : "Repost"}
-          </button>
-        )}
-        <ShareButton url={postUrl(post.id)} />
-      </footer>
-      {composing && !reposted && (
-        <form
-          className="repost-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void repost(false);
-          }}
-        >
-          <label htmlFor={`note-${post.id}`}>Repost to your followers</label>
-          <textarea
-            id={`note-${post.id}`}
-            value={note}
-            maxLength={repostNoteMax}
-            rows={2}
-            placeholder="Add a note (optional)"
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <div className="repost-buttons">
-            <button className="btn btn-small" type="button" onClick={() => setComposing(false)}>
-              Cancel
+    <PostFooter
+      summary={react.summary}
+      listPath={`/v1/posts/${encodeURIComponent(post.id)}`}
+      like={{ value: react.mine, ready: react.ready, onChange: react.set }}
+      commentCount={commentCount}
+      onComment={onComment}
+      repostCount={repostCount}
+      actions={(iconOnly) => (
+        <>
+          {(!state || state.canRepost) && (
+            <button
+              type="button"
+              className={`post-action${reposted ? " on" : ""}`}
+              aria-pressed={reposted}
+              aria-label={reposted ? "Reposted" : "Repost"}
+              title={reposted ? "Undo your repost" : "Repost to your followers"}
+              disabled={!ready}
+              onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
+            >
+              <NavIcon name="repost" size={20} />
+              {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
             </button>
-            <button className="btn btn-primary btn-small" type="submit" disabled={!ready}>
-              {busy ? "Reposting…" : "Repost"}
-            </button>
-          </div>
-        </form>
+          )}
+          <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />
+        </>
       )}
-      {error && (
-        <p className="post-error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
+      notice={
+        <>
+          {composing && !reposted && (
+            <form
+              className="repost-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void repost(false);
+              }}
+            >
+              <label htmlFor={`note-${post.id}`}>Repost to your followers</label>
+              <textarea
+                id={`note-${post.id}`}
+                value={note}
+                maxLength={repostNoteMax}
+                rows={2}
+                placeholder="Add a note (optional)"
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <div className="repost-buttons">
+                <button className="btn btn-small" type="button" onClick={() => setComposing(false)}>
+                  Cancel
+                </button>
+                <button className="btn btn-primary btn-small" type="submit" disabled={!ready}>
+                  {busy ? "Reposting…" : "Repost"}
+                </button>
+              </div>
+            </form>
+          )}
+          {loadFailed && (
+            <p className="post-error post-retry" role="alert">
+              Couldn&apos;t load your reactions.{" "}
+              <button type="button" className="text-btn" onClick={() => setAttempt((a) => a + 1)}>
+                Retry
+              </button>
+            </p>
+          )}
+          {errorText && (
+            <p className="post-error" role="alert">
+              {errorText}
+            </p>
+          )}
+        </>
+      }
+    />
   );
 }

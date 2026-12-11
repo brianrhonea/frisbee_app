@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'reaction_fakes.dart';
 import 'package:frisbee_app/data/repositories/agreement/agreement_repository.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/domain/models/calendar.dart';
@@ -2754,6 +2755,9 @@ class FakeNotificationRepository implements NotificationRepository {
 }
 
 class FakeTeamPostRepository implements TeamPostRepository {
+  @override
+  final FakeReactionBackend reactions = FakeReactionBackend();
+
   /// teamId → posts.
   final posts = <String, List<TeamPost>>{};
   final _changes = StreamController<void>.broadcast();
@@ -2783,6 +2787,26 @@ class FakeTeamPostRepository implements TeamPostRepository {
 
     yield page();
     yield* _changes.stream.map((_) => page());
+  }
+
+  /// Post ids [watchPostById] fails for (the rules say no).
+  final unreadable = <String>{};
+
+  /// Tells watchers that [posts] changed (after editing it directly).
+  void changed() => _changes.add(null);
+
+  @override
+  Stream<TeamPost?> watchPostById(String teamId, String postId) async* {
+    TeamPost? now() {
+      if (unreadable.contains('$teamId/$postId')) return null;
+      for (final p in posts[teamId] ?? const <TeamPost>[]) {
+        if (p.id == postId) return p;
+      }
+      return null;
+    }
+
+    yield now();
+    yield* _changes.stream.map((_) => now());
   }
 
   @override

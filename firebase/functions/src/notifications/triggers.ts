@@ -2,8 +2,8 @@
 // be deployed on their own:
 //   firebase deploy --only functions:notifications
 
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { getMessaging } from "firebase-admin/messaging";
+import { type Firestore, getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getMessaging, type Messaging } from "firebase-admin/messaging";
 import { logger } from "firebase-functions";
 import {
   onDocumentCreated,
@@ -36,7 +36,9 @@ import {
 } from "./tournament";
 import {
   chatNotice,
-  commentLikeNotice,
+  commentReactionNotice,
+  teamCommentReactionNotice,
+  teamPostReactionNotice,
   commentNotice,
   commentRecipients,
   type Data,
@@ -60,10 +62,8 @@ import {
   followerNotice,
   followAcceptedNotice,
   followRequestNotice,
-  likeNotice,
-  likedBy,
-  newLikers,
-  removedLikers,
+  reactionChange,
+  reactionNotice,
   playNotice,
   postRecipients,
   replyNotice,
@@ -440,29 +440,126 @@ export const userPost = onDocumentCreated("posts/{postId}", async (event) => {
   }
 });
 
-/** Someone liked a post: its author hears, likes on one post folded together. */
-export const postLiked = onDocumentUpdated("posts/{postId}", async (event) => {
-  const before = event.data?.before.data();
-  const after = event.data?.after.data();
-  if (!after) return;
-  const authorId = String(after.authorId ?? "");
-  const { postId } = event.params;
-  for (const uid of newLikers(before, after)) {
-    const liker = await profileOf(uid);
-    await deliver(
-      getFirestore(),
-      getMessaging(),
-      [authorId],
-      likeNotice({ postId, post: after, likerName: liker.name, likerId: uid }),
-    );
+/**
+ * Someone reacted to a post (`posts/{postId}/reactions/{uid}`, written by the API): its
+ * author hears, reactions on one post folded together, one item per person so the trigger
+ * running twice for one event counts once. A change of type is quiet; taking the reaction
+ * back retracts it (unless it exists again: triggers aren't ordered). Reactions the backfill
+ * made never notify.
+ */
+export const postReactionWritten = onDocumentWritten("posts/{postId}/reactions/{uid}", async (event) => {
+  await notifyPostReaction(getFirestore(), getMessaging(), {
+    postId: event.params.postId,
+    uid: event.params.uid,
+    before: event.data?.before.exists ? event.data.before.data() : undefined,
+    after: event.data?.after.exists ? event.data.after.data() : undefined,
+  });
+});
+
+/** The body of [postReactionWritten]; exported for test/server. */
+export async function notifyPostReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { postId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const post = (await db.doc(`posts/${a.postId}`).get()).data();
+  const authorId = String(post?.authorId ?? "");
+  if (!post || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
+    await deliver(db, messaging, [authorId], reactionNotice({ postId: a.postId, post, reactorId: a.uid, reactorName: reactor.name, type: String(a.after?.type ?? "") }));
+  } else {
+    await retract(db, authorId, `likes_${a.postId}`, a.uid, { path: `posts/${a.postId}/reactions/${a.uid}` });
   }
-  for (const uid of removedLikers(before, after)) {
-    await retract(getFirestore(), authorId, `likes_${postId}`, uid, {
-      path: `posts/${postId}`,
-      holds: (d) => likedBy(d).includes(uid),
+}
+
+/** Someone reacted to a team post: its author hears (a score post has none), folded per post. */
+export const teamPostReactionWritten = onDocumentWritten("teams/{teamId}/posts/{postId}/reactions/{uid}", async (event) => {
+  await notifyTeamPostReaction(getFirestore(), getMessaging(), {
+    teamId: event.params.teamId,
+    postId: event.params.postId,
+    uid: event.params.uid,
+    before: event.data?.before.exists ? event.data.before.data() : undefined,
+    after: event.data?.after.exists ? event.data.after.data() : undefined,
+  });
+});
+
+/** The body of [teamPostReactionWritten]; exported for test/server. */
+export async function notifyTeamPostReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { teamId: string; postId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const post = (await db.doc(`teams/${a.teamId}/posts/${a.postId}`).get()).data();
+  const authorId = String(post?.authorId ?? "");
+  if (!post || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
+    await deliver(
+      db,
+      messaging,
+      [authorId],
+      teamPostReactionNotice({ teamId: a.teamId, postId: a.postId, post, reactorId: a.uid, reactorName: reactor.name, type: String(a.after?.type ?? "") }),
+    );
+  } else {
+    await retract(db, authorId, `teamPostReactions_${a.teamId}_${a.postId}`, a.uid, {
+      path: `teams/${a.teamId}/posts/${a.postId}/reactions/${a.uid}`,
     });
   }
-});
+}
+
+/** Someone reacted to a comment on a team post: its author hears, folded per comment. */
+export const teamPostCommentReactionWritten = onDocumentWritten(
+  "teams/{teamId}/posts/{postId}/comments/{commentId}/reactions/{uid}",
+  async (event) => {
+    await notifyTeamCommentReaction(getFirestore(), getMessaging(), {
+      teamId: event.params.teamId,
+      postId: event.params.postId,
+      commentId: event.params.commentId,
+      uid: event.params.uid,
+      before: event.data?.before.exists ? event.data.before.data() : undefined,
+      after: event.data?.after.exists ? event.data.after.data() : undefined,
+    });
+  },
+);
+
+/** The body of [teamPostCommentReactionWritten]; exported for test/server. */
+export async function notifyTeamCommentReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { teamId: string; postId: string; commentId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const comment = (await db.doc(`teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}`).get()).data();
+  const authorId = String(comment?.authorId ?? "");
+  if (!comment || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
+    await deliver(
+      db,
+      messaging,
+      [authorId],
+      teamCommentReactionNotice({
+        teamId: a.teamId,
+        postId: a.postId,
+        commentId: a.commentId,
+        comment,
+        reactorId: a.uid,
+        reactorName: reactor.name,
+        type: String(a.after?.type ?? ""),
+      }),
+    );
+  } else {
+    await retract(db, authorId, `teamPostCommentReactions_${a.teamId}_${a.postId}_${a.commentId}`, a.uid, {
+      path: `teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}/reactions/${a.uid}`,
+    });
+  }
+}
 
 /** Someone followed a person: they hear, with a way to follow back. */
 export const newFollower = onDocumentCreated("users/{uid}/follows/{key}", async (event) => {
@@ -571,31 +668,45 @@ export const commentRemoved = onDocumentDeleted("posts/{postId}/comments/{commen
     if (parent?.authorId) await retract(db, String(parent.authorId), `replies_${postId}_${parentId}`, commentId);
   }
   if (comment.authorId) await removeEntry(db, String(comment.authorId), `commentLikes_${postId}_${commentId}`);
+  await db.recursiveDelete(db.collection(`posts/${postId}/comments/${commentId}/reactions`));
 });
 
-/** Someone liked a comment: its author hears, likes on one comment folded together. */
-export const commentLiked = onDocumentUpdated("posts/{postId}/comments/{commentId}", async (event) => {
-  const before = event.data?.before.data();
-  const after = event.data?.after.data();
-  if (!after) return;
-  const authorId = String(after.authorId ?? "");
-  const { postId, commentId } = event.params;
-  for (const uid of newLikers(before, after)) {
-    const liker = await profileOf(uid);
+/** Someone reacted to a comment: its author hears, folded per comment (as [postReactionWritten]). */
+export const commentReactionWritten = onDocumentWritten("posts/{postId}/comments/{commentId}/reactions/{uid}", async (event) => {
+  await notifyCommentReaction(getFirestore(), getMessaging(), {
+    postId: event.params.postId,
+    commentId: event.params.commentId,
+    uid: event.params.uid,
+    before: event.data?.before.exists ? event.data.before.data() : undefined,
+    after: event.data?.after.exists ? event.data.after.data() : undefined,
+  });
+});
+
+/** The body of [commentReactionWritten]; exported for test/server. */
+export async function notifyCommentReaction(
+  db: Firestore,
+  messaging: Messaging,
+  a: { postId: string; commentId: string; uid: string; before?: Data; after?: Data },
+): Promise<void> {
+  const change = reactionChange(a.before, a.after);
+  if (change === "none" || change === "changed") return;
+  const comment = (await db.doc(`posts/${a.postId}/comments/${a.commentId}`).get()).data();
+  const authorId = String(comment?.authorId ?? "");
+  if (!comment || !authorId || authorId === a.uid) return;
+  if (change === "added") {
+    const reactor = await profileOf(a.uid);
     await deliver(
-      getFirestore(),
-      getMessaging(),
+      db,
+      messaging,
       [authorId],
-      commentLikeNotice({ postId, commentId, comment: after, likerName: liker.name, likerId: uid }),
+      commentReactionNotice({ postId: a.postId, commentId: a.commentId, comment, reactorId: a.uid, reactorName: reactor.name, type: String(a.after?.type ?? "") }),
     );
-  }
-  for (const uid of removedLikers(before, after)) {
-    await retract(getFirestore(), authorId, `commentLikes_${postId}_${commentId}`, uid, {
-      path: `posts/${postId}/comments/${commentId}`,
-      holds: (d) => likedBy(d).includes(uid),
+  } else {
+    await retract(db, authorId, `commentLikes_${a.postId}_${a.commentId}`, a.uid, {
+      path: `posts/${a.postId}/comments/${a.commentId}/reactions/${a.uid}`,
     });
   }
-});
+}
 
 /**
  * A deleted post: an undone repost comes out of the original author's
@@ -612,6 +723,8 @@ export const postRemoved = onDocumentDeleted("posts/{postId}", async (event) => 
     await retract(db, reposted.authorId, `repost_${postId}`, postId, { path: `posts/${postId}` });
     return;
   }
+  // Its reactions go with it (the comments' go with the comments, in userPostDeleted).
+  await db.recursiveDelete(db.collection(`posts/${postId}/reactions`));
   const authorId = String(post.authorId ?? "");
   if (!authorId) return;
   await Promise.all([removeEntry(db, authorId, `likes_${postId}`), removeEntry(db, authorId, `comments_${postId}`)]);

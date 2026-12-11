@@ -76,6 +76,25 @@ export class AdultVisibility {
     return new Set(without);
   }
 
+  /**
+   * Which of [uids] are NOT confirmed adults, failing closed: no `ageOk` claim, no claim lookup at all, or a
+   * lookup that failed, all count as not confirmed, in report mode as well as enforce. For results the
+   * member didn't ask for by name (suggested posts), where "can't tell" must mean "leave them out"
+   * (contract reactions-and-home-feed section 8b). Unlike [hidden] it never lets anyone through on doubt.
+   */
+  async notConfirmed(uids: string[]): Promise<Set<string>> {
+    if (uids.length === 0) return new Set();
+    if (!this.active) return new Set(uids);
+    let claims: Map<string, boolean>;
+    try {
+      claims = await this.withClaims(uids);
+    } catch {
+      this.log({ severity: "WARNING", event: "adult_visibility_unconfirmed", unchecked: new Set(uids).size });
+      return new Set(uids);
+    }
+    return new Set(uids.filter((u) => claims.get(u) !== true));
+  }
+
   async isHidden(uid: string): Promise<boolean> {
     return (await this.hidden([uid])).has(uid);
   }

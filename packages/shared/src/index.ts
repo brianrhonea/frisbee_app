@@ -9,6 +9,8 @@ export * from "./membership.js";
 export * from "./profile.js";
 export * from "./me.js";
 export * from "./posts.js";
+export * from "./reactions.js";
+export * from "./home_feed.js";
 export * from "./follows.js";
 export * from "./tournament_chats.js";
 export * from "./roster.js";

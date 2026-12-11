@@ -52,7 +52,7 @@ export function CoverHeader({ coverUrl, cover, watermark, avatar, title, subtitl
         style={image?.fallback ? { background: image.fallback } : undefined}
       >
         {image ? (
-          <CoverImg src={image.url} />
+          <CoverImg src={image.url} eager />
         ) : coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a user's uploaded cover, already sized
           <img src={coverUrl} alt="" loading="lazy" />

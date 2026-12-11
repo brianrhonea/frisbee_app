@@ -1,10 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../domain/models/follow.dart';
 import '../../../domain/models/score_post.dart';
 import '../../../routing/routes.dart';
+import '../../../domain/models/reactions.dart';
+import '../../core/ui/post_footer.dart';
+import '../../posts/view_models/reactions_controller.dart';
 import '../../tournaments/widgets/dashboard/live_game_card.dart';
 import '../../posts/widgets/add_photos_button.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,15 +17,16 @@ import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/layout.dart';
 import '../../core/ui/linkified_text.dart';
+import '../../core/ui/photo_viewer.dart';
+import '../../core/ui/post_photo_grid.dart';
 import '../../core/ui/skeleton.dart';
-import '../../core/ui/user_avatar.dart';
 import '../../../domain/models/moderation.dart';
 import '../../moderation/widgets/report_sheet.dart';
 
 enum _PostAction { pin, unpin, edit, delete, report }
 
 /// Loads a post photo's bytes.
-typedef ImageLoader = Future<Result<Uint8List>> Function(ChatAttachment image);
+typedef ImageLoader = PostPhotoLoader;
 
 /// A post: author and team, title, text, photos, place and links.
 /// [teamName] names the team it's from (on the community feed); [onEdit],
@@ -48,9 +50,14 @@ class TeamPostCard extends StatelessWidget {
     this.onComments,
     this.now,
     this.teamId,
+    this.reactions,
   });
 
   final TeamPost post;
+
+  /// Reacts to the post and shows who did; with a [teamId]. Null: no
+  /// reactions (a screen without the API).
+  final ReactionsController? reactions;
 
   /// The post's team; with it, others can report the post.
   final String? teamId;
@@ -86,11 +93,6 @@ class TeamPostCard extends StatelessWidget {
     final team = teamId;
     final reportable =
         team != null && onEdit == null && canReport(context, post.authorId);
-    final byline = [
-      ?teamName,
-      if (when != null) timeAgo(when, now ?? DateTime.now()),
-      if (post.edited) 'edited',
-    ].join(' · ');
     final images = post.images;
     if (post.scoreRow case final s?) {
       return _ScorePostCard(
@@ -99,208 +101,430 @@ class TeamPostCard extends StatelessWidget {
         now: now ?? DateTime.now(),
       );
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (pinned)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: [
-                    Icon(Icons.push_pin, size: 14, color: c.accent),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Pinned',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: c.accentInk,
+    final tokens = PostCardTokens.of(context);
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(AppRadius.postCard),
+    );
+    // Header: the team's name (or the author's, on the team's own page),
+    // then who wrote it and when.
+    final name = teamName ?? author;
+    final meta = [
+      if (teamName != null) author,
+      if (when != null) timeAgo(when, now ?? DateTime.now()),
+      if (post.edited) 'edited',
+    ].join(' · ');
+    final title = post.title;
+    final hero = images.isNotEmpty;
+    final body = LinkifiedText(
+      post.body,
+      style: TextStyle(fontSize: 14, height: 1.45, color: c.ink),
+    );
+    final headline = title.isEmpty
+        ? null
+        : _Headline(title, color: hero ? c.onMedia : c.ink);
+    final menu =
+        onEdit != null ||
+        onDelete != null ||
+        onPin != null ||
+        onUnpin != null ||
+        reportable;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: tokens.surface,
+        shape: shape,
+        shadows: tokens.shadow,
+      ),
+      child: Card(
+        color: tokens.surface,
+        semanticContainer: false,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 6, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (pinned)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.push_pin, size: 14, color: c.accent),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Pinned',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: c.accentInk,
+                        ),
                       ),
+                    ],
+                  ),
+                ),
+              Row(
+                children: [
+                  _TeamBadge(name: name),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _nameBlock(name, meta, c),
+                        // Owner, 2026-12-10: only members-only posts carry a
+                        // chip (website parity), on its own line under the
+                        // author so it never squeezes the name or time.
+                        if (showVisibility && !post.isPublic) ...[
+                          const SizedBox(height: 4),
+                          const _AudienceChip(),
+                        ],
+                      ],
                     ),
+                  ),
+                  if (menu)
+                    PopupMenuButton<_PostAction>(
+                      tooltip: 'Post options',
+                      icon: Icon(Icons.more_horiz, color: c.muted),
+                      onSelected: (a) => switch (a) {
+                        _PostAction.pin => onPin?.call(),
+                        _PostAction.unpin => onUnpin?.call(),
+                        _PostAction.edit => onEdit?.call(),
+                        _PostAction.delete => onDelete?.call(),
+                        _PostAction.report => showReportSheet(
+                          context,
+                          target: TeamPostReport(team!, post.id),
+                          authorName: author,
+                          authorId: post.authorId,
+                        ),
+                      },
+                      itemBuilder: (_) => [
+                        if (onPin != null)
+                          const PopupMenuItem(
+                            value: _PostAction.pin,
+                            child: Text('Pin to the top'),
+                          ),
+                        if (onUnpin != null)
+                          const PopupMenuItem(
+                            value: _PostAction.unpin,
+                            child: Text('Unpin'),
+                          ),
+                        if (onEdit != null)
+                          const PopupMenuItem(
+                            value: _PostAction.edit,
+                            child: Text('Edit'),
+                          ),
+                        if (onDelete != null)
+                          const PopupMenuItem(
+                            value: _PostAction.delete,
+                            child: Text('Delete'),
+                          ),
+                        if (reportable)
+                          const PopupMenuItem(
+                            value: _PostAction.report,
+                            child: Text('Report post'),
+                          ),
+                      ],
+                    )
+                  else
+                    const SizedBox(width: 10),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!hero && headline != null) ...[
+                      const SizedBox(height: 12),
+                      headline,
+                    ],
+                    if (hero) ...[
+                      const SizedBox(height: 12),
+                      PostPhotoGrid(
+                        images: images,
+                        author: author,
+                        loadImage: loadImage,
+                        heroOverlay: _HeroOverlay(headline: headline),
+                        // Hero, then the text, then the other photos (as on
+                        // the website).
+                        heroFooter: post.body.isEmpty
+                            ? null
+                            : Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 10,
+                                  bottom: 6,
+                                ),
+                                child: body,
+                              ),
+                      ),
+                    ],
+                    if (post.body.isNotEmpty && !hero) ...[
+                      SizedBox(height: title.isEmpty ? 12 : 10),
+                      body,
+                    ],
+                    if (post.location.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      PostLinkRow(
+                        icon: Icons.place_outlined,
+                        text: post.location,
+                        tooltip: 'Open in Maps',
+                        onTap: () => _open(context, _mapFor(post.location)),
+                      ),
+                    ],
+                    for (final l in post.links)
+                      PostLinkRow(
+                        icon: Icons.link,
+                        text: Uri.parse(l).host.isEmpty ? l : _short(l),
+                        tooltip: l,
+                        onTap: () => _open(context, Uri.parse(l)),
+                      ),
+                    if (reactions != null && team != null)
+                      PostFooter(
+                        controller: reactions!,
+                        target: ReactionTarget.teamPost(team, post.id),
+                        live: post.reactions,
+                        // Non-members don't see the team's comments, nor how
+                        // many.
+                        commentCount: onComments == null
+                            ? 0
+                            : post.commentCount,
+                        onComments: onComments,
+                      )
+                    else if (onComments != null) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.muted,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: onComments,
+                          icon: const Icon(
+                            Icons.mode_comment_outlined,
+                            size: 16,
+                          ),
+                          label: Text(teamPostCommentLabel(post.commentCount)),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            Row(
-              children: [
-                UserAvatar(uid: post.authorId, name: author, radius: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        author,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          color: c.ink,
-                        ),
-                      ),
-                      if (byline.isNotEmpty)
-                        InkWell(
-                          onTap: onOpenTeam,
-                          child: Text(
-                            byline,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: c.muted),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (showVisibility)
-                  Tooltip(
-                    message: post.isPublic
-                        ? 'Anyone who finds the team can see this'
-                        : 'Only team members can see this',
-                    child: Icon(
-                      post.isPublic ? Icons.public : Icons.lock_outline,
-                      size: 15,
-                      color: c.muted,
-                    ),
-                  ),
-                if (onEdit != null ||
-                    onDelete != null ||
-                    onPin != null ||
-                    onUnpin != null ||
-                    reportable)
-                  PopupMenuButton<_PostAction>(
-                    tooltip: 'Post options',
-                    icon: Icon(Icons.more_horiz, color: c.muted),
-                    onSelected: (a) => switch (a) {
-                      _PostAction.pin => onPin?.call(),
-                      _PostAction.unpin => onUnpin?.call(),
-                      _PostAction.edit => onEdit?.call(),
-                      _PostAction.delete => onDelete?.call(),
-                      _PostAction.report => showReportSheet(
-                        context,
-                        target: TeamPostReport(team!, post.id),
-                        authorName: author,
-                        authorId: post.authorId,
-                      ),
-                    },
-                    itemBuilder: (_) => [
-                      if (onPin != null)
-                        const PopupMenuItem(
-                          value: _PostAction.pin,
-                          child: Text('Pin to the top'),
-                        ),
-                      if (onUnpin != null)
-                        const PopupMenuItem(
-                          value: _PostAction.unpin,
-                          child: Text('Unpin'),
-                        ),
-                      if (onEdit != null)
-                        const PopupMenuItem(
-                          value: _PostAction.edit,
-                          child: Text('Edit'),
-                        ),
-                      if (onDelete != null)
-                        const PopupMenuItem(
-                          value: _PostAction.delete,
-                          child: Text('Delete'),
-                        ),
-                      if (reportable)
-                        const PopupMenuItem(
-                          value: _PostAction.report,
-                          child: Text('Report post'),
-                        ),
-                    ],
-                  )
-                else
-                  const SizedBox(width: 10),
-              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The team's name over who wrote it and when; opens the team's page
+  /// (as a 48 dp target) when [onOpenTeam] is set.
+  Widget _nameBlock(String name, String meta, AppColors c) {
+    final lines = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.label.copyWith(color: c.ink),
+        ),
+        if (meta.isNotEmpty)
+          Text(
+            meta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.caption.copyWith(color: c.muted),
+          ),
+      ],
+    );
+    if (onOpenTeam == null) return lines;
+    return InkWell(
+      onTap: onOpenTeam,
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Align(alignment: Alignment.centerLeft, child: lines),
+      ),
+    );
+  }
+
+  static String _short(String link) => shortLink(link);
+}
+
+/// Scrim over a hero photo: [AppColors.media] at this opacity. White text on
+/// it reads at 4.5:1 or better even over a white photo.
+const heroScrimOpacity = 0.8;
+
+/// Height of the fade from the photo into the scrim.
+const heroFadeHeight = 56.0;
+
+/// A team post's headline: Barlow Condensed in capitals. Capitals are for
+/// display only; screen readers get the text as written.
+class _Headline extends StatelessWidget {
+  const _Headline(this.title, {required this.color});
+
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    label: title,
+    excludeSemantics: true,
+    child: Text(
+      title.toUpperCase(),
+      maxLines: 4,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: scoreFont,
+        fontSize: 28,
+        height: 1.05,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.2,
+        color: color,
+      ),
+    ),
+  );
+}
+
+/// What sits over a team post's hero photo: a fade to a dark scrim, the
+/// "Team update" label and the headline.
+class _HeroOverlay extends StatelessWidget {
+  const _HeroOverlay({required this.headline});
+
+  final Widget? headline;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final scrim = c.media.withValues(alpha: heroScrimOpacity);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            key: const Key('team-post-hero-fade'),
+            height: heroFadeHeight,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [scrim.withValues(alpha: 0), scrim],
+              ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
+          ),
+          Flexible(
+            child: Container(
+              key: const Key('team-post-hero-scrim'),
+              color: scrim,
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (post.title.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      post.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        letterSpacing: -0.3,
-                        color: c.ink,
-                      ),
+                  Text(
+                    // Small capitals label, as on the website; screen
+                    // readers get normal case.
+                    'TEAM UPDATE',
+                    semanticsLabel: 'Team update',
+                    style: AppText.caption.copyWith(
+                      color: c.onMedia,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
                     ),
-                  ],
-                  if (post.body.isNotEmpty) ...[
-                    SizedBox(height: post.title.isEmpty ? 12 : 6),
-                    LinkifiedText(
-                      post.body,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.45,
-                        color: c.ink,
-                      ),
-                    ),
-                  ],
-                  if (images.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    if (images.length == 1)
-                      PostImage(
-                        image: images.single,
-                        loadImage: loadImage,
-                        aspectRatio: 16 / 10,
-                      )
-                    else
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 6,
-                        children: [
-                          for (final i in images)
-                            PostImage(
-                              image: i,
-                              loadImage: loadImage,
-                              aspectRatio: 1,
-                            ),
-                        ],
-                      ),
-                  ],
-                  if (post.location.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    PostLinkRow(
-                      icon: Icons.place_outlined,
-                      text: post.location,
-                      tooltip: 'Open in Maps',
-                      onTap: () => _open(context, _mapFor(post.location)),
-                    ),
-                  ],
-                  for (final l in post.links)
-                    PostLinkRow(
-                      icon: Icons.link,
-                      text: Uri.parse(l).host.isEmpty ? l : _short(l),
-                      tooltip: l,
-                      onTap: () => _open(context, Uri.parse(l)),
-                    ),
-                  if (onComments != null) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: c.muted,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: onComments,
-                        icon: const Icon(Icons.mode_comment_outlined, size: 16),
-                        label: Text(teamPostCommentLabel(post.commentCount)),
-                      ),
-                    ),
+                  ),
+                  if (headline != null) ...[
+                    const SizedBox(height: 4),
+                    Flexible(child: headline!),
                   ],
                 ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The team's square badge: its initials in white on the badge colour.
+class _TeamBadge extends StatelessWidget {
+  const _TeamBadge({required this.name});
+
+  final String name;
+
+  /// Up to two capitals: the first letters of the first two words.
+  static String initials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final letters = [
+      for (final w in words.take(2)) String.fromCharCode(w.runes.first),
+    ].join();
+    return letters.isEmpty ? '?' : letters.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        key: const Key('team-post-badge'),
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.badge,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        child: Text(
+          initials(name),
+          style: TextStyle(
+            fontFamily: scoreFont,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: c.onMedia,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Members only" (lock), shown on members-only posts where the post's
+/// audience shows today: the team page and the home feed, for members.
+class _AudienceChip extends StatelessWidget {
+  const _AudienceChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Tooltip(
+      message: 'Only team members can see this',
+      child: Container(
+        key: const Key('team-post-audience'),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline, size: 13, color: c.muted),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Members only',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(
+                  color: c.ink2,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -308,8 +532,6 @@ class TeamPostCard extends StatelessWidget {
       ),
     );
   }
-
-  static String _short(String link) => shortLink(link);
 }
 
 /// The "Post to the team" box at the top of a team's feed, for those who
@@ -517,26 +739,14 @@ class _PostImageState extends State<PostImage> {
             ),
             Ok(:final value) => box(
               InkWell(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  animationStyle: AppMotion.dialogStyle(context),
-                  builder: (context) => Dialog(
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      children: [
-                        InteractiveViewer(child: Image.memory(value)),
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: IconButton.filledTonal(
-                            tooltip: 'Close',
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ),
-                      ],
+                onTap: () => showPhotoGallery(
+                  context,
+                  photos: [
+                    GalleryPhoto.provider(
+                      label: widget.image.name,
+                      provider: MemoryImage(value),
                     ),
-                  ),
+                  ],
                 ),
                 child: Image.memory(
                   value,

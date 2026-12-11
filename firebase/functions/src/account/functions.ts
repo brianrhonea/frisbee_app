@@ -30,6 +30,7 @@ import {
   userFolder,
 } from "./model";
 import { overLimit } from "../api/functions";
+import { removeReactionsOf } from "./reactions";
 import { enforceAppCheck } from "../options";
 
 // The project's web API key, for checking a password with Identity
@@ -311,22 +312,13 @@ export async function deleteUserData(db: Firestore, uid: string, deps: Pick<Dele
 }
 
 /**
- * Their likes and reposts on other people's posts (posts/{id}.likedBy and
- * .repostedBy). The counts are those lists' lengths, so they follow. Their
- * own repost documents go with their posts. Collection-scope array-contains
- * queries, so no extra index. (Likes on comments need a collection-group
- * index and are not removed here.)
+ * Their reactions on other people's posts, team posts and comments (the
+ * collection-group query in ./reactions, with the likes from before the
+ * backfill) and their reposts (posts/{id}.repostedBy). The totals fall with
+ * each reaction. Their own repost documents go with their posts.
  */
 async function removeReactions(db: Firestore, uid: string): Promise<void> {
-  for (const field of ["likedBy", "repostedBy"] as const) {
-    for (let round = 0; round < 1000; round++) {
-      const snap = await db.collection("posts").where(field, "array-contains", uid).select().limit(500).get();
-      if (snap.empty) break;
-      const writer = db.bulkWriter();
-      for (const d of snap.docs) void writer.update(d.ref, field, FieldValue.arrayRemove(uid));
-      await writer.close();
-    }
-  }
+  await removeReactionsOf(db, uid);
 }
 
 /**

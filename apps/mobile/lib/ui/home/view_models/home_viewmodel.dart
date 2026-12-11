@@ -21,11 +21,10 @@ import '../../../domain/models/team_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/pending_removals.dart';
 import '../../../utils/result.dart';
-import '../../../domain/models/user_post.dart';
-import '../../posts/view_models/community_feed.dart';
 import '../../posts/view_models/home_feed.dart';
 import '../../posts/view_models/inline_composer_viewmodel.dart';
 import '../../posts/view_models/post_actions.dart';
+import '../../posts/view_models/suggested_feed.dart';
 import '../../schedule/view_models/my_schedule.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
 
@@ -48,10 +47,9 @@ enum OnboardingStep {
 /// A group the user approves members for, with people asking to join.
 typedef PendingRequests = ({Team team, int count});
 
-/// The community feed: the user's own posts and those of the people,
-/// teams and tournaments they follow, every post of their teams and
-/// groups, newest first, with what's coming up on their schedule beside
-/// it.
+/// The one Home feed: the user's own posts and those of the people, teams
+/// and tournaments they follow, every post of their teams and groups,
+/// newest first, with what's coming up on their schedule beside it.
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
     required AuthRepository authRepository,
@@ -66,7 +64,6 @@ class HomeViewModel extends ChangeNotifier {
     DateTime Function()? clock,
   }) : _auth = authRepository,
        _teamRepo = teamRepository,
-       _follows = followRepository,
        _posts = teamPostRepository,
        _userPosts = userPostRepository,
        _picker = filePicker,
@@ -97,6 +94,11 @@ class HomeViewModel extends ChangeNotifier {
       teamPostRepository: teamPostRepository,
       userPostRepository: userPostRepository,
     )..addListener(_onPosts);
+    suggested = SuggestedFeed(
+      userPostRepository: userPostRepository,
+      teamPostRepository: teamPostRepository,
+    )..addListener(_onPosts);
+    unawaited(suggested.refresh());
     composer = InlineComposerViewModel(
       authRepository: authRepository,
       userPostRepository: userPostRepository,
@@ -105,8 +107,6 @@ class HomeViewModel extends ChangeNotifier {
       filePicker: filePicker,
       audiences: () => postableTeams,
     );
-    community = CommunityFeed(userPostRepository: userPostRepository)
-      ..addListener(_onPosts);
     _feed = MySchedule(
       teamRepository: teamRepository,
       eventRepository: eventRepository,
@@ -119,7 +119,6 @@ class HomeViewModel extends ChangeNotifier {
 
   final AuthRepository _auth;
   final TeamRepository _teamRepo;
-  final FollowRepository _follows;
   final TeamPostRepository _posts;
   final UserPostRepository _userPosts;
   final FilePickerService _picker;
@@ -130,7 +129,7 @@ class HomeViewModel extends ChangeNotifier {
   /// Joins by invite code; result value is the team id.
   late final Command1<String, String> joinTeam;
 
-  /// The composer at the top of For you: a post to Everyone or, for a
+  /// The composer at the top of the feed: a post to Everyone or, for a
   /// team the user manages, a team post, written in place.
   late final InlineComposerViewModel composer;
 
@@ -248,8 +247,24 @@ class HomeViewModel extends ChangeNotifier {
   /// Posts from the user, their teams and everything they follow.
   late final HomeFeed feed;
 
+  /// Popular public posts mixed into the feed; never an error (see
+  /// [SuggestedFeed]).
+  late final SuggestedFeed suggested;
+
   bool get postsLoaded => feed.loaded;
   List<FeedItem> get posts => removals.visible(feed.items);
+
+  /// The feed as shown: [posts] with a suggested post after every
+  /// [suggestedEvery], and the rest after the last post once the feed has
+  /// ended (`interleaveSuggested`).
+  List<Placed<FeedItem, FeedItem>> get entries =>
+      interleaveSuggested<FeedItem, FeedItem>(
+        posts,
+        removals.visible(suggested.items),
+        mainKey: (m) => m.id,
+        suggestedKey: (s) => s.id,
+        mainEnded: feed.ended,
+      );
   bool get hasMorePosts => feed.hasMore;
   bool get loadingMorePosts => feed.loadingMore;
 
@@ -258,32 +273,12 @@ class HomeViewModel extends ChangeNotifier {
   bool get postsError => feed.error;
   void loadMorePosts() => feed.loadMore();
 
-  /// Back to the newest posts (Home tapped again, or pulled down), in the
-  /// community feed too once it's been opened.
+  /// Back to the newest posts (Home tapped again, or pulled down).
   Future<void> refreshFeed() async {
-    await Future.wait([
-      feed.refresh(),
-      community.refresh(),
-      ?_teamFeed?.refresh(),
-    ]);
+    // Cards ask again for the user's own reactions.
+    actions.reactions.invalidate();
+    await Future.wait([feed.refresh(), suggested.refresh()]);
   }
-
-  // Community --------------------------------------------------------------
-
-  /// Every public profile's posts, as the website's Community tab shows.
-  late final CommunityFeed community;
-
-  /// Whether Home has a Community tab (builds with the API).
-  bool get hasCommunity => community.available;
-
-  /// Opens the Community tab: its first page loads the first time.
-  void openCommunity() => community.start();
-
-  /// The community's posts, less any being deleted.
-  List<UserPost> get communityPosts => [
-    for (final p in community.posts)
-      if (!removals.isPending(UserPostItem(p))) p,
-  ];
 
   /// Whether the user follows anything yet, for the empty feed's advice.
   bool get followsAnything => feed.follows.isNotEmpty;
@@ -309,35 +304,7 @@ class HomeViewModel extends ChangeNotifier {
       posts.isEmpty &&
       onboarding.any((s) => !s.$2);
 
-  // Your teams -------------------------------------------------------------
-
-  HomeFeed? _teamFeed;
-
-  /// The "Your teams" tab: every post of the user's teams and groups,
-  /// opened the first time the tab is.
-  HomeFeed? get teamFeed => _teamFeed;
-
-  void openTeams() {
-    if (_teamFeed != null) return;
-    _teamFeed = HomeFeed(
-      uid: _uid,
-      followRepository: _follows,
-      teamRepository: _teamRepo,
-      teamPostRepository: _posts,
-      userPostRepository: _userPosts,
-      teamsOnly: true,
-    )..addListener(notifyListeners);
-    notifyListeners();
-  }
-
-  bool get teamPostsLoaded => _teamFeed?.loaded ?? false;
-
-  /// The Your teams feed failed to load (see [postsError]).
-  bool get teamPostsError => _teamFeed?.error ?? false;
-
-  /// The tab's posts, less any being deleted.
-  List<FeedItem> get teamPosts =>
-      removals.visible(_teamFeed?.items ?? const []);
+  // Posts, continued -------------------------------------------------------
 
   /// The team behind [item] if the user is on it.
   Team? teamOf(TeamPostItem item) =>
@@ -418,7 +385,8 @@ class HomeViewModel extends ChangeNotifier {
     actions.track([
       for (final item in feed.items)
         if (item case UserPostItem(:final post)) post,
-      ...community.posts,
+      for (final item in suggested.items)
+        if (item case UserPostItem(:final post)) post,
     ]);
     notifyListeners();
   }
@@ -440,13 +408,10 @@ class HomeViewModel extends ChangeNotifier {
     for (final sub in _requestSubs.values) {
       sub.cancel();
     }
-    _teamFeed
-      ?..removeListener(notifyListeners)
-      ..dispose();
-    feed
+    suggested
       ..removeListener(_onPosts)
       ..dispose();
-    community
+    feed
       ..removeListener(_onPosts)
       ..dispose();
     joinTeam.dispose();

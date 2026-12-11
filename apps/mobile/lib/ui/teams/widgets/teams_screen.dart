@@ -6,9 +6,9 @@ import '../../../domain/models/team.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
+import '../../core/ui/cover_card.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/scoreboard.dart' show SectionHeader;
-import '../../core/ui/list_row.dart';
 import '../../core/ui/status_pill.dart';
 import '../../core/ui/status_views.dart';
 import '../../shell/widgets/app_shell.dart' show ProfileButton;
@@ -327,25 +327,22 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// Rows with hairlines between them (no box round them).
+/// Top-level cover cards with a gap between them.
 class _Rows extends StatelessWidget {
   const _Rows({required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, w) in children.indexed) ...[
-          if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
-          w,
-        ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, w) in children.indexed) ...[
+        if (i > 0) const SizedBox(height: AppSpace.md),
+        w,
       ],
-    );
-  }
+    ],
+  );
 }
 
 /// The user's role: turf for those who run the team, neutral otherwise.
@@ -362,9 +359,13 @@ class _RolePill extends StatelessWidget {
   );
 }
 
-/// A team or community row: its initials, name, role and what it is.
+/// A top-level team or community as a cover card (COV-5): its cover, then
+/// its initials, name, role and what it is. Linked teams under a community
+/// stay plain rows (no cover data there).
 class _Row extends StatelessWidget {
   const _Row({
+    required this.id,
+    required this.coverPreset,
     required this.name,
     required this.kind,
     required this.meta,
@@ -372,6 +373,8 @@ class _Row extends StatelessWidget {
     required this.onTap,
   });
 
+  final String id;
+  final String? coverPreset;
   final String name;
   final TeamKind kind;
   final String meta;
@@ -381,7 +384,9 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return ListRow(
+    return CoverCard(
+      docId: id,
+      coverPreset: coverPreset,
       leading: TeamInitials(name: name, kind: kind),
       title: name,
       subtitle: meta.isEmpty ? null : meta,
@@ -407,6 +412,8 @@ class _TeamRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Row(
+    id: team.id,
+    coverPreset: team.coverPreset,
     name: team.name,
     kind: team.kind,
     role: role,
@@ -453,6 +460,8 @@ class _CommunityBlockState extends State<_CommunityBlock> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Row(
+          id: c.id,
+          coverPreset: c.coverPreset,
           name: c.name,
           kind: c.kind,
           role: widget.role,

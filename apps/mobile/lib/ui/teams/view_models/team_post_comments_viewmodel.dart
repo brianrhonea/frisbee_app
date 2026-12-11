@@ -6,6 +6,7 @@ import '../../../data/repositories/team_post/team_post_repository.dart';
 import '../../../data/services/pending_ids.dart';
 import '../../../domain/models/team_post.dart';
 import '../../../utils/command.dart';
+import '../../posts/view_models/reactions_controller.dart';
 import '../../../utils/result.dart';
 
 /// A team post's comment thread (redesign F24): oldest first, live. Any
@@ -16,6 +17,7 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
     required this.teamId,
     required this.postId,
     required TeamPostRepository repository,
+    this.reactions,
     required this.uid,
     required this.canModerate,
   }) : _repo = repository {
@@ -43,6 +45,10 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
   final String teamId;
   final String postId;
   final String uid;
+
+  /// The user's reactions, shared with the team page (which owns it); null
+  /// without the API.
+  final ReactionsController? reactions;
 
   /// A team admin: deletes anyone's comment.
   final bool canModerate;

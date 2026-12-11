@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/models/reactions.dart';
 import '../../../domain/models/team_post.dart';
+import '../../core/ui/comment_reactions.dart';
+import '../../posts/view_models/reactions_controller.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/confirm_dialog.dart';
 import '../../core/ui/error_message.dart';
-import '../../core/ui/layout.dart';
 import '../../core/ui/user_avatar.dart';
 import '../view_models/team_post_comments_viewmodel.dart';
 import '../../../domain/models/moderation.dart';
@@ -149,6 +151,12 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
                           for (final comment in vm.comments)
                             _CommentRow(
                               comment: comment,
+                              reactions: vm.reactions,
+                              target: ReactionTarget.teamComment(
+                                vm.teamId,
+                                vm.postId,
+                                comment.id,
+                              ),
                               onDelete: vm.canDelete(comment)
                                   ? () => _delete(comment)
                                   : null,
@@ -220,9 +228,17 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
 }
 
 class _CommentRow extends StatelessWidget {
-  const _CommentRow({required this.comment, this.onDelete, this.onReport});
+  const _CommentRow({
+    required this.comment,
+    required this.target,
+    this.reactions,
+    this.onDelete,
+    this.onReport,
+  });
 
   final TeamPostComment comment;
+  final ReactionTarget target;
+  final ReactionsController? reactions;
   final VoidCallback? onDelete;
   final VoidCallback? onReport;
 
@@ -242,26 +258,60 @@ class _CommentRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: name,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: c.ink,
+                CommentBubble(
+                  controller: reactions,
+                  target: target,
+                  live: comment.reactions,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.md,
+                      AppSpace.sm,
+                      AppSpace.md,
+                      AppSpace.md,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.field,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: c.ink,
+                          ),
                         ),
-                      ),
-                      if (when != null)
-                        TextSpan(
-                          text: '  ${timeAgo(when, DateTime.now())}',
-                          style: TextStyle(fontSize: 12, color: c.muted),
-                        ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(comment.body, style: TextStyle(color: c.ink)),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(comment.body, style: TextStyle(color: c.ink)),
+                // "2h · Like"
+                CommentMetaLine(
+                  items: [
+                    if (when != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.md,
+                        ),
+                        child: Text(
+                          commentAge(when, DateTime.now()),
+                          style: AppText.caption.copyWith(color: c.muted),
+                        ),
+                      ),
+                    if (reactions case final r?)
+                      CommentLikeButton(
+                        controller: r,
+                        target: target,
+                        live: comment.reactions,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

@@ -4,22 +4,27 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/user_post/user_post_repository.dart';
+import '../../../domain/models/reactions.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
+import 'reactions_controller.dart';
 
-/// Likes and reposts for the posts on a page (the feed, a profile, a post's
-/// own page), and the original posts behind any reposts there, kept up to
-/// date so a repost shows the post as it is now (or that it was deleted).
+/// Reactions and reposts for the posts on a page (the feed, a profile, a
+/// post's own page), and the original posts behind any reposts there, kept
+/// up to date so a repost shows the post as it is now (or that it was
+/// deleted). Reactions are the [reactions] controller's (it also serves
+/// team posts and comments on the page); this keeps reposts.
 ///
-/// Liking or reposting a repost acts on its original.
+/// Reacting to or reposting a repost acts on its original.
 class PostActions extends ChangeNotifier {
   PostActions({
     required UserPostRepository userPostRepository,
     required AuthRepository authRepository,
   }) : _posts = userPostRepository,
-       _auth = authRepository {
-    toggleLike = Command1<void, UserPost>(_toggleLike);
+       _auth = authRepository,
+       reactions = ReactionsController(backend: userPostRepository.reactions) {
+    reactions.addListener(notifyListeners);
     repost = Command1<void, ({UserPost post, String note})>(_repost);
     undoRepost = Command1<void, UserPost>(_undoRepost);
   }
@@ -31,8 +36,17 @@ class PostActions extends ChangeNotifier {
 
   String get _uid => _auth.currentUser?.uid ?? '';
 
-  /// Likes [post] (its original, for a repost), or takes the like back.
-  late final Command1<void, UserPost> toggleLike;
+  /// The user's reactions on this page's items.
+  final ReactionsController reactions;
+
+  /// What a reaction on [post] (its original, for a repost) is called.
+  ReactionTarget reactionTarget(UserPost post) =>
+      ReactionTarget.post(post.originalId);
+
+  /// [post]'s own reactions (its original's, for a repost); none while the
+  /// original loads.
+  ReactionSummary reactionsOf(UserPost post) =>
+      target(post)?.reactions ?? ReactionSummary.empty;
 
   /// Reposts a post to the user's followers, with a note.
   late final Command1<void, ({UserPost post, String note})> repost;
@@ -77,8 +91,6 @@ class PostActions extends ChangeNotifier {
   /// The post that likes and reposts of [post] count toward.
   UserPost? target(UserPost post) => post.isRepost ? originalOf(post) : post;
 
-  bool isLiked(UserPost post) => target(post)?.likedBy.contains(_uid) ?? false;
-
   /// Someone else's post (or a repost of one) the user hasn't reposted.
   /// Someone else's post, and not a private profile's (a repost would
   /// reach the reposter's followers; the rules refuse it). One reposted
@@ -93,14 +105,6 @@ class PostActions extends ChangeNotifier {
 
   bool isReposted(UserPost post) =>
       target(post)?.repostedBy.contains(_uid) ?? false;
-
-  Future<Result<void>> _toggleLike(UserPost post) async {
-    final t = target(post);
-    if (t == null || _uid.isEmpty) {
-      return Result.error(Exception("This post can't be liked"));
-    }
-    return _posts.setLiked(t.id, _uid, !t.likedBy.contains(_uid));
-  }
 
   Future<Result<void>> _repost(({UserPost post, String note}) r) async {
     final me = _auth.currentUser;
@@ -127,7 +131,7 @@ class PostActions extends ChangeNotifier {
     for (final s in _subs.values) {
       s.cancel();
     }
-    toggleLike.dispose();
+    reactions.dispose();
     repost.dispose();
     undoRepost.dispose();
     super.dispose();

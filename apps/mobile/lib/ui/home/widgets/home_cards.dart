@@ -259,3 +259,60 @@ class NeedsYouCard extends StatelessWidget {
     );
   }
 }
+
+/// A post the feed suggests (not from anyone or anything the user follows):
+/// "Suggested · Popular in the community" above its card.
+class SuggestedPost extends StatelessWidget {
+  const SuggestedPost({super.key, required this.child});
+
+  final Widget child;
+
+  static const label = 'Suggested';
+  static const reason = 'Popular in the community';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.sm,
+          ),
+          child: Semantics(
+            key: const Key('suggested-label'),
+            label: '$label. $reason.',
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                Icon(Icons.trending_up, size: 16, color: c.muted),
+                const SizedBox(width: AppSpace.xs + 2),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: label,
+                          style: AppText.label.copyWith(color: c.ink2),
+                        ),
+                        TextSpan(
+                          text: ' · $reason',
+                          style: AppText.caption.copyWith(color: c.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}

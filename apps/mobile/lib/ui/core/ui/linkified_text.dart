@@ -40,6 +40,7 @@ class LinkifiedText extends StatefulWidget {
     this.style,
     this.selectable = true,
     this.mentions = const [],
+    this.maxLines,
   });
 
   final String text;
@@ -52,6 +53,10 @@ class LinkifiedText extends StatefulWidget {
   /// False draws plain text, so a long-press reaches the widget around it
   /// (a chat message's actions, where Copy is one).
   final bool selectable;
+
+  /// Cuts the text off after this many lines (not selectable then; the
+  /// caller offers a way to the rest).
+  final int? maxLines;
 
   @override
   State<LinkifiedText> createState() => _LinkifiedTextState();
@@ -98,7 +103,17 @@ class _LinkifiedTextState extends State<LinkifiedText> {
       offsets.add(at);
       at += text.length;
     }
+    final clamp = widget.maxLines;
+    final selectable = widget.selectable && clamp == null;
     if (parts.every((p) => p.$2 == null) && widget.mentions.isEmpty) {
+      if (clamp != null) {
+        return Text(
+          widget.text,
+          style: widget.style,
+          maxLines: clamp,
+          overflow: TextOverflow.clip,
+        );
+      }
       return widget.selectable
           ? SelectableText(widget.text, style: widget.style)
           : Text(widget.text, style: widget.style);
@@ -119,7 +134,10 @@ class _LinkifiedTextState extends State<LinkifiedText> {
             ),
       ],
     );
-    return widget.selectable ? SelectableText.rich(span) : Text.rich(span);
+    if (clamp != null) {
+      return Text.rich(span, maxLines: clamp, overflow: TextOverflow.clip);
+    }
+    return selectable ? SelectableText.rich(span) : Text.rich(span);
   }
 
   /// A plain run starting at [offset], with its @mentions drawn.

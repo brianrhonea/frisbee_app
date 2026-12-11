@@ -4,8 +4,12 @@ import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/team_post.dart';
 import '../../../utils/result.dart';
+import '../reaction/reaction_backend.dart';
 
 abstract class TeamPostRepository {
+  /// Reactions on team posts and their comments (through the API).
+  ReactionBackend get reactions;
+
   /// The team's posts, newest first. Members see every post; pass
   /// [publicOnly] for everyone else, who may read only public ones. With
   /// [limit], only that many of the newest.
@@ -14,6 +18,10 @@ abstract class TeamPostRepository {
     bool publicOnly = false,
     int? limit,
   });
+
+  /// One post, kept up to date; null once it's deleted, or when the user may
+  /// no longer read it (a post made members-only).
+  Stream<TeamPost?> watchPostById(String teamId, String postId);
 
   /// One page of older posts: up to [limit] made before [before], newest
   /// first ([publicOnly] as for [watchPosts]).

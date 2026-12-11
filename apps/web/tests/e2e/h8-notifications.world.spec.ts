@@ -18,5 +18,5 @@ test("Notifications: chips, day groups, unread dots, and filtering", async ({ pa
 
   await chips.getByText("People", { exact: true }).click();
   await expect(rows.filter({ hasText: "Practice moved" })).toHaveCount(0);
-  await expect(rows.filter({ hasText: "Ben Okafor liked your post" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Ben Okafor reacted 🔥 to your post" })).toHaveCount(1);
 });

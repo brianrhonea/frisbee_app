@@ -20,6 +20,12 @@ const cardRadius = 16.0;
 /// Corner radius of buttons, fields and small tiles.
 const controlRadius = 12.0;
 
+/// Corner radius of a floating post card (owner decision D3, 2026-12-10).
+const postCardRadius = 20.0;
+
+/// Corner radius of a photo inside a post card.
+const postPhotoRadius = 14.0;
+
 /// Digits all the same width, so counts, scores and timers don't shift
 /// as they change. On by default for all text.
 const tabularFigures = [FontFeature.tabularFigures()];
@@ -135,6 +141,12 @@ abstract final class AppRadius {
   static const card = cardRadius;
   static const control = controlRadius;
   static const pill = 999.0;
+
+  /// Floating post card (website `--radius-card`).
+  static const postCard = postCardRadius;
+
+  /// Photo in a post card (website `--radius-photo`).
+  static const postPhoto = postPhotoRadius;
 }
 
 /// Animation durations and curve (`motion` in the shared tokens). When the
@@ -826,6 +838,50 @@ class AppColors extends ThemeExtension<AppColors> {
       onMediaMuted: l(onMediaMuted, other.onMediaMuted),
     );
   }
+}
+
+/// Post card surface tokens (owner decision D3, 2026-12-10), mirroring the
+/// website's `--card-raised`, `--shadow-card` and `--photo-placeholder`.
+/// Kept apart from [AppColors] because the shared fixture lists no hex for
+/// them: they alias existing zinc values (dark raised = `field`, dark
+/// placeholder = `border`, light placeholder = `field`).
+/// Read with `PostCardTokens.of(context)`.
+@immutable
+class PostCardTokens {
+  const PostCardTokens({
+    required this.surface,
+    required this.shadow,
+    required this.photoPlaceholder,
+  });
+
+  /// Floating card surface. Light is white with a shadow; dark is one step
+  /// lighter than the card colour, because dark elevation is a lighter
+  /// surface, not a shadow.
+  final Color surface;
+
+  /// Two soft layers in light, none in dark.
+  final List<BoxShadow> shadow;
+
+  /// Block shown where a post photo is loading.
+  final Color photoPlaceholder;
+
+  static const light = PostCardTokens(
+    surface: Color(0xFFFFFFFF),
+    shadow: [
+      BoxShadow(color: Color(0x0F18181B), offset: Offset(0, 1), blurRadius: 2),
+      BoxShadow(color: Color(0x0D18181B), offset: Offset(0, 4), blurRadius: 16),
+    ],
+    photoPlaceholder: Color(0xFFE4E4E7),
+  );
+
+  static const dark = PostCardTokens(
+    surface: Color(0xFF27272A),
+    shadow: [],
+    photoPlaceholder: Color(0xFF3F3F46),
+  );
+
+  static PostCardTokens of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
 }
 
 /// Colors used for play diagrams; fixed so diagrams look the same in

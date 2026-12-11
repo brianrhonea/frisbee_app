@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../domain/models/post_comment.dart';
+import '../../../domain/models/reactions.dart';
+import '../../core/ui/comment_reactions.dart';
+import '../view_models/reactions_controller.dart';
 import '../../../routing/open_link.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
@@ -146,6 +148,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   CommentTile _tile(PostComment c) => CommentTile(
     comment: c,
+    reactions: vm.actions.reactions,
     liked: c.likedByUser(vm.uid),
     onLike: vm.uid.isEmpty ? null : () => vm.toggleCommentLike.execute(c),
     onReply: () => _reply(c),
@@ -334,9 +337,13 @@ class CommentTile extends StatelessWidget {
     this.onReply,
     this.onEdit,
     this.onDelete,
+    this.reactions,
   });
 
   final PostComment comment;
+
+  /// Reactions on the comment, in place of the plain Like.
+  final ReactionsController? reactions;
 
   /// Whether the signed-in user likes it.
   final bool liked;
@@ -359,9 +366,9 @@ class CommentTile extends StatelessWidget {
     if (watchBlocks(context).hides(c.authorId)) return const SizedBox.shrink();
     final reportable = canReport(context, c.authorId);
     final name = c.authorName.isEmpty ? 'Someone' : c.authorName;
-    final when = c.createdAt == null
-        ? 'Just now'
-        : DateFormat.MMMd().add_jm().format(c.createdAt!);
+    final age = c.createdAt == null
+        ? 'now'
+        : commentAge(c.createdAt!, DateTime.now());
     void openAuthor() => openPage(context, Routes.player(c.authorId));
     final small = AppText.caption.copyWith(color: muted);
     // 48 px targets for Like, Reply, Edit and Report.
@@ -396,65 +403,78 @@ class CommentTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                  decoration: BoxDecoration(
-                    color: tokens.field,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          // The picture beside it opens the profile.
-                          Flexible(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.label.copyWith(color: tokens.ink),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(when, style: small),
-                          if (c.edited) Text(' · edited', style: small),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      if (c.replyToName case final to?)
+                CommentBubble(
+                  controller: reactions,
+                  target: ReactionTarget.comment(c.postId, c.id),
+                  live: c.reactions,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                    decoration: BoxDecoration(
+                      color: tokens.field,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // The picture beside it opens the profile.
                         Text(
-                          '@$to',
-                          style: AppText.label.copyWith(color: tokens.accent),
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.label.copyWith(color: tokens.ink),
                         ),
-                      LinkifiedText(
-                        c.body,
-                        style: AppText.secondary.copyWith(color: tokens.ink),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        if (c.replyToName case final to?)
+                          Text(
+                            '@$to',
+                            style: AppText.label.copyWith(color: tokens.accent),
+                          ),
+                        LinkifiedText(
+                          c.body,
+                          style: AppText.secondary.copyWith(color: tokens.ink),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Row(
-                  children: [
-                    TextButton.icon(
-                      style: liked
-                          ? action.copyWith(
-                              foregroundColor: WidgetStatePropertyAll(
-                                theme.colorScheme.error,
-                              ),
-                            )
-                          : action,
-                      onPressed: onLike,
-                      icon: Icon(
-                        liked ? Icons.favorite : Icons.favorite_border,
-                        size: 16,
+                // "2h · Like · Reply"
+                CommentMetaLine(
+                  items: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.sm,
                       ),
-                      label: Text(
-                        c.likeCount == 0 ? 'Like' : '${c.likeCount}',
-                        semanticsLabel:
-                            '${liked ? 'Unlike' : 'Like'}, ${c.likeCount} likes',
+                      child: Text(
+                        c.edited ? '$age · edited' : age,
+                        style: small,
                       ),
                     ),
+                    if (reactions case final r?)
+                      CommentLikeButton(
+                        controller: r,
+                        target: ReactionTarget.comment(c.postId, c.id),
+                        live: c.reactions,
+                      )
+                    else
+                      TextButton.icon(
+                        style: liked
+                            ? action.copyWith(
+                                foregroundColor: WidgetStatePropertyAll(
+                                  theme.colorScheme.error,
+                                ),
+                              )
+                            : action,
+                        onPressed: onLike,
+                        icon: Icon(
+                          liked ? Icons.favorite : Icons.favorite_border,
+                          size: 16,
+                        ),
+                        label: Text(
+                          c.likeCount == 0 ? 'Like' : '${c.likeCount}',
+                          semanticsLabel:
+                              '${liked ? 'Unlike' : 'Like'}, ${c.likeCount} likes',
+                        ),
+                      ),
                     if (onReply != null)
                       TextButton(
                         style: action,

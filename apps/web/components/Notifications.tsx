@@ -25,7 +25,7 @@ interface Notice {
   createdAt?: string;
   read?: boolean;
   count?: number;
-  /** What a folded entry counts: likes, comments, repost, … */
+  /** What a folded entry counts: reactions, comments, repost, … */
   itemKind?: string;
   followBack?: { uid: string; name?: string; photoUrl?: string | null };
 }
@@ -220,8 +220,12 @@ const iconPaths: Record<string, string[]> = {
 
 function iconFor(n: Doc<Notice>): string {
   switch (kindOf(n)) {
+    // Reactions (the folded ids keep their old `likes_` names for player posts; team posts have their own).
     case "likes":
     case "commentLikes":
+    case "reactions":
+    case "teamPostReactions":
+    case "teamPostCommentReactions":
       return "heart";
     case "repost":
       return "repeat";

@@ -358,7 +358,21 @@ describe("public responses", () => {
     expect(listingView({ name: "T", coverPreset: "../evil" })).toEqual({ name: "T" });
   });
 
-  it("search cards don't carry it", () => {
-    expect(searchProfileView({ name: "Pat", coverPreset: "beach" })).not.toHaveProperty("coverPreset");
+  // COV-7 (owner-approved 2026-12-10): reverses the old "search cards don't carry it" pin.
+  it("search cards carry a known design and drop an unknown one", () => {
+    expect(searchProfileView({ name: "Pat", coverPreset: "beach" })).toEqual({ name: "Pat", coverPreset: "beach" });
+    expect(searchProfileView({ name: "Pat", coverPreset: "nope" })).toEqual({ name: "Pat" });
+    expect(searchProfileView({ name: "Pat", coverPreset: 4 })).toEqual({ name: "Pat" });
+  });
+
+  it("a private search card carries the cover and nothing more", () => {
+    expect(searchProfileView({ name: "Sam", private: true, coverPreset: "park", bio: "hi", hometown: "X", keywords: ["sam"] }))
+      .toEqual({ name: "Sam", coverPreset: "park", private: true });
+  });
+
+  it("a search card without cover fields has no cover keys", () => {
+    const card = searchProfileView({ name: "Pat", username: "pat" });
+    expect(card).not.toHaveProperty("coverPreset");
+    expect(card).not.toHaveProperty("headerUrl");
   });
 });
