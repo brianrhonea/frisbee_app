@@ -161,6 +161,9 @@ describe("team card", () => {
     const chip = screen.getByText("Members only");
     expect(chip).toHaveClass("team-post-chip");
     expect(chip.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    // It sits in the name block under author and time, never beside the name, so admin
+    // buttons on a narrow header can't squeeze the name or overlap it (seen at 375 px).
+    expect(chip.parentElement).toHaveClass("team-post-who");
     shown.unmount();
     for (const [post, audience] of [
       [team({ public: false }), false],
