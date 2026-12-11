@@ -13,7 +13,6 @@ import 'package:frisbee_app/domain/models/chat.dart';
 import 'package:frisbee_app/domain/models/team_post.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
-import 'package:frisbee_app/ui/core/ui/user_avatar.dart';
 import 'package:frisbee_app/ui/posts/view_models/post_actions.dart';
 import 'package:frisbee_app/ui/posts/widgets/post_widgets.dart';
 import 'package:frisbee_app/ui/teams/widgets/team_post_widgets.dart';
@@ -94,7 +93,7 @@ List<String> _labels(WidgetTester tester) {
     }
   }
 
-  walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+  walk(tester.binding.rootPipelineOwner.semanticsOwner!.rootSemanticsNode!);
   return out;
 }
 
@@ -144,13 +143,11 @@ void main() {
       tester,
     ) async {
       await pumpInApp(tester, card(_post()));
-      final decoration =
-          tester
-                  .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-                  .map((d) => d.decoration)
-                  .whereType<ShapeDecoration>()
-                  .first
-              as ShapeDecoration;
+      final decoration = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => d.decoration)
+          .whereType<ShapeDecoration>()
+          .first;
       expect(decoration.color, PostCardTokens.light.surface);
       expect(decoration.shadows, PostCardTokens.light.shadow);
       expect(decoration.shadows, isNotEmpty);
@@ -160,13 +157,11 @@ void main() {
 
     testWidgets('dark: a lighter surface and no shadow', (tester) async {
       await pumpInApp(tester, card(_post()), theme: GoldenTheme.dark);
-      final decoration =
-          tester
-                  .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-                  .map((d) => d.decoration)
-                  .whereType<ShapeDecoration>()
-                  .first
-              as ShapeDecoration;
+      final decoration = tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((d) => d.decoration)
+          .whereType<ShapeDecoration>()
+          .first;
       expect(decoration.color, PostCardTokens.dark.surface);
       expect(decoration.shadows, isEmpty);
     });
