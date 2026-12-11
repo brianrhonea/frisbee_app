@@ -93,7 +93,7 @@ List<String> _labels(WidgetTester tester) {
     }
   }
 
-  walk(tester.binding.rootPipelineOwner.semanticsOwner!.rootSemanticsNode!);
+  walk(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
   return out;
 }
 
@@ -545,8 +545,9 @@ void main() {
         tester,
         card(_team(isPublic: true), showVisibility: true),
       );
-      expect(find.text('Members only'), findsNothing);
-      expect(find.byIcon(Icons.public), findsOneWidget);
+      // Public posts carry no chip (owner, 2026-12-10, website parity).
+      expect(find.byKey(const Key('team-post-audience')), findsNothing);
+      expect(find.byIcon(Icons.public), findsNothing);
     });
 
     testWidgets('pinned label and admin menu are unchanged', (tester) async {

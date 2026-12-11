@@ -163,8 +163,10 @@ class TeamPostCard extends StatelessWidget {
                   _TeamBadge(name: name),
                   const SizedBox(width: 10),
                   Expanded(child: _nameBlock(name, meta, c)),
-                  if (showVisibility)
-                    Flexible(child: _AudienceChip(isPublic: post.isPublic)),
+                  // Owner, 2026-12-10: only members-only posts carry a chip
+                  // (parity with the website); public posts show none.
+                  if (showVisibility && !post.isPublic)
+                    const Flexible(child: _AudienceChip()),
                   if (menu)
                     PopupMenuButton<_PostAction>(
                       tooltip: 'Post options',
@@ -471,20 +473,16 @@ class _TeamBadge extends StatelessWidget {
   }
 }
 
-/// "Members only" (lock) or "Public" (globe), shown where the post's
+/// "Members only" (lock), shown on members-only posts where the post's
 /// audience shows today: the team page and the home feed, for members.
 class _AudienceChip extends StatelessWidget {
-  const _AudienceChip({required this.isPublic});
-
-  final bool isPublic;
+  const _AudienceChip();
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Tooltip(
-      message: isPublic
-          ? 'Anyone who finds the team can see this'
-          : 'Only team members can see this',
+      message: 'Only team members can see this',
       child: Container(
         key: const Key('team-post-audience'),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -496,14 +494,14 @@ class _AudienceChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              isPublic ? Icons.public : Icons.lock_outline,
+              Icons.lock_outline,
               size: 13,
               color: c.muted,
             ),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
-                isPublic ? 'Public' : 'Members only',
+                'Members only',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.caption.copyWith(
