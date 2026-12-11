@@ -2,7 +2,7 @@
 import { type PublicTeamPost, type ReactionSummary, summarizeReactions } from "@stall10/shared";
 import { type ReactNode, useState } from "react";
 import { LocalTime } from "../LocalTime";
-import { MemberImage } from "../MemberImage";
+import { PostPhotos } from "../PostPhotoGrid";
 import { LinkedText } from "../LinkedText";
 import { ScorePostCard } from "../tournaments/ScorePostCard";
 import { PostFooter } from "../reactions/PostFooter";
@@ -72,13 +72,7 @@ export function TeamPostCard({
       </header>
       {post.location && <p className="muted small post-place" style={{ margin: "4px 0 0" }}>{post.location}</p>}
       {post.body && <p className="post-body"><LinkedText text={post.body} /></p>}
-      {images.length > 0 && (
-        <div className={`post-images n${Math.min(images.length, 4)}`}>
-          {images.slice(0, 4).map((img) => (
-            <MemberImage key={img.path} path={img.path} url={img.url ?? ""} alt={img.name ?? ""} />
-          ))}
-        </div>
-      )}
+      {images.length > 0 && <PostPhotos images={images} author={post.authorName || teamName} />}
       {links.length > 0 && (
         <ul className="post-links">
           {links.map((l) => (
