@@ -15,7 +15,7 @@ const feed = {
 vi.mock("@/components/home/useForYou", () => ({ useForYou: () => feed }));
 vi.mock("@/components/useMyTeams", () => ({ useMyTeams: () => ({ data: [{ id: "t1" }] }) }));
 vi.mock("@/components/PostCard", () => ({ PostCard: ({ post }: { post: { body: string } }) => <article>{post.body}</article> }));
-vi.mock("@/components/team/TeamPostCard", () => ({ TeamPostCard: ({ post }: { post: { body?: string } }) => <article>{post.body}</article> }));
+vi.mock("@/components/team/TeamPostCard", () => ({ TeamPostCard: ({ post, teamHref }: { post: { body?: string }; teamHref?: string }) => <article data-team-href={teamHref}>{post.body}</article> }));
 vi.mock("@/components/home/StartOrJoin", () => ({ StartOrJoinButton: () => null }));
 
 import { ForYouFeed } from "@/components/home/ForYou";
@@ -92,7 +92,9 @@ describe("ForYouFeed suggested posts", () => {
   it("a suggested team post shows under its team's name", () => {
     feed.items = main(1);
     render(show([{ kind: "team", teamId: "t9", teamName: "Gulls", post: { id: "tp1", body: "team news" } }]));
-    expect(screen.getByRole("link", { name: "Gulls" })).toHaveAttribute("href", "/teams/t9");
+    // The card carries the team link itself (its name, inside the card); there is no caption line above it.
+    expect(screen.getByText("team news")).toHaveAttribute("data-team-href", "/teams/t9");
+    expect(screen.queryByRole("link", { name: "Gulls" })).toBeNull();
     expect(order()).toEqual(["post m1", "team news"]);
     expect(screen.getByText("Suggested")).toBeInTheDocument();
   });

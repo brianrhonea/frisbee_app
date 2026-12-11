@@ -11,6 +11,9 @@ export type PostGridImage = Pick<PostImage, "path"> & Partial<PostImage> & { url
 
 const MAX_PHOTOS = 4;
 
+/** A photo's source as the gallery sees it: its link, `null` while not known yet, `false` once it failed to load. */
+export type PhotoSource = string | null | false;
+
 function Tile({
   image,
   index,
@@ -26,7 +29,7 @@ function Tile({
   /** The number in this tile's label (its index when the grid is the whole set). */
   numberFrom: number;
   author: string;
-  onResolved: (index: number, src: string | null) => void;
+  onResolved: (index: number, src: PhotoSource) => void;
   onOpen: (index: number) => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -35,7 +38,7 @@ function Tile({
   const status = useCallback(
     (s: { src: string | null; failed: boolean }) => {
       setFailed(s.failed);
-      onResolved(index, s.src);
+      onResolved(index, s.failed ? false : s.src);
     },
     [index, onResolved],
   );
@@ -83,17 +86,17 @@ export function PostPhotoGrid({
 }: {
   images: PostGridImage[];
   author: string;
-  onOpen: (index: number, sources: (string | null)[]) => void;
+  onOpen: (index: number, sources: PhotoSource[]) => void;
   /** Called as photos resolve, so a gallery that is already open can pick up the late ones. */
-  onSourcesChange?: (sources: (string | null)[]) => void;
+  onSourcesChange?: (sources: PhotoSource[]) => void;
   className?: string;
   /** When this grid is part of a longer set (a team post's hero is photo 1): how many photos come before it, and the set's size. */
   labelOffset?: number;
   labelTotal?: number;
 }) {
   const shown = images.slice(0, MAX_PHOTOS);
-  const [sources, setSources] = useState<(string | null)[]>(() => shown.map(() => null));
-  const resolved = useCallback((i: number, src: string | null) => {
+  const [sources, setSources] = useState<PhotoSource[]>(() => shown.map(() => null));
+  const resolved = useCallback((i: number, src: PhotoSource) => {
     setSources((prev) => {
       if (prev[i] === src) return prev;
       const next = [...prev];
@@ -114,8 +117,8 @@ export function PostPhotoGrid({
 
 /** The grid plus the full-screen gallery it opens (what the post cards use). */
 export function PostPhotos({ images, author, className }: { images: PostGridImage[]; author: string; className?: string }) {
-  const [open, setOpen] = useState<{ index: number; sources: (string | null)[] } | null>(null);
-  const live = useCallback((sources: (string | null)[]) => setOpen((o) => (o ? { ...o, sources } : o)), []);
+  const [open, setOpen] = useState<{ index: number; sources: PhotoSource[] } | null>(null);
+  const live = useCallback((sources: PhotoSource[]) => setOpen((o) => (o ? { ...o, sources } : o)), []);
   return (
     <>
       <PostPhotoGrid images={images} author={author} className={className} onSourcesChange={live} onOpen={(index, sources) => setOpen({ index, sources })} />
