@@ -73,6 +73,11 @@ export type CallInit = {
   timeoutMs?: number;
   /** The caller's own cancel; aborting it cancels the request. */
   signal?: AbortSignal;
+  /**
+   * Sends the request with fetch `keepalive`, so the browser finishes it after the page is left or closed.
+   * Opt-in, for small writes that must not be lost (reactions): the body limit is 64 KB across all such requests in flight.
+   */
+  keepalive?: boolean;
 };
 
 export async function callApi<T>(user: User, path: string, init: CallInit = {}): Promise<T> {
@@ -144,6 +149,7 @@ async function callBounded<T>(user: User, path: string, init: CallInit, signal?:
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
       signal,
+      ...(init.keepalive ? { keepalive: true } : {}),
     });
   } catch {
     throw offline();

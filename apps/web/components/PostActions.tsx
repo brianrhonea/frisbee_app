@@ -39,7 +39,7 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
 
   const react = useReaction(
     (next) =>
-      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
+      callApi<ReactionResult>(user as User, `/v1/posts/${encodeURIComponent(post.id)}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs, keepalive: true } : { method: "DELETE", timeoutMs: footerTimeoutMs, keepalive: true }),
     summaryOf(target),
   );
   const { load, syncLive } = react;

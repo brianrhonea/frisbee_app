@@ -32,7 +32,7 @@ export function TeamPostReactions({
   const live = useMemo(() => post.reactions ?? summarizeReactions(post.reactionCounts), [post.reactions, post.reactionCounts]);
   const path = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(post.id)}`;
   const react = useReaction(
-    (next) => callApi<ReactionResult>(user!, `${path}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs } : { method: "DELETE", timeoutMs: footerTimeoutMs }),
+    (next) => callApi<ReactionResult>(user!, `${path}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs, keepalive: true } : { method: "DELETE", timeoutMs: footerTimeoutMs, keepalive: true }),
     live,
   );
   const { load, syncLive } = react;
