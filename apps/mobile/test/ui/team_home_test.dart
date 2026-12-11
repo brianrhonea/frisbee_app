@@ -634,7 +634,8 @@ void main() {
       expect(find.text('Join'), findsOneWidget);
       expect(find.text('Open tryouts'), findsOneWidget);
       expect(find.text('Practice'), findsNothing);
-      expect(find.text('Tryouts Saturday'), findsOneWidget);
+      // Team post headlines show in capitals (post card redesign slice 4).
+      expect(find.text('TRYOUTS SATURDAY'), findsOneWidget);
       expect(find.text('Fees due Friday.'), findsNothing);
       expect(find.text('Post to the team…'), findsNothing);
 

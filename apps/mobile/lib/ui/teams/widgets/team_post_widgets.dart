@@ -130,8 +130,11 @@ class TeamPostCard extends StatelessWidget {
         shape: shape,
         shadows: tokens.shadow,
       ),
-      child: ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
+      child: Card(
+        color: tokens.surface,
+        semanticContainer: false,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 6, 8),
           child: Column(

@@ -114,8 +114,9 @@ class UserPostCard extends StatelessWidget {
         shape: shape,
         shadows: tokens.shadow,
       ),
-      child: Material(
-        type: MaterialType.transparency,
+      child: Card(
+        color: tokens.surface,
+        semanticContainer: false,
         clipBehavior: Clip.antiAlias,
         shape: shape,
         child: InkWell(
