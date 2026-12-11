@@ -6,7 +6,7 @@ import { type Doc } from "@/lib/live";
 import { divisionLabels, listingSubtitle } from "@/lib/site";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
-import { ListRow } from "./ui/ListRow";
+import { CoverCard } from "./ui/CoverCard";
 import { roleLabel, TeamList } from "./ProfileDashboard";
 import { useMyTeams } from "./useMyTeams";
 import "./member.css";
@@ -22,6 +22,8 @@ interface MyTeam {
   orgId?: string;
   orgName?: string;
   orgLinked?: boolean;
+  /** The chosen cover design (the team doc is complete, so none chosen means the default design). */
+  coverPreset?: string | null;
   linkedTeams?: Record<string, { name?: string; division?: string }>;
 }
 
@@ -92,6 +94,7 @@ export function MyTeams() {
             id: t.id,
             name: t.name ?? "Team",
             subtitle: [role(t), listingSubtitle(t), t.orgLinked && t.orgName ? `Part of ${t.orgName}` : ""].filter(Boolean).join(" · "),
+            cover: { coverPreset: t.coverPreset, docId: t.id },
           }))}
         />
       )}
@@ -116,11 +119,12 @@ function CommunityRow({ community: c, role, isOn }: { community: Doc<MyTeam>; ro
   const [open, setOpen] = useState(teams.length <= shownTeams);
   return (
     <li>
-      <ListRow
+      <CoverCard
         href={`/teams/${encodeURIComponent(c.id)}`}
         leading={<Avatar name={c.name ?? "Community"} size={40} />}
         title={c.name ?? "Community"}
         subtitle={[role, listingSubtitle(c), teams.length ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""].filter(Boolean).join(" · ")}
+        cover={{ coverPreset: c.coverPreset, docId: c.id }}
       />
       {open && teams.length > 0 && (
         <ul className="team-list nested">

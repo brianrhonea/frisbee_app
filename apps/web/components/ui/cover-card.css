@@ -16,3 +16,6 @@
 .cover-card-trailing { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: var(--space-sm); margin-left: auto; }
 /* Lists of cards: spaced, no row dividers. */
 .cover-card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); }
+/* My teams: a community card replaces its divider row; its linked teams stay plain rows under it. */
+.community-list.community-list > li:has(> .cover-card) { border-bottom: 0; padding-bottom: 0; }
+.community-list.community-list:has(.cover-card) { gap: var(--space-md); }
