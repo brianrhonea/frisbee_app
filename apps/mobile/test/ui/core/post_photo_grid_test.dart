@@ -185,6 +185,38 @@ void main() {
       expect(find.text('Tap to retry'), findsOneWidget);
     });
 
+    for (final theme in GoldenTheme.values) {
+      testWidgets('Tap to retry reads at 4.5:1 on the placeholder '
+          '(${theme.name})', (tester) async {
+        Future<Result<Uint8List>> load(ChatAttachment a) async =>
+            Result.error(Exception('offline'));
+        await pumpInApp(
+          tester,
+          _grid(1, loader: load),
+          width: 375,
+          height: 900,
+          theme: theme,
+        );
+        final ctx = tester.element(find.text('Tap to retry'));
+        final bg = PostCardTokens.of(ctx).photoPlaceholder;
+        final c = AppColors.of(ctx);
+        double ratio(Color a, Color b) {
+          final l1 = a.computeLuminance(), l2 = b.computeLuminance();
+          return (l1 > l2 ? l1 + 0.05 : l2 + 0.05) /
+              (l1 > l2 ? l2 + 0.05 : l1 + 0.05);
+        }
+
+        final label = tester.widget<Text>(find.text('Tap to retry'));
+        expect(label.style!.color, c.ink2);
+        expect(ratio(label.style!.color!, bg), greaterThanOrEqualTo(4.5));
+        final icon = tester.widget<Icon>(
+          find.byIcon(Icons.broken_image_outlined),
+        );
+        expect(icon.color, c.ink2);
+        expect(ratio(icon.color!, bg), greaterThanOrEqualTo(4.5));
+      });
+    }
+
     testWidgets('bytes load once per photo; a rebuild does not reload', (
       tester,
     ) async {

@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.108
+
+- **Large text:** at big text sizes, post counts, team names and team cover lines now wrap instead of being cut off.
+- **Easier to read:** "Tap to retry" on a photo that didn't load is clearer in dark mode.
+- **Reactions:** on some team posts the reaction count shows but can't be opened to see who reacted, if you aren't allowed to.
+
 ## 0.0.107
 
 - **One Home feed:** posts from people you follow, your teams and teams you follow are in one list, with a few popular posts marked "Suggested".
