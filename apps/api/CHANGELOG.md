@@ -7,6 +7,12 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.66.0 - 2026-12-11
+
+- Reactions (👍 ❤️ 🔥 👏 😂 😮) on player posts, team posts and comments: `PUT`/`DELETE …/reaction`, a paged "who reacted" list (`GET …/reactions`, members only on youth and private teams), batch state for team posts, and `myReaction` plus reaction totals in post state. The old `/like` routes stay as 👍 aliases and `likedBy` is kept in step for older app builds.
+- `GET /v1/me/suggested`: popular public posts for the single Home feed.
+- Search profile cards carry a validated cover (`coverPreset`, `headerUrl`), private profiles included (COV-7).
+
 ## 0.65.1 - 2026-12-05
 
 - `PUT /v1/teams/:teamId/cover` has its own write limit: 10 a minute and 60 a day per person (each change rewrites the team and its directory listing).
