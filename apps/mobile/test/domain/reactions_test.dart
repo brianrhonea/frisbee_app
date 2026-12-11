@@ -128,6 +128,18 @@ void main() {
   });
 
   group('state from the API', () {
+    test('canListReactors: false only when the API says false', () {
+      expect(ReactionState.fromJson({}).canListReactors, isTrue);
+      expect(
+        ReactionState.fromJson({'canListReactors': true}).canListReactors,
+        isTrue,
+      );
+      expect(
+        ReactionState.fromJson({'canListReactors': false}).canListReactors,
+        isFalse,
+      );
+    });
+
     test('reads reactions and my reaction', () {
       final s = ReactionState.fromJson({
         'myReaction': 'fire',

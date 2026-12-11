@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
-import '../../../domain/models/feed_item.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../domain/models/workout.dart';
 import '../../../domain/models/workout_route.dart';
@@ -24,7 +23,6 @@ import '../../schedule/widgets/event_style.dart';
 import '../../teams/widgets/team_post_widgets.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../view_models/post_actions.dart';
-import 'post_composer.dart';
 import 'send_post_sheet.dart';
 import '../../../domain/models/moderation.dart';
 import '../../moderation/widgets/report_sheet.dart';
@@ -535,7 +533,7 @@ const postTextLines = 3;
 /// A post's text, cut off after [postTextLines] lines with "…more" when it
 /// is longer and [onMore] says where the rest is (the post's own page).
 /// With no [onMore] the whole text shows and can be selected.
-class _ClampedText extends StatelessWidget {
+class _ClampedText extends StatefulWidget {
   const _ClampedText(this.text, {this.style, this.onMore});
 
   final String text;
@@ -543,22 +541,42 @@ class _ClampedText extends StatelessWidget {
   final VoidCallback? onMore;
 
   @override
+  State<_ClampedText> createState() => _ClampedTextState();
+}
+
+class _ClampedTextState extends State<_ClampedText> {
+  // The measurement is kept until the text, width, style or scale change, so
+  // a rebuild (a reaction, a scroll) doesn't lay the text out again.
+  bool? _overflows;
+  Object? _key;
+
+  bool _measure(BuildContext context, double width) {
+    final base = DefaultTextStyle.of(context).style.merge(widget.style);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final key = Object.hash(widget.text, width, base, scaler, direction);
+    if (_overflows != null && _key == key) return _overflows!;
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: base),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: postTextLines,
+    )..layout(maxWidth: width);
+    final overflows = painter.didExceedMaxLines;
+    painter.dispose();
+    _key = key;
+    return _overflows = overflows;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final more = onMore;
+    final text = widget.text;
+    final style = widget.style;
+    final more = widget.onMore;
     if (more == null) return LinkifiedText(text, style: style);
     return LayoutBuilder(
       builder: (context, box) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: text,
-            style: DefaultTextStyle.of(context).style.merge(style),
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: postTextLines,
-        )..layout(maxWidth: box.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
+        final overflows = _measure(context, box.maxWidth);
         if (!overflows) return LinkifiedText(text, style: style);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1032,69 +1050,4 @@ class WorkoutSummary extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One feed entry. Team posts get a header naming the team, which opens
-/// it.
-class FeedItemCard extends StatelessWidget {
-  const FeedItemCard({
-    super.key,
-    required this.item,
-    required this.loadImage,
-    required this.uid,
-    this.onDeleteUserPost,
-  });
-
-  final FeedItem item;
-  final ImageLoader loadImage;
-
-  /// The signed-in user, who may edit and delete their own posts.
-  final String uid;
-  final void Function(UserPost post)? onDeleteUserPost;
-
-  @override
-  Widget build(BuildContext context) => switch (item) {
-    UserPostItem(:final post) => UserPostCard(
-      post: post,
-      loadImage: loadImage,
-      onOpen: () => context.push(Routes.post(post.id)),
-      onEdit: post.authorId == uid
-          ? () => showPostComposer(context, postId: post.id)
-          : null,
-      onDelete: post.authorId == uid && onDeleteUserPost != null
-          ? () => onDeleteUserPost!(post)
-          : null,
-    ),
-    TeamPostItem(:final teamId, :final teamName, :final post) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => context.go(Routes.team(teamId)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.groups_outlined,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    teamName,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        TeamPostCard(post: post, loadImage: loadImage),
-      ],
-    ),
-  };
 }

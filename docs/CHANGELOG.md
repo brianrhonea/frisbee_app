@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.108 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.107 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
 | 0.0.105 | 2026-12-05 | `fix/cover-route-app`                       |                     |
@@ -120,6 +121,19 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.108 — Design review and security fixes for reactions and post cards (app)
+
+Branch `feature/home-feed-reactions` (owner approved 2026-12-11; website counterpart in the same batch).
+
+- Team post state carries `canListReactors`; when false the reactions count shows but doesn't
+  open "who reacted" (missing means true, for an older API).
+- Large text (150% and over): post counts, reaction count, team post header and Teams cover
+  subtitles wrap to two lines instead of cutting off.
+- "Tap to retry" on a failed photo is easier to read in dark mode; the Repost button's spoken
+  label now starts with the word on screen; "who reacted" spinners are labelled.
+- Team headlines use Barlow Condensed 800; the comments-only fallback button is 48 dp; the
+  unused `FeedItemCard` is removed; long post text is measured once, not on every rebuild.
 
 ## 0.0.107 — Single Home feed, reactions, post cards, cover cards (app, web 0.96.0, API 0.66.0)
 

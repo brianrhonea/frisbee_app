@@ -280,12 +280,12 @@ class _PhotoTile extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.broken_image_outlined, color: c.muted),
+                              Icon(Icons.broken_image_outlined, color: c.ink2),
                               const SizedBox(height: AppSpace.xs),
                               Text(
                                 'Tap to retry',
                                 style: AppText.secondary.copyWith(
-                                  color: c.muted,
+                                  color: c.ink2,
                                 ),
                               ),
                             ],

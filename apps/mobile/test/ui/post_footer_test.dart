@@ -232,6 +232,51 @@ void main() {
       expect(find.text('Reactions'), findsOneWidget);
     });
 
+    testWidgets('canListReactors false: the count shows, with no tap target', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      backend.cannotList.add(target.key);
+      await pump(tester, counts: {'like': 2});
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(countsLine());
+      await tester.pumpAndSettle();
+      expect(find.text('Reactions'), findsNothing);
+      expect(tester.widget<InkWell>(countsLine()).onTap, isNull);
+      final data = tester.getSemantics(countsLine()).getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isFalse);
+      expect(data.label, isNot(contains('Double tap')));
+      handle.dispose();
+    });
+
+    testWidgets('canListReactors true or missing (older API): opens', (
+      tester,
+    ) async {
+      // The fake's default is the "missing" case: ReactionState.fromJson
+      // reads no field as true (see reactions_test).
+      await pump(tester, counts: {'like': 2});
+      expect(tester.widget<InkWell>(countsLine()).onTap, isNotNull);
+    });
+
+    testWidgets('large text: the counts wrap, no words lost', (tester) async {
+      await pump(
+        tester,
+        width: 320,
+        scale: 2.0,
+        counts: {'like': 5},
+        mine: ReactionType.like,
+        commentCount: 120,
+        repostCount: 45,
+      );
+      expect(tester.takeException(), isNull);
+      for (final t in ['You and 4 others', '120 comments', '45 reposts']) {
+        final w = tester.widget<Text>(find.text(t));
+        expect(w.maxLines, 2, reason: t);
+        final box = tester.renderObject<RenderParagraph>(find.text(t));
+        expect(box.didExceedMaxLines, isFalse, reason: '$t is cut off');
+      }
+    });
+
     testWidgets('tapping comments does what the Comment button does', (
       tester,
     ) async {
@@ -570,7 +615,7 @@ void main() {
         like.customSemanticsActionIds,
         hasLength(ReactionType.values.length),
       );
-      expect(find.bySemanticsLabel('Undo repost'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reposted, undo repost'), findsOneWidget);
       handle.dispose();
     });
   });
