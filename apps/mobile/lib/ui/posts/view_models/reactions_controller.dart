@@ -23,6 +23,15 @@ import '../../../utils/result.dart';
 ///   sends one request at a time; taps made meanwhile fold into the last
 ///   one wanted. A failed request puts back what the API last confirmed
 ///   and returns the error (for a snackbar).
+/// - **Leaving.** Disposing the controller (the screen is left) stops
+///   listeners only. A tap already made is still sent, and an item's queue
+///   still drains, so the last wanted state reaches the server. Requests
+///   are sent at once (no timer holds one back), so backgrounding the app
+///   leaves at most the one follow-up behind a request already in flight,
+///   and it goes out as soon as that answers. The PUT and DELETE are
+///   idempotent and last-write-wins per person, so one request per item per
+///   turn, in order, is both enough and safe. If the OS kills the app
+///   mid-request, nothing can be done without a background-task plugin.
 class ReactionsController extends ChangeNotifier {
   ReactionsController({required ReactionBackend backend}) : _backend = backend;
 
@@ -142,7 +151,8 @@ class ReactionsController extends ChangeNotifier {
       item.failed = false;
       await _load(t, item);
     }
-    if (_disposed) return const Result.ok(null);
+    // No `_disposed` check: a tap made before the screen was left is still
+    // the user's wish, and is sent (see the class comment).
     final to = choose(item.mine);
     final from = item.mine;
     if (from == to) return const Result.ok(null);
@@ -167,7 +177,6 @@ class ReactionsController extends ChangeNotifier {
     while (item.wanted != item.confirmed) {
       final to = item.wanted;
       final r = await _backend.set(t, to);
-      if (_disposed) return;
       switch (r) {
         case Ok(:final value):
           item.confirmed = value.reaction;

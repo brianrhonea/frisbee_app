@@ -461,4 +461,44 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('leaving the screen right after a tap still saves it', (
+    tester,
+  ) async {
+    final own = ReactionsController(backend: backend);
+    final gate = backend.gates[target.key] = Completer<void>();
+    var shown = true;
+    late StateSetter set;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            set = setState;
+            return Scaffold(
+              body: shown
+                  ? ReactionButton(
+                      target: target,
+                      controller: own,
+                      live: ReactionSummary.empty,
+                    )
+                  : const SizedBox(),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byType(ReactionButton));
+    await tester.pump();
+    // Leave: the screen's view model (here, the controller) is disposed.
+    set(() => shown = false);
+    await tester.pump();
+    own.dispose();
+    gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(backend.setCalls, [(target.key, ReactionType.like)]);
+    expect(backend.mine[target.key], ReactionType.like);
+  });
 }

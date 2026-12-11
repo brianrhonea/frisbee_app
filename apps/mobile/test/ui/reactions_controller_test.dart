@@ -308,4 +308,87 @@ void main() {
       expect(backend.setCalls, [(t.key, ReactionType.like)]);
     });
   });
+
+  group('leaving the screen or the app', () {
+    test('a tap still reaches the server after the controller is disposed, '
+        'and so does the follow-up behind the request in flight', () async {
+      final own = ReactionsController(backend: backend);
+      backend.mine[a.key] = ReactionType.fire;
+      backend.counts[a.key] = {ReactionType.fire: 1};
+      await own.toggle(a, live: none); // loads, then removes: DELETE
+      backend.setCalls.clear();
+      final gate = backend.gates[a.key] = Completer<void>();
+      final first = own.react(a, ReactionType.love, live: none);
+      await pumpEventQueue();
+      // A second tap queues behind the request in flight, then the screen
+      // goes.
+      final second = own.toggle(a, live: none);
+      await pumpEventQueue();
+      own.dispose();
+      expect(backend.setCalls, [(a.key, ReactionType.love)]);
+      gate.complete();
+      await Future.wait([first, second]);
+      expect(backend.setCalls, [(a.key, ReactionType.love), (a.key, null)]);
+      expect(backend.mine.containsKey(a.key), isFalse);
+    });
+
+    test('a tap made while the reaction loads is sent after dispose', () async {
+      final slow = _SlowStateBackend();
+      final own = ReactionsController(backend: slow);
+      final done = own.toggle(a, live: none);
+      await pumpEventQueue();
+      own.dispose();
+      slow.release.complete();
+      await done;
+      expect(slow.setCalls, [(a.key, ReactionType.like)]);
+    });
+
+    test(
+      'backgrounding collapses queued taps into one request, sent as '
+      'soon as the one in flight answers (PUT then DELETE, no more)',
+      () async {
+        final gate = backend.gates[a.key] = Completer<void>();
+        final put = c.react(a, ReactionType.fire, live: none);
+        await pumpEventQueue();
+        // Fire, take it back, fire again, take it back: while the PUT is out.
+        final more = [
+          c.toggle(a, live: none),
+          c.react(a, ReactionType.fire, live: none),
+          c.toggle(a, live: none),
+        ];
+        await pumpEventQueue();
+        expect(backend.setCalls, [(a.key, ReactionType.fire)]);
+        backend.gates.remove(a.key);
+        gate.complete();
+        await Future.wait([put, ...more]);
+        expect(backend.setCalls, [(a.key, ReactionType.fire), (a.key, null)]);
+        expect(c.myReaction(a), isNull);
+      },
+    );
+
+    test(
+      'a request that fails after dispose does not notify or throw',
+      () async {
+        final own = ReactionsController(backend: backend);
+        final gate = backend.gates[a.key] = Completer<void>();
+        final done = own.toggle(a, live: none);
+        await pumpEventQueue();
+        own.dispose();
+        backend.failSet = Exception('offline');
+        gate.complete();
+        expect(await done, isA<Error<void>>());
+      },
+    );
+  });
+}
+
+/// A backend whose first answer to "what is mine" waits for [release].
+class _SlowStateBackend extends FakeReactionBackend {
+  final release = Completer<void>();
+
+  @override
+  Future<Result<ReactionState?>> state(ReactionTarget item) async {
+    await release.future;
+    return super.state(item);
+  }
 }
