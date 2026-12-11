@@ -50,6 +50,8 @@ import { EventCard } from "../ui/EventCard";
 import { SearchField } from "../ui/Fields";
 import { Button } from "../ui/Button";
 import { ListRow } from "../ui/ListRow";
+import { CoverCard } from "../ui/CoverCard";
+import type { CoverSource } from "@/lib/covers";
 import { EmptyState, ErrorState, LoadingState } from "../ui/States";
 
 const chips: Array<[string, ExploreFilter | null]> = [
@@ -258,18 +260,19 @@ function SearchCard({
   const what = searchHint(only, !!user);
   const heading = (title: string) => (sections > 1 ? <h3 className="explore-heading">{title}</h3> : null);
   const listingRows = (list: PublicListing[]) => (
-    <ul className="explore-rows">
+    <ul className="explore-rows cover-card-list">
       {list.map((t) => {
         const group = (t.kind ?? "team") !== "team";
         const sub = listingSubtitle(t);
         return (
           <li key={t.id}>
-            <ListRow
+            <CoverCard
               href={`/teams/${encodeURIComponent(t.id)}`}
               leading={<Avatar name={t.name} size={40} />}
               title={t.name || "Team"}
               subtitle={group ? [sub, t.requiresApproval ? "Approval required" : "Open to join"].filter(Boolean).join(" · ") : sub}
               trailing={myIds.has(t.id) ? <StatusPill tone="success" icon="check">Joined</StatusPill> : undefined}
+              cover={{ coverPreset: t.coverPreset, docId: t.id }}
             />
           </li>
         );
@@ -359,10 +362,16 @@ function SearchCard({
         {people.length > 0 && (
           <>
             {heading("Athletes")}
-            <ul className="explore-rows">
+            <ul className="explore-rows cover-card-list">
               {people.map((p) => (
                 <li key={p.id}>
-                  <ListRow href={`/players/${encodeURIComponent(p.id)}`} leading={<Avatar name={p.name} url={p.photoUrl} size={40} />} title={p.name || "Player"} subtitle={p.username ? `@${p.username}` : undefined} />
+                  <CoverCard
+                    href={`/players/${encodeURIComponent(p.id)}`}
+                    leading={<Avatar name={p.name} url={p.photoUrl} size={40} />}
+                    title={p.name || "Player"}
+                    subtitle={p.username ? `@${p.username}` : undefined}
+                    cover={athleteCover(p)}
+                  />
                 </li>
               ))}
             </ul>
@@ -381,6 +390,14 @@ function SearchCard({
       </div>
     </section>
   );
+}
+
+/**
+ * An athlete's cover, only when the search result carries a cover field (headerUrl or coverPreset). Results
+ * without either get no strip: the default design is never guessed for data that lacks the fields.
+ */
+function athleteCover(p: PublicProfile): CoverSource | null {
+  return p.headerUrl || p.coverPreset ? { headerUrl: p.headerUrl, coverPreset: p.coverPreset, docId: p.id } : null;
 }
 
 /** A community's own tournament (group tournaments): its page for members, the community's for visitors. */

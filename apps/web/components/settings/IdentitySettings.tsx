@@ -8,6 +8,7 @@ import { photoProblem, uploadPhoto } from "@/lib/upload";
 import { coverImage } from "@/lib/covers";
 import { Avatar } from "../Avatar";
 import { CoverDesignPicker } from "../ui/CoverDesignPicker";
+import { useCoverPicker } from "../ui/CoverPicker";
 
 interface Props {
   me: User;
@@ -31,7 +32,6 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
-  const headerInput = useRef<HTMLInputElement>(null);
 
   async function save(what: "name" | "photo" | "header", body: object, done: string) {
     setBusy(what);
@@ -72,12 +72,8 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
     }
   }
 
-  async function pick(kind: "photo" | "header", e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const bad = photoProblem(file, "avatar");
-    if (bad) return setMessage({ ok: false, text: bad });
+  /** Uploads [file] (already checked) as the profile picture or the header, then saves it. */
+  async function send(kind: "photo" | "header", file: File) {
     setBusy(kind);
     setMessage(null);
     try {
@@ -87,6 +83,21 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
       setMessage({ ok: false, text: problem(err, "Couldn't upload that picture. Try again.") });
       setBusy(null);
     }
+  }
+
+  // The header photo is chosen, cropped to 1500×500 and only then uploaded, as in the profile editor. Cancel uploads nothing.
+  const headerPicker = useCoverPicker({
+    onCropped: (f) => void send("header", f),
+    onProblem: (text) => setMessage({ ok: false, text }),
+  });
+
+  function pick(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const bad = photoProblem(file, "avatar");
+    if (bad) return setMessage({ ok: false, text: bad });
+    void send("photo", file);
   }
 
   function rename(e: FormEvent) {
@@ -105,7 +116,7 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
         style={{ ...(cover.fallback ? { backgroundColor: cover.fallback } : {}), backgroundImage: `url(${JSON.stringify(cover.url)})` }}
       >
         <div className="identity-header-actions">
-          <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => headerInput.current?.click()}>
+          <button type="button" className="btn btn-small" disabled={busy !== null} onClick={headerPicker.open}>
             {busy === "header" ? "Saving…" : shown.headerUrl ? "Change header" : "Add a header photo"}
           </button>
           <button type="button" className="btn btn-small" disabled={busy !== null} onClick={() => setPicking(true)}>
@@ -163,8 +174,8 @@ export function IdentitySettings({ me, name: initialName, username, photoUrl, he
           }}
         />
       )}
-      <input ref={photoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick("photo", e)} />
-      <input ref={headerInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick("header", e)} />
+      <input ref={photoInput} type="file" accept="image/*,.heic,.heif" hidden onChange={pick} />
+      {headerPicker.element}
     </section>
   );
 }
