@@ -5,13 +5,34 @@ import { Dialog } from "../Dialog";
 import { NavIcon } from "../NavIcons";
 import "./ui.css";
 
+/** The least horizontal travel (px) that counts as a swipe between photos. */
+const SWIPE_MIN = 50;
+
 /**
  * A photo full screen on a dark backdrop (Instagram's profile photo): zoom with the wheel, a pinch, the
  * + and - buttons or keys, or a double click; drag to move it while zoomed. Esc, the close button or a
  * click on the backdrop closes it. It is a modal <dialog>, so focus stays inside and goes back to what
  * opened it.
  */
-export function PhotoViewer({ url, label, onClose }: { url: string; label: string; onClose: () => void }) {
+export function PhotoViewer({
+  url,
+  sources,
+  startIndex = 0,
+  label,
+  onClose,
+}: {
+  /** One photo (the profile photo). Or give [sources] for a gallery. */
+  url?: string;
+  /** Gallery mode: resolved sources, null while a photo's link isn't known yet. */
+  sources?: (string | null)[];
+  startIndex?: number;
+  label: string;
+  onClose: () => void;
+}) {
+  const multi = !!sources && sources.length > 1;
+  const list: (string | null)[] = sources ?? [url ?? null];
+  const [index, setIndex] = useState(Math.min(Math.max(startIndex, 0), Math.max(list.length - 1, 0)));
+  const current = list[index] ?? null;
   const [view, setViewState] = useState<ViewerView>({ zoom: 1, pan: { x: 0, y: 0 } });
   const viewRef = useRef(view);
   const stage = useRef<HTMLDivElement>(null);
@@ -45,6 +66,27 @@ export function PhotoViewer({ url, label, onClose }: { url: string; label: strin
     close.current?.focus();
   }, []);
 
+  const goTo = (i: number) => {
+    if (i < 0 || i >= list.length || i === index) return;
+    set({ zoom: 1, pan: { x: 0, y: 0 } });
+    setIndex(i);
+  };
+  const goRef = useRef(goTo);
+  goRef.current = goTo;
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  // ArrowLeft/ArrowRight move between photos (while not zoomed in, where they pan).
+  useEffect(() => {
+    if (!multi) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (viewRef.current.zoom > 1) return;
+      if (e.key === "ArrowLeft") goRef.current(indexRef.current - 1);
+      else if (e.key === "ArrowRight") goRef.current(indexRef.current + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [multi]);
+
   // Wheel zoom needs a non-passive listener.
   useEffect(() => {
     const el = stage.current;
@@ -63,9 +105,11 @@ export function PhotoViewer({ url, label, onClose }: { url: string; label: strin
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<number | null>(null);
   const moved = useRef(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   function down(e: ReactPointerEvent<HTMLDivElement>) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    swipeStart.current = pointers.current.size === 1 ? { x: e.clientX, y: e.clientY } : null;
     moved.current = false;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
@@ -94,6 +138,17 @@ export function PhotoViewer({ url, label, onClose }: { url: string; label: strin
     }
   }
   function up(e: ReactPointerEvent<HTMLDivElement>) {
+    // A horizontal swipe (not zoomed in) moves to the next or previous photo.
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (multi && start && e.type === "pointerup" && viewRef.current.zoom <= 1) {
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        moved.current = true;
+        goTo(index + (dx < 0 ? 1 : -1));
+      }
+    }
     pointers.current.delete(e.pointerId);
     pinch.current = null;
     setDragging(false);
@@ -145,16 +200,38 @@ export function PhotoViewer({ url, label, onClose }: { url: string; label: strin
           else zoomTo(2.5, fromCentre(e.clientX, e.clientY));
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- the member's own uploaded photo */}
-        <img
-          ref={picture}
-          className="ui-viewer-img"
-          src={url}
-          alt={label}
-          draggable={false}
-          style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px) scale(${view.zoom})` }}
-        />
+        {current ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- the member's own uploaded photo */
+          <img
+            key={index}
+            ref={picture}
+            className="ui-viewer-img"
+            src={current}
+            alt={multi ? `${label}, photo ${index + 1} of ${list.length}` : label}
+            draggable={false}
+            style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px) scale(${view.zoom})` }}
+          />
+        ) : (
+          <div className="ui-viewer-wait" role="img" aria-busy="true" aria-label="Photo loading" data-testid="viewer-wait" />
+        )}
       </div>
+      {multi && (
+        <>
+          <span className="ui-viewer-count" aria-live="polite">
+            {index + 1} / {list.length}
+          </span>
+          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav prev" aria-label="Previous photo" disabled={index <= 0} onClick={() => goTo(index - 1)}>
+            <span aria-hidden="true">
+              <NavIcon name="chevronLeft" size={24} />
+            </span>
+          </button>
+          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav next" aria-label="Next photo" disabled={index >= list.length - 1} onClick={() => goTo(index + 1)}>
+            <span aria-hidden="true">
+              <NavIcon name="chevronRight" size={24} />
+            </span>
+          </button>
+        </>
+      )}
       <div className="ui-viewer-bar">
         <button type="button" className="icon-btn ui-viewer-btn" aria-label="Zoom out" disabled={view.zoom <= 1} onClick={() => zoomTo(view.zoom / VIEWER_STEP)}>
           <span aria-hidden="true">

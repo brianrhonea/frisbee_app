@@ -3,6 +3,7 @@
 // original. Checks follow firestore.rules' posts rule.
 import { z } from "zod";
 import { clean } from "./word_filter.js";
+import type { ReactionSummary, ReactionType } from "./reactions.js";
 
 /** Longest repost note (UserPost.body, validString(p.body, 5000)). */
 export const repostNoteMax = 5000;
@@ -18,7 +19,11 @@ export const repostRequestSchema = z.object({
   note: clean(z.string().max(repostNoteMax, `Keep the note under ${repostNoteMax} characters.`)).optional(),
 });
 
-/** After `PUT|DELETE /v1/posts/:id/like`. */
+/**
+ * After `PUT|DELETE /v1/posts/:id/like`: kept for app builds older than
+ * reactions. PUT is a "like" reaction (it replaces another reaction), DELETE
+ * removes whatever reaction the caller had. New clients use …/reaction.
+ */
 export interface LikeResult {
   liked: boolean;
   likeCount: number;
@@ -35,9 +40,17 @@ export interface RepostResult {
  * repost). `canRepost` is false for their own posts.
  */
 export interface PostState {
+  /**
+   * The caller's reaction (null for none) and everyone's; they supersede
+   * liked and likeCount. Missing from an API older than reactions.
+   */
+  myReaction?: ReactionType | null;
+  reactions?: ReactionSummary;
+  /** @deprecated myReaction != null. */
   liked: boolean;
   reposted: boolean;
   canRepost: boolean;
+  /** @deprecated reactions.total. */
   likeCount: number;
   repostCount: number;
 }

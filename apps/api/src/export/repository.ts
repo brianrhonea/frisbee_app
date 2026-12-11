@@ -48,6 +48,8 @@ export interface ExportRepository {
   reportsBy(uid: string, limit: number): Promise<PathDoc[]>;
   /** Posts whose likedBy lists [uid] (the documents carry no fields). */
   likedPosts(uid: string, limit: number): Promise<PathDoc[]>;
+  /** [uid]'s reaction documents anywhere (collection group `reactions` where uid; contract reactions-and-home-feed section 8b). */
+  reactionsOf(uid: string, limit: number): Promise<PathDoc[]>;
   /** [uid]'s requests to follow private profiles (profiles/{owner}/followRequests/{uid}), each with the owner's name. */
   followRequestsSent(uid: string, limit: number): Promise<Array<PathDoc & { owner: Data }>>;
   /** [uid]'s sign-ups (tournaments/{t}/signups/{uid}), each with its tournament's name. */
@@ -137,6 +139,11 @@ export class FirestoreExportRepository implements ExportRepository {
   // Collection-scope array-contains and equality queries: automatic indexes only.
   likedPosts(uid: string, limit: number) {
     return this.paged(this.db.collection("posts").where("likedBy", "array-contains", uid).select(), limit + 1);
+  }
+
+  // The collection-group single-field override on reactions.uid (firestore.indexes.json) serves this.
+  reactionsOf(uid: string, limit: number) {
+    return this.paged(this.db.collectionGroup("reactions").where("uid", "==", uid), limit + 1);
   }
 
   calendarsOf(uid: string, limit: number) {

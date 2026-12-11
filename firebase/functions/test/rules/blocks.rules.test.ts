@@ -100,11 +100,13 @@ describe("blocks", () => {
     await assertSucceeds(setDoc(doc(db(THEM), "conversations", `${FRIEND}_${THEM}`, "messages", "m3"), message(THEM)));
   });
 
-  it("stop comments and likes on each other's posts", async () => {
+  // Likes became reactions, which only the API writes (it refuses a blocked pair: apps/api posts tests).
+  it("stop comments on each other's posts, and no client writes likedBy", async () => {
     const comment = { body: "hey", authorId: THEM, authorName: "Zed", createdAt: serverTimestamp() };
     await assertFails(setDoc(doc(db(THEM), "posts", "mine", "comments", "c1"), comment));
+    await assertSucceeds(setDoc(doc(db(FRIEND), "posts", "mine", "comments", "c2"), { ...comment, authorId: FRIEND, authorName: "Kim" }));
     await assertFails(updateDoc(doc(db(THEM), "posts", "mine"), { likedBy: [THEM] }));
-    await assertSucceeds(updateDoc(doc(db(FRIEND), "posts", "mine"), { likedBy: [FRIEND] }));
+    await assertFails(updateDoc(doc(db(FRIEND), "posts", "mine"), { likedBy: [FRIEND] }));
   });
 
   it("hide profile details from a follower they blocked", async () => {
@@ -145,5 +147,16 @@ describe("suspended accounts", () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "staff", FRIEND)));
     await assertFails(setDoc(doc(db(ME), "staff", ME), { since: serverTimestamp() }));
     await assertFails(deleteDoc(doc(db(FRIEND), "staff", FRIEND)));
+  });
+
+  // users/{uid}/reactionPushes/{key}: the push cooldown the notifications function keeps per reactor and item
+  // (reactions contract section 8b). Only the Admin SDK touches it; no client, not even its owner.
+  it("reactionPushes: nobody reads or writes it, the owner included", async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", ME, "reactionPushes", `likes_p1__${THEM}`), { at: new Date() }));
+    for (const uid of [ME, THEM, FRIEND]) {
+      await assertFails(getDoc(doc(db(uid), "users", ME, "reactionPushes", `likes_p1__${THEM}`)));
+      await assertFails(setDoc(doc(db(uid), "users", ME, "reactionPushes", "x"), { at: new Date() }));
+    }
+    await assertFails(deleteDoc(doc(db(ME), "users", ME, "reactionPushes", `likes_p1__${THEM}`)));
   });
 });

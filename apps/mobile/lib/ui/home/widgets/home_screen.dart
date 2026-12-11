@@ -32,24 +32,11 @@ import '../../posts/widgets/inline_composer.dart';
 import '../../posts/widgets/post_composer.dart';
 import '../../core/ui/skeleton.dart';
 
-/// The feed's tabs, in order; Your teams first and open by default.
-enum _Tab {
-  teams('Your teams'),
-  following('Following'),
-  everyone('Everyone');
-
-  const _Tab(this.label);
-
-  final String label;
-}
-
-/// The home feed, in three tabs: Your teams (the default: every post of
-/// the user's teams and communities, with a strip of their teams), Following
-/// (the user's posts, their teams' and those of who and what they follow)
-/// and Everyone (every public profile's posts, with the API). The composer
-/// tops Your teams and Following; on an empty feed, a "Get started"
-/// checklist. What's up next sits beside the feed (above the tabs on narrow
-/// screens: a tournament-day card or one Coming up card).
+/// The home feed: one list of the user's own posts, their teams' and
+/// communities', and those of who and what they follow, newest first, under
+/// the composer (and a strip of their teams). On an empty feed, a "Get
+/// started" checklist. What's up next sits beside the feed (above it on
+/// narrow screens: a tournament-day card or one Coming up card).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.viewModel, this.prompt});
 
@@ -64,7 +51,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   HomeViewModel get vm => widget.viewModel;
-  var _tab = _Tab.teams;
   final _composerKey = GlobalKey();
 
   late final List<Command<void>> _commands = [
@@ -73,16 +59,11 @@ class _HomeScreenState extends State<HomeScreen> {
     vm.deleteUserPost,
   ];
 
-  void _onHomeAgain() {
-    if (_tab != _Tab.teams) setState(() => _tab = _Tab.teams);
-    vm.refreshFeed();
-  }
+  void _onHomeAgain() => vm.refreshFeed();
 
   @override
   void initState() {
     super.initState();
-    // Your teams is the first tab open.
-    vm.openTeams();
     HomeRefresh.requests.addListener(_onHomeAgain);
     vm.joinTeam.addListener(_onJoin);
     for (final c in _commands) {
@@ -287,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: AppSpace.xl),
-              // Narrow screens: what's today or next above the tabs, kept
+              // Narrow screens: what's today or next above the feed, kept
               // light: a tournament-day card, or one Coming up card with
               // the next event first.
               LayoutBuilder(
@@ -315,20 +296,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
               ),
-              _TabRow(
-                tabs: [
-                  _Tab.teams,
-                  _Tab.following,
-                  if (vm.hasCommunity) _Tab.everyone,
-                ],
-                selected: _tab,
-                onSelect: (t) {
-                  setState(() => _tab = t);
-                  if (t == _Tab.everyone) vm.openCommunity();
-                  if (t == _Tab.teams) vm.openTeams();
-                },
-              ),
-              const SizedBox(height: 14),
               if (vm.savePost.running)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 10),
@@ -342,11 +309,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// The personal details prompt and the composer, atop Your teams and
-  /// Following.
+  /// The personal details prompt and the composer, atop the feed.
   List<Widget> _composer() => [
     ?widget.prompt,
-    // Kept across rebuilds (cards appearing above it on phones) and tabs;
+    // Kept across rebuilds (cards appearing above it on phones);
     // the draft itself is in the view model.
     InlineComposer(
       key: _composerKey,
@@ -356,47 +322,66 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  List<Widget> _main() => switch (_tab) {
-    _Tab.teams => [..._composer(), ..._teamPosts()],
-    _Tab.following => [
-      ..._composer(),
-      if (!vm.postsLoaded)
-        const Skeleton(
-          child: Column(
-            children: [SkeletonPost(), SizedBox(height: 14), SkeletonPost()],
-          ),
+  /// The composer, a strip of the user's teams (or, with no team, the join
+  /// card), then every post, newest first. An empty feed: the "Get started"
+  /// checklist while it has steps left.
+  List<Widget> _main() => [
+    ..._composer(),
+    if (vm.teamsLoaded)
+      if (vm.teams.isNotEmpty)
+        TeamStrip(
+          teams: vm.stripTeams,
+          onOpen: (t) => context.go(Routes.team(t.id)),
+          onNewOrJoin: _newOrJoin,
+        )
+      else if (!vm.postsError && !vm.showOnboarding)
+        _JoinCard(
+          joining: vm.joinTeam.running,
+          onJoin: _join,
+          onCreate: () => context.go(Routes.createTeam),
+          onFind: () => context.go(Routes.explore(only: ExploreFilter.groups)),
         ),
-      for (final item in vm.posts)
-        switch (item) {
-          UserPostItem(:final post) => _userPostCard(post),
-          final TeamPostItem p => _teamPostCard(p),
-        },
-      if (vm.postsError)
-        _FeedNote(
-          text: "Couldn't load posts.",
-          action: ('Try again', vm.refreshFeed),
-        )
-      else if (vm.hasMorePosts)
-        Center(
-          child: vm.loadingMorePosts
-              ? const Padding(
-                  padding: EdgeInsets.all(AppSpace.md),
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
-              : TextButton(
-                  onPressed: vm.loadMorePosts,
-                  child: const Text('Show older posts'),
+    if (!vm.postsLoaded)
+      const Skeleton(
+        child: Column(
+          children: [SkeletonPost(), SizedBox(height: 14), SkeletonPost()],
+        ),
+      ),
+    // A new member's checklist comes before what's suggested to them.
+    if (vm.showOnboarding && !vm.postsError && !vm.hasMorePosts)
+      GetStartedCard(steps: vm.onboarding, onStep: _onboardingStep),
+    for (final entry in vm.entries)
+      switch (entry) {
+        PlacedMain(:final item) => _feedCard(item),
+        PlacedSuggested(:final item) => SuggestedPost(child: _feedCard(item)),
+      },
+    if (vm.postsError)
+      _FeedNote(
+        text: "Couldn't load posts.",
+        action: ('Try again', vm.refreshFeed),
+      )
+    else if (vm.hasMorePosts)
+      Center(
+        child: vm.loadingMorePosts
+            ? const Padding(
+                padding: EdgeInsets.all(AppSpace.md),
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-        )
-      else if (vm.showOnboarding)
-        GetStartedCard(steps: vm.onboarding, onStep: _onboardingStep)
-      else if (vm.postsLoaded)
-        _CaughtUp(empty: vm.posts.isEmpty, followsAnything: vm.followsAnything),
-    ],
-    _Tab.everyone => _community(),
+              )
+            : TextButton(
+                onPressed: vm.loadMorePosts,
+                child: const Text('Show older posts'),
+              ),
+      )
+    else if (vm.postsLoaded && !vm.showOnboarding)
+      _CaughtUp(empty: vm.posts.isEmpty, followsAnything: vm.followsAnything),
+  ];
+
+  Widget _feedCard(FeedItem item) => switch (item) {
+    UserPostItem(:final post) => _userPostCard(post),
+    final TeamPostItem p => _teamPostCard(p),
   };
 
   Widget _teamPostCard(TeamPostItem p) => TeamPostCard(
@@ -406,88 +391,12 @@ class _HomeScreenState extends State<HomeScreen> {
     teamId: p.teamId,
     now: vm.now,
     loadImage: vm.imageData,
+    reactions: vm.actions.reactions,
     showVisibility: vm.teamOf(p) != null,
     onOpenTeam: () => context.go(Routes.team(p.teamId)),
     onEdit: vm.canEditPost(p) ? () => _edit(p) : null,
     onDelete: vm.canEditPost(p) ? () => _remove(p) : null,
   );
-
-  /// A strip of the user's teams, then every post of their teams and
-  /// groups, newest first. No team yet: the "Get started" checklist while
-  /// it has steps left (it covers joining), else the join card.
-  List<Widget> _teamPosts() {
-    final feed = vm.teamFeed;
-    final posts = vm.teamPosts;
-    if (vm.teamsLoaded && vm.teams.isEmpty) {
-      // Teams that failed to load aren't "no teams": no join card then.
-      if (vm.postsError) {
-        return [
-          _FeedNote(
-            text: "Couldn't load your teams.",
-            action: ('Try again', vm.refreshFeed),
-          ),
-        ];
-      }
-      return [
-        if (vm.showOnboarding)
-          GetStartedCard(steps: vm.onboarding, onStep: _onboardingStep)
-        else
-          _JoinCard(
-            joining: vm.joinTeam.running,
-            onJoin: _join,
-            onCreate: () => context.go(Routes.createTeam),
-            onFind: () =>
-                context.go(Routes.explore(only: ExploreFilter.groups)),
-          ),
-      ];
-    }
-    return [
-      if (vm.teamsLoaded)
-        TeamStrip(
-          teams: vm.stripTeams,
-          onOpen: (t) => context.go(Routes.team(t.id)),
-          onNewOrJoin: _newOrJoin,
-        ),
-      if (!vm.teamPostsLoaded)
-        const Skeleton(
-          child: Column(
-            children: [SkeletonPost(), SizedBox(height: 14), SkeletonPost()],
-          ),
-        ),
-      for (final item in posts)
-        if (item case final TeamPostItem p) _teamPostCard(p),
-      if (vm.teamPostsLoaded && feed != null)
-        if (feed.loadingMore)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(AppSpace.md),
-              child: SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else if (feed.error)
-          _FeedNote(
-            text: "Couldn't load posts.",
-            action: ('Try again', vm.refreshFeed),
-          )
-        else if (feed.hasMore)
-          Center(
-            child: TextButton(
-              onPressed: feed.loadMore,
-              child: const Text('Show older posts'),
-            ),
-          )
-        else
-          _FeedNote(
-            text: posts.isEmpty
-                ? 'No team posts yet. News your teams and communities post shows '
-                      'up here.'
-                : "You're all caught up.",
-          ),
-    ];
-  }
 
   /// Create a team, or join one with a code (the strip's New / Join).
   Future<void> _newOrJoin() async {
@@ -557,48 +466,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Every public profile's posts, newest first, a page at a time.
-  List<Widget> _community() {
-    final feed = vm.community;
-    final posts = vm.communityPosts;
-    return [
-      if (!feed.loaded)
-        const Skeleton(
-          child: Column(
-            children: [SkeletonPost(), SizedBox(height: 14), SkeletonPost()],
-          ),
-        ),
-      for (final post in posts) _userPostCard(post),
-      if (feed.loaded)
-        if (feed.loading)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(AppSpace.md),
-              child: SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else if (feed.error)
-          _FeedNote(
-            text: "Couldn't load posts.",
-            action: ('Try again', feed.loadMore),
-          )
-        else if (feed.hasMore)
-          Center(
-            child: TextButton(
-              onPressed: feed.loadMore,
-              child: const Text('Show older posts'),
-            ),
-          )
-        else
-          _FeedNote(
-            text: posts.isEmpty ? 'No posts yet.' : "You're all caught up.",
-          ),
-    ];
-  }
-
   List<Widget> _side() => [
     if (vm.needsYou.isNotEmpty) _needsYou(),
     if (vm.tournamentDays.isNotEmpty)
@@ -615,27 +482,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     const _Footer(),
   ];
-}
-
-// Tabs -----------------------------------------------------------------------
-
-class _TabRow extends StatelessWidget {
-  const _TabRow({
-    required this.tabs,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<_Tab> tabs;
-  final _Tab selected;
-  final ValueChanged<_Tab> onSelect;
-
-  @override
-  Widget build(BuildContext context) => UnderlineTabs(
-    labels: [for (final t in tabs) t.label],
-    selected: tabs.indexOf(selected),
-    onSelect: (i) => onSelect(tabs[i]),
-  );
 }
 
 // Feed -----------------------------------------------------------------------

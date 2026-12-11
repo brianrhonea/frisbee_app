@@ -13,6 +13,7 @@ import { LocalTime } from "../LocalTime";
 import { ReportButton } from "../Report";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
+import { CommentReactions, useMyCommentReactions } from "../reactions/CommentReactions";
 
 /** A comment on a team post as stored (TeamPostComment in the app). */
 interface TeamPostComment {
@@ -20,6 +21,8 @@ interface TeamPostComment {
   authorName?: string;
   body: string;
   createdAt?: string;
+  /** Reactions by type (written by the API). */
+  reactionCounts?: unknown;
 }
 
 /**
@@ -37,6 +40,7 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
   );
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const mine = useMyCommentReactions(user, `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(postId)}/comments/reactions/mine`);
   const [problemText, setProblem] = useState<string | null>(null);
   // One id per comment: every try of it sends the same, and a posted comment makes the next a new id.
   const commentId = useClientId();
@@ -86,14 +90,32 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
               <Avatar name={name} size={34} />
             </Link>
             <div className="comment-main">
+              <CommentReactions
+                user={me}
+                commentPath={`${base}/${encodeURIComponent(c.id)}`}
+                commentId={c.id}
+                reactionCounts={c.reactionCounts}
+                mine={mine.mine}
+                mineFailed={mine.failed}
+                onError={setProblem}
+              >
+                {({ like, pill }) => (
+                  <>
+              <div className="comment-bubble-wrap">
               <div className="comment-bubble">
                 <Link href={`/players/${encodeURIComponent(c.authorId)}`} className="comment-author">
                   {name}
                 </Link>
                 <p>{c.body}</p>
               </div>
+              {pill}
+              </div>
               <div className="comment-meta">
                 <LocalTime iso={c.createdAt} style="relative" />
+                <span className="comment-dot" aria-hidden="true">
+                  ·
+                </span>
+                {like}
                 {c.authorId !== me.uid && (
                   <ReportButton
                     className=""
@@ -113,6 +135,9 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
                   </button>
                 )}
               </div>
+                  </>
+                )}
+              </CommentReactions>
             </div>
           </div>
         );

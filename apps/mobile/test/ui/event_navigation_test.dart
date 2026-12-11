@@ -433,7 +433,7 @@ void main() {
     expect(comments.comments.single.authorId, testUser.uid);
     expect(userPosts.posts.single.commentCount, 1);
     // The footer counts it, and the box is empty for the next one.
-    expect(find.text('1'), findsWidgets);
+    expect(find.text('1 comment'), findsWidgets);
     expect(tester.widget<TextField>(box).controller!.text, isEmpty);
 
     // Someone else's comment can't be deleted by the user; their own can.
@@ -480,7 +480,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pickup tonight at 6'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Send'));
+    await tester.tap(find.byIcon(Icons.send_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Search for someone to send this post to.'), findsOne);
     await tester.enterText(

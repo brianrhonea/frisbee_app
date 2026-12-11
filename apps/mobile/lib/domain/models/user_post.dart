@@ -1,5 +1,6 @@
 import 'chat.dart';
 import 'model_utils.dart';
+import 'reactions.dart';
 import 'team_event.dart';
 import 'team_post.dart';
 import 'workout.dart';
@@ -135,7 +136,8 @@ class UserPost {
     this.tournamentName,
     this.createdAt,
     this.updatedAt,
-  });
+    ReactionSummary? reactions,
+  }) : _reactions = reactions;
 
   static const maxBody = 5000;
 
@@ -158,10 +160,24 @@ class UserPost {
   /// reposter's note, and the original is shown inside it.
   final RepostOf? repostOf;
 
-  /// Who liked it, and who reposted it. Each person adds or removes only
-  /// themselves (firestore.rules); the post's author doesn't edit these.
+  /// Who reposted it (the API keeps this) and, for builds older than
+  /// reactions, who liked it: everyone who reacted, whatever the type. Kept
+  /// only for the API's sake; [reactions] has the counts.
   final List<String> likedBy;
   final List<String> repostedBy;
+
+  final ReactionSummary? _reactions;
+
+  /// Whether the post carries `reactionCounts` (false before the backfill).
+  bool get hasReactionCounts => _reactions != null;
+
+  /// What people reacted (`reactionCounts`). A post from before reactions
+  /// has none: its [likedBy] count as 👍 until the backfill.
+  ReactionSummary get reactions =>
+      _reactions ??
+      (likedBy.isEmpty
+          ? ReactionSummary.empty
+          : summarizeReactions({ReactionType.like.wire: likedBy.length}));
 
   /// Kept by the `follows-commentCount` Cloud Function; nobody writes it
   /// from the app.
@@ -173,7 +189,8 @@ class UserPost {
   /// `follows` Cloud Functions; the author never edits it.
   final bool isPrivate;
 
-  int get likeCount => likedBy.length;
+  /// Everyone who reacted, whatever the type (it was the likes).
+  int get likeCount => reactions.total;
   int get repostCount => repostedBy.length;
 
   bool get isRepost => repostOf != null;
@@ -257,6 +274,7 @@ class UserPost {
         : tournamentName(),
     createdAt: createdAt,
     updatedAt: updatedAt,
+    reactions: _reactions,
   );
 
   factory UserPost.fromMap(String id, Map<String, dynamic> map) => UserPost(
@@ -298,6 +316,9 @@ class UserPost {
     tournamentName: map['tournamentName'] as String?,
     createdAt: parseDate(map['createdAt']),
     updatedAt: parseDate(map['updatedAt']),
+    reactions: map.containsKey('reactionCounts')
+        ? summarizeReactions(map['reactionCounts'])
+        : null,
   );
 
   /// Fields the author may change. Absent optional fields are written as

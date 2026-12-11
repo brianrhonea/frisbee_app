@@ -113,6 +113,7 @@ export function TeamFeed({ publicPosts, publicEvents }: { publicPosts: PublicTea
                 key={p.id}
                 post={p}
                 teamName={name}
+                teamId={teamId}
                 showAudience={member}
                 pinned={isPinnedPost(p)}
                 actions={

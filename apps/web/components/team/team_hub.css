@@ -141,7 +141,6 @@
 .team-hub .team-composer textarea { border: 0; border-radius: var(--radius-control); background: var(--field); }
 .team-hub .team-composer .composer-bar .btn-small { min-height: 38px; border-radius: var(--radius-control); }
 .team-hub .post { border-radius: var(--radius); padding: 18px 20px; }
-.team-hub .post > .post-images { margin: 12px -20px 0; }
 .team-hub .team-post-who b { font-size: 1.02rem; font-weight: 800; letter-spacing: -0.01em; }
 .team-hub .post .post-tag { margin: 0 0 0 auto; background: var(--field); color: var(--ink-soft); }
 .team-hub .post .post-admin { margin-left: auto; }

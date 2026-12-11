@@ -165,6 +165,12 @@ class HomeFeed extends ChangeNotifier {
   /// Whether [loadMore] could show more.
   bool get hasMore => _sources.values.any((s) => !s.exhausted);
 
+  /// Every source has answered and none has older posts: the feed's end,
+  /// where suggestions that didn't fit between posts may follow. (Unlike
+  /// `!hasMore`, which is also true while a source is still loading.)
+  bool get ended =>
+      loaded && !error && _sources.values.every((s) => s.answered) && !hasMore;
+
   bool get loadingMore => _loadingMore;
 
   /// Bumped by [refresh]; a refresh that isn't the latest gives up.
@@ -476,6 +482,9 @@ class _FeedSource {
 
   /// The live query or an older page failed (cleared when one succeeds).
   bool failed = false;
+
+  /// The live query has answered, or failed.
+  bool get answered => _liveLoaded || failed;
 
   List<FeedItem> get items => [..._older.values, ..._live];
 

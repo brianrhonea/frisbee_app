@@ -1,5 +1,5 @@
 "use client";
-import { commentBodyMax, type LikeResult } from "@stall10/shared";
+import { commentBodyMax, type MyCommentReactions } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
 import Link from "next/link";
 import { type FormEvent, useRef, useState } from "react";
@@ -15,6 +15,7 @@ import { ReportButton } from "./Report";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { CommentReactions, useMyCommentReactions } from "./reactions/CommentReactions";
 
 /** A comment as stored (PostComment in the app). */
 interface Comment {
@@ -26,6 +27,8 @@ interface Comment {
   editedAt?: string;
   parentId?: string;
   replyToName?: string;
+  /** Reactions by type (the API's writes); `likedBy` is what older builds kept. */
+  reactionCounts?: unknown;
   likedBy?: string[];
 }
 
@@ -38,7 +41,7 @@ const commentsShown = 100;
 
 /**
  * A post's comments, live, with replies one level deep under each one.
- * Members comment, reply, like, and edit or delete their own (the post's
+ * Members comment, reply, react, and edit or delete their own (the post's
  * author may delete any). Enter sends; Shift+Enter adds a line.
  */
 export function Comments({ postId, postAuthorId, autoFocus = false }: {
@@ -54,6 +57,8 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
   );
   const [replyTo, setReplyTo] = useState<Doc<Comment> | null>(null);
   const blocks = useBlocks(user);
+  // The member's own reactions on this thread, read once for all its comments.
+  const mine = useMyCommentReactions(user, `/v1/posts/${encodeURIComponent(postId)}/comments/reactions/mine`);
 
   if (user === undefined) return null;
   if (!user) {
@@ -75,13 +80,14 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
       {data !== undefined && top.length === 0 && <EmptyState quiet>No comments yet. Start the conversation.</EmptyState>}
       {top.map((c) => (
         <div key={c.id} className="comment-thread">
-          <CommentRow comment={c} postId={postId} postAuthorId={postAuthorId} onReply={() => setReplyTo(c)} />
+          <CommentRow comment={c} postId={postId} postAuthorId={postAuthorId} myReactions={mine} onReply={() => setReplyTo(c)} />
           {replies(c.id).map((r) => (
             <CommentRow
               key={r.id}
               comment={r}
               postId={postId}
               postAuthorId={postAuthorId}
+              myReactions={mine}
               reply
               onReply={() => setReplyTo(r)}
             />
@@ -106,12 +112,14 @@ function CommentRow({
   comment: c,
   postId,
   postAuthorId,
+  myReactions,
   reply = false,
   onReply,
 }: {
   comment: Doc<Comment>;
   postId: string;
   postAuthorId?: string;
+  myReactions: { mine: MyCommentReactions | null; failed: boolean };
   reply?: boolean;
   onReply: () => void;
 }) {
@@ -123,8 +131,6 @@ function CommentRow({
   if (!user) return null;
   const me = user;
   const mine = c.authorId === me.uid;
-  const liked = c.likedBy?.includes(me.uid) ?? false;
-  const likes = c.likedBy?.length ?? 0;
   const path = `/v1/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(c.id)}`;
   const name = c.authorName || "A player";
 
@@ -146,6 +152,19 @@ function CommentRow({
         <Avatar name={name} url={c.authorPhotoUrl ?? undefined} size={reply ? 28 : 34} />
       </Link>
       <div className="comment-main">
+        <CommentReactions
+          user={me}
+          commentPath={path}
+          commentId={c.id}
+          reactionCounts={c.reactionCounts}
+          likedBy={c.likedBy}
+          mine={myReactions.mine}
+          mineFailed={myReactions.failed}
+          onError={setError}
+        >
+          {({ like, pill }) => (
+            <>
+        <div className="comment-bubble-wrap">
         <div className="comment-bubble">
           <Link href={`/players/${encodeURIComponent(c.authorId)}`} className="comment-author">
             {name}
@@ -165,19 +184,18 @@ function CommentRow({
             </p>
           )}
         </div>
+        {pill}
+        </div>
         <div className="comment-meta">
           <LocalTime iso={c.createdAt} style="relative" />
           {c.editedAt && <span>edited</span>}
-          <button
-            type="button"
-            className={liked ? "on" : ""}
-            aria-pressed={liked}
-            disabled={busy}
-            onClick={() => void run(() => callApi<LikeResult>(me, `${path}/like`, { method: liked ? "DELETE" : "PUT" }))}
-          >
-            {liked ? "Liked" : "Like"}
-            {likes > 0 ? ` · ${likes}` : ""}
-          </button>
+          <span className="comment-dot" aria-hidden="true">
+            ·
+          </span>
+          {like}
+          <span className="comment-dot" aria-hidden="true">
+            ·
+          </span>
           <button type="button" onClick={onReply}>
             Reply
           </button>
@@ -205,6 +223,9 @@ function CommentRow({
             </button>
           )}
         </div>
+            </>
+          )}
+        </CommentReactions>
         {error && <p className="post-error">{error}</p>}
       </div>
     </div>

@@ -6,7 +6,9 @@ import { initials } from "@/lib/text";
 import { NavIcon, type NavIconName } from "./NavIcons";
 import "./member.css";
 import { CoverHeader } from "./ui/CoverHeader";
+import { CoverCard } from "./ui/CoverCard";
 import { ListRow } from "./ui/ListRow";
+import type { CoverSource } from "@/lib/covers";
 import { EmptyState } from "./ui/States";
 import { SummaryTiles } from "./ui/SummaryTiles";
 import { StatusPill } from "./ui/StatusPill";
@@ -118,6 +120,18 @@ interface TeamRow {
   id: string;
   name: string;
   subtitle?: string;
+  /** Given only where the data carries the cover fields (My teams): the row is then a cover card. */
+  cover?: CoverSource;
+}
+
+/** One team in a list: a cover card where it has cover data, else a plain row. */
+function TeamItem({ t }: { t: TeamRow }) {
+  const href = `/teams/${encodeURIComponent(t.id)}`;
+  return t.cover ? (
+    <CoverCard href={href} leading={<Avatar name={t.name} size={40} />} title={t.name} subtitle={t.subtitle} cover={t.cover} />
+  ) : (
+    <ListRow href={href} leading={<Avatar name={t.name} size={40} />} title={t.name} subtitle={t.subtitle} />
+  );
 }
 
 export function TeamList({ title = "Teams", teams, empty, plain = false }: { title?: string; teams: TeamRow[]; empty?: ReactNode; plain?: boolean }) {
@@ -129,10 +143,10 @@ export function TeamList({ title = "Teams", teams, empty, plain = false }: { tit
         {teams.length === 0 ? (
           (empty ?? <p className="muted small">No teams yet.</p>)
         ) : (
-          <ul className="teams-rows">
+          <ul className={`teams-rows${teams.some((t) => t.cover) ? " cover-card-list" : ""}`}>
             {teams.map((t) => (
               <li key={t.id}>
-                <ListRow href={`/teams/${encodeURIComponent(t.id)}`} leading={<Avatar name={t.name} size={40} />} title={t.name} subtitle={t.subtitle} />
+                <TeamItem t={t} />
               </li>
             ))}
           </ul>
@@ -146,10 +160,10 @@ export function TeamList({ title = "Teams", teams, empty, plain = false }: { tit
       {teams.length === 0 ? (
         (empty ?? <EmptyState quiet>No teams yet.</EmptyState>)
       ) : (
-        <ul className="teams-rows">
+        <ul className={`teams-rows${teams.some((t) => t.cover) ? " cover-card-list" : ""}`}>
           {teams.map((t) => (
             <li key={t.id}>
-              <ListRow href={`/teams/${encodeURIComponent(t.id)}`} leading={<Avatar name={t.name} size={40} />} title={t.name} subtitle={t.subtitle} />
+              <TeamItem t={t} />
             </li>
           ))}
         </ul>

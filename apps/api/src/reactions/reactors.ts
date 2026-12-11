@@ -1,0 +1,74 @@
+// "Who reacted" (contract section 3.2): `GET …/reactions?type=&after=` under each of
+// the four item paths. The owner of the item has already checked that the caller
+// may see it (reactionParent / postParent / commentParent) and passes its path.
+import { type Reactor, type ReactorPage, type ReactionType, reactorPageQuerySchema, reactorPageSize } from "@stall10/shared";
+import type { AdultVisibility } from "../account/adult_visibility.js";
+import type { Caller } from "../auth.js";
+import { fromZod } from "../errors.js";
+import { trustedProfilePhoto } from "../media/photo_url.js";
+import { BlockLookup } from "../moderation/block_lookup.js";
+import type { DocStore } from "../store.js";
+import { storedType } from "./core.js";
+import { CursorCodec } from "./cursor.js";
+
+/** A reaction document's place in the newest-first order: its createdAt (seconds, nanoseconds), then its id. */
+export interface ReactionRow {
+  uid: string;
+  type: unknown;
+  at: [number, number];
+}
+
+export interface ReactionCursor {
+  at: [number, number];
+  id: string;
+}
+
+/** The ordered read behind the list (Firestore: reactions/reactor_queries.ts). */
+export interface ReactorQueries {
+  /** Up to [limit] reaction documents under [parentPath], newest first (createdAt, then id, descending), after [after]. */
+  page(parentPath: string, type: ReactionType | undefined, after: ReactionCursor | null, limit: number): Promise<ReactionRow[]>;
+}
+
+export class ReactorService {
+  constructor(
+    private readonly store: DocStore,
+    private readonly queries: ReactorQueries,
+    private readonly adults?: AdultVisibility,
+    private readonly cursors: CursorCodec = new CursorCodec(),
+    private readonly blocks: BlockLookup = new BlockLookup(store),
+  ) {}
+
+  /**
+   * One page of [parentPath]'s reactors, newest first. People blocked either way
+   * with the caller, deleted accounts and age-hidden ones are left out of a page,
+   * which can then hold fewer than [reactorPageSize]; `next` is set while the
+   * unfiltered page was full.
+   */
+  async page(caller: Caller, parentPath: string, rawQuery: unknown): Promise<ReactorPage> {
+    const parsed = reactorPageQuerySchema.safeParse(rawQuery ?? {});
+    if (!parsed.success) throw fromZod(parsed.error);
+    const after = parsed.data.after === undefined ? null : this.cursors.decode(parsed.data.after);
+    const rows = await this.queries.page(parentPath, parsed.data.type, after, reactorPageSize);
+    const last = rows[rows.length - 1];
+    const next = rows.length >= reactorPageSize && last ? this.cursors.encode({ at: last.at, id: last.uid }) : null;
+    const known = rows.flatMap((r) => {
+      const type = storedType({ type: r.type });
+      return type ? [{ uid: r.uid, type }] : [];
+    });
+    if (known.length === 0) return { reactors: [], next };
+    const uids = known.map((r) => r.uid);
+    const [profiles, blocked, hidden] = await Promise.all([
+      this.store.getAll(uids.map((u) => `profiles/${u}`), ["name", "photoUrl"]),
+      this.blocks.among(caller.uid, uids),
+      this.adults ? this.adults.hidden(uids) : Promise.resolve(new Set<string>()),
+    ]);
+    const reactors: Reactor[] = [];
+    known.forEach((r, i) => {
+      const profile = profiles[i];
+      if (!profile || blocked.has(r.uid) || hidden.has(r.uid)) return;
+      const photoUrl = trustedProfilePhoto(profile.photoUrl, r.uid);
+      reactors.push({ uid: r.uid, name: typeof profile.name === "string" ? profile.name : "", ...(photoUrl ? { photoUrl } : {}), type: r.type });
+    });
+    return { reactors, next };
+  }
+}

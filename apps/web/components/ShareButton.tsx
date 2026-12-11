@@ -45,10 +45,19 @@ export function ShareButton({
   url,
   title = "A post on Hylite",
   className = "post-action",
+  label = "Share",
+  iconOnly = false,
+  iconSize = 18,
 }: {
   url: string;
   title?: string;
   className?: string;
+  /** The button's word ("Send" in a post's footer). */
+  label?: string;
+  /** The icon alone (a narrow footer); the name stays in aria-label. */
+  iconOnly?: boolean;
+  /** The icon's size in px (a post footer's actions all use 20). */
+  iconSize?: number;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -60,8 +69,9 @@ export function ShareButton({
   }
 
   return (
-    <button type="button" className={className} onClick={() => void share()} title="Share or copy the link">
-      <NavIcon name="share" size={18} /> {copied ? "Link copied" : "Share"}
+    <button type="button" className={className} onClick={() => void share()} title="Share or copy the link" aria-label={iconOnly ? (copied ? "Link copied" : label) : undefined}>
+      <NavIcon name="share" size={iconSize} />
+      {iconOnly ? null : <span className="post-action-label">{copied ? "Link copied" : label}</span>}
     </button>
   );
 }

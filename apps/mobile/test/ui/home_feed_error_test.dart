@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
-import 'package:frisbee_app/ui/core/ui/layout.dart' show UnderlineTabs;
 import 'package:frisbee_app/ui/home/view_models/home_viewmodel.dart';
 import 'package:frisbee_app/ui/home/widgets/home_screen.dart';
 import 'package:frisbee_app/ui/posts/view_models/home_feed.dart';
@@ -39,9 +38,6 @@ class _FlakyTeams extends FakeTeamRepository {
       ? Stream.error(Exception('unavailable'))
       : super.watchMyTeams(uid);
 }
-
-Finder feedTab(String label) =>
-    find.descendant(of: find.byType(UnderlineTabs), matching: find.text(label));
 
 void main() {
   final now = DateTime(2026, 10, 28, 9);
@@ -138,13 +134,10 @@ void main() {
       return vm;
     }
 
-    testWidgets('Following shows the error and Try again, not "caught up"', (
+    testWidgets('the feed shows the error and Try again, not "caught up"', (
       tester,
     ) async {
       await pump(tester);
-      await tester.ensureVisible(feedTab('Following'));
-      await tester.tap(feedTab('Following'));
-      await tester.pump();
       await tester.pump();
       expect(find.text("Couldn't load posts."), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
@@ -178,9 +171,6 @@ void main() {
     testWidgets('with no error the empty feed still says so', (tester) async {
       userPosts.failing = false;
       await pump(tester);
-      await tester.ensureVisible(feedTab('Following'));
-      await tester.tap(feedTab('Following'));
-      await tester.pump();
       await tester.pump();
       expect(find.text("Couldn't load posts."), findsNothing);
     });

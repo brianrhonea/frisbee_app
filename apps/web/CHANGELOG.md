@@ -4,6 +4,15 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.96.0 — 2026-12-11
+
+Single Home feed, reactions, new post cards and cover cards (API 0.66.0).
+
+- Home is one feed (people you follow, your teams, teams you follow) with suggested posts mixed in; old `?tab=` links are ignored.
+- Reactions (👍 ❤️ 🔥 👏 😂 😮) on player posts, team posts and comments, with a "who reacted" dialog; likes count as 👍.
+- Post cards: floating player cards with "…more" after 3 lines, team cards with a photo header and a Members only chip, a photo grid and a swipeable gallery.
+- Cover cards in Discover, search, the team finder and My teams; the header cropper in Settings keeps the chosen area.
+
 ## 0.95.1 — 2026-12-05
 
 Cover saves use the cover-only route (security review P2-2, P3-2; API 0.65.0).

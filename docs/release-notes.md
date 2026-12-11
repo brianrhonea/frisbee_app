@@ -10,6 +10,13 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.107
+
+- **One Home feed:** posts from people you follow, your teams and teams you follow are in one list, with a few popular posts marked "Suggested".
+- **Reactions:** tap to 👍, or press and hold to choose ❤️ 🔥 👏 😂 😮, on posts, team posts and comments. Tap the reaction count to see who reacted (on youth and private teams, members only).
+- **New post cards:** player posts float as rounded cards; team posts lead with a big photo and headline; members-only team posts show a lock chip. Photos open in a swipeable gallery.
+- **Cover cards:** people and teams in Discover, search and your Teams list show their cover design.
+
 ## 0.0.106
 
 - **Two apps, new names:** the app is now "Hylite", and test builds install separately as

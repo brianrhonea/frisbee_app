@@ -39,8 +39,8 @@ enum NotificationCategory {
     perTeam: true,
   ),
   social(
-    'Likes, reposts and followers',
-    'When someone likes or reposts your post, or starts following you',
+    'Reactions, reposts and followers',
+    'When someone reacts to or reposts your post, or starts following you',
     perTeam: false,
   );
 

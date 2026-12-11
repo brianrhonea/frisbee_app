@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/ui/posts/view_models/home_feed.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -32,10 +31,6 @@ import '../testing/social_fakes.dart';
 
 TeamEvent event(String id, String title, EventType type, DateTime at) =>
     TeamEvent(id: id, title: title, type: type, startsAt: at);
-
-/// The feed tab labelled [label] (not the composer's "Everyone").
-Finder feedTab(String label) =>
-    find.descendant(of: find.byType(UnderlineTabs), matching: find.text(label));
 
 void main() {
   // A Wednesday.
@@ -390,164 +385,6 @@ void main() {
       expect(vm.canEditPost(pub), isFalse);
     });
 
-    group('the Community tab', () {
-      test("loads only once opened, in the API's order", () async {
-        final vm = await load();
-        userPosts.posts.addAll([
-          userPost('a', 'zed', DateTime(2026, 10, 28, 8)),
-          userPost('b', 'sam', DateTime(2026, 10, 28, 7)),
-        ]);
-        userPosts.communityPages[null] = (ids: ['a', 'b'], next: 100);
-        await pumpEventQueue();
-        expect(vm.hasCommunity, isTrue);
-        expect(userPosts.communityRequests, isEmpty, reason: 'lazy');
-        expect(vm.community.loaded, isFalse);
-
-        vm.openCommunity();
-        vm.openCommunity();
-        await pumpEventQueue();
-        expect(userPosts.communityRequests, [null], reason: 'once');
-        expect(vm.community.loaded, isTrue);
-        expect(vm.communityPosts.map((p) => p.id), ['a', 'b']);
-        expect(vm.community.hasMore, isTrue);
-      });
-
-      test('pages on past short pages, without repeats, to the end', () async {
-        final vm = await load();
-        userPosts.posts.addAll([
-          userPost('a', 'zed', DateTime(2026, 10, 28, 8)),
-          userPost('b', 'sam', DateTime(2026, 10, 28, 7)),
-          userPost('c', 'sam', DateTime(2026, 10, 27)),
-        ]);
-        userPosts.communityPages.addAll({
-          null: (ids: ['a'], next: 300),
-          // All private: an empty page, with more after it.
-          300: (ids: const [], next: 200),
-          200: (ids: ['a', 'b', 'c'], next: null),
-        });
-        vm.openCommunity();
-        await pumpEventQueue();
-        await vm.community.loadMore();
-        await pumpEventQueue();
-        expect(vm.communityPosts.map((p) => p.id), ['a']);
-        expect(vm.community.hasMore, isTrue, reason: 'not caught up yet');
-        await vm.community.loadMore();
-        await pumpEventQueue();
-        expect(vm.communityPosts.map((p) => p.id), ['a', 'b', 'c']);
-        expect(vm.community.hasMore, isFalse);
-        await vm.community.loadMore();
-        expect(userPosts.communityRequests, [null, 300, 200]);
-      });
-
-      test('older posts load under the ones shown, not over them', () async {
-        final vm = await load();
-        userPosts.posts.addAll([
-          userPost('a', 'zed', DateTime(2026, 10, 28, 8)),
-          userPost('b', 'sam', DateTime(2026, 10, 27)),
-        ]);
-        userPosts.communityPages.addAll({
-          null: (ids: ['a'], next: 100),
-          100: (ids: ['b'], next: null),
-        });
-        vm.openCommunity();
-        await pumpEventQueue();
-        userPosts.idsGate = Completer<void>();
-        await vm.community.loadMore();
-        // The page is in, its posts not yet: still showing, and loading.
-        expect(vm.community.loaded, isTrue);
-        expect(vm.community.loading, isTrue);
-        expect(vm.communityPosts.map((p) => p.id), ['a']);
-        userPosts.idsGate!.complete();
-        await pumpEventQueue();
-        expect(vm.community.loading, isFalse);
-        expect(vm.communityPosts.map((p) => p.id), ['a', 'b']);
-      });
-
-      test('a failed page keeps the posts and is tried again', () async {
-        final vm = await load();
-        userPosts.posts.add(userPost('a', 'zed', DateTime(2026, 10, 28)));
-        userPosts.communityPages[null] = (ids: ['a'], next: 100);
-        vm.openCommunity();
-        await pumpEventQueue();
-        userPosts.communityError = Exception('offline');
-        await vm.community.loadMore();
-        expect(vm.community.error, isTrue);
-        expect(vm.communityPosts.map((p) => p.id), ['a']);
-        userPosts.communityError = null;
-        await vm.community.loadMore();
-        expect(vm.community.error, isFalse);
-        expect(userPosts.communityRequests, [null, 100, 100]);
-      });
-
-      test('posts stay live: likes show and deleted ones go', () async {
-        final vm = await load();
-        userPosts.posts.addAll([
-          userPost('a', 'zed', DateTime(2026, 10, 28, 8)),
-          userPost('b', 'sam', DateTime(2026, 10, 28, 7)),
-        ]);
-        userPosts.communityPages[null] = (ids: ['a', 'b'], next: null);
-        vm.openCommunity();
-        await pumpEventQueue();
-        final a = vm.communityPosts.first;
-        expect(vm.actions.isLiked(a), isFalse);
-        await vm.actions.toggleLike.execute(a);
-        await pumpEventQueue();
-        expect(vm.actions.isLiked(vm.communityPosts.first), isTrue);
-
-        userPosts.posts.removeWhere((p) => p.id == 'b');
-        userPosts.changed();
-        await pumpEventQueue();
-        expect(vm.communityPosts.map((p) => p.id), ['a']);
-      });
-
-      test('refreshing Home reloads it once it has been opened', () async {
-        final vm = await load();
-        await vm.refreshFeed();
-        expect(userPosts.communityRequests, isEmpty);
-        vm.openCommunity();
-        await pumpEventQueue();
-        await vm.refreshFeed();
-        await pumpEventQueue();
-        expect(userPosts.communityRequests, [null, null]);
-      });
-
-      test("builds without the API don't have it", () async {
-        final vm = await load();
-        userPosts.hasCommunityFeed = false;
-        expect(vm.hasCommunity, isFalse);
-      });
-    });
-
-    test(
-      'the Your teams feed has only my teams\' posts, once opened',
-      () async {
-        final vm = await load();
-        userPosts.posts.add(
-          userPost('mine', testUser.uid, DateTime(2026, 10, 28)),
-        );
-        await follows.follow(
-          testUser.uid,
-          const FollowTarget.team('t7', 'Followed Club'),
-        );
-        posts.posts['t7'] = [
-          TeamPost(
-            id: 'q1',
-            body: 'Open tryouts',
-            isPublic: true,
-            createdAt: now,
-          ),
-        ];
-        await pumpEventQueue();
-        expect(vm.teamFeed, isNull, reason: 'not opened yet');
-        expect(vm.posts.map((i) => i.id), contains('team/t7/q1'));
-
-        vm.openTeams();
-        await pumpEventQueue();
-        expect(vm.teamPostsLoaded, isTrue);
-        expect(vm.teamPosts.map((i) => i.id), ['team/t1/p1']);
-      },
-    );
-
     test(
       'Needs you lists groups I approve with people asking to join',
       () async {
@@ -668,10 +505,8 @@ void main() {
 
       // No page header; the composer is the way to post.
       expect(find.text('Good things fly together.'), findsNothing);
-      // The feed opens on Your teams, then Following and Everyone.
-      final tabs = tester.widget<UnderlineTabs>(find.byType(UnderlineTabs));
-      expect(tabs.labels, ['Your teams', 'Following', 'Everyone']);
-      expect(tabs.selected, 0);
+      // One feed: no tabs.
+      expect(find.byType(UnderlineTabs), findsNothing);
       // The next event sits above the feed in place of the side column,
       // first in the one Coming up card.
       expect(find.text('Thursday practice'), findsOneWidget);
@@ -679,31 +514,27 @@ void main() {
       expect(find.text('Add event'), findsOneWidget);
       expect(find.byKey(const Key('composer-body')), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Next stop: the postseason'),
+        find.text('NEXT STOP: THE POSTSEASON'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Theo Brooks'), findsOneWidget);
-      expect(find.textContaining('Northside Flyers ·'), findsOneWidget);
+      // The team post's header: the team's name, then author and time; its
+      // headline is in capitals (post card redesign slice 4).
+      expect(find.textContaining('Theo Brooks ·'), findsOneWidget);
+      expect(find.text('Northside Flyers'), findsWidgets);
 
       // The team strip under the composer.
-      expect(find.text('Northside Flyers'), findsOneWidget);
+      expect(find.text('Northside Flyers'), findsWidgets);
       expect(find.text('New / Join'), findsOneWidget);
 
-      await tester.ensureVisible(feedTab('Following'));
-      await tester.pump();
-      await tester.tap(feedTab('Following'));
-      await tester.pump();
-      await tester.pump();
-      // Following has the teams' posts too, and the composer, but no strip.
-      expect(find.text('Next stop: the postseason'), findsOneWidget);
+      // The teams' posts, the composer and the strip are all in the one feed.
+      expect(find.text('NEXT STOP: THE POSTSEASON'), findsOneWidget);
       expect(find.byKey(const Key('composer-body')), findsOneWidget);
-      expect(find.text('New / Join'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('Home writes posts in place, and keeps the draft across tabs', (
+  testWidgets('Home writes posts in place, and keeps the draft', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -750,13 +581,8 @@ void main() {
     await tester.enterText(box.first, 'Half a thought');
     await tester.pump();
 
-    await tester.ensureVisible(feedTab('Everyone'));
-    await tester.tap(feedTab('Everyone'));
-    await tester.pump();
-    expect(find.byType(InlineComposer), findsNothing);
+    expect(find.byType(InlineComposer), findsOneWidget);
     expect(vm.composer.body, 'Half a thought');
-    await tester.ensureVisible(feedTab('Following'));
-    await tester.tap(feedTab('Following'));
     await tester.pumpAndSettle();
     expect(find.text('Half a thought'), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Send'));
@@ -795,7 +621,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Community tab lists public posts to like and page', (
+  testWidgets('the feed has no Everyone posts, and a tap reacts to one', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -803,7 +629,8 @@ void main() {
     addTearDown(tester.view.reset);
     final vm = await tester.runAsync(() async {
       final vm = await load();
-      userPosts.posts.add(
+      userPosts.posts.addAll([
+        // Someone the user doesn't follow: not in Home.
         UserPost(
           id: 'z1',
           authorId: 'zed',
@@ -811,8 +638,17 @@ void main() {
           body: 'Pickup at the lake, all welcome',
           createdAt: now.subtract(const Duration(hours: 2)),
         ),
-      );
-      userPosts.communityPages[null] = (ids: ['z1'], next: 50);
+        // Someone they follow.
+        UserPost(
+          id: 's1',
+          authorId: 'sam',
+          authorName: 'Sam Ortiz',
+          body: 'Tryouts are Sunday',
+          createdAt: now.subtract(const Duration(hours: 1)),
+        ),
+      ]);
+      await follows.follow(testUser.uid, const FollowTarget.user('sam', 'Sam'));
+      await pumpEventQueue();
       return vm;
     });
     await tester.pumpWidget(
@@ -822,36 +658,22 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump();
     expect(find.text('Pickup at the lake, all welcome'), findsNothing);
+    expect(find.text('Tryouts are Sunday'), findsOneWidget);
+    expect(find.byKey(const Key('composer-body')), findsOneWidget);
 
-    await tester.ensureVisible(feedTab('Everyone'));
-    await tester.tap(feedTab('Everyone'));
+    await tester.ensureVisible(find.byIcon(Icons.thumb_up_outlined).first);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.thumb_up_outlined).first);
     await tester.pump();
     await tester.pump();
-    expect(find.text('Pickup at the lake, all welcome'), findsOneWidget);
-    expect(find.text('Zed Park'), findsOneWidget);
-    // Not Your teams or Following: no composer.
-    expect(find.byKey(const Key('composer-body')), findsNothing);
-
-    await tester.tap(find.byIcon(Icons.favorite_border));
-    await tester.pump();
-    await tester.pump();
-    expect(find.byIcon(Icons.favorite), findsOneWidget, reason: 'liked');
-
-    await tester.scrollUntilVisible(
-      find.text('Show older posts'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Show older posts'));
-    await tester.pump();
-    await tester.pump();
-    expect(userPosts.communityRequests, [null, 50]);
-    expect(find.text("You're all caught up."), findsOneWidget);
+    expect(userPosts.reactions.setCalls, [('user/s1', ReactionType.like)]);
+    expect(find.text('👍'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('community feed offers to join a team', (tester) async {
+  testWidgets('the feed offers to join a team', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -880,15 +702,11 @@ void main() {
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
 
-    // Following, empty too: the same checklist.
-    await tester.ensureVisible(feedTab('Following'));
-    await tester.tap(feedTab('Following'));
-    await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Your teams offers to join once there are posts to read', (
+  testWidgets('the feed offers to join once there are posts to read', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -917,15 +735,12 @@ void main() {
     );
     await tester.pump();
 
-    // No team yet, but a feed to read: Your teams has the join card.
+    // No team yet, but a feed to read: the join card sits above it.
     expect(find.text('Get started'), findsNothing);
     expect(find.text('Join your team.'), findsOneWidget);
     expect(find.text('Join with code'), findsOneWidget);
-    expect(find.text('Pickup Thursday'), findsNothing);
-    await tester.tap(feedTab('Following'));
     await tester.pumpAndSettle();
     expect(find.text('Pickup Thursday'), findsOneWidget);
-    expect(find.text('Join your team.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1036,11 +851,20 @@ void main() {
       expect(find.text('Add an event to'), findsOneWidget);
     });
 
-    testWidgets('keeps the three feed tabs', (tester) async {
+    testWidgets('one feed, no tabs', (tester) async {
       final vm = await tester.runAsync(() => load(withPersonal: true));
       await pumpInApp(tester, home(vm!), width: 390, height: 844);
-      final tabs = tester.widget<UnderlineTabs>(find.byType(UnderlineTabs));
-      expect(tabs.labels.take(2), ['Your teams', 'Following']);
+      expect(find.byType(UnderlineTabs), findsNothing);
+      for (final old in ['Your teams', 'Following']) {
+        expect(
+          find.descendant(
+            of: find.byType(UnderlineTabs),
+            matching: find.text(old),
+          ),
+          findsNothing,
+        );
+      }
+      expect(find.byKey(const Key('composer-body')), findsOneWidget);
     });
 
     for (final theme in GoldenTheme.values) {

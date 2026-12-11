@@ -1,59 +1,96 @@
 "use client";
-// Home's "Following" (once For you) and "Your teams" feeds (the app's
-// HomeScreen tabs), and the new-member checklist they show while empty.
-import { limit } from "firebase/firestore";
+// Home's one feed (the app's HomeScreen, tabs gone: owner 2026-12-09) and the
+// new-member checklist it shows while empty.
+import { interleaveSuggested, type Placed, type SuggestedItem, suggestedFeedKey, teamFeedKey, userFeedKey } from "@stall10/shared";
 import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
-import { useLiveQuery } from "@/lib/live";
+import { ErrorState, LoadingState } from "@/components/ui/States";
 import { useMyTeams } from "../useMyTeams";
 import { StartOrJoinButton } from "./StartOrJoin";
 import { FeedPager } from "./useInfiniteFeed";
-import { noUserPages, type UserPages, useForYou } from "./useForYou";
+import { type UserPages, useForYou } from "./useForYou";
 import "./home_feed.css";
 
 type Feed = ReturnType<typeof useForYou>;
+type FeedItem = Feed["items"][number];
 
-/** The feed's posts, newest first, ending in the pager. */
-function FeedList({ feed, busy, error }: { feed: Feed; busy: boolean; error: boolean }) {
+/** The key a post goes by in the mixed feed (shared with the app), so a suggested post that is also in the feed shows once. */
+const itemKey = (item: FeedItem) => (item.kind === "user" ? userFeedKey(item.post.id) : teamFeedKey(item.teamId, item.post.id));
+
+/** A feed post: a player's, or a team's under its name. */
+function FeedPost({ item }: { item: FeedItem }) {
+  if (item.kind === "user") return <PostCard post={item.post} />;
+  return (
+    <div className="feed-team-post">
+      <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
+        {item.teamName}
+      </Link>
+      <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={item.member} />
+    </div>
+  );
+}
+
+/** A suggested post, under its label: popular in the community, from someone the member doesn't follow. */
+function SuggestedPost({ item }: { item: SuggestedItem }) {
+  return (
+    <div className="feed-suggested">
+      <p className="feed-suggested-label">
+        <b>Suggested</b> · Popular in the community
+      </p>
+      {item.kind === "user" ? (
+        <PostCard post={item.post} />
+      ) : (
+        <div className="feed-team-post">
+          <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
+            {item.teamName}
+          </Link>
+          <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={false} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One suggested post after every few of the feed's own, the rest once the feed has ended (shared interleaveSuggested). */
+function mixed(feed: Feed, suggested: SuggestedItem[]): Placed<FeedItem, SuggestedItem>[] {
+  return interleaveSuggested(feed.items, suggested, { main: itemKey, suggested: suggestedFeedKey }, { mainEnded: feed.loaded && !feed.hasMore && !feed.loadingMore });
+}
+
+/** The feed's posts, newest first, with suggestions mixed in, ending in the pager. */
+function FeedList({ feed, suggested, busy, error }: { feed: Feed; suggested: SuggestedItem[]; busy: boolean; error: boolean }) {
   return (
     <>
       <div className="stack">
-        {feed.items.map((item) =>
-          item.kind === "user" ? (
-            <PostCard key={item.id} post={item.post} />
-          ) : (
-            <div key={item.id} className="feed-team-post">
-              <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
-                {item.teamName}
-              </Link>
-              <TeamPostCard post={item.post} teamName={item.teamName} showAudience={item.member} />
-            </div>
-          ),
+        {mixed(feed, suggested).map((p) =>
+          p.suggested ? <SuggestedPost key={`s:${suggestedFeedKey(p.item)}`} item={p.item} /> : <FeedPost key={p.item.id} item={p.item} />,
         )}
       </div>
       <FeedPager hasMore={feed.hasMore} busy={feed.loadingMore || busy} error={error} count={feed.items.length} loadMore={feed.loadMore} />
+      {/* The end of the feed: everyone's posts are one step on, as this feed is only what the member follows. */}
+      {!feed.hasMore && (
+        <p className="feed-end">
+          <Link href="/community">See more from the community</Link>
+        </p>
+      )}
     </>
   );
 }
 
-const loading = (
-  <p className="empty" aria-busy="true">
-    Loading posts…
-  </p>
-);
+const loading = <LoadingState label="Loading posts…" />;
 
 export function ForYouFeed({
   uid,
   users,
   needsUsername,
-  onCommunity,
+  suggested = [],
 }: {
   uid: string;
   users: UserPages & { busy: boolean; error: boolean };
+  /** Popular posts to mix in (useSuggested); none when there are none or the read failed. */
+  suggested?: SuggestedItem[];
   /** The member hasn't picked a username yet (Home shows that step above). */
   needsUsername: boolean;
-  onCommunity: () => void;
 }) {
   const teams = useMyTeams(uid);
   const feed = useForYou(uid, teams.data ?? (teams.error ? [] : undefined), users);
@@ -63,50 +100,34 @@ export function ForYouFeed({
       <>
         {/* No team yet (as the app's For you): the checklist covers it on an empty feed. */}
         {teams.data?.length === 0 && <JoinCard />}
-        <FeedList feed={feed} busy={users.busy} error={users.error} />
+        <FeedList feed={feed} suggested={suggested} busy={users.busy} error={users.error} />
       </>
     );
   }
   if (!feed.loaded || users.busy) return loading;
-  if (users.error) return <p className="post-error">Couldn&apos;t load posts. Try again.</p>;
+  if (users.error) return <ErrorState onRetry={() => void users.loadMore()}>Couldn&apos;t load posts.</ErrorState>;
   const steps = onboardingSteps({ needsUsername, onTeam: (teams.data ?? []).length > 0, followsAnything: feed.followsAnything });
-  if (steps.some((s) => !s.done)) return <GetStarted steps={steps} />;
-  return (
+  const note = steps.some((s) => !s.done) ? (
+    <GetStarted steps={steps} />
+  ) : (
     <div className="card">
       <p className="muted small">
         No posts yet. News you follow shows up here.{" "}
-        <button type="button" className="link-button" onClick={onCommunity}>
-          See everyone&apos;s posts
-        </button>{" "}
-        or <Link href="/explore">find people and teams to follow</Link>.
+        <Link href="/community">See what the community is posting</Link> or <Link href="/explore">find people and teams to follow</Link>.
       </p>
     </div>
   );
-}
-
-/**
- * Every post of the member's teams and groups, newest first (the app's
- * "Your teams" tab, Home's first). Without a team yet, the new-member
- * checklist, as this is the tab a new member lands on.
- */
-export function TeamsFeed({ uid, needsUsername }: { uid: string; needsUsername: boolean }) {
-  const teams = useMyTeams(uid);
-  const feed = useForYou(uid, teams.data ?? (teams.error ? [] : undefined), noUserPages, { teamsOnly: true });
-  const noTeam = teams.data?.length === 0;
-  // Whether they follow anything yet, for the checklist (one document is enough).
-  const follows = useLiveQuery(noTeam ? `users/${uid}/follows` : null, [limit(1)], `${uid}:any`);
-
-  if (feed.items.length > 0) return <FeedList feed={feed} busy={false} error={false} />;
-  if (!feed.loaded) return loading;
-  if (noTeam) {
-    if (follows.data === undefined && !follows.error) return loading;
-    const steps = onboardingSteps({ needsUsername, onTeam: false, followsAnything: (follows.data ?? []).length > 0 });
-    return <GetStarted steps={steps} />;
-  }
+  // An empty feed still shows what is popular, under the note.
+  const extras = mixed(feed, suggested);
   return (
-    <div className="card">
-      <p className="muted small">No team posts yet. News your teams and communities post shows up here.</p>
-    </div>
+    <>
+      {note}
+      {extras.length > 0 && (
+        <div className="stack">
+          {extras.map((p) => (p.suggested ? <SuggestedPost key={`s:${suggestedFeedKey(p.item)}`} item={p.item} /> : null))}
+        </div>
+      )}
+    </>
   );
 }
 

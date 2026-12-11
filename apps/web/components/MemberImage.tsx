@@ -1,6 +1,6 @@
 "use client";
 import { getDownloadURL, ref } from "firebase/storage";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { firebaseStorage } from "@/lib/firebase";
 import { useAuth } from "./AuthProvider";
 
@@ -11,7 +11,21 @@ import { useAuth } from "./AuthProvider";
  * unavailable". Without a public [url] it goes to Storage straight away
  * (team posts and chat attachments store only the path).
  */
-export function MemberImage({ path, url, alt }: { path: string; url: string; alt: string }) {
+export function MemberImage({
+  path,
+  url,
+  alt,
+  onStatus,
+  failedView,
+}: {
+  path: string;
+  url: string;
+  alt: string;
+  /** Told the resolved source (null while unresolved) and whether loading failed. */
+  onStatus?: (status: { src: string | null; failed: boolean }) => void;
+  /** What to show when the photo can't load (default: "Photo unavailable"). */
+  failedView?: ReactNode;
+}) {
   const { user } = useAuth();
   const [src, setSrc] = useState(url);
   const [failed, setFailed] = useState(false);
@@ -43,7 +57,11 @@ export function MemberImage({ path, url, alt }: { path: string; url: string; alt
     };
   }, [needsStorage, user, path]);
 
-  if (failed) return <span className="image-missing">Photo unavailable</span>;
+  useEffect(() => {
+    onStatus?.({ src: failed ? null : src || null, failed });
+  }, [onStatus, src, failed]);
+
+  if (failed) return failedView !== undefined ? <>{failedView}</> : <span className="image-missing">Photo unavailable</span>;
   // A member-only photo with no public URL: wait for Storage's link.
   if (!src) return <span className="image-missing" aria-busy="true" />;
   return (
@@ -51,6 +69,7 @@ export function MemberImage({ path, url, alt }: { path: string; url: string; alt
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
         if (src === url) setNeedsStorage(true);

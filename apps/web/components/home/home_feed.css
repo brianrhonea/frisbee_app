@@ -3,3 +3,11 @@
 .feed-team-post .feed-team-link { font-size: 12px; font-weight: 600; color: var(--muted, inherit); text-decoration: none; }
 .feed-team-post .feed-team-link:hover,
 .feed-team-post .feed-team-link:focus-visible { text-decoration: underline; }
+
+/* The last line of Home's feed: on to everyone's posts. */
+.feed-end { margin: 0 0 var(--space-md); text-align: center; font-size: 0.9rem; }
+
+/* A suggested post: its label sits above the card. */
+.feed-suggested { display: grid; gap: var(--space-xs); }
+.feed-suggested-label { margin: 0 0 0 var(--space-xs); color: var(--muted); font-size: 0.82rem; }
+.feed-suggested-label b { color: var(--accent-ink); }

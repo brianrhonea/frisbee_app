@@ -95,3 +95,49 @@ describe("design tokens in site.css", () => {
     }
   });
 });
+
+// Post card tokens (contract post-card-redesign.md, slice 0). Mirrored in the app's theme.dart.
+describe("post card tokens in site.css", () => {
+  const names = ["--radius-card", "--radius-photo", "--shadow-card", "--card-raised", "--photo-placeholder"];
+
+  it("exist in the light block and both dark blocks", () => {
+    for (const n of names) {
+      expect(light[n], `light ${n}`).toBeTruthy();
+      expect(darkMedia[n], `media ${n}`).toBeTruthy();
+      expect(darkAttr[n], `attr ${n}`).toBeTruthy();
+    }
+  });
+
+  it("hold the approved values", () => {
+    expect(light["--radius-card"]).toBe("20px");
+    expect(light["--radius-photo"]).toBe("14px");
+    expect(light["--card-raised"]).toBe("var(--card)");
+    expect(light["--shadow-card"]).not.toBe("none");
+    expect(darkAttr["--card-raised"]).toBe("var(--field)"); // #27272A
+    expect(darkAttr["--field"]).toBe("#27272A");
+    expect(darkAttr["--shadow-card"]).toBe("none");
+  });
+
+  it("dark card-raised is lighter than card, and the photo placeholder differs from the card in both themes", () => {
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    expect(lum(darkAttr["--field"])).toBeGreaterThan(lum(darkAttr["--card"]));
+    expect(darkAttr["--photo-placeholder"]).toBe("var(--line)"); // #3F3F46, not #27272A
+    expect(darkAttr["--line"]).not.toBe(darkAttr["--field"]);
+    expect(light["--photo-placeholder"]).toBe("var(--bg-2)"); // #E4E4E7, not the white card
+  });
+
+  it("--ink and --muted read on dark --card-raised (4.5:1)", () => {
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    for (const fg of ["--ink", "--muted"]) {
+      // --card-raised is var(--field) in dark (#27272A).
+      for (const set of [darkMedia, darkAttr]) expect(ratio(set[fg], set["--field"]), fg).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

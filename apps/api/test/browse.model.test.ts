@@ -77,6 +77,21 @@ describe("posts", () => {
     expect(view).not.toHaveProperty("repostedBy");
   });
 
+  it("give the reactions by type; likeCount is everyone who reacted", () => {
+    const view = postView({ ...post, reactionCounts: { like: 2, fire: 3, bogus: 9, wow: 0 }, reactionCount: 5 });
+    expect(view.reactions).toEqual({ counts: { like: 2, fire: 3 }, total: 5, top: ["fire", "like"] });
+    expect(view.likeCount).toBe(5);
+    expect(view).not.toHaveProperty("reactionCounts");
+    expect(view).not.toHaveProperty("reactionCount");
+  });
+
+  it("read likedBy as likes until the post has reactionCounts (before the backfill)", () => {
+    expect(postView(post).reactions).toEqual({ counts: { like: 2 }, total: 2, top: ["like"] });
+    expect(postView({ ...post, reactionCounts: {} }).reactions).toEqual({ counts: {}, total: 0, top: [] });
+    expect(postView({ ...post, reactionCounts: {} }).likeCount).toBe(0);
+    expect(postView({ body: "x" }).likeCount).toBe(0);
+  });
+
   it("keep a workout's numbers but not its GPS route", () => {
     expect(postView(post).workout).toEqual({ activity: "run", distanceKm: 5 });
   });
@@ -136,6 +151,13 @@ describe("profiles", () => {
     expect(searchProfileView(profile)).toEqual({ name: "Pat", photoUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/p.png", username: "pat" });
   });
 
+  it("search cards carry a trusted headerUrl and drop an untrusted one (COV-7)", () => {
+    const header = "https://firebasestorage.googleapis.com/v0/b/b/o/h.png";
+    expect(searchProfileView({ name: "Pat", headerUrl: header })).toEqual({ name: "Pat", headerUrl: header });
+    expect(searchProfileView({ name: "Pat", headerUrl: "https://tracker.example/h.png" })).toEqual({ name: "Pat" });
+    expect(searchProfileView({ name: "Pat", headerUrl: "http://firebasestorage.googleapis.com/x", private: true })).toEqual({ name: "Pat", private: true });
+  });
+
   it("only pass on pictures from Firebase Storage or Google", () => {
     const odd = { name: "Pat", photoUrl: "https://tracker.example/p.png", headerUrl: "http://firebasestorage.googleapis.com/x", private: true };
     expect(profileView(odd)).toEqual({ name: "Pat", private: true });
@@ -173,5 +195,13 @@ describe("teams", () => {
       title: "Tryouts",
       public: true,
     });
+    // How many reacted, by type, comes from reactionCounts only; commentCount is shown.
+    expect(teamPostView({ title: "T", public: true, reactionCounts: { love: 2, like: 1 }, reactionCount: 3, commentCount: 4 })).toEqual({
+      title: "T",
+      public: true,
+      commentCount: 4,
+      reactions: { counts: { like: 1, love: 2 }, total: 3, top: ["love", "like"] },
+    });
+    expect(teamPostView({ title: "T", reactionCounts: {} })).toEqual({ title: "T" });
   });
 });

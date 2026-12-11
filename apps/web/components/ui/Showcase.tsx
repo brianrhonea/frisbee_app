@@ -4,6 +4,7 @@ import { NeedsPill, RsvpPill } from "../RsvpPill";
 import { Avatar, AvatarStack, TeamLogo } from "./Avatar";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { CoverDesignPicker } from "./CoverDesignPicker";
+import { CoverCard } from "./CoverCard";
 import { CoverHeader } from "./CoverHeader";
 import { DateBadge } from "./DateBadge";
 import { EventCard } from "./EventCard";
@@ -271,6 +272,16 @@ export function Showcase() {
             <SummaryTiles label="Your numbers" items={[{ id: "u", label: "Upcoming", value: 2 }, { id: "t", label: "Teams", value: 3, href: "#sc-cover" }, { id: "f", label: "Following", value: 12 }]} />
           </CoverHeader>
           <CoverHeader as="h3" avatar={<TeamLogo name="Seattle Ultimate" size={88} />} title="Seattle Ultimate" subtitle="Team · Club · Open" />
+        </div>
+      </section>
+
+      <section className="card" data-showcase="cover-card" aria-labelledby="sc-cover-card">
+        <h2 id="sc-cover-card">Cover cards</h2>
+        <div style={{ display: "grid", gap: 12 }}>
+          <CoverCard href="#sc-cover-card" leading={<TeamLogo name="Seattle Ultimate" size={40} />} title="Seattle Ultimate" subtitle="Club · Open · Seattle, WA" cover={{ coverPreset: "grad-dusk", docId: "showcase-card-1" }} trailing={<Button size="small" variant="primary">Join</Button>} />
+          <CoverCard href="#sc-cover-card" leading={<Avatar name="Jamie Carter" size={40} />} title="Jamie Carter" subtitle="@jamiecarter" cover={{ headerUrl: cover, docId: "showcase-card-2" }} />
+          <CoverCard href="#sc-cover-card" leading={<TeamLogo name="Portland Pickup" size={40} />} title="Portland Pickup" subtitle="Community · Open to join" cover={{ docId: "showcase-card-3" }} />
+          <CoverCard href="#sc-cover-card" leading={<Avatar name="Sam Rivera" size={40} />} title="No cover data (no strip)" subtitle="@samrivera" />
         </div>
       </section>
 

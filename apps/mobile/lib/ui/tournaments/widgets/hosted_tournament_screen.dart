@@ -3254,6 +3254,7 @@ class _NewsTab extends StatelessWidget {
                     TeamPostCard(
                       post: p,
                       loadImage: vm.loadImage,
+                      reactions: vm.reactions,
                       teamName: t.hostName,
                       teamId: t.hostId,
                       onOpenTeam: t.hostHidden

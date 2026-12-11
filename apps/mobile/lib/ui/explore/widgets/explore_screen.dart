@@ -11,9 +11,9 @@ import '../../../domain/models/player_profile.dart';
 import '../../../domain/models/team.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
+import '../../core/ui/cover_card.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/filter_chips.dart';
-import '../../core/ui/list_row.dart';
 import '../../core/ui/status_pill.dart';
 import '../../core/ui/layout.dart';
 import '../../core/ui/scoreboard.dart';
@@ -392,6 +392,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: Column(children: rows),
     );
 
+    // Teams, communities and athletes are cover cards (COV-3): a heading
+    // over spaced cards, not rows inside another card.
+    Widget cardGroup(String title, List<Widget> cards) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title),
+        for (final (i, w) in cards.indexed) ...[
+          if (i > 0) const SizedBox(height: AppSpace.md),
+          w,
+        ],
+      ],
+    );
+
     return [
       if (running && nothing)
         const SkeletonList(count: 4, padding: EdgeInsets.zero)
@@ -416,15 +429,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
             TournamentTile(tournament: t, spots: spotsOf(t.id)),
         ]),
       if (teams.isNotEmpty)
-        group('Teams', [
+        cardGroup('Teams', [
           for (final t in teams) _ResultTile(listing: t, vm: vm),
         ]),
       if (groups.isNotEmpty)
-        group(pickup ? 'Pickup' : 'Communities', [
+        cardGroup(pickup ? 'Pickup' : 'Communities', [
           for (final t in groups) _ResultTile(listing: t, vm: vm),
         ]),
       if (people.isNotEmpty)
-        group('Athletes', [for (final p in people) PlayerTile(profile: p)]),
+        cardGroup('Athletes', [for (final p in people) PlayerTile(profile: p)]),
       if (teamEvents.isNotEmpty)
         group(pickup ? 'Pickup games' : 'Events', [
           for (final e in teamEvents)
@@ -725,7 +738,9 @@ class _ResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = listing;
-    return ListRow(
+    return CoverCard(
+      docId: t.id,
+      coverPreset: t.coverPreset,
       leading: TeamBadge(community: t.isCommunity),
       title: t.name,
       subtitle: t.isCommunity
@@ -782,7 +797,16 @@ class PlayerTile extends StatelessWidget {
       if (p.details.school.isNotEmpty) p.details.school,
       if (p.details.hometown.isNotEmpty) p.details.hometown,
     ].join(' · ');
-    return ListRow(
+    // Draw a strip only when the result carries a cover field: an older API
+    // response has none, and a default would show the wrong cover.
+    final hasCover =
+        (p.headerUrl ?? '').trim().isNotEmpty ||
+        (p.coverPreset ?? '').isNotEmpty;
+    return CoverCard(
+      docId: p.uid,
+      headerUrl: p.headerUrl,
+      coverPreset: p.coverPreset,
+      showCover: hasCover,
       leading: PersonAvatar(name: p.name, photoUrl: p.photoUrl),
       title: p.name,
       subtitle: subtitle.isEmpty ? null : subtitle,

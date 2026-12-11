@@ -8,10 +8,14 @@ import 'package:frisbee_app/data/repositories/user_post/user_post_repository.dar
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/chat.dart';
 import 'package:frisbee_app/domain/models/direct_message.dart';
+import 'package:frisbee_app/domain/models/feed_item.dart';
 import 'package:frisbee_app/domain/models/follow.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/utils/result.dart';
+
+import 'reaction_fakes.dart';
 
 class FakeFollowRepository implements FollowRepository {
   /// uid → key → follow.
@@ -164,9 +168,25 @@ class FakeFollowRepository implements FollowRepository {
 }
 
 class FakeUserPostRepository implements UserPostRepository {
+  FakeUserPostRepository() {
+    // The counts the API writes reach the live post, as the Cloud Function's
+    // do.
+    reactions.onCounts = (key, counts) {
+      if (!key.startsWith('user/')) return;
+      final id = key.substring(5);
+      final i = posts.indexWhere((p) => p.id == id);
+      if (i < 0) return;
+      posts[i] = _with(posts[i], reactions: summarizeReactions(counts));
+      _changes.add(null);
+    };
+  }
+
   final posts = <UserPost>[];
   final _changes = StreamController<void>.broadcast();
   var _next = 0;
+
+  @override
+  final FakeReactionBackend reactions = FakeReactionBackend();
 
   /// Photos uploaded by [savePost], by name.
   final uploaded = <String>[];
@@ -307,6 +327,24 @@ class FakeUserPostRepository implements UserPostRepository {
   /// takes a moment.
   Completer<void>? idsGate;
 
+  /// What [fetchSuggested] gives (the API's ranking).
+  var suggested = <SuggestedRef>[];
+
+  /// Fails [fetchSuggested] while set.
+  Exception? suggestedError;
+
+  /// Holds [fetchSuggested] until completed.
+  Completer<void>? suggestedGate;
+  var suggestedRequests = 0;
+
+  @override
+  Future<Result<List<SuggestedRef>>> fetchSuggested() async {
+    suggestedRequests++;
+    if (suggestedGate case final gate?) await gate.future;
+    if (suggestedError case final e?) return Result.error(e);
+    return Result.ok(List.of(suggested));
+  }
+
   @override
   Stream<List<UserPost>> watchPostsByIds(List<String> ids) async* {
     await idsGate?.future;
@@ -380,6 +418,7 @@ class FakeUserPostRepository implements UserPostRepository {
     List<String>? likedBy,
     List<String>? repostedBy,
     int? commentCount,
+    ReactionSummary? reactions,
   }) => UserPost(
     id: p.id,
     authorId: p.authorId,
@@ -398,6 +437,7 @@ class FakeUserPostRepository implements UserPostRepository {
     tournamentName: p.tournamentName,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    reactions: reactions ?? (p.hasReactionCounts ? p.reactions : null),
   );
 
   @override

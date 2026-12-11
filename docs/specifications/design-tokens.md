@@ -70,6 +70,9 @@ The fonts stay as they are: Inter for everything, and Barlow Condensed 800 for s
 |---|---|---|---|
 | Space | xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32 · xxxl 48; page edge 16, card padding 16, control padding 12 | `AppSpace.lg` | `--space-lg` |
 | Corners | card 16 · control 12 · pill 999 | `AppRadius.card` | `--radius`, `--radius-control`, `--radius-pill` (new) |
+| Post card corners | card 20 · photo 14 | (app lane mirrors in `theme.dart`) | `--radius-card`, `--radius-photo` |
+| Post card surface | raised card: light = `--card` (#FFFFFF), dark = #27272A (zinc 800, one step above `--card` #18181B); photo placeholder: light #E4E4E7, dark #3F3F46 | (app lane) | `--card-raised` (dark = `var(--field)`), `--photo-placeholder` (= `var(--bg-2)` light, `var(--line)` dark; aliases, so no new fixture hex) |
+| Post card shadow | light `0 1px 2px rgb(24 24 27 / 0.06), 0 4px 16px rgb(24 24 27 / 0.05)`; dark none (elevation is the lighter surface). **Approved design-system deviation: owner, 2026-12-10, D3** (the UI was flat before). Contract: `contracts/post-card-redesign.md` | (app lane) | `--shadow-card` |
 | Motion | fast 120 ms (feedback) · base 200 ms (transitions) · sheet 300 ms; easing (0.2, 0, 0, 1); 0 when reduced motion is on | `AppMotion.fast` | `--dur-fast`, `--ease` |
 | Targets | at least 48 px | in the shared buttons (C2) | |
 | Breakpoints (for the shell, S2/S3) | rail 600 · sidebar 900 · context panel 1200 · content cap 1600 | | |

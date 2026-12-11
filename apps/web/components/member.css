@@ -27,7 +27,6 @@
 .huddle .post, .post-page .post, .dash .post {
   border-radius: var(--radius); padding: 18px 20px; box-shadow: none;
 }
-.huddle .post > .post-images, .post-page .post > .post-images, .dash .post > .post-images { margin: 14px 0 0; border-radius: var(--radius-control); }
 .huddle .post-author b, .post-page .post-author b, .dash .post-author b { font-weight: 700; }
 .huddle .post-body, .post-page .post-body, .dash .post-body { line-height: 1.6; }
 .huddle .post-tag, .post-page .post-tag, .dash .post-tag { background: var(--accent-soft); color: var(--accent-ink); }
