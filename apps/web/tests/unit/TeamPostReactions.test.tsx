@@ -21,7 +21,7 @@ vi.mock("@/lib/client", async () => {
   };
 });
 const asked: string[] = [];
-let stateFor: () => Promise<ReactionState | undefined>;
+let stateFor: () => Promise<(ReactionState & { canListReactors?: boolean }) | undefined>;
 vi.mock("@/lib/postState", () => ({
   teamPostState: (_u: unknown, teamId: string, postId: string) => {
     asked.push(`${teamId}/${postId}`);
@@ -57,6 +57,24 @@ describe("TeamPostCard reactions", () => {
     expect(await screen.findByRole("button", { name: "Reaction: Love" })).toHaveAttribute("aria-pressed", "true");
     expect(asked).toEqual(["t1/p1"]);
     expect(screen.getByRole("button", { name: /2 reactions.*See who reacted/ })).toBeInTheDocument();
+  });
+
+  it("canListReactors false: the counts show, with no button that opens who reacted", async () => {
+    stateFor = () => Promise.resolve({ myReaction: null, reactions: summary({ like: 1 }), canListReactors: false });
+    card();
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(screen.getByRole("img", { name: /1 reaction \(Like 1\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /See who reacted/ })).toBeNull();
+  });
+
+  it("canListReactors true, or missing (an older API): the counts open who reacted", async () => {
+    for (const extra of [{ canListReactors: true }, {}]) {
+      stateFor = () => Promise.resolve({ myReaction: null, reactions: summary({ like: 1 }), ...extra });
+      const r = card();
+      await waitFor(() => expect(like()).toBeEnabled());
+      expect(screen.getByRole("button", { name: /1 reaction.*See who reacted/ })).toBeInTheDocument();
+      r.unmount();
+    }
   });
 
   it("uses the API's reactions when the post has them", async () => {

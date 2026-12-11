@@ -1,8 +1,9 @@
 "use client";
 import { type PublicTeamPost, type ReactionSummary, summarizeReactions } from "@stall10/shared";
+import Link from "next/link";
 import { type ReactNode, useCallback, useState } from "react";
 import { LocalTime } from "../LocalTime";
-import { PostPhotoGrid } from "../PostPhotoGrid";
+import { type PhotoSource, PostPhotoGrid } from "../PostPhotoGrid";
 import { PhotoViewer } from "../ui/PhotoViewer";
 import { TeamLogo } from "../ui/Avatar";
 import { LinkedText } from "../LinkedText";
@@ -29,18 +30,22 @@ type TeamPostImage = NonNullable<TeamPostView["images"]>[number];
 
 /** The post's first photo, full width at 4:5, with its headline over a dark fade; the rest of the photos go in a grid below. */
 function HeroPhoto({ first, rest, total, author, headline, children }: { first: TeamPostImage; rest: TeamPostImage[]; total: number; author: string; headline?: string; children?: ReactNode }) {
-  const [heroSrc, setHeroSrc] = useState<(string | null)[]>([null]);
-  const [restSrc, setRestSrc] = useState<(string | null)[]>([]);
+  const [heroSrc, setHeroSrc] = useState<PhotoSource[]>([null]);
+  const [restSrc, setRestSrc] = useState<PhotoSource[]>([]);
   const [open, setOpen] = useState<number | null>(null);
-  const onHero = useCallback((s: (string | null)[]) => setHeroSrc(s), []);
-  const onRest = useCallback((s: (string | null)[]) => setRestSrc(s), []);
+  const onHero = useCallback((s: PhotoSource[]) => setHeroSrc(s), []);
+  const onRest = useCallback((s: PhotoSource[]) => setRestSrc(s), []);
   return (
     <>
       <div className="team-hero" data-testid="team-hero">
         <PostPhotoGrid images={[first]} author={author} labelTotal={total} className="team-hero-grid" onSourcesChange={onHero} onOpen={() => setOpen(0)} />
         <div className="team-hero-caption">
-          <span className="team-hero-label">Team update</span>
-          {headline && <span className="team-headline">{headline}</span>}
+          {/* A fade, then a solid scrim behind the text (as the app); the headline is cut to 4 lines by CSS, the text stays whole. */}
+          <div className="team-hero-fade" aria-hidden="true" />
+          <div className="team-hero-text">
+            <span className="team-hero-label">Team update</span>
+            {headline && <h3 className="team-headline">{headline}</h3>}
+          </div>
         </div>
       </div>
       {children}
@@ -65,11 +70,14 @@ export function TeamPostCard({
   pinned = false,
   comments,
   teamId,
+  teamHref,
 }: {
   post: TeamPostView;
   teamName: string;
   /** The team whose post it is: with it, members can react. Without (a tournament's news), only the totals show. */
   teamId?: string;
+  /** Where the team name links to (Home, where the post is away from its team page). Without it the name is plain text. */
+  teamHref?: string;
   showAudience?: boolean;
   /** Edit, delete and pin, for the team's admins. */
   actions?: ReactNode;
@@ -95,7 +103,13 @@ export function TeamPostCard({
       <header className="post-head team-post-head">
         <TeamLogo name={teamName} kind="team" size={44} />
         <div className="team-post-who">
-          <b>{teamName}</b>
+          {teamHref ? (
+            <Link className="team-post-name-link" href={teamHref}>
+              <b>{teamName}</b>
+            </Link>
+          ) : (
+            <b>{teamName}</b>
+          )}
           <span className="post-time">
             {post.authorName ? `${post.authorName} · ` : ""}
             <LocalTime iso={post.createdAt} style="relative" />
@@ -119,7 +133,7 @@ export function TeamPostCard({
         </HeroPhoto>
       ) : (
         <>
-          {headline && <p className="team-headline team-headline-plain">{headline}</p>}
+          {headline && <h3 className="team-headline team-headline-plain">{headline}</h3>}
           {post.body && <p className="post-body team-post-body"><LinkedText text={post.body} /></p>}
         </>
       )}

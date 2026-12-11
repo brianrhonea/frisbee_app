@@ -45,7 +45,9 @@ export function ReactionSummary({
       <span aria-hidden="true">{pill ? summary.total : reactionCountText(summary.total, mine)}</span>
     </>
   );
-  const name = `${summary.total} ${summary.total === 1 ? "reaction" : "reactions"} (${parts})${mine ? ", including yours" : ""}`;
+  // The accessible name starts with the visible text (WCAG 2.5.3): "You and 3 others, 12 reactions (…)", or "12 reactions (…)".
+  const counted = `${summary.total} ${summary.total === 1 ? "reaction" : "reactions"} (${parts})`;
+  const name = mine && !pill ? `${reactionCountText(summary.total, true)}, ${counted}` : `${counted}${mine ? ", including yours" : ""}`;
   const cls = `reaction-summary${pill ? " reaction-pill" : ""}`;
   if (!listPath) {
     return (

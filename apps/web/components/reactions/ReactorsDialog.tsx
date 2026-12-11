@@ -118,7 +118,7 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
         {col.error && (
           <ErrorState onRetry={() => void load(tab, col.reactors.length > 0 ? col.next : null)}>{col.error}</ErrorState>
         )}
-        {col.asked && !col.loading && !col.error && col.reactors.length === 0 && <EmptyState quiet>No one yet.</EmptyState>}
+        {col.asked && !col.loading && !col.error && col.reactors.length === 0 && <EmptyState quiet>No reactions yet.</EmptyState>}
         {col.next && !col.error && (
           <div className="pager">
             <Button size="small" loading={col.loading} onClick={() => void load(tab, col.next)}>

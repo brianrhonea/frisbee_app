@@ -26,18 +26,22 @@
   text-transform: uppercase; overflow-wrap: anywhere;
 }
 .team-headline-plain { margin: var(--space-md) 0 0; }
+h3.team-headline { margin: 0; }
+h3.team-headline-plain { margin: var(--space-md) 0 0; }
 .post-team .team-post-body { margin-top: var(--space-md); }
 /* The hero: the first photo at 4:5 (the grid's one-photo shape) with the headline on a dark fade. */
 .team-hero { position: relative; margin-top: var(--space-md); border-radius: var(--radius-photo); overflow: hidden; }
 .team-hero .post-photo-grid { margin-top: 0; border-radius: 0; }
-.team-hero-caption {
-  position: absolute; inset: auto 0 0 0; display: grid; gap: var(--space-xs); padding: 56px 14px 14px;
-  /* At least 70% black behind the text, so white on a white photo is still above 4.5:1 (about 8:1). */
-  background: linear-gradient(to top, rgb(var(--team-hero-scrim) / 0.88), rgb(var(--team-hero-scrim) / 0.72) 62%, rgb(var(--team-hero-scrim) / 0));
-  color: var(--on-media); pointer-events: none;
-}
+.team-hero-caption { position: absolute; inset: auto 0 0 0; color: var(--on-media); pointer-events: none; }
+/* As the app: a fixed-height fade, then a solid scrim behind the label and headline. 0.8 black keeps
+   white text on a white photo above 4.5:1 (about 9:1). */
+.team-hero-fade { height: 48px; background: linear-gradient(to bottom, rgb(var(--team-hero-scrim) / 0), rgb(var(--team-hero-scrim) / 0.8)); }
+.team-hero-text { display: grid; gap: var(--space-xs); padding: 0 14px 14px; background: rgb(var(--team-hero-scrim) / 0.8); }
 .team-hero-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .team-hero-caption .team-headline { color: var(--on-media); }
-@media (max-width: 640px) {
-  .feed-panel > .post-team { margin-inline: calc(12px - var(--space-lg)); }
-}
+/* Four lines at most are seen; the whole headline stays in the DOM for screen readers. */
+.team-hero .team-headline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+/* The team name on Home links to the team: a 44 px target with a visible focus ring. */
+.team-post-name-link { display: flex; align-items: center; min-height: 44px; margin-block: -10px; color: inherit; text-decoration: none; width: fit-content; max-width: 100%; }
+.team-post-name-link:hover { text-decoration: underline; }
+.team-post-name-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-control); }

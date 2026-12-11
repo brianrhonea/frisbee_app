@@ -105,12 +105,18 @@ describe("gallery from the grid", () => {
 
   it("the arrow buttons move between photos and stop at the ends", () => {
     open(3, 1);
-    expect(screen.getByRole("button", { name: "Previous photo" })).toBeDisabled();
+    // aria-disabled, not disabled, so focus is never lost on the button you just used.
+    expect(screen.getByRole("button", { name: "Previous photo" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Previous photo" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
+    expect(shown()).toBe("https://example.test/0.jpg");
     fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
     expect(shown()).toBe("https://example.test/1.jpg");
     fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next photo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next photo" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Previous photo" }));
     expect(shown()).toBe("https://example.test/1.jpg");
   });
@@ -165,6 +171,16 @@ describe("gallery from the grid", () => {
     rerender(<PhotoViewer sources={["https://example.test/0.jpg", "https://example.test/1.jpg"]} startIndex={1} label="Photos" onClose={() => {}} />);
     expect(screen.queryByTestId("viewer-wait")).toBeNull();
     expect(screen.getByRole("dialog").querySelector(".ui-viewer-img")).toHaveAttribute("src", "https://example.test/1.jpg");
+  });
+
+  it("a photo that failed says so, not 'Photo loading'; an unresolved one still waits", () => {
+    const { rerender } = render(<PhotoViewer sources={["https://example.test/0.jpg", false]} startIndex={1} label="Photos" onClose={() => {}} />);
+    expect(screen.getByText("This photo couldn't load.")).toBeInTheDocument();
+    expect(screen.queryByTestId("viewer-wait")).toBeNull();
+    expect(screen.queryByLabelText("Photo loading")).toBeNull();
+    rerender(<PhotoViewer sources={["https://example.test/0.jpg", null]} startIndex={1} label="Photos" onClose={() => {}} />);
+    expect(screen.getByTestId("viewer-wait")).toBeInTheDocument();
+    expect(screen.queryByText("This photo couldn't load.")).toBeNull();
   });
 
   it("the single-photo (profile) viewer is unchanged: no counter, no arrows", () => {

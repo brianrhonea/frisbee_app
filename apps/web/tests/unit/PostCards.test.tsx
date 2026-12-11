@@ -186,6 +186,27 @@ describe("team card", () => {
     expect(css).toMatch(/font-family:\s*var\(--font-score\)/);
   });
 
+  it("the headline is an h3 with the full text in the DOM, in the hero and without a photo", () => {
+    const long = "One two three four five six seven eight nine ten eleven twelve";
+    const hero = render(<TeamPostCard post={team({ title: long, images: photos(1) })} teamName="Gulls" />);
+    expect(screen.getByRole("heading", { level: 3, name: long })).toHaveClass("team-headline");
+    hero.unmount();
+    render(<TeamPostCard post={team({ title: long })} teamName="Gulls" />);
+    expect(screen.getByRole("heading", { level: 3, name: long })).toHaveClass("team-headline", "team-headline-plain");
+  });
+
+  it("the team name is a link inside the card only when teamHref is given (Home)", () => {
+    const plain = render(<TeamPostCard post={team()} teamName="Gulls" />);
+    expect(screen.queryByRole("link", { name: "Gulls" })).toBeNull();
+    plain.unmount();
+    render(<TeamPostCard post={team()} teamName="Gulls" teamHref="/teams/g1" />);
+    expect(screen.getAllByText("Gulls")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Gulls" })).toHaveAttribute("href", "/teams/g1");
+    const css = readCss("../../components/team/team-post.css");
+    expect(css).toMatch(/\.team-post-name-link\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.team-post-name-link:focus-visible/);
+  });
+
   it("the badge, name and author line, with the pinned label and footer kept", () => {
     const { container } = render(<TeamPostCard post={team()} teamName="Gulls" teamId="g1" pinned actions={<button type="button">Admin menu</button>} />);
     expect(container.querySelector("article")).toHaveClass("post", "post-team", "post-pinned");
@@ -201,7 +222,10 @@ describe("team card", () => {
     const css = readCss("../../components/team/team-post.css");
     expect(css).toMatch(/color:\s*var\(--on-media\)/);
     // The lightest fade behind any text is 0.72 black: white-ish text on 28% grey is above 4.5:1.
-    expect(css).toMatch(/rgb\(var\(--team-hero-scrim\) \/ 0\.72\) 62%/);
+    // A fixed-height fade, then a solid 0.8 black scrim behind the text (as the app), and the headline cut at 4 lines.
+    expect(css).toMatch(/\.team-hero-fade\s*\{[^}]*height:\s*48px/);
+    expect(css).toMatch(/\.team-hero-text\s*\{[^}]*background:\s*rgb\(var\(--team-hero-scrim\) \/ 0\.8\)/);
+    expect(css).toMatch(/-webkit-line-clamp:\s*4/);
     expect(css).toMatch(/background:\s*var\(--card-raised\)/);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
