@@ -18,10 +18,13 @@ function Tile({
   author,
   onResolved,
   onOpen,
+  numberFrom,
 }: {
   image: PostGridImage;
   index: number;
   total: number;
+  /** The number in this tile's label (its index when the grid is the whole set). */
+  numberFrom: number;
   author: string;
   onResolved: (index: number, src: string | null) => void;
   onOpen: (index: number) => void;
@@ -36,7 +39,7 @@ function Tile({
     },
     [index, onResolved],
   );
-  const label = `Photo ${index + 1} of ${total} from ${author}'s post`;
+  const label = `Photo ${numberFrom + 1} of ${total} from ${author}'s post`;
   return (
     <div className="post-photo-tile" data-testid="post-photo-tile">
       <button type="button" className="post-photo-open" aria-label={label} disabled={failed} hidden={failed} onClick={(e) => {
@@ -49,7 +52,7 @@ function Tile({
         <button
           type="button"
           className="post-photo-retry"
-          aria-label={`Photo ${index + 1} of ${total} from ${author}'s post could not load. Tap to retry`}
+          aria-label={`Photo ${numberFrom + 1} of ${total} from ${author}'s post could not load. Tap to retry`}
           onClick={() => {
             setFailed(false);
             setAttempt((n) => n + 1);
@@ -75,6 +78,8 @@ export function PostPhotoGrid({
   onOpen,
   onSourcesChange,
   className,
+  labelOffset = 0,
+  labelTotal,
 }: {
   images: PostGridImage[];
   author: string;
@@ -82,6 +87,9 @@ export function PostPhotoGrid({
   /** Called as photos resolve, so a gallery that is already open can pick up the late ones. */
   onSourcesChange?: (sources: (string | null)[]) => void;
   className?: string;
+  /** When this grid is part of a longer set (a team post's hero is photo 1): how many photos come before it, and the set's size. */
+  labelOffset?: number;
+  labelTotal?: number;
 }) {
   const shown = images.slice(0, MAX_PHOTOS);
   const [sources, setSources] = useState<(string | null)[]>(() => shown.map(() => null));
@@ -98,7 +106,7 @@ export function PostPhotoGrid({
   return (
     <div className={`post-photo-grid n${shown.length}${className ? ` ${className}` : ""}`} data-testid="post-photo-grid">
       {shown.map((img, i) => (
-        <Tile key={img.path} image={img} index={i} total={shown.length} author={author} onResolved={resolved} onOpen={(n) => onOpen(n, sources)} />
+        <Tile key={img.path} image={img} index={i} total={labelTotal ?? shown.length} numberFrom={labelOffset + i} author={author} onResolved={resolved} onOpen={(n) => onOpen(n, sources)} />
       ))}
     </div>
   );
