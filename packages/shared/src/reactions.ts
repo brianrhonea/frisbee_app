@@ -124,8 +124,18 @@ export const teamPostStateLimit = 50;
 /** A team post's reference in a state request: `teamId/postId`. */
 export const teamPostRef = (teamId: string, postId: string) => `${teamId}/${postId}`;
 
+/**
+ * One team post's state. `canListReactors` says whether the caller may open
+ * its "who reacted" list (`GET …/reactions`): false for non-members of youth,
+ * private-host and drafted-league teams (owner S1), so clients hide the tap
+ * target instead of showing an error. The list route still checks on its own.
+ */
+export interface TeamPostState extends ReactionState {
+  canListReactors: boolean;
+}
+
 /** `GET /v1/teams/posts/state?refs=t/p,…`: by ref; posts the caller can't see are left out. */
-export type TeamPostStates = Record<string, ReactionState>;
+export type TeamPostStates = Record<string, TeamPostState>;
 
 /**
  * `GET …/comments/reactions/mine`: the caller's reaction on each comment of
