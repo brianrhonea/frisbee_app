@@ -158,12 +158,14 @@ describe("who reacted: the sealed cursor", () => {
   it("every malformed marker is a 400, never a 500", async () => {
     seedReactors("teams/t1/posts/tp", 3);
     const codec = new CursorCodec("test-cursor-secret");
-    const forged = (at: [number, number], id: string) => codec.encode({ at, id });
+    const ctx = "teams/t1/posts/tp|all|me";
+    const forged = (at: [number, number], id: string) => codec.encode({ at, id }, ctx);
     const seal = (v: unknown) => {
       // A correctly sealed marker holding something else (the key is shared in this test only).
       const c = codec as unknown as { key: Buffer };
       const iv = randomBytes(12);
       const cipher = createCipheriv("aes-256-gcm", c.key, iv, { authTagLength: 16 });
+      cipher.setAAD(Buffer.from(ctx, "utf8"));
       const ct = Buffer.concat([cipher.update(JSON.stringify(v), "utf8"), cipher.final()]);
       return Buffer.concat([iv, cipher.getAuthTag(), ct]).toString("base64url");
     };
@@ -173,7 +175,7 @@ describe("who reacted: the sealed cursor", () => {
       "A".repeat(150),
       Buffer.from("[1,2,\"u0001\"]").toString("base64url"), // plain, unsigned
       Buffer.from('{"a":1}').toString("base64url"),
-      new CursorCodec("another-secret").encode({ at: [1_700_000_000, 0], id: "u0001" }), // someone else's key
+      new CursorCodec("another-secret").encode({ at: [1_700_000_000, 0], id: "u0001" }, ctx), // someone else's key
       forged([1e15, 0], "u0001"), // seconds past Firestore's Timestamp range
       forged([-62_135_596_801, 0], "u0001"),
       forged([253_402_300_800, 0], "u0001"),
@@ -202,9 +204,9 @@ describe("who reacted: the sealed cursor", () => {
     const a = new CursorCodec("shared");
     const b = new CursorCodec("shared");
     const c = { at: [1_700_000_000, 5] as [number, number], id: "u7" };
-    expect(b.decode(a.encode(c))).toEqual(c);
+    expect(b.decode(a.encode(c, "x"), "x")).toEqual(c);
     // Without a secret each codec has its own random key.
-    expect(() => new CursorCodec().decode(new CursorCodec().encode(c))).toThrow();
+    expect(() => new CursorCodec().decode(new CursorCodec().encode(c, "x"), "x")).toThrow();
   });
 });
 

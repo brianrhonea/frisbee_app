@@ -7,11 +7,11 @@
 import {
   type MyCommentReactions,
   type ReactionResult,
-  type ReactionState,
   type ReactionType,
   summarizeReactions,
   teamPostRef,
   teamPostStateLimit,
+  type TeamPostState,
   type TeamPostStates,
 } from "@stall10/shared";
 import type { Caller } from "../auth.js";
@@ -40,6 +40,18 @@ const showsPublicPage = (team: Data) => !isPrivateGroup(team) && team.publicPage
 /** The post is readable by [uid]: a member, or public on a team that shows a public page. */
 export const canSeeTeamPost = (team: Data, post: Data, uid: string) =>
   isMember(team, uid) || (post.public === true && showsPublicPage(team));
+
+/**
+ * May [uid] open the "who reacted" list of a post on [teamId] they can already see (S1, contract 8b)?
+ * Members always; anyone else only on an open, adult team: not youth, not private, not drafted-league.
+ * One rule for `postParent` (which refuses) and `states` (which reports `canListReactors`), so they can't drift.
+ */
+export async function mayListReactors(teamId: string, team: Data, uid: string, listing: () => Promise<Data | null>): Promise<boolean> {
+  if (isMember(team, uid)) return true;
+  if (isDraftedLeagueTeam(teamId)) return false;
+  const l = await listing();
+  return !(isPrivateHost(l, team) || isYouthHost(l, team));
+}
 
 export class TeamReactionService {
   constructor(
@@ -102,10 +114,7 @@ export class TeamReactionService {
     const postId = docIdParam(rawPost);
     const [team, post] = await Promise.all([this.store.get(p.team(teamId)), this.store.get(p.post(teamId, postId))]);
     if (!team || !post || !canSeeTeamPost(team, post, caller.uid)) throw noPost();
-    if (!isMember(team, caller.uid)) {
-      const listing = await this.store.get(`teamDirectory/${teamId}`);
-      if (isDraftedLeagueTeam(teamId) || isPrivateHost(listing, team) || isYouthHost(listing, team)) throw noPost();
-    }
+    if (!(await mayListReactors(teamId, team, caller.uid, () => this.store.get(`teamDirectory/${teamId}`)))) throw noPost();
     return p.post(teamId, postId);
   }
 
@@ -137,13 +146,19 @@ export class TeamReactionService {
       if (!teams.has(id)) teams.set(id, this.store.get(p.team(id)));
       return teams.get(id)!;
     };
+    const listings = new Map<string, Promise<Data | null>>();
+    const listing = (id: string) => {
+      if (!listings.has(id)) listings.set(id, this.store.get(`teamDirectory/${id}`));
+      return listings.get(id)!;
+    };
     const found = await Promise.all(
       refs.map(async ({ teamId, postId }) => {
         const [t, post, mine] = await Promise.all([team(teamId), this.store.get(p.post(teamId, postId)), this.store.get(`${p.post(teamId, postId)}/reactions/${caller.uid}`)]);
         if (!t || !post || !canSeeTeamPost(t, post, caller.uid)) return null;
-        const state: ReactionState = {
+        const state: TeamPostState = {
           myReaction: currentReaction(mine, post, caller.uid, false),
           reactions: summarizeReactions(countsOf(post, false)),
+          canListReactors: await mayListReactors(teamId, t, caller.uid, () => listing(teamId)),
         };
         return [teamPostRef(teamId, postId), state] as const;
       }),
