@@ -1,7 +1,7 @@
 "use client";
 import { type PublicPost, tournamentTagHref, type WorkoutActivity, workoutActivityLabels } from "@stall10/shared";
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
@@ -13,6 +13,7 @@ import { PostActions } from "./PostActions";
 import { useBlocks } from "@/lib/moderation";
 import { BlockButton, ReportDialog } from "./Report";
 import "./member.css";
+import "./PostFloat.css";
 import { LinkedText } from "./LinkedText";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ScorePostCard } from "./tournaments/ScorePostCard";
@@ -37,6 +38,9 @@ function linkLabel(url: string): string {
     return url;
   }
 }
+
+/** A post's own page. */
+const postHref = (id: string) => `/posts/${encodeURIComponent(id)}`;
 
 /** Only web links become anchors (never javascript: or other schemes). */
 const isWebLink = (url: string) => /^https?:\/\//i.test(url);
@@ -109,13 +113,49 @@ function TournamentTag({ post }: { post: PublicPost }) {
   );
 }
 
-/** A post's own content: text, workout, event, photos and links. */
-function PostContent({ post }: { post: PublicPost }) {
+/**
+ * A post's words. With [moreHref] they stop after 3 lines and, only when the text really is longer than
+ * that (measured, not counted), end with "…more" to the post's own page. Without it (the post page) the
+ * whole text shows.
+ */
+export function PostText({ text, moreHref, author, large = false }: { text: string; moreHref?: string; author: string; large?: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [over, setOver] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!moreHref || !el) {
+      setOver(false);
+      return;
+    }
+    const measure = () => setOver(el.scrollHeight - el.clientHeight > 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, moreHref]);
+  return (
+    <>
+      <p ref={ref} className={`post-body post-float-text${large ? " post-float-text-large" : ""}${moreHref ? " post-float-clamp" : ""}`}>
+        <LinkedText text={text} />
+      </p>
+      {moreHref && over && (
+        <Link href={moreHref} className="post-float-more" aria-label={`More of ${author}'s post`}>
+          …more
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** A post's own content: text, workout, event, photos and links. [moreHref] cuts the text at 3 lines (see PostText). */
+function PostContent({ post, moreHref }: { post: PublicPost; moreHref?: string }) {
   const links = (post.links ?? []).filter(isWebLink);
+  const textOnly = !post.workout && !post.event && !post.images?.length;
   return (
     <>
       {post.tournamentName && <TournamentTag post={post} />}
-      {post.body && <p className="post-body"><LinkedText text={post.body} /></p>}
+      {post.body && <PostText text={post.body} moreHref={moreHref} author={post.authorName || "A player"} large={textOnly} />}
       {post.workout && (
         <div className="post-box">
           <b>Workout</b> {workoutLine(post.workout)}
@@ -299,22 +339,22 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
   if (score) return <ScorePostCard view={score} tournamentName={post.tournamentName} createdAt={post.createdAt} />;
   if (!post.repostOf) {
     return (
-      <article className="post">
+      <article className="post post-float">
         <PostHead post={post} standalone={standalone} menu={menu} />
-        {editor || <PostContent post={post} />}
+        {editor || <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />}
         {footer}
       </article>
     );
   }
   const original = post.original;
   return (
-    <article className="post">
+    <article className="post post-float">
       <PostHead post={post} standalone={standalone} note="reposted" menu={menu} />
-      {editor || (post.body && <p className="post-body"><LinkedText text={post.body} /></p>)}
+      {editor || (post.body && <PostText text={post.body} moreHref={standalone ? undefined : postHref(post.id)} author={post.authorName || "A player"} />)}
       {original ? (
-        <div className="post-original">
+        <div className="post-original post-float-quote">
           <PostHead post={original} standalone={false} />
-          <PostContent post={original} />
+          <PostContent post={original} moreHref={standalone ? undefined : postHref(original.id)} />
         </div>
       ) : (
         <p className="post-original post-missing">
