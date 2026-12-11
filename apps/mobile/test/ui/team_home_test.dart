@@ -735,7 +735,12 @@ void main() {
       await pump(tester, homeVm());
       expect(find.text('Wash Park'), findsOneWidget);
       expect(find.text('example.com/signup'), findsOneWidget);
-      expect(find.bySemanticsLabel('a.png'), findsOneWidget);
+      // Photo layout changed on purpose (post card redesign, slice 2): the
+      // tile is labelled by position and author, not by file name.
+      expect(
+        find.bySemanticsLabel("Photo 1 of 1 from Team admin's post"),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a team with nothing public says so', (tester) async {

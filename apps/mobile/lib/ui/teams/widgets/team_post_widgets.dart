@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../domain/models/follow.dart';
@@ -19,6 +17,8 @@ import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/layout.dart';
 import '../../core/ui/linkified_text.dart';
+import '../../core/ui/photo_viewer.dart';
+import '../../core/ui/post_photo_grid.dart';
 import '../../core/ui/skeleton.dart';
 import '../../core/ui/user_avatar.dart';
 import '../../../domain/models/moderation.dart';
@@ -27,7 +27,7 @@ import '../../moderation/widgets/report_sheet.dart';
 enum _PostAction { pin, unpin, edit, delete, report }
 
 /// Loads a post photo's bytes.
-typedef ImageLoader = Future<Result<Uint8List>> Function(ChatAttachment image);
+typedef ImageLoader = PostPhotoLoader;
 
 /// A post: author and team, title, text, photos, place and links.
 /// [teamName] names the team it's from (on the community feed); [onEdit],
@@ -253,28 +253,11 @@ class TeamPostCard extends StatelessWidget {
                   ],
                   if (images.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    if (images.length == 1)
-                      PostImage(
-                        image: images.single,
-                        loadImage: loadImage,
-                        aspectRatio: 16 / 10,
-                      )
-                    else
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 6,
-                        children: [
-                          for (final i in images)
-                            PostImage(
-                              image: i,
-                              loadImage: loadImage,
-                              aspectRatio: 1,
-                            ),
-                        ],
-                      ),
+                    PostPhotoGrid(
+                      images: images,
+                      author: author,
+                      loadImage: loadImage,
+                    ),
                   ],
                   if (post.location.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -534,26 +517,14 @@ class _PostImageState extends State<PostImage> {
             ),
             Ok(:final value) => box(
               InkWell(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  animationStyle: AppMotion.dialogStyle(context),
-                  builder: (context) => Dialog(
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      children: [
-                        InteractiveViewer(child: Image.memory(value)),
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: IconButton.filledTonal(
-                            tooltip: 'Close',
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ),
-                      ],
+                onTap: () => showPhotoGallery(
+                  context,
+                  photos: [
+                    GalleryPhoto.provider(
+                      label: widget.image.name,
+                      provider: MemoryImage(value),
                     ),
-                  ),
+                  ],
                 ),
                 child: Image.memory(
                   value,
