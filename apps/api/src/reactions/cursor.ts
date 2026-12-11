@@ -28,19 +28,25 @@ export class CursorCodec {
     this.key = createHmac("sha256", material).update("hylite/reactor-cursor/v1").digest();
   }
 
-  encode(c: ReactionCursor): string {
+  /**
+   * [context] (`parentPath|type or all|caller uid`) is authenticated with the marker but not stored in it, so a
+   * marker only opens the list, filter and person it was made for (security review P3-1).
+   */
+  encode(c: ReactionCursor, context: string): string {
     const iv = randomBytes(ivBytes);
     const cipher = createCipheriv("aes-256-gcm", this.key, iv, { authTagLength: tagBytes });
+    cipher.setAAD(Buffer.from(context, "utf8"));
     const sealed = Buffer.concat([cipher.update(JSON.stringify([c.at[0], c.at[1], c.id]), "utf8"), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
   }
 
-  /** The position in [raw], or a 400 for anything that isn't a marker this server made. */
-  decode(raw: string): ReactionCursor {
+  /** The position in [raw], or a 400 for anything that isn't a marker this server made for [context]. */
+  decode(raw: string, context: string): ReactionCursor {
     try {
       const bytes = Buffer.from(raw, "base64url");
       if (bytes.length <= ivBytes + tagBytes) throw badCursor();
       const decipher = createDecipheriv("aes-256-gcm", this.key, bytes.subarray(0, ivBytes), { authTagLength: tagBytes });
+      decipher.setAAD(Buffer.from(context, "utf8"));
       decipher.setAuthTag(bytes.subarray(ivBytes, ivBytes + tagBytes));
       const text = Buffer.concat([decipher.update(bytes.subarray(ivBytes + tagBytes)), decipher.final()]).toString("utf8");
       const v = JSON.parse(text) as unknown;

@@ -47,10 +47,12 @@ export class ReactorService {
   async page(caller: Caller, parentPath: string, rawQuery: unknown): Promise<ReactorPage> {
     const parsed = reactorPageQuerySchema.safeParse(rawQuery ?? {});
     if (!parsed.success) throw fromZod(parsed.error);
-    const after = parsed.data.after === undefined ? null : this.cursors.decode(parsed.data.after);
+    // A marker is bound to this list, filter and caller (P3-1).
+    const context = `${parentPath}|${parsed.data.type ?? "all"}|${caller.uid}`;
+    const after = parsed.data.after === undefined ? null : this.cursors.decode(parsed.data.after, context);
     const rows = await this.queries.page(parentPath, parsed.data.type, after, reactorPageSize);
     const last = rows[rows.length - 1];
-    const next = rows.length >= reactorPageSize && last ? this.cursors.encode({ at: last.at, id: last.uid }) : null;
+    const next = rows.length >= reactorPageSize && last ? this.cursors.encode({ at: last.at, id: last.uid }, context) : null;
     const known = rows.flatMap((r) => {
       const type = storedType({ type: r.type });
       return type ? [{ uid: r.uid, type }] : [];
