@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../domain/models/chat.dart';
 import '../../../utils/result.dart';
@@ -36,6 +37,7 @@ class PostPhotoGrid extends StatefulWidget {
     required this.author,
     required this.loadImage,
     this.onOpen,
+    this.heroOverlay,
   });
 
   /// 1 to 4 photos; more are not shown.
@@ -47,6 +49,12 @@ class PostPhotoGrid extends StatefulWidget {
 
   /// Replaces opening the gallery.
   final ValueChanged<int>? onOpen;
+
+  /// Team posts: makes the first photo a full-width 4:5 hero with this
+  /// drawn over it (it ignores taps, so the photo still opens the gallery),
+  /// and lays the other photos out below it. Its semantics come before the
+  /// photo's.
+  final Widget? heroOverlay;
 
   /// Gap between tiles.
   static const gap = 4.0;
@@ -104,6 +112,7 @@ class _PostPhotoGridState extends State<PostPhotoGrid> {
     final shown = _shown;
     if (shown.isEmpty) return const SizedBox.shrink();
     const gap = PostPhotoGrid.gap;
+    final overlay = widget.heroOverlay;
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth.isFinite
@@ -119,27 +128,29 @@ class _PostPhotoGridState extends State<PostPhotoGrid> {
           future: _bytes(shown[i]),
           onTap: () => _open(i),
           onRetry: () => _retry(shown[i]),
+          sortKey: i == 0 && overlay != null ? const OrdinalSortKey(1) : null,
         );
-        return switch (shown.length) {
-          1 => tile(0, w, w / PostPhotoGrid.photoRatio),
+        // [at] are indexes into [shown], laid out as 1 to 4 photos.
+        Widget layout(List<int> at) => switch (at.length) {
+          1 => tile(at[0], w, w / PostPhotoGrid.photoRatio),
           2 => Row(
             children: [
-              tile(0, half, half / PostPhotoGrid.photoRatio),
+              tile(at[0], half, half / PostPhotoGrid.photoRatio),
               const SizedBox(width: gap),
-              tile(1, half, half / PostPhotoGrid.photoRatio),
+              tile(at[1], half, half / PostPhotoGrid.photoRatio),
             ],
           ),
           3 => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              tile(0, half, w),
+              tile(at[0], half, w),
               const SizedBox(width: gap),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  tile(1, half, half),
+                  tile(at[1], half, half),
                   const SizedBox(height: gap),
-                  tile(2, half, half),
+                  tile(at[2], half, half),
                 ],
               ),
             ],
@@ -149,22 +160,55 @@ class _PostPhotoGridState extends State<PostPhotoGrid> {
             children: [
               Row(
                 children: [
-                  tile(0, half, half),
+                  tile(at[0], half, half),
                   const SizedBox(width: gap),
-                  tile(1, half, half),
+                  tile(at[1], half, half),
                 ],
               ),
               const SizedBox(height: gap),
               Row(
                 children: [
-                  tile(2, half, half),
+                  tile(at[2], half, half),
                   const SizedBox(width: gap),
-                  tile(3, half, half),
+                  tile(at[3], half, half),
                 ],
               ),
             ],
           ),
         };
+        if (overlay == null) {
+          return layout([for (var i = 0; i < shown.length; i++) i]);
+        }
+        final hero = w / PostPhotoGrid.photoRatio;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: w,
+              height: hero,
+              child: Stack(
+                children: [
+                  tile(0, w, hero),
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.postPhoto),
+                      child: IgnorePointer(
+                        child: Semantics(
+                          sortKey: const OrdinalSortKey(0),
+                          child: overlay,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (shown.length > 1) ...[
+              const SizedBox(height: gap),
+              layout([for (var i = 1; i < shown.length; i++) i]),
+            ],
+          ],
+        );
       },
     );
   }
@@ -180,6 +224,7 @@ class _PhotoTile extends StatelessWidget {
     required this.future,
     required this.onTap,
     required this.onRetry,
+    this.sortKey,
   });
 
   final ChatAttachment image;
@@ -190,12 +235,15 @@ class _PhotoTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onRetry;
 
+  /// Puts the tile after a hero overlay in reading order.
+  final SemanticsSortKey? sortKey;
+
   @override
   Widget build(BuildContext context) {
     final tokens = PostCardTokens.of(context);
     final c = AppColors.of(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return SizedBox(
+    final box = SizedBox(
       width: width,
       height: height,
       child: ClipRRect(
@@ -267,5 +315,6 @@ class _PhotoTile extends StatelessWidget {
         ),
       ),
     );
+    return sortKey == null ? box : Semantics(sortKey: sortKey, child: box);
   }
 }

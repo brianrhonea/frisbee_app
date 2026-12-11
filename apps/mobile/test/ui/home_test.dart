@@ -514,19 +514,21 @@ void main() {
       expect(find.text('Add event'), findsOneWidget);
       expect(find.byKey(const Key('composer-body')), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Next stop: the postseason'),
+        find.text('NEXT STOP: THE POSTSEASON'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Theo Brooks'), findsOneWidget);
-      expect(find.textContaining('Northside Flyers ·'), findsOneWidget);
+      // The team post's header: the team's name, then author and time; its
+      // headline is in capitals (post card redesign slice 4).
+      expect(find.textContaining('Theo Brooks ·'), findsOneWidget);
+      expect(find.text('Northside Flyers'), findsWidgets);
 
       // The team strip under the composer.
-      expect(find.text('Northside Flyers'), findsOneWidget);
+      expect(find.text('Northside Flyers'), findsWidgets);
       expect(find.text('New / Join'), findsOneWidget);
 
       // The teams' posts, the composer and the strip are all in the one feed.
-      expect(find.text('Next stop: the postseason'), findsOneWidget);
+      expect(find.text('NEXT STOP: THE POSTSEASON'), findsOneWidget);
       expect(find.byKey(const Key('composer-body')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
