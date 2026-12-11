@@ -16,6 +16,7 @@ import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/linkified_text.dart';
 import '../../core/ui/post_footer.dart';
+import '../../core/ui/post_photo_grid.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/tap_outside_unfocus.dart';
 import '../../core/ui/user_avatar.dart';
@@ -350,29 +351,11 @@ class _PostContent extends StatelessWidget {
         ],
         if (post.images.isNotEmpty) ...[
           const SizedBox(height: 12),
-          // The full width of the post, as on the website: one photo at
-          // 4:3, more in two columns (never wider than the post, which a
-          // fixed size was on narrow screens).
-          if (post.images.length == 1)
-            PostImage(
-              image: post.images.single,
-              loadImage: loadImage,
-              aspectRatio: 4 / 3,
-            )
-          else
-            LayoutBuilder(
-              builder: (context, box) {
-                final size = (box.maxWidth - 8) / 2;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final i in post.images)
-                      PostImage(image: i, loadImage: loadImage, size: size),
-                  ],
-                );
-              },
-            ),
+          PostPhotoGrid(
+            images: post.images,
+            author: post.authorName.isEmpty ? 'a member' : post.authorName,
+            loadImage: loadImage,
+          ),
         ],
         for (final l in post.links)
           PostLinkRow(

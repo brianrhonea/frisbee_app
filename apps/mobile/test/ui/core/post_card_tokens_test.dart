@@ -2,7 +2,6 @@
 // --radius-card, --radius-photo, --card-raised, --shadow-card and
 // --photo-placeholder. See docs/specifications/design-tokens.md.
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
