@@ -151,6 +151,13 @@ describe("profiles", () => {
     expect(searchProfileView(profile)).toEqual({ name: "Pat", photoUrl: "https://firebasestorage.googleapis.com/v0/b/b/o/p.png", username: "pat" });
   });
 
+  it("search cards carry a trusted headerUrl and drop an untrusted one (COV-7)", () => {
+    const header = "https://firebasestorage.googleapis.com/v0/b/b/o/h.png";
+    expect(searchProfileView({ name: "Pat", headerUrl: header })).toEqual({ name: "Pat", headerUrl: header });
+    expect(searchProfileView({ name: "Pat", headerUrl: "https://tracker.example/h.png" })).toEqual({ name: "Pat" });
+    expect(searchProfileView({ name: "Pat", headerUrl: "http://firebasestorage.googleapis.com/x", private: true })).toEqual({ name: "Pat", private: true });
+  });
+
   it("only pass on pictures from Firebase Storage or Google", () => {
     const odd = { name: "Pat", photoUrl: "https://tracker.example/p.png", headerUrl: "http://firebasestorage.googleapis.com/x", private: true };
     expect(profileView(odd)).toEqual({ name: "Pat", private: true });

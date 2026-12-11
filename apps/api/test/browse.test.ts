@@ -705,6 +705,30 @@ describe("ready-made covers on public pages", () => {
   });
 });
 
+describe("covers on search cards (COV-7)", () => {
+  it("search returns the cover (design or pinned header) for public and private profiles, nothing untrusted", async () => {
+    const t = setup();
+    const header = "https://lh3.googleusercontent.com/a/header";
+    t.repo.profileMap.set("pub", { name: "Pat", username: "pat", bio: "hi", private: false, keywords: ["pat"], headerUrl: header });
+    t.repo.profileMap.set("priv", { name: "Sam", username: "sam", bio: "secret", private: true, coverPreset: "park" });
+    t.repo.profileMap.set("bad", { name: "Eve", private: false, coverPreset: "../evil", headerUrl: "https://tracker.example/h.jpg" });
+    t.repo.profileMap.set("none", { name: "Ann", private: false });
+    const players = (await t.get("/v1/public/search?q=pat", member)).json().players as Array<Record<string, unknown> & { id: string }>;
+    const by = (id: string) => players.find((p) => p.id === id);
+    expect(by("pub")).toMatchObject({ headerUrl: header });
+    expect(by("pub")).not.toHaveProperty("bio");
+    expect(by("priv")).toEqual({ id: "priv", name: "Sam", username: "sam", coverPreset: "park", private: true });
+    if (by("bad")) {
+      expect(by("bad")).not.toHaveProperty("coverPreset");
+      expect(by("bad")).not.toHaveProperty("headerUrl");
+    }
+    if (by("none")) {
+      expect(by("none")).not.toHaveProperty("coverPreset");
+      expect(by("none")).not.toHaveProperty("headerUrl");
+    }
+  });
+});
+
 // The hidden official organization (isHiddenTeam): it has no listing, so the
 // public page, the team finder and search never reach it; the team doc is
 // checked too, in case a stale listing is left over.

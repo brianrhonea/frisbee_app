@@ -290,7 +290,7 @@ export function teamPostView(post: Data): Data {
   return view;
 }
 
-/** A profile in search results: the card, as private profiles show it. */
+/** A profile in search results: the card with its cover (validated by cardOf); private ones carry the cover too. */
 export function searchProfileView(profile: Data): Data {
-  return { ...cardOf(profile, ["name", "photoUrl", "username"]), ...(profile.private === true ? { private: true } : {}) };
+  return { ...cardOf(profile, ["name", "photoUrl", "headerUrl", "coverPreset", "username"]), ...(profile.private === true ? { private: true } : {}) };
 }
