@@ -460,7 +460,7 @@ describe("cursor", () => {
     expect(() => new CursorCodec("another-secret").decode(token, X)).toThrow();
     const bytes = Buffer.from(token, "base64url");
     bytes[bytes.length - 1] ^= 1;
-    expect(() => codec.decode(bytes.toString("base64url"))).toThrow();
+    expect(() => codec.decode(bytes.toString("base64url"), X)).toThrow();
     expect(() => codec.decode(Buffer.from(JSON.stringify([1, 2, "u1"])).toString("base64url"), X)).toThrow();
     // Different every time (random IV), same position.
     expect(codec.encode(c, X)).not.toBe(token);
