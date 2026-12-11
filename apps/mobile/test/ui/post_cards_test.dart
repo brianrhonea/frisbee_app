@@ -93,7 +93,9 @@ List<String> _labels(WidgetTester tester) {
     }
   }
 
-  walk(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+  walk(
+    tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!,
+  );
   return out;
 }
 
@@ -446,7 +448,7 @@ void main() {
     testWidgets('no photo: a plain headline, no hero or label', (tester) async {
       await pumpInApp(tester, card(_team()));
       expect(find.text('TRYOUTS ARE OPEN'), findsOneWidget);
-      expect(find.text('Team update'), findsNothing);
+      expect(find.text('TEAM UPDATE'), findsNothing);
       expect(find.byKey(const Key('team-post-hero-scrim')), findsNothing);
       expect(find.text('Sign up by Friday.'), findsOneWidget);
     });
@@ -472,7 +474,7 @@ void main() {
         width: 375,
         height: 900,
       );
-      expect(find.text('Team update'), findsOneWidget);
+      expect(find.text('TEAM UPDATE'), findsOneWidget);
       expect(find.text('TRYOUTS ARE OPEN'), findsOneWidget);
       final hero = tester.getRect(find.byKey(ValueKey(_photo(0).path)));
       expect(hero.width / hero.height, closeTo(4 / 5, 0.001));
@@ -500,12 +502,35 @@ void main() {
       expect(hero.width, greaterThan(second.width));
       expect(second.top, greaterThanOrEqualTo(hero.bottom));
       expect(third.top, closeTo(second.top, 0.5));
-      expect(find.text('Team update'), findsOneWidget);
+      expect(find.text('TEAM UPDATE'), findsOneWidget);
+      // Hero, then the text, then the other photos (website parity).
+      final body = tester.getRect(find.text('Sign up by Friday.'));
+      expect(body.top, greaterThanOrEqualTo(hero.bottom));
+      expect(body.bottom, lessThanOrEqualTo(second.top));
+    });
+
+    testWidgets('the hero label reads "Team update" to a screen reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpInApp(tester, card(_team(images: _photos(1))));
+      expect(find.bySemanticsLabel(RegExp('Team update')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('TEAM UPDATE')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the Members only chip sits under the author line', (
+      tester,
+    ) async {
+      await pumpInApp(tester, card(_team(), showVisibility: true), width: 320);
+      final chip = tester.getRect(find.byKey(const Key('team-post-audience')));
+      final meta = tester.getRect(find.textContaining('Coach Dee'));
+      expect(chip.top, greaterThanOrEqualTo(meta.bottom));
     });
 
     testWidgets('a photo and no title: the label alone', (tester) async {
       await pumpInApp(tester, card(_team(title: '', images: _photos(1))));
-      expect(find.text('Team update'), findsOneWidget);
+      expect(find.text('TEAM UPDATE'), findsOneWidget);
     });
 
     testWidgets('hero text keeps 4.5:1 over a white photo', (tester) async {

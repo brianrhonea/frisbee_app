@@ -115,6 +115,10 @@ class TeamPostCard extends StatelessWidget {
     ].join(' · ');
     final title = post.title;
     final hero = images.isNotEmpty;
+    final body = LinkifiedText(
+      post.body,
+      style: TextStyle(fontSize: 14, height: 1.45, color: c.ink),
+    );
     final headline = title.isEmpty
         ? null
         : _Headline(title, color: hero ? c.onMedia : c.ink);
@@ -162,11 +166,21 @@ class TeamPostCard extends StatelessWidget {
                 children: [
                   _TeamBadge(name: name),
                   const SizedBox(width: 10),
-                  Expanded(child: _nameBlock(name, meta, c)),
-                  // Owner, 2026-12-10: only members-only posts carry a chip
-                  // (parity with the website); public posts show none.
-                  if (showVisibility && !post.isPublic)
-                    const Flexible(child: _AudienceChip()),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _nameBlock(name, meta, c),
+                        // Owner, 2026-12-10: only members-only posts carry a
+                        // chip (website parity), on its own line under the
+                        // author so it never squeezes the name or time.
+                        if (showVisibility && !post.isPublic) ...[
+                          const SizedBox(height: 4),
+                          const _AudienceChip(),
+                        ],
+                      ],
+                    ),
+                  ),
                   if (menu)
                     PopupMenuButton<_PostAction>(
                       tooltip: 'Post options',
@@ -231,18 +245,22 @@ class TeamPostCard extends StatelessWidget {
                         author: author,
                         loadImage: loadImage,
                         heroOverlay: _HeroOverlay(headline: headline),
+                        // Hero, then the text, then the other photos (as on
+                        // the website).
+                        heroFooter: post.body.isEmpty
+                            ? null
+                            : Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 10,
+                                  bottom: 6,
+                                ),
+                                child: body,
+                              ),
                       ),
                     ],
-                    if (post.body.isNotEmpty) ...[
-                      SizedBox(height: title.isEmpty && !hero ? 12 : 10),
-                      LinkifiedText(
-                        post.body,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.45,
-                          color: c.ink,
-                        ),
-                      ),
+                    if (post.body.isNotEmpty && !hero) ...[
+                      SizedBox(height: title.isEmpty ? 12 : 10),
+                      body,
                     ],
                     if (post.location.isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -410,7 +428,10 @@ class _HeroOverlay extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Team update',
+                    // Small capitals label, as on the website; screen
+                    // readers get normal case.
+                    'TEAM UPDATE',
+                    semanticsLabel: 'Team update',
                     style: AppText.caption.copyWith(
                       color: c.onMedia,
                       fontWeight: FontWeight.w700,
@@ -493,11 +514,7 @@ class _AudienceChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.lock_outline,
-              size: 13,
-              color: c.muted,
-            ),
+            Icon(Icons.lock_outline, size: 13, color: c.muted),
             const SizedBox(width: 4),
             Flexible(
               child: Text(

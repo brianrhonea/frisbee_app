@@ -38,6 +38,7 @@ class PostPhotoGrid extends StatefulWidget {
     required this.loadImage,
     this.onOpen,
     this.heroOverlay,
+    this.heroFooter,
   });
 
   /// 1 to 4 photos; more are not shown.
@@ -55,6 +56,10 @@ class PostPhotoGrid extends StatefulWidget {
   /// and lays the other photos out below it. Its semantics come before the
   /// photo's.
   final Widget? heroOverlay;
+
+  /// With [heroOverlay]: drawn between the hero and the other photos (a team
+  /// post's text, as on the website: hero, text, then the rest).
+  final Widget? heroFooter;
 
   /// Gap between tiles.
   static const gap = 4.0;
@@ -203,6 +208,7 @@ class _PostPhotoGridState extends State<PostPhotoGrid> {
                 ],
               ),
             ),
+            ?widget.heroFooter,
             if (shown.length > 1) ...[
               const SizedBox(height: gap),
               layout([for (var i = 1; i < shown.length; i++) i]),
