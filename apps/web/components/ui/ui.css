@@ -207,6 +207,14 @@ dialog.dialog > .ui-viewer { position: absolute; inset: 0; max-height: none; ove
 .ui-viewer-btn:disabled { opacity: 0.4; }
 .ui-viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .ui-viewer-close { position: absolute; top: var(--space-md); right: var(--space-md); }
+
+/* Gallery mode of the viewer: counter, previous/next, a placeholder for a photo whose link isn't known yet. */
+.ui-viewer-btn { min-width: 44px; min-height: 44px; }
+.ui-viewer-count { position: absolute; top: var(--space-md); left: 50%; transform: translateX(-50%); padding: var(--space-xs) var(--space-md); border-radius: 999px; background: rgb(0 0 0 / 0.6); font-variant-numeric: tabular-nums; }
+.ui-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); }
+.ui-viewer-nav.prev { left: var(--space-md); }
+.ui-viewer-nav.next { right: var(--space-md); }
+.ui-viewer-wait { width: min(92%, 420px); aspect-ratio: 4 / 5; border-radius: var(--radius-photo); background: var(--photo-placeholder); opacity: 0.5; }
 /* The "…" menu over the cover's top right (CoverMenu): a solid card-coloured disc so it reads on any photo, a 48px target. */
 .ui-cover-menu { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 3; display: flex; align-items: center; gap: var(--space-sm); }
 .ui-cover-menu-btn {

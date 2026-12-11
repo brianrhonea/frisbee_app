@@ -8,7 +8,7 @@ import { Avatar } from "./Avatar";
 import { Comments } from "./Comments";
 import { Composer } from "./Composer";
 import { LocalTime } from "./LocalTime";
-import { MemberImage } from "./MemberImage";
+import { PostPhotos } from "./PostPhotoGrid";
 import { PostActions } from "./PostActions";
 import { useBlocks } from "@/lib/moderation";
 import { BlockButton, ReportDialog } from "./Report";
@@ -144,15 +144,7 @@ function PostContent({ post }: { post: PublicPost }) {
           )}
         </div>
       )}
-      {post.images?.length ? (
-        <div className={`post-images n${Math.min(post.images.length, 4)}`}>
-          {post.images.slice(0, 4).map((img) => (
-            <a key={img.path} href={img.url} target="_blank" rel="noopener">
-              <MemberImage path={img.path} url={img.url} alt={img.name ?? ""} />
-            </a>
-          ))}
-        </div>
-      ) : null}
+      {post.images?.length ? <PostPhotos images={post.images} author={post.authorName || "A player"} /> : null}
       {links.length ? (
         <ul className="post-links">
           {links.map((l) => (
