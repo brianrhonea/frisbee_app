@@ -101,147 +101,172 @@ class UserPostCard extends StatelessWidget {
       _when(post.createdAt),
       if (post.edited) 'edited',
     ].nonNulls.join(' · ');
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 4, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  // The picture and the name open the author's profile as one
-                  // 48 px target.
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(AppRadius.control),
-                      onTap: () =>
-                          openPage(context, Routes.player(post.authorId)),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Row(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: UserAvatar(
-                                uid: post.authorId,
-                                name: post.authorName,
-                                photoUrl: post.authorPhotoUrl,
+    final tokens = PostCardTokens.of(context);
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(AppRadius.postCard),
+    );
+    // The floating card (contract: post-card-redesign.md): surface and soft
+    // shadow tokens (a lighter surface and no shadow in dark), 20 px
+    // corners. The shadow sits on the outer box, the ink on the inner one.
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: tokens.surface,
+        shape: shape,
+        shadows: tokens.shadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // The picture and the name open the author's profile as one
+                    // 48 px target.
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        onTap: () =>
+                            openPage(context, Routes.player(post.authorId)),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: UserAvatar(
+                                  uid: post.authorId,
+                                  name: post.authorName,
+                                  photoUrl: post.authorPhotoUrl,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    post.authorName.isEmpty
-                                        ? 'Someone'
-                                        : post.authorName,
-                                    style: AppText.label.copyWith(color: c.ink),
-                                  ),
-                                  Text(
-                                    subtitle,
-                                    style: AppText.caption.copyWith(
-                                      color: c.muted,
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      post.authorName.isEmpty
+                                          ? 'Someone'
+                                          : post.authorName,
+                                      style: AppText.label.copyWith(
+                                        color: c.ink,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    Text(
+                                      subtitle,
+                                      style: AppText.caption.copyWith(
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (onEdit != null || onDelete != null)
-                    PopupMenuButton<_PostAction>(
-                      tooltip: 'Post options',
-                      onSelected: (a) => switch (a) {
-                        _PostAction.edit => onEdit?.call(),
-                        _PostAction.delete => onDelete?.call(),
-                        _ => null,
-                      },
-                      itemBuilder: (_) => [
-                        if (onEdit != null)
-                          const PopupMenuItem(
-                            value: _PostAction.edit,
-                            child: Text('Edit'),
-                          ),
-                        if (onDelete != null)
-                          const PopupMenuItem(
-                            value: _PostAction.delete,
-                            child: Text('Delete'),
-                          ),
-                      ],
-                    )
-                  else if (reportable)
-                    PopupMenuButton<_PostAction>(
-                      tooltip: 'Post options',
-                      onSelected: (a) => switch (a) {
-                        _PostAction.report => showReportSheet(
-                          context,
-                          target: PostReport(post.id),
-                          authorName: authorName,
-                          authorId: post.authorId,
-                        ),
-                        _PostAction.block => confirmBlock(
-                          context,
-                          uid: post.authorId,
-                          name: authorName,
-                        ),
-                        _ => null,
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(
-                          value: _PostAction.report,
-                          child: Text('Report post'),
-                        ),
-                        PopupMenuItem(
-                          value: _PostAction.block,
-                          child: Text('Block $authorName'),
-                        ),
-                      ],
-                    )
-                  else
-                    const SizedBox(width: 12),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpace.md, left: 4),
-                child: repostOf == null
-                    ? _PostContent(post: post, loadImage: loadImage)
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (post.body.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            LinkifiedText(
-                              post.body,
-                              style: theme.textTheme.bodyMedium,
+                    if (onEdit != null || onDelete != null)
+                      PopupMenuButton<_PostAction>(
+                        tooltip: 'Post options',
+                        icon: Icon(Icons.more_horiz, color: c.muted),
+                        onSelected: (a) => switch (a) {
+                          _PostAction.edit => onEdit?.call(),
+                          _PostAction.delete => onDelete?.call(),
+                          _ => null,
+                        },
+                        itemBuilder: (_) => [
+                          if (onEdit != null)
+                            const PopupMenuItem(
+                              value: _PostAction.edit,
+                              child: Text('Edit'),
                             ),
-                          ],
-                          const SizedBox(height: 10),
-                          _EmbeddedPost(
-                            loaded: actions?.originalLoaded(post) ?? false,
-                            original: actions?.originalOf(post),
-                            loadImage: loadImage,
+                          if (onDelete != null)
+                            const PopupMenuItem(
+                              value: _PostAction.delete,
+                              child: Text('Delete'),
+                            ),
+                        ],
+                      )
+                    else if (reportable)
+                      PopupMenuButton<_PostAction>(
+                        tooltip: 'Post options',
+                        icon: Icon(Icons.more_horiz, color: c.muted),
+                        onSelected: (a) => switch (a) {
+                          _PostAction.report => showReportSheet(
+                            context,
+                            target: PostReport(post.id),
+                            authorName: authorName,
+                            authorId: post.authorId,
+                          ),
+                          _PostAction.block => confirmBlock(
+                            context,
+                            uid: post.authorId,
+                            name: authorName,
+                          ),
+                          _ => null,
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: _PostAction.report,
+                            child: Text('Report post'),
+                          ),
+                          PopupMenuItem(
+                            value: _PostAction.block,
+                            child: Text('Block $authorName'),
                           ),
                         ],
-                      ),
-              ),
-              if (actions case final a?)
-                _PostFooter(
-                  post: post,
-                  actions: a,
-                  onRepost: onRepost,
-                  onComment: onComment,
-                )
-              else
-                const SizedBox(height: 8),
-            ],
+                      )
+                    else
+                      const SizedBox(width: 12),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: repostOf == null
+                      ? _PostContent(
+                          post: post,
+                          loadImage: loadImage,
+                          onOpen: onOpen,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (post.body.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              _ClampedText(
+                                post.body,
+                                style: theme.textTheme.bodyMedium,
+                                onMore: onOpen,
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            _EmbeddedPost(
+                              loaded: actions?.originalLoaded(post) ?? false,
+                              original: actions?.originalOf(post),
+                              loadImage: loadImage,
+                            ),
+                          ],
+                        ),
+                ),
+                if (actions case final a?)
+                  _PostFooter(
+                    post: post,
+                    actions: a,
+                    onRepost: onRepost,
+                    onComment: onComment,
+                  )
+                else
+                  const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       ),
@@ -300,10 +325,30 @@ class _TournamentTag extends StatelessWidget {
 
 /// A post's text, workout, event, photos and links.
 class _PostContent extends StatelessWidget {
-  const _PostContent({required this.post, required this.loadImage});
+  const _PostContent({
+    required this.post,
+    required this.loadImage,
+    this.onOpen,
+    this.compact = false,
+  });
 
   final UserPost post;
   final ImageLoader loadImage;
+
+  /// Where "…more" goes; null shows the whole text (the post's own page).
+  final VoidCallback? onOpen;
+
+  /// The quoted post inside a repost: normal body size.
+  final bool compact;
+
+  /// A post of words alone, which gets larger body text.
+  bool get _textOnly =>
+      post.kind == UserPostKind.text &&
+      post.workout == null &&
+      post.event == null &&
+      post.images.isEmpty &&
+      post.links.isEmpty &&
+      (post.tournamentName ?? '').isEmpty;
 
   /// Where tapping a shared event goes: the event itself for its author,
   /// otherwise the team's page (which shows it if the event is public, and
@@ -333,7 +378,16 @@ class _PostContent extends StatelessWidget {
         ],
         if (post.body.isNotEmpty) ...[
           const SizedBox(height: 8),
-          LinkifiedText(post.body, style: theme.textTheme.bodyMedium),
+          _ClampedText(
+            post.body,
+            style: _textOnly && !compact
+                ? theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: textOnlySize,
+                    height: 26 / textOnlySize,
+                  )
+                : theme.textTheme.bodyMedium,
+            onMore: onOpen,
+          ),
         ],
         if (workout != null) ...[
           const SizedBox(height: 10),
@@ -459,9 +513,80 @@ class _EmbeddedPost extends StatelessWidget {
               ),
             ],
           ),
-          _PostContent(post: post, loadImage: loadImage),
+          _PostContent(
+            post: post,
+            loadImage: loadImage,
+            compact: true,
+            onOpen: () => context.push(Routes.post(post.id)),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Body size of a post that is only words.
+const textOnlySize = 18.0;
+
+/// Lines of text shown before "…more".
+const postTextLines = 3;
+
+/// A post's text, cut off after [postTextLines] lines with "…more" when it
+/// is longer and [onMore] says where the rest is (the post's own page).
+/// With no [onMore] the whole text shows and can be selected.
+class _ClampedText extends StatelessWidget {
+  const _ClampedText(this.text, {this.style, this.onMore});
+
+  final String text;
+  final TextStyle? style;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final more = onMore;
+    if (more == null) return LinkifiedText(text, style: style);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: postTextLines,
+        )..layout(maxWidth: box.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        painter.dispose();
+        if (!overflows) return LinkifiedText(text, style: style);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LinkifiedText(text, style: style, maxLines: postTextLines),
+            InkWell(
+              onTap: more,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: 'More, open the post',
+                    excludeSemantics: true,
+                    child: Text(
+                      '…more',
+                      style: AppText.label.copyWith(
+                        color: AppColors.of(context).muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
