@@ -50,7 +50,10 @@ workflows:
         # Codemagic > Team settings > codemagic.yaml settings > Code signing
         # identities (see docs/ios-release.md); Codemagic doesn't make them.
         distribution_type: app_store
-        bundle_identifier: app.hylite.dev
+        # BUILD BRANCH ONLY (build/stall10-dev, owner 2026-12-11): the Stall 10
+        # record until the Hylite build server is ready. development keeps
+        # app.hylite.dev / 6843377921.
+        bundle_identifier: com.brianrhonea.frisbeeApp
       vars:
         # The native flavor (ios/Runner.xcodeproj schemes "dev" and "prod");
         # must match FIREBASE_ENV in the group's SECRETS_LOCAL_JSON, which the
@@ -58,7 +61,9 @@ workflows:
         FLAVOR: dev
         # The Hylite Dev app's numeric Apple ID (App Store Connect > App
         # Information; app.hylite.dev, created by the owner 2026-12-05).
-        APP_STORE_APPLE_ID: "6843377921"
+        APP_STORE_APPLE_ID: "6830314904"
+        # The plist in the group must be for this bundle ID (checked below).
+        EXPECTED_BUNDLE_ID: com.brianrhonea.frisbeeApp
     # No automatic trigger (owner, 2026-12-05): the Mac mini builds and
     # uploads instead (scripts/ios/release-ios.sh). Start this workflow by
     # hand in Codemagic (Start new build) only as a fallback; each run is billed.
@@ -74,6 +79,12 @@ workflows:
           set -euo pipefail
           echo "$SECRETS_LOCAL_JSON" | base64 --decode > secrets.local.json
           echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          # Google Sign-In and push only work when the group's plist belongs
+          # to the bundle ID being built. Stops before the billed build.
+          if [ -n "${EXPECTED_BUNDLE_ID:-}" ]; then
+            PB=$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/Runner/GoogleService-Info.plist)
+            [ "$PB" = "$EXPECTED_BUNDLE_ID" ] || { echo "GOOGLE_SERVICE_INFO_PLIST is for $PB, not $EXPECTED_BUNDLE_ID. Put that app's plist in the group."; exit 1; }
+          fi
           # Without API_BASE_URL the app can't reach the API (reports,
           # blocks, the Everyone feed...): stop before paying for a build.
           # Checks the key is set without printing any value.
