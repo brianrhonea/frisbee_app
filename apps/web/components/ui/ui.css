@@ -184,7 +184,9 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: var(--space-lg); min-height: 0; }
 .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 44px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
 .ui-cover--team .ui-cover-sub, .ui-cover--profile .ui-cover-sub { margin-top: var(--space-xs); font-size: 15px; color: var(--ink-soft); }
-.ui-cover--team .ui-cover-extra { margin-top: var(--space-lg); }
+/* Team: the logo spans the name row and the meta row, so the meta line sits in the name column beside the logo. */
+.ui-cover--team .ui-cover-avatar { grid-row: 1 / span 2; }
+.ui-cover--team .ui-cover-extra { grid-column: 2; grid-row: 2; margin-top: var(--space-sm); }
 /* Profile: the about text on the left, the counts at the lower right. */
 .ui-cover-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-lg) var(--space-xl); margin-top: var(--space-lg); }
 .ui-cover-foot > .ui-cover-extra { flex: 1 1 22rem; min-width: 0; margin-top: 0; }
@@ -197,13 +199,19 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
   /* The buttons drop under the name, in a row. */
   .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 1 / -1; grid-row: 2; justify-self: start; justify-content: flex-start; padding-top: var(--space-md); }
   .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 2 / -1; }
+  .ui-cover--team .ui-cover-avatar { grid-row: 1 / span 2; }
+  .ui-cover--team .ui-cover-actions { grid-row: 3; }
+  .ui-cover--team .ui-cover-extra { grid-column: 2 / -1; }
 }
 @media (max-width: 560px) {
   .ui-cover--team { --cover-h: 150px; --cover-pa: 112px; --cover-radius: 26px; }
   .ui-cover--profile { --cover-h: 180px; --cover-pa: 128px; }
   .ui-cover--team .ui-cover-body, .ui-cover--profile .ui-cover-body { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding: 0 var(--space-lg) var(--space-lg); }
   .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 1; grid-row: 2; padding-top: var(--space-md); }
-  .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-row: 3; }
+  .ui-cover--team .ui-cover-avatar { grid-row: 1; }
+  .ui-cover--team .ui-cover-extra { grid-column: 1; grid-row: 3; }
+  .ui-cover--team .ui-cover-actions { grid-row: 4; }
+  .ui-cover--profile .ui-cover-actions { grid-row: 3; }
   .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 32px; }
   .ui-cover-foot > .ui-cover-stats { margin-left: 0; }
 }
@@ -255,7 +263,7 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .pe-photo .avatar { width: 132px !important; height: 132px !important; font-size: 52px !important; }
 .pe-photo-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .pe-photo-actions .btn { min-height: 44px; }
-.pe-danger { color: var(--error); }
+.pe .btn.pe-danger { color: var(--error); }
 .pe .ui-field > label, .pe .pe-label { font-weight: 600; font-size: var(--text-body-size); }
 .pe .ui-field { gap: 8px; }
 .pe-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); }

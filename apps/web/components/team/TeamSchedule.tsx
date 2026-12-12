@@ -318,6 +318,7 @@ function MeetingItem({ teamId, meeting }: { teamId: string; meeting: Meeting }) 
     <li className="schedule-meeting">
       <EventCard
         startsAt={meeting.startsAt}
+        dateStyle="calendar"
         title={meeting.title || "Meeting"}
         href={meetingHref(teamId, meeting.id)}
         meta={
@@ -400,7 +401,8 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
                   </>
                 )}
               </p>
-              <p className="ev-row-sub">
+              {/* A div, not a p: Add to calendar is a details element, which may not sit inside a paragraph. */}
+              <div className="ev-row-sub">
                 <LocalTime iso={event.startsAt} style="longDate" />
                 {" · "}
                 <AddToCalendar
@@ -413,7 +415,7 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
                     description: event.notes,
                   }}
                 />
-              </p>
+              </div>
             </div>
           </div>
         )}

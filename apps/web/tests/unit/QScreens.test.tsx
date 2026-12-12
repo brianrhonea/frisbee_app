@@ -153,8 +153,11 @@ describe("Q1 the whole player page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
     expect(screen.getByRole("form", { name: "Edit profile" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change cover" })).toBeInTheDocument();
-    // The edit view replaces the header (sticky bar, three cards): no counts there.
+    // The edit view replaces the header and the dashboard under it (sticky bar, three cards): no counts there.
     expect(screen.queryByRole("list", { name: "Profile stats" })).toBeNull();
+    expect(document.querySelector(".dash")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.querySelector(".dash")).not.toBeNull();
   });
 
   it("hides stats and teams when the player's visibility switches say so", () => {

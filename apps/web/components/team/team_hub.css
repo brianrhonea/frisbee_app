@@ -14,7 +14,7 @@
 }
 .team-hub .team-meta { column-gap: 12px; }
 .team-hub .team-meta > * + *::before { content: "•"; margin: 0 8px; color: var(--muted); font-weight: 400; }
-.team-hub .team-meta > .pill::before, .team-hub .team-meta > .ui-pill::before, .team-hub .team-meta > .member-count::before { content: none; margin: 0; }
+.team-hub .team-meta > .pill::before, .team-hub .team-meta > .ui-pill::before { content: none; margin: 0; }
 .team-hub .team-meta > .pill { margin: 0 0 0 10px; padding: 2px 9px; font-size: 0.74rem; }
 .team-hub .team-meta > .ui-pill { padding: 2px 9px; font-size: 0.74rem; }
 .team-hub .team-meta .member-count { color: var(--muted); font-weight: 500; font-size: inherit; gap: 6px; }
@@ -92,13 +92,13 @@
 
 /* The open event: a header strip (calendar block, type tag, title), icon rows, the RSVP, Edit and Delete at the bottom. */
 .team-hub .event-detail {
-  display: grid; gap: var(--space-lg); align-content: start; padding-bottom: var(--space-xl); overflow: hidden;
+  display: grid; gap: var(--space-lg); align-content: start; padding-bottom: var(--space-xl);
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card);
 }
 .team-hub .event-detail > p, .team-hub .event-detail > .event-cal { margin: 0; }
-.team-hub .event-detail > :not(.ev-head) { margin-inline: var(--space-xl); }
-.team-hub .ev-head { display: flex; align-items: center; gap: 20px; padding: var(--space-xl); background: var(--accent-soft); }
-.team-hub .ev-head-text { display: grid; gap: var(--space-sm); min-width: 0; justify-items: start; }
+.team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-xl); }
+.team-hub .ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: var(--space-xl); background: var(--accent-soft); border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.team-hub .ev-head-text { display: grid; flex: 1 1 14rem; gap: var(--space-sm); min-width: 0; justify-items: start; }
 .team-hub .ev-type {
   padding: 4px 10px; border-radius: var(--radius-pill); background: var(--card); color: var(--accent-ink);
   font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
@@ -112,12 +112,12 @@
 .team-hub .ev-row-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .team-hub .ev-row-sub .cal-menu, .team-hub .ev-row-sub .directions { display: inline-block; vertical-align: baseline; }
 .team-hub .ev-foot { display: flex; gap: 10px; padding-top: var(--space-lg); border-top: 1px solid var(--line); }
-.team-hub .ev-foot .post-admin { display: flex; flex-wrap: wrap; gap: 10px; }
+.team-hub .ev-foot .post-admin { margin-left: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .team-hub .ev-foot .btn { min-height: 44px; padding: 0 18px; border-radius: var(--radius-control); font-weight: 700; }
 .team-hub .ev-foot .ev-delete { color: var(--error); }
 @media (max-width: 560px) {
   .team-hub .ev-head { padding: var(--space-lg); gap: var(--space-lg); }
-  .team-hub .event-detail > :not(.ev-head) { margin-inline: var(--space-lg); }
+  .team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-lg); }
   .team-hub .event-detail h2.ev-title { font-size: 24px; }
 }
 .team-hub .event-detail a { color: var(--accent); }
