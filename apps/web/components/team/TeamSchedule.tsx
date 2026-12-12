@@ -22,8 +22,8 @@ import "./team_schedule_meetings.css";
 import { startOfToday } from "@/lib/dates";
 import { validId } from "@/lib/text";
 import { EmptyState, Loading } from "../StatusViews";
-import { CoverHeader } from "../ui/CoverHeader";
-import { DateBadge } from "../ui/DateBadge";
+import { CalendarBlock } from "../ui/DateBadge";
+import { NavIcon } from "../NavIcons";
 import { EventCard } from "../ui/EventCard";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
@@ -262,6 +262,7 @@ export function TeamSchedule({ publicEvents }: { publicEvents: PublicEvent[] }) 
                     href={link({ event: e.id })}
                     scroll={false}
                     selected={e.id === open?.id}
+                    dateStyle="calendar"
                     meta={
                       <>
                         <LocalTime iso={e.startsAt} style="dateTime" />
@@ -331,7 +332,7 @@ function MeetingItem({ teamId, meeting }: { teamId: string; meeting: Meeting }) 
   );
 }
 
-function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdit?: () => void }) {
+export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdit?: () => void }) {
   const askConfirm = useConfirm();
   const { viewer, teamId } = useTeamHub();
   const { user } = useAuth();
@@ -363,6 +364,8 @@ function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdit?: () 
 
   const mine = member ? event.rsvps?.[member.uid] : undefined;
   const going = mine === "going";
+  // An event that ends on another day shows the end's date too.
+  const endsOtherDay = !!event.startsAt && !!event.endsAt && new Date(event.startsAt).toDateString() !== new Date(event.endsAt).toDateString();
   // "Needs RSVP" (amber) only while it's the member's to answer: unanswered and not over.
   const unanswered = !!member && !mine && !scheduleEntryOver(event.startsAt, event.endsAt, Date.now());
   const myReactions = member ? (event.reactions?.[member.uid] ?? []) : [];
@@ -376,75 +379,63 @@ function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdit?: () 
   return (
     <article className="event-detail">
       {scope.dialog}
-      <CoverHeader
-        as="h2"
-        avatar={<DateBadge startsAt={event.startsAt} />}
-        title={event.title || "Event"}
-        subtitle={
-          <>
-            {typeLabels[event.type ?? ""] ?? "Event"}
-            {" · "}
-            <LocalTime iso={event.startsAt} style="dateTime" />
-            {event.endsAt && (
-              <>
-                {" – "}
-                <LocalTime iso={event.endsAt} style="dateTime" />
-              </>
-            )}
-          </>
-        }
-        actions={
-          onEdit ? (
-            <span className="post-admin">
-              {!event.tournamentId && (
-                <button type="button" className="btn btn-small btn-quiet" onClick={onEdit}>
-                  Edit
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-small btn-quiet"
-                disabled={busy}
-                onClick={async () => {
-                  // A repeating event: this one, or it and every later one.
-                  if (event.series) {
-                    void scope.ask(`Delete "${event.title || "Event"}"?`, "Delete").then((which) => which && void send(scopeQuery(which), "DELETE"));
-                  } else if ((await askConfirm({ message: "Delete this event for everyone?", confirmLabel: "Delete", destructive: true }))) void send("", "DELETE");
-                }}
-              >
-                Delete
-              </button>
-            </span>
-          ) : undefined
-        }
-      />
-      {event.location && (
-        // A div, not a p: the Directions menu is a details element, which may not sit inside a paragraph (hydration error).
-        <div className="event-place">
-          <span>{event.location}</span>
-          <Directions to={event.location} />
+      <header className="ev-head">
+        <CalendarBlock startsAt={event.startsAt} size="large" />
+        <div className="ev-head-text">
+          <span className="ev-type">{typeLabels[event.type ?? ""] ?? "Event"}</span>
+          <h2 className="ev-title">{event.title || "Event"}</h2>
         </div>
-      )}
-      {event.notes && (
-        <div className="event-notes">
-          <h3>Notes</h3>
-          <p className="post-body">{event.notes}</p>
-        </div>
-      )}
-      {event.startsAt && (
-        <div className="event-cal">
-          <AddToCalendar
-            event={{
-              uid: `team-${teamId}-${event.id}@stall10.app`,
-              title: event.title || typeLabels[event.type ?? ""] || "Event",
-              startsAt: event.startsAt,
-              endsAt: event.endsAt,
-              location: event.location,
-              description: event.notes,
-            }}
-          />
-        </div>
-      )}
+      </header>
+      <div className="ev-body">
+        {event.startsAt && (
+          <div className="ev-row">
+            <NavIcon name="clock" size={22} />
+            <div>
+              <p className="ev-row-main">
+                <LocalTime iso={event.startsAt} style="time" />
+                {event.endsAt && (
+                  <>
+                    {" – "}
+                    <LocalTime iso={event.endsAt} style={endsOtherDay ? "dateTime" : "time"} />
+                  </>
+                )}
+              </p>
+              <p className="ev-row-sub">
+                <LocalTime iso={event.startsAt} style="longDate" />
+                {" · "}
+                <AddToCalendar
+                  event={{
+                    uid: `team-${teamId}-${event.id}@stall10.app`,
+                    title: event.title || typeLabels[event.type ?? ""] || "Event",
+                    startsAt: event.startsAt,
+                    endsAt: event.endsAt,
+                    location: event.location,
+                    description: event.notes,
+                  }}
+                />
+              </p>
+            </div>
+          </div>
+        )}
+        {event.location && (
+          <div className="ev-row">
+            <NavIcon name="place" size={22} />
+            <div>
+              <p className="ev-row-main event-place">{event.location}</p>
+              {/* A div, not a p: the Directions menu is a details element, which may not sit inside a paragraph (hydration error). */}
+              <div className="ev-row-sub">
+                <Directions to={event.location} />
+              </div>
+            </div>
+          </div>
+        )}
+        {event.notes && (
+          <div className="event-notes">
+            <h3>Notes</h3>
+            <p className="post-body">{event.notes}</p>
+          </div>
+        )}
+      </div>
 
       <EventTournamentLink event={event} />
       <EventVideos eventId={event.id} />
@@ -566,6 +557,30 @@ function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdit?: () 
             </div>
           )}
         </>
+      )}
+      {onEdit && (
+        <div className="ev-foot">
+          <span className="post-admin">
+            {!event.tournamentId && (
+              <button type="button" className="btn btn-quiet ev-edit" onClick={onEdit}>
+                Edit event
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-quiet ev-delete"
+              disabled={busy}
+              onClick={async () => {
+                // A repeating event: this one, or it and every later one.
+                if (event.series) {
+                  void scope.ask(`Delete "${event.title || "Event"}"?`, "Delete").then((which) => which && void send(scopeQuery(which), "DELETE"));
+                } else if ((await askConfirm({ message: "Delete this event for everyone?", confirmLabel: "Delete", destructive: true }))) void send("", "DELETE");
+              }}
+            >
+              Delete
+            </button>
+          </span>
+        </div>
       )}
     </article>
   );

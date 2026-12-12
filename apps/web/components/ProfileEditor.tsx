@@ -1,20 +1,23 @@
 "use client";
 import { type IdentityResult, profileLimits, throwingHands } from "@stall10/shared";
-import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { photoProblem, uploadPhoto } from "@/lib/upload";
+import { coverImage } from "@/lib/covers";
 import { initials } from "@/lib/text";
 import { useAuth } from "./AuthProvider";
 import { NavIcon } from "./NavIcons";
-import { ProfileAvatar } from "./ProfileAvatar";
+import { Avatar } from "./Avatar";
 import { searchTagsFor, useMyProfile } from "./settings/useMyProfile";
 import { Button } from "./ui/Button";
 import { useConfirm } from "./ui/ConfirmDialog";
 import { CoverDesignPicker } from "./ui/CoverDesignPicker";
-import { CoverHeader } from "./ui/CoverHeader";
+import { CoverImg } from "./ui/CoverImg";
 import { useCoverPicker } from "./ui/CoverPicker";
-import { TextArea, TextField } from "./ui/Fields";
+import { TextField } from "./ui/Fields";
+import { nextInGroup } from "./ui/roving";
 
 const thisYear = new Date().getFullYear();
 const handLabels: Record<(typeof throwingHands)[number], string> = { right: "Right", left: "Left", both: "Both" };
@@ -53,14 +56,10 @@ export function validateProfile(form: Form): Partial<Record<Field, string>> {
  */
 export function ProfileEditor({
   username,
-  stats,
-  menu,
   onClose,
   onCoverSaved,
 }: {
   username?: string;
-  stats?: ReactNode;
-  menu?: ReactNode;
   onClose: () => void;
   /** The cover as saved (the profile page keeps showing it once this closes). */
   onCoverSaved?: (cover: { headerUrl?: string; coverPreset?: string }) => void;
@@ -233,40 +232,8 @@ export function ProfileEditor({
       </p>
     );
   }
-  const actions = (
-    <>
-      <Button size="small" disabled={busy} onClick={() => void cancel()}>
-        Cancel
-      </Button>
-      <Button size="small" variant="primary" loading={busy} disabled={!form} onClick={() => void save()}>
-        {busy ? "Saving…" : "Save"}
-      </Button>
-    </>
-  );
-  const coverAction = (
-    <>
-      <button type="button" onClick={coverPicker.open} disabled={busy}>
-        <NavIcon name="camera" size={18} />
-        <span>Change cover</span>
-      </button>
-      <button type="button" onClick={() => setPicking(true)} disabled={busy}>
-        <span>Choose a design</span>
-      </button>
-      {hasCover && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            // Back to the default design: nothing staged if nothing is saved, else the removal waits for Save.
-            setDesign(null);
-            setCover(hadCover ? { remove: true } : null);
-          }}
-        >
-          Remove cover
-        </button>
-      )}
-    </>
-  );
+  const image = photoPreview ? null : coverImage({ headerUrl, coverPreset: shownDesign, docId: user.uid });
+  const handChoices = ["", ...throwingHands] as const;
 
   return (
     <form
@@ -276,81 +243,171 @@ export function ProfileEditor({
         void save();
       }}
       aria-label="Edit profile"
+      className="pe"
     >
-      <CoverHeader
-        {...(photoPreview ? { coverUrl: photoPreview } : { cover: { headerUrl, coverPreset: shownDesign, docId: user.uid } })}
-        watermark={initials(name, 2)}
-        avatar={<ProfileAvatar name={name} url={photoUrl} onChangePhoto={() => photoInput.current?.click()} />}
-        title={name}
-        actions={actions}
-        menu={menu}
-        stats={stats}
-        coverAction={coverAction}
-        identity={
-          form ? (
-            <>
-              <h1 className="sr-only">Edit profile</h1>
-              <TextField id="pe-name" label="Name" value={form.name} maxLength={profileLimits.name} autoComplete="name" error={errors.name} onChange={(e) => set("name", e.target.value)} />
-              <div className="profile-edit-handle">
-                <span>Username</span>
-                <b>{username ? `@${username}` : "Not chosen yet"}</b>
-                <p className="profile-edit-note">{username ? "Your username can't be changed." : "Pick a username from Home."}</p>
-              </div>
-              <TextArea id="pe-bio" label="Bio" rows={3} value={form.bio} maxLength={profileLimits.bio} hint={`${form.bio.length}/${profileLimits.bio}`} onChange={(e) => set("bio", e.target.value)} />
-              <TextField id="pe-hometown" label="Location" value={form.hometown} maxLength={profileLimits.hometown} onChange={(e) => set("hometown", e.target.value)} />
-              {formError && (
-                <p className="form-error profile-edit-error" role="alert">
-                  {formError}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="muted" role="status">
-              Loading…
-            </p>
-          )
-        }
-      >
-        {form && (
-          <section className="profile-edit-more" aria-labelledby="pe-more">
-            <h2 id="pe-more">More details</h2>
-            <div className="profile-edit-grid">
-              <TextField id="pe-pronouns" label="Pronouns" value={form.pronouns} maxLength={profileLimits.pronouns} onChange={(e) => set("pronouns", e.target.value)} />
-              <TextField
-                id="pe-playingSince"
-                label="Playing since"
-                type="number"
-                inputMode="numeric"
-                min={1960}
-                max={thisYear}
-                placeholder="e.g. 2019"
-                value={form.playingSince}
-                error={errors.playingSince}
-                onChange={(e) => set("playingSince", e.target.value)}
-              />
-              <TextField id="pe-school" label="School" value={form.school} maxLength={profileLimits.school} onChange={(e) => set("school", e.target.value)} />
-            </div>
-            <fieldset>
-              <legend>Throwing hand</legend>
-              <div className="segmented">
-                {(["", ...throwingHands] as const).map((h) => (
-                  <button key={h || "none"} type="button" className={form.throwingHand === h ? "on" : ""} aria-pressed={form.throwingHand === h} onClick={() => set("throwingHand", h)}>
-                    {h ? handLabels[h] : "Not set"}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            {photoUrl && (
-              <div className="profile-edit-pictures">
-                <Button size="small" disabled={busy} onClick={() => setPhoto({ remove: true })}>
-                  Remove profile photo
-                </Button>
-              </div>
-            )}
-            <p className="profile-edit-note">Your name, photo and cover show on your profile even when it&apos;s private. Who sees your stats, teams and games is in Settings → Privacy.</p>
-          </section>
+      <div className="pe-bar">
+        <div className="pe-bar-text">
+          <h1>Edit profile</h1>
+          <p>Changes show on your profile after you save.</p>
+        </div>
+        <Button disabled={busy} onClick={() => void cancel()}>
+          Cancel
+        </Button>
+        <Button variant="primary" loading={busy} disabled={!form} onClick={() => void save()}>
+          {busy ? "Saving…" : "Save changes"}
+        </Button>
+      </div>
+      <div className="pe-body">
+        {formError && (
+          <p className="form-error profile-edit-error" role="alert">
+            {formError}
+          </p>
         )}
-      </CoverHeader>
+        <section className="pe-card pe-photos" aria-labelledby="pe-photos-h">
+          <h2 id="pe-photos-h" className="sr-only">
+            Photos
+          </h2>
+          <div
+            className={`pe-cover ui-cover-photo${!photoPreview && !image && !headerUrl ? " ui-cover-default" : ""}`}
+            data-initials={!photoPreview && !image && !headerUrl ? initials(name, 2) : undefined}
+            data-cover={image ? (image.kind === "photo" ? "photo" : `design:${image.id}`) : undefined}
+            style={image?.fallback ? { background: image.fallback } : undefined}
+          >
+            {photoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the staged file's preview
+              <img src={photoPreview} alt="" />
+            ) : image ? (
+              <CoverImg src={image.url} eager />
+            ) : null}
+            <div className="ui-cover-action">
+              <button type="button" onClick={coverPicker.open} disabled={busy}>
+                <NavIcon name="camera" size={18} />
+                <span>Change cover</span>
+              </button>
+              <button type="button" onClick={() => setPicking(true)} disabled={busy}>
+                <span>Choose a design</span>
+              </button>
+              {hasCover && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    // Back to the default design: nothing staged if nothing is saved, else the removal waits for Save.
+                    setDesign(null);
+                    setCover(hadCover ? { remove: true } : null);
+                  }}
+                >
+                  Remove cover
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="pe-photo-row">
+            <div className="pe-photo">
+              <Avatar name={name} url={photoUrl ?? undefined} size={132} />
+            </div>
+            <div className="pe-photo-actions">
+              <Button disabled={busy} onClick={() => photoInput.current?.click()}>
+                Change photo
+              </Button>
+              {photoUrl && (
+                <Button variant="ghost" className="pe-danger" disabled={busy} onClick={() => setPhoto({ remove: true })}>
+                  Remove photo
+                </Button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {form ? (
+          <>
+            <section className="pe-card" aria-labelledby="pe-about-h">
+              <h2 id="pe-about-h">About you</h2>
+              <TextField id="pe-name" label="Name" value={form.name} maxLength={profileLimits.name} autoComplete="name" error={errors.name} onChange={(e) => set("name", e.target.value)} />
+              <div className="ui-field">
+                <span id="pe-username-l" className="pe-label">
+                  Username
+                </span>
+                <div className="pe-readonly" role="group" aria-labelledby="pe-username-l">
+                  <span>{username ? `@${username}` : "Not chosen yet"}</span>
+                  <span className="pe-readonly-note">{username ? "Can\u2019t be changed" : "Pick a username from Home."}</span>
+                </div>
+              </div>
+              <div className="ui-field">
+                <div className="pe-label-row">
+                  <label htmlFor="pe-bio">Bio</label>
+                  <span id="pe-bio-count" className="pe-count">
+                    {form.bio.length} / {profileLimits.bio}
+                  </span>
+                </div>
+                <textarea id="pe-bio" rows={3} value={form.bio} maxLength={profileLimits.bio} aria-describedby="pe-bio-count" onChange={(e) => set("bio", e.target.value)} />
+              </div>
+              <TextField id="pe-hometown" label="Location" value={form.hometown} maxLength={profileLimits.hometown} onChange={(e) => set("hometown", e.target.value)} />
+            </section>
+
+            <section className="pe-card" aria-labelledby="pe-more">
+              <div>
+                <h2 id="pe-more">Player details</h2>
+                <p className="pe-sub">Optional. Shown on your profile.</p>
+              </div>
+              <div className="pe-grid">
+                <TextField id="pe-pronouns" label="Pronouns" placeholder="e.g. he/him" value={form.pronouns} maxLength={profileLimits.pronouns} onChange={(e) => set("pronouns", e.target.value)} />
+                <TextField
+                  id="pe-playingSince"
+                  label="Playing since"
+                  type="number"
+                  inputMode="numeric"
+                  min={1960}
+                  max={thisYear}
+                  placeholder="e.g. 2019"
+                  value={form.playingSince}
+                  error={errors.playingSince}
+                  onChange={(e) => set("playingSince", e.target.value)}
+                />
+                <TextField id="pe-school" label="School" placeholder="School or university" value={form.school} maxLength={profileLimits.school} onChange={(e) => set("school", e.target.value)} />
+              </div>
+              <div className="ui-field">
+                <span id="pe-hand-l" className="pe-label">
+                  Throwing hand
+                </span>
+                <div
+                  className="pe-radios"
+                  role="radiogroup"
+                  aria-labelledby="pe-hand-l"
+                  onKeyDown={(e) => {
+                    const next = nextInGroup(e, '[role="radio"]', true);
+                    if (!next) return;
+                    e.preventDefault();
+                    next.focus();
+                    next.click();
+                  }}
+                >
+                  {handChoices.map((h) => (
+                    <button
+                      key={h || "none"}
+                      type="button"
+                      role="radio"
+                      aria-checked={form.throwingHand === h}
+                      tabIndex={form.throwingHand === h ? 0 : -1}
+                      className={`pe-radio${form.throwingHand === h ? " on" : ""}`}
+                      onClick={() => set("throwingHand", h)}
+                    >
+                      {h ? handLabels[h] : "Not set"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+            <p className="pe-note">
+              Your name, photo and cover show even when your profile is private. Choose who sees your stats, teams and games in <Link href="/settings/privacy">Settings › Privacy</Link>.
+            </p>
+          </>
+        ) : (
+          <p className="muted" role="status">
+            Loading…
+          </p>
+        )}
+      </div>
       <input ref={photoInput} type="file" accept="image/*,.heic,.heif" hidden data-testid="photo-file" onChange={pickPhoto} />
       {coverPicker.element}
       {picking && (

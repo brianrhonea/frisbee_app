@@ -53,7 +53,7 @@ export default async function TeamLayout({ params, children }: Props) {
         <div className="page page-wide team-hub">
           <AllTeamsLink />
           <div className="team-banner team-head">
-            <TeamCoverHeader coverPreset={team.coverPreset} avatar={<TeamHeadBadge size={88} />} title={<TeamNameText />} actions={<TeamBannerActions />}>
+            <TeamCoverHeader variant="team" coverPreset={team.coverPreset} avatar={<TeamHeadBadge size={152} />} title={<TeamNameText />} actions={<TeamBannerActions />}>
               <TeamMeta subtitle={subtitle} />
               <TeamAddress address={team.location?.address} />
               {team.description && <TeamAbout text={team.description} />}

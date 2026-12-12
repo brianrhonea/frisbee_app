@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
 import { type Signal, useChangeSignal, useLiveDoc } from "@/lib/live";
+import { gameLine } from "@/lib/profileGame";
 import { useAuth } from "./AuthProvider";
 import { FollowButton } from "./FollowButton";
 import { ForVisitors } from "./ForVisitors";
@@ -311,7 +312,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   return (
     <div className="page page-wide player-page">
       {editing && isMe ? (
-        <ProfileEditor username={profile.username} stats={stats} menu={menu} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />
+        <ProfileEditor username={profile.username} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />
       ) : (
         <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
       )}
@@ -379,7 +380,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
                   </b>
                   <small>
                     <LocalTime iso={g.date} />
-                    {g.line ? ` · ${g.line}` : ""}
+                    {gameLine(g.line) ? ` · ${gameLine(g.line)}` : ""}
                   </small>
                 </li>
               ))}

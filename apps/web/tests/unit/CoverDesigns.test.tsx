@@ -218,7 +218,7 @@ describe("the profile editor", () => {
     await pick("Sunrise");
     expect(screen.getByRole("form", { name: "Edit profile" }).querySelector(".ui-cover-photo img")).toHaveAttribute("src", full("grad-sunrise"));
     expect(screen.getByRole("button", { name: "Remove cover" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(lastIdentity()).toEqual({ method: "PUT", body: { coverPreset: "grad-sunrise" } });
     expect(onCoverSaved).toHaveBeenCalledWith({ headerUrl: undefined, coverPreset: "grad-sunrise" });
@@ -236,7 +236,7 @@ describe("the profile editor", () => {
     const { onClose } = setup();
     await pick("Sunrise");
     fireEvent.click(screen.getByRole("button", { name: "Change cover" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(lastIdentity().body).toEqual({ headerUploadId: "up1" });
   });
@@ -246,7 +246,7 @@ describe("the profile editor", () => {
     const { onClose } = setup();
     fireEvent.click(await screen.findByRole("button", { name: "Change cover" }));
     await pick("Pickup park");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(lastIdentity().body).toEqual({ coverPreset: "park" });
   });
@@ -257,7 +257,7 @@ describe("the profile editor", () => {
     const { onClose } = setup();
     fireEvent.click(await screen.findByRole("button", { name: "Remove cover" }));
     expect(screen.queryByRole("button", { name: "Remove cover" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(lastIdentity().body).toEqual({ headerUploadId: null, coverPreset: null });
   });
@@ -268,7 +268,7 @@ describe("the profile editor", () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Remove cover" }));
     expect(screen.getByRole("form", { name: "Edit profile" }).querySelector(".ui-cover-photo img")).toHaveAttribute("src", full(defaultCoverPreset("me")));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(lastIdentity().body).toEqual({ headerUploadId: null, coverPreset: null }));
   });
 
@@ -276,7 +276,7 @@ describe("the profile editor", () => {
     callApi.mockRejectedValue(new ApiError("The cover didn't save.", 503));
     const { onClose } = setup();
     await pick("Sunrise");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The cover didn't save.");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("form", { name: "Edit profile" }).querySelector(".ui-cover-photo img")).toHaveAttribute("src", full("grad-sunrise"));
