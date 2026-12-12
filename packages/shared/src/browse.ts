@@ -134,7 +134,11 @@ export interface ProfileGame {
   opponent?: string;
   ourScore?: number;
   theirScore?: number;
-  line?: string;
+  /**
+   * The player's stat line for the game. The app writes a StatTotals object;
+   * profiles saved by very old builds may hold a string. Show neither raw.
+   */
+  line?: StatTotals | string;
 }
 
 export interface ProfilePage extends PostPage {
