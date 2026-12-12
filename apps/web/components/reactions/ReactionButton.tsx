@@ -26,6 +26,13 @@ const hoverCloseMs = 250;
  * - `aria-pressed` says whether you reacted and the name says which: "Like",
  *   or "Reaction: Fire".
  *
+ * - Touch (and pen): hold to open the picker, then, without lifting, slide
+ *   across it (LinkedIn style). The emoji under the finger is highlighted and
+ *   a tick buzzes where the device can. Lifting on an emoji reacts with it
+ *   (the one you have removes it); lifting anywhere else closes the picker
+ *   and changes nothing. Scrolling is blocked for that one gesture only (a
+ *   non-passive touchmove), so a scroll that starts before the hold still scrolls.
+ *
  * The caller owns the state ([value], [onChange]), see useReaction.
  */
 export function ReactionButton({
@@ -55,6 +62,11 @@ export function ReactionButton({
   const hover = useRef<ReturnType<typeof setTimeout> | null>(null);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
+  /** A held touch is sliding over the picker (set when the long press fires, cleared when the finger lifts). */
+  const dragging = useRef(false);
+  /** The emoji under the finger while sliding. */
+  const [hot, setHot] = useState<ReactionType | null>(null);
+  const hotRef = useRef<ReactionType | null>(null);
 
   const clear = (t: typeof hover) => {
     if (t.current) clearTimeout(t.current);
@@ -73,6 +85,42 @@ export function ReactionButton({
     setOpen(null);
     if (returnFocus) button.current?.focus();
   }, []);
+
+  // While a held touch slides over the picker the page must not scroll. React's touchmove is passive, so this one is native.
+  useEffect(() => {
+    const el = button.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => {
+      if (dragging.current && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => el.removeEventListener("touchmove", block);
+  }, []);
+
+  /** The reaction of the picker's emoji at a point of the window, if there is one of this button's picker. */
+  const typeAt = (x: number, y: number): ReactionType | null => {
+    const el = typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null;
+    const item = el?.closest<HTMLElement>("[data-reaction]");
+    if (!item || !wrap.current?.contains(item)) return null;
+    const t = item.dataset.reaction as ReactionType | undefined;
+    return t && reactionTypes.includes(t) ? t : null;
+  };
+  const track = (t: ReactionType | null) => {
+    if (hotRef.current === t) return;
+    hotRef.current = t;
+    setHot(t);
+    if (t) navigator.vibrate?.(10);
+  };
+  const endDrag = (x: number, y: number, cancelled: boolean) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    const t = cancelled ? null : typeAt(x, y);
+    hotRef.current = null;
+    setHot(null);
+    // Lifted on an emoji: react with it. Anywhere else (the button, the gap, outside): close, no change.
+    if (t) pick(t);
+    else close(false);
+  };
 
   // A click or tap outside closes it.
   useEffect(() => {
@@ -144,15 +192,29 @@ export function ReactionButton({
         onPointerDown={(e) => {
           if (e.pointerType === "mouse" || disabled) return;
           longPressed.current = false;
+          dragging.current = false;
           clear(press);
           press.current = setTimeout(() => {
             longPressed.current = true;
+            dragging.current = true;
             setOpen({ focus: false });
           }, longPressMs);
         }}
-        onPointerUp={() => clear(press)}
-        onPointerCancel={() => clear(press)}
-        onPointerLeave={() => clear(press)}
+        onPointerMove={(e) => {
+          if (dragging.current) track(typeAt(e.clientX, e.clientY));
+        }}
+        onPointerUp={(e) => {
+          clear(press);
+          endDrag(e.clientX, e.clientY, false);
+        }}
+        onPointerCancel={(e) => {
+          clear(press);
+          endDrag(e.clientX, e.clientY, true);
+        }}
+        // Before the hold fires, leaving the button is a scroll or a change of mind; once it has, the finger is meant to leave.
+        onPointerLeave={() => {
+          if (!dragging.current) clear(press);
+        }}
         onContextMenu={(e) => {
           // A long press on a touch screen also asks for the browser's menu.
           if (longPressed.current) e.preventDefault();
@@ -178,7 +240,7 @@ export function ReactionButton({
       <span id={hintId} className="sr-only">
         Press down arrow for more reactions
       </span>
-      {open && <ReactionPicker id={menuId} current={value} focusFirst={open.focus} onPick={pick} onClose={close} />}
+      {open && <ReactionPicker id={menuId} current={value} focusFirst={open.focus} hot={hot} onPick={pick} onClose={close} />}
     </span>
   );
 }
