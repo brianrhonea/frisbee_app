@@ -199,3 +199,24 @@ describe("PostFooter icon-only", () => {
     expect(screen.getByRole("button", { name: "Comment" })).not.toHaveTextContent("Comment");
   });
 });
+
+describe("PostFooter comments that open in a dialog", () => {
+  it("both the Comment button and the count hand over the button used, and say they open a dialog (no aria-expanded)", () => {
+    const onComment = vi.fn();
+    render(<PostFooter summary={none} commentCount={2} onComment={onComment} commentsDialog />);
+    const comment = screen.getByRole("button", { name: "Comment" });
+    const count = screen.getByRole("button", { name: "2 comments" });
+    for (const b of [comment, count]) {
+      expect(b).toHaveAttribute("aria-haspopup", "dialog");
+      expect(b).not.toHaveAttribute("aria-expanded");
+    }
+    fireEvent.click(comment);
+    fireEvent.click(count);
+    expect(onComment.mock.calls).toEqual([[comment], [count]]);
+  });
+
+  it("without it neither button claims a popup", () => {
+    render(<PostFooter summary={none} commentCount={2} onComment={() => {}} />);
+    expect(screen.getByRole("button", { name: "Comment" })).not.toHaveAttribute("aria-haspopup");
+  });
+});

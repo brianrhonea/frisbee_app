@@ -1,0 +1,41 @@
+/* The comments dialog (components/CommentsSheet.tsx): a bottom sheet under 600 px, a centred dialog above. Tokens only. */
+
+dialog.dialog:has(.comments-sheet) { width: min(100% - 32px, 560px); }
+dialog.dialog > .comments-sheet { overflow: visible; max-height: none; }
+
+.comments-sheet-card {
+  display: flex; flex-direction: column; min-height: 0;
+  max-height: min(calc(100dvh - 32px), 720px); height: min(calc(100dvh - 32px), 720px);
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.comments-sheet-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); border-bottom: 1px solid var(--line); flex: none;
+}
+.comments-sheet-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.comments-sheet-head .icon-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+
+/* The thread scrolls; the writing box stays. */
+.comments-in-sheet { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; padding: 0; border: 0; }
+.comments-in-sheet .comments-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-md) var(--space-lg); display: grid; align-content: start; gap: var(--space-md); }
+.comments-in-sheet .comments-composer { flex: none; border-top: 1px solid var(--line); background: var(--card); padding: var(--space-sm) var(--space-lg) var(--space-md); }
+.comments-in-sheet .comments-composer .comment-box { margin: 0; }
+.comments-replying {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
+  margin: 0 0 var(--space-xs); padding: 0 var(--space-sm); min-height: 44px; border-radius: var(--radius-control);
+  background: var(--accent-soft); color: var(--accent-ink); font-size: 0.88rem;
+}
+.comments-replying .text-btn { min-height: 44px; min-width: 44px; }
+
+/* Phones: a sheet from the bottom edge, as tall as fits, lifted above the on-screen keyboard (--kb). */
+@media (max-width: 599px) {
+  dialog.dialog:has(.comments-sheet) { width: 100%; max-width: 100%; margin: auto 0 0; }
+  .comments-sheet-card {
+    border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0;
+    height: min(calc(100dvh - 48px - var(--kb, 0px)), 720px); max-height: calc(100dvh - 48px - var(--kb, 0px));
+    transform: translateY(calc(-1 * var(--kb, 0px)));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .comments-in-sheet .comments-scroll, .comments-in-sheet .comments-composer { padding-inline: var(--space-md); }
+}

@@ -1,11 +1,12 @@
 "use client";
 import { type PublicPost, tournamentTagHref, type WorkoutActivity, workoutActivityLabels } from "@stall10/shared";
 import Link from "next/link";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { Comments } from "./Comments";
+import { CommentsSheet } from "./CommentsSheet";
 import { Composer } from "./Composer";
 import { LocalTime } from "./LocalTime";
 import { PostPhotos } from "./PostPhotoGrid";
@@ -41,6 +42,9 @@ function linkLabel(url: string): string {
 
 /** A post's own page. */
 const postHref = (id: string) => `/posts/${encodeURIComponent(id)}`;
+
+/** What a click on the card leaves to itself: anything with its own job (links, buttons, fields, menus, the dialogs inside it). */
+const ownClick = 'a, button, input, textarea, select, summary, label, details, dialog, [role="button"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="link"], [contenteditable="true"], [data-own-click]';
 
 /** Only web links become anchors (never javascript: or other schemes). */
 const isWebLink = (url: string) => /^https?:\/\//i.test(url);
@@ -249,14 +253,26 @@ function OthersMenu({ onReport, block }: { onReport: () => void; block: { uid: s
  * as it is now, as the app does. `standalone` (the post's own page) drops
  * the link to itself and opens its comments. Its author edits or deletes
  * it in place; members like, repost and comment (PostActions, Comments).
+ *
+ * A click anywhere on the card that is not a control opens the post's page,
+ * as on the app: the time link stays the one real link (so it is a link for
+ * keyboards and screen readers), and the card hands the click to it. Ctrl,
+ * Cmd or Shift click and middle click open a new tab; selecting text does
+ * not navigate. [commentsIn] "sheet" (the Home feed) opens the comments in
+ * a dialog (CommentsSheet) instead of inline.
  */
-export function PostCard({ post: initial, standalone = false }: { post: PublicPost; standalone?: boolean }) {
+export function PostCard({ post: initial, standalone = false, commentsIn = "inline" }: { post: PublicPost; standalone?: boolean; commentsIn?: "inline" | "sheet" }) {
   const askConfirm = useConfirm();
   const { user } = useAuth();
   const [post, setPost] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [showComments, setShowComments] = useState(standalone);
+  // The comments dialog (commentsIn "sheet"), the button that opened it, and the count its thread reported.
+  const [sheet, setSheet] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const [counted, setCounted] = useState<number | undefined>();
+  const article = useRef<HTMLElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const blocks = useBlocks(user);
@@ -266,6 +282,13 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
     if (!editing) setPost(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new post from the page.
   }, [initial]);
+
+  const closeSheet = useCallback(() => {
+    setSheet(false);
+    // Safari does not focus a clicked button, so the dialog cannot find its way back: go there explicitly.
+    const back = opener.current;
+    if (back) requestAnimationFrame(() => back.isConnected && back.focus());
+  }, []);
 
   if (deleted) return null;
   const mine = !!user && user.uid === post.authorId;
@@ -323,32 +346,85 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
       }}
     />
   );
+  const inSheet = commentsIn === "sheet" && !standalone;
   const footer = (
     <>
-      <PostActions post={post} onComment={target ? () => setShowComments((s) => !s) : undefined} />
+      <PostActions
+        post={post}
+        commentCount={counted}
+        commentsDialog={inSheet}
+        onComment={
+          target
+            ? (from) => {
+                if (inSheet) {
+                  opener.current = from ?? null;
+                  setSheet(true);
+                } else setShowComments((s) => !s);
+              }
+            : undefined
+        }
+      />
       {error && <p className="post-error">{error}</p>}
-      {showComments && target && (
+      {showComments && !inSheet && target && (
         <Comments postId={target.id} postAuthorId={target.authorId} autoFocus={!standalone} />
       )}
       {report}
     </>
   );
+  // The dialog sits beside the card, not in it, so a click in it never reaches the card.
+  const commentsSheet = sheet && inSheet && target && (
+    <CommentsSheet postId={target.id} postAuthorId={target.authorId} onClose={closeSheet} onCount={setCounted} />
+  );
+
+  /** The post's one real link: the time under the name (a repost's own, not the quoted post's). */
+  const pageLink = () => article.current?.querySelector<HTMLAnchorElement>(":scope > .post-head a.post-time") ?? null;
+  const openable = !standalone && !editing && !reporting;
+  const onCardClick = openable
+    ? (e: MouseEvent<HTMLElement>) => {
+        if (e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return;
+        // A click from a portal (a dialog React renders elsewhere) still bubbles here through React: it is not on the card.
+        if (!e.currentTarget.contains(e.target)) return;
+        const own = e.target.closest(ownClick);
+        if (own && e.currentTarget.contains(own)) return;
+        // Selecting text (a drag, a double click) is not a click on the card.
+        if (window.getSelection()?.toString()) return;
+        const link = pageLink();
+        if (!link) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(link.href, "_blank", "noopener");
+        else link.click();
+      }
+    : undefined;
+  const onCardAux = openable
+    ? (e: MouseEvent<HTMLElement>) => {
+        if (e.button !== 1 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+        const own = e.target.closest(ownClick);
+        if (own && e.currentTarget.contains(own)) return;
+        const link = pageLink();
+        if (link) window.open(link.href, "_blank", "noopener");
+      }
+    : undefined;
+  const cardProps = { ref: article, onClick: onCardClick, onAuxClick: onCardAux };
+  const cardClass = `post post-float${openable ? " post-openable" : ""}`;
 
   // An automatic final-score post (it can reach this feed as a followed tournament's post) is a score row; a malformed one is plain text.
   const score = !post.repostOf && !editing ? scoreViewOf(post) : null;
   if (score) return <ScorePostCard view={score} tournamentName={post.tournamentName} createdAt={post.createdAt} />;
   if (!post.repostOf) {
     return (
-      <article className="post post-float">
-        <PostHead post={post} standalone={standalone} menu={menu} />
-        {editor || <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />}
-        {footer}
-      </article>
+      <>
+        <article className={cardClass} {...cardProps}>
+          <PostHead post={post} standalone={standalone} menu={menu} />
+          {editor || <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />}
+          {footer}
+        </article>
+        {commentsSheet}
+      </>
     );
   }
   const original = post.original;
   return (
-    <article className="post post-float">
+    <>
+    <article className={cardClass} {...cardProps}>
       <PostHead post={post} standalone={standalone} note="reposted" menu={menu} />
       {editor || (post.body && <PostText text={post.body} moreHref={standalone ? undefined : postHref(post.id)} author={post.authorName || "A player"} />)}
       {original ? (
@@ -363,5 +439,7 @@ export function PostCard({ post: initial, standalone = false }: { post: PublicPo
       )}
       {footer}
     </article>
+    {commentsSheet}
+    </>
   );
 }

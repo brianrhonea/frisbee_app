@@ -20,7 +20,7 @@ const itemKey = (item: FeedItem) => (item.kind === "user" ? userFeedKey(item.pos
 
 /** A feed post: a player's, or a team's under its name. */
 function FeedPost({ item }: { item: FeedItem }) {
-  if (item.kind === "user") return <PostCard post={item.post} />;
+  if (item.kind === "user") return <PostCard post={item.post} commentsIn="sheet" />;
   return (
     <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} />
   );
@@ -34,7 +34,7 @@ function SuggestedPost({ item }: { item: SuggestedItem }) {
         <b>Suggested</b> · Popular in the community
       </p>
       {item.kind === "user" ? (
-        <PostCard post={item.post} />
+        <PostCard post={item.post} commentsIn="sheet" />
       ) : (
         <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={false} />
       )}

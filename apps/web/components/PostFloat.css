@@ -13,6 +13,10 @@
 .post-float .post-body { margin-top: var(--space-md); }
 /* Cut after 3 lines; PostText shows "…more" only when this really cuts something. */
 .post-float-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+/* A card that opens its post on a click (PostCard): the pointer says so. */
+.post-openable { cursor: pointer; }
+.post-openable a, .post-openable button, .post-openable summary, .post-openable label { cursor: pointer; }
+.post-openable textarea, .post-openable input { cursor: text; }
 .post-float-text-large { font-size: 1.125rem; line-height: 1.45; }
 .post-float-more { display: inline-block; margin-top: var(--space-xs); padding: var(--space-sm) 0; min-height: 44px; box-sizing: border-box; color: var(--accent-ink); font-weight: 700; text-decoration: none; }
 .post-float-more:hover { text-decoration: underline; }
