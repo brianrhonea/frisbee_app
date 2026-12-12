@@ -158,10 +158,15 @@ class ReactionState {
   const ReactionState({
     this.myReaction,
     this.reactions = ReactionSummary.empty,
+    this.canListReactors = true,
   });
 
   final ReactionType? myReaction;
   final ReactionSummary reactions;
+
+  /// Whether the caller may open "who reacted" (team posts only; the API
+  /// refuses it to some viewers). Missing (an older API) means true.
+  final bool canListReactors;
 
   /// From `GET /v1/posts/state` (one entry) or `GET /v1/teams/posts/state`.
   /// An API older than reactions has only `liked` and `likeCount`: that is a
@@ -179,7 +184,11 @@ class ReactionState {
           ? ReactionSummary.empty
           : summarizeReactions({ReactionType.like.wire: n});
     }
-    return ReactionState(myReaction: mine, reactions: summary);
+    return ReactionState(
+      myReaction: mine,
+      reactions: summary,
+      canListReactors: json['canListReactors'] != false,
+    );
   }
 }
 

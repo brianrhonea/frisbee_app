@@ -1,6 +1,7 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { clampPan, VIEWER_MAX_ZOOM, VIEWER_STEP, type ViewerView, zoomViewer } from "@/lib/cropMath";
+import type { PhotoSource } from "../PostPhotoGrid";
 import { Dialog } from "../Dialog";
 import { NavIcon } from "../NavIcons";
 import "./ui.css";
@@ -23,16 +24,17 @@ export function PhotoViewer({
 }: {
   /** One photo (the profile photo). Or give [sources] for a gallery. */
   url?: string;
-  /** Gallery mode: resolved sources, null while a photo's link isn't known yet. */
-  sources?: (string | null)[];
+  /** Gallery mode: resolved sources: null while a photo's link isn't known yet, false when it failed to load. */
+  sources?: PhotoSource[];
   startIndex?: number;
   label: string;
   onClose: () => void;
 }) {
   const multi = !!sources && sources.length > 1;
-  const list: (string | null)[] = sources ?? [url ?? null];
+  const list: PhotoSource[] = sources ?? [url ?? null];
   const [index, setIndex] = useState(Math.min(Math.max(startIndex, 0), Math.max(list.length - 1, 0)));
-  const current = list[index] ?? null;
+  const current = list[index] || null;
+  const failed = list[index] === false;
   const [view, setViewState] = useState<ViewerView>({ zoom: 1, pan: { x: 0, y: 0 } });
   const viewRef = useRef(view);
   const stage = useRef<HTMLDivElement>(null);
@@ -212,7 +214,13 @@ export function PhotoViewer({
             style={{ transform: `translate(${view.pan.x}px, ${view.pan.y}px) scale(${view.zoom})` }}
           />
         ) : (
-          <div className="ui-viewer-wait" role="img" aria-busy="true" aria-label="Photo loading" data-testid="viewer-wait" />
+          failed ? (
+            <p className="ui-viewer-failed" role="status" data-testid="viewer-failed">
+              This photo couldn&apos;t load.
+            </p>
+          ) : (
+            <div className="ui-viewer-wait" role="img" aria-busy="true" aria-label="Photo loading" data-testid="viewer-wait" />
+          )
         )}
       </div>
       {multi && (
@@ -220,12 +228,12 @@ export function PhotoViewer({
           <span className="ui-viewer-count" aria-live="polite">
             {index + 1} / {list.length}
           </span>
-          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav prev" aria-label="Previous photo" disabled={index <= 0} onClick={() => goTo(index - 1)}>
+          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav prev" aria-label="Previous photo" aria-disabled={index <= 0 || undefined} onClick={() => goTo(index - 1)}>
             <span aria-hidden="true">
               <NavIcon name="chevronLeft" size={24} />
             </span>
           </button>
-          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav next" aria-label="Next photo" disabled={index >= list.length - 1} onClick={() => goTo(index + 1)}>
+          <button type="button" className="icon-btn ui-viewer-btn ui-viewer-nav next" aria-label="Next photo" aria-disabled={index >= list.length - 1 || undefined} onClick={() => goTo(index + 1)}>
             <span aria-hidden="true">
               <NavIcon name="chevronRight" size={24} />
             </span>

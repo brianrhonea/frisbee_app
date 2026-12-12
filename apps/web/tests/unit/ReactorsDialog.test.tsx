@@ -147,7 +147,7 @@ describe("ReactorsDialog", () => {
 
   it("says when no one is there (a person left since the total was counted)", async () => {
     open();
-    expect(await screen.findByText("No one yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No reactions yet.")).toBeInTheDocument();
   });
 
   it("Close and following a profile link close it", async () => {

@@ -86,7 +86,8 @@ export function ReactionButton({
 
   const pick = (t: ReactionType) => {
     close(true);
-    if (t !== value) onChange(t);
+    // Choosing the reaction you already have removes it (as on the app).
+    onChange(t === value ? null : t);
   };
 
   const label = value ? `Reaction: ${reactionLabel[value]}` : reactionLabel[defaultReaction];

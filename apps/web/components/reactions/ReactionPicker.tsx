@@ -169,8 +169,8 @@ export function ReactionPicker({
           type="button"
           role="menuitemradio"
           aria-checked={current === t}
-          aria-label={reactionLabel[t]}
-          title={reactionLabel[t]}
+          aria-label={current === t ? `${reactionLabel[t]}, your reaction, choose again to remove` : reactionLabel[t]}
+          title={current === t ? `${reactionLabel[t]}, choose again to remove` : reactionLabel[t]}
           tabIndex={-1}
           className={`reaction-choice${current === t ? " on" : ""}`}
           onClick={() => onPick(t)}

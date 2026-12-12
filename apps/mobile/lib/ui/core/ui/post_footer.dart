@@ -121,14 +121,16 @@ class PostFooter extends StatelessWidget {
                   commentCount: commentCount,
                   repostCount: repostCount,
                   onComments: onComments,
-                  onReactions: () => showReactorsSheet(
-                    context,
-                    backend: controller.backend,
-                    target: target,
-                    summary: summary,
-                    onOpenProfile: (uid) =>
-                        openPage(context, Routes.player(uid)),
-                  ),
+                  onReactions: controller.canListReactors(target)
+                      ? () => showReactorsSheet(
+                          context,
+                          backend: controller.backend,
+                          target: target,
+                          summary: summary,
+                          onOpenProfile: (uid) =>
+                              openPage(context, Routes.player(uid)),
+                        )
+                      : null,
                 ),
                 Divider(
                   key: const Key('post-footer-divider'),
@@ -158,7 +160,9 @@ class PostFooter extends StatelessWidget {
                       PostFooterAction(
                         icon: r.reposted ? Icons.repeat_on : Icons.repeat,
                         label: r.reposted ? 'Reposted' : 'Repost',
-                        semanticLabel: r.reposted ? 'Undo repost' : 'Repost',
+                        semanticLabel: r.reposted
+                            ? 'Reposted, undo repost'
+                            : 'Repost',
                         color: r.reposted ? c.accentInk : c.muted,
                         compact: narrow,
                         onTap: r.onTap,
@@ -199,7 +203,7 @@ class _CountsLine extends StatelessWidget {
   final int commentCount;
   final int repostCount;
   final VoidCallback? onComments;
-  final VoidCallback onReactions;
+  final VoidCallback? onReactions;
 
   @override
   Widget build(BuildContext context) {
@@ -209,11 +213,16 @@ class _CountsLine extends StatelessWidget {
     }
     final c = AppColors.of(context);
     final style = AppText.caption.copyWith(color: c.muted);
+    // At large text the counts wrap to a second line instead of losing words.
+    final lines =
+        MediaQuery.textScalerOf(context).scale(1) >= postFooterNarrowScale
+        ? 2
+        : 1;
     Widget comments() {
       final text = Text(
         PostFooter.commentsText(commentCount),
         key: const Key('post-footer-comments'),
-        maxLines: 1,
+        maxLines: lines,
         overflow: TextOverflow.ellipsis,
         style: style,
       );
@@ -264,7 +273,7 @@ class _CountsLine extends StatelessWidget {
                     child: Text(
                       PostFooter.repostsText(repostCount),
                       key: const Key('post-footer-reposts'),
-                      maxLines: 1,
+                      maxLines: lines,
                       overflow: TextOverflow.ellipsis,
                       style: style,
                     ),
@@ -288,6 +297,19 @@ class _CountsLine extends StatelessWidget {
             ? 0.0
             : 72 * MediaQuery.textScalerOf(context).scale(1);
         final rightMax = (box.maxWidth - leftMin).clamp(0.0, box.maxWidth);
+        if (lines > 1) {
+          // Large text: reactions above, comments and reposts below, each
+          // with the whole width, so no word is cut.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (left != null)
+                Align(alignment: AlignmentDirectional.centerStart, child: left),
+              if (right != null)
+                Align(alignment: AlignmentDirectional.centerEnd, child: right),
+            ],
+          );
+        }
         return Row(
           children: [
             Expanded(

@@ -1,8 +1,4 @@
 /* The home page's feeds (ForYou.tsx). */
-.feed-team-post { display: grid; gap: 4px; }
-.feed-team-post .feed-team-link { font-size: 12px; font-weight: 600; color: var(--muted, inherit); text-decoration: none; }
-.feed-team-post .feed-team-link:hover,
-.feed-team-post .feed-team-link:focus-visible { text-decoration: underline; }
 
 /* The last line of Home's feed: on to everyone's posts. */
 .feed-end { margin: 0 0 var(--space-md); text-align: center; font-size: 0.9rem; }

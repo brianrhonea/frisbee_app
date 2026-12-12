@@ -16,6 +16,10 @@ class FakeReactionBackend implements ReactionBackend {
   /// Counts by key, as the API would answer.
   final counts = <String, ReactionCounts>{};
 
+  /// Keys whose state says `canListReactors: false` (a team post the user
+  /// may not see the reactors of).
+  final cannotList = <String>{};
+
   /// Who reacted, by key (newest first).
   final people = <String, List<Reactor>>{};
 
@@ -29,6 +33,9 @@ class FakeReactionBackend implements ReactionBackend {
   final setCalls = <(String key, ReactionType? type)>[];
   final reactorCalls = <(String key, ReactionType? type, String? after)>[];
   final commentRequests = <String>[];
+
+  /// Holds [reactors] until the completer is completed.
+  Completer<void>? reactorGate;
 
   /// Fails [state] / [set] / [myCommentReactions] / [reactors] while set.
   Exception? failState;
@@ -55,6 +62,7 @@ class FakeReactionBackend implements ReactionBackend {
       ReactionState(
         myReaction: mine[item.key],
         reactions: summarizeReactions(counts[item.key] ?? const {}),
+        canListReactors: !cannotList.contains(item.key),
       ),
     );
   }
@@ -97,6 +105,7 @@ class FakeReactionBackend implements ReactionBackend {
     String? after,
   }) async {
     reactorCalls.add((item.key, type, after));
+    if (reactorGate case final g?) await g.future;
     if (failReactors case final e?) return Result.error(e);
     final page = pages[pageKey(type, after)];
     if (page != null) return Result.ok(page);

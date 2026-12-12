@@ -4,6 +4,17 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.96.1 — 2026-12-11
+
+Design review and security fixes for the post cards and reactions.
+
+- The "who reacted" list is hidden where the API won't give it (youth, private-host and drafted-league teams for non-members); the counts still show.
+- Choosing the reaction you already have in the picker removes it, as on the app.
+- On Home a team post shows its name once, as a link to the team inside the card.
+- Team post photo header: a fade, then a solid dark band behind the label and headline; the headline shows at most 4 lines and is a heading.
+- A photo that failed to load says "This photo couldn't load." in the gallery instead of "Photo loading". Previous and Next stay focusable at the ends.
+- Phone cards keep the 16 px page margin on both platforms; reaction counts read their visible text first to screen readers; larger comment Like and reaction pill targets; visible hover in dark; "No reactions yet."
+
 ## 0.96.0 — 2026-12-11
 
 Single Home feed, reactions, new post cards and cover cards (API 0.66.0).

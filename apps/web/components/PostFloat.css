@@ -21,7 +21,3 @@
 .post-float-quote { box-shadow: none; padding: var(--space-md); }
 .post-float-quote .post-body { margin-top: var(--space-sm); font-size: 0.95rem; }
 .post-float-quote .post-photo-grid { margin-top: var(--space-sm); }
-/* Phones: the card keeps a 12px margin from the screen edge (the page gutter is 16px). */
-@media (max-width: 640px) {
-  .feed-panel > .post-float { margin-inline: calc(12px - var(--space-lg)); }
-}

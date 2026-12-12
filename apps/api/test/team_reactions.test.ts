@@ -209,12 +209,42 @@ describe("GET /v1/teams/posts/state", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.json()).toEqual({
-      "t1/tp": { myReaction: "fire", reactions: { counts: { fire: 1, like: 1 }, total: 2, top: ["like", "fire"] } },
-      "t1/inner": { myReaction: null, reactions: { counts: {}, total: 0, top: [] } },
+      "t1/tp": { myReaction: "fire", reactions: { counts: { fire: 1, like: 1 }, total: 2, top: ["like", "fire"] }, canListReactors: true },
+      "t1/inner": { myReaction: null, reactions: { counts: {}, total: 0, top: [] }, canListReactors: true },
     });
     const stranger = await s.call("GET", "/v1/teams/posts/state?refs=t1/tp,t1/inner", undefined, "out");
     expect(Object.keys(stranger.json())).toEqual(["t1/tp"]);
     expect(stranger.json()["t1/tp"].myReaction).toBe("like");
+  });
+
+  it("canListReactors follows the who-reacted rule: members always, strangers not on youth, private-host or drafted-league teams", async () => {
+    const hosts: Array<[string, Record<string, unknown>, Record<string, unknown>]> = [
+      ["youthy", { name: "Y", kind: "team", level: "youth", memberIds: ["pat", "me"] }, { name: "Y", kind: "team", level: "youth" }],
+      ["odd", { name: "O", kind: "team", memberIds: ["pat", "me"] }, { name: "O", kind: "community", requiresApproval: false }],
+      ["league_x1", { name: "L", kind: "team", memberIds: ["pat", "me"] }, { name: "L", kind: "team" }],
+      ["adult", { name: "A", kind: "team", memberIds: ["pat", "me"] }, { name: "A", kind: "team" }],
+    ];
+    for (const [id, team, listing] of hosts) {
+      s.store.put(`teams/${id}`, team);
+      s.store.put(`teamDirectory/${id}`, listing);
+      s.store.put(`teams/${id}/posts/pub`, { title: "T", body: "B", public: true, authorId: "pat", createdAt: new Date(now) });
+    }
+    const refs = "youthy/pub,odd/pub,league_x1/pub,adult/pub,t1/inner";
+    const stranger = (await s.call("GET", `/v1/teams/posts/state?refs=${refs}`, undefined, "out")).json();
+    expect(Object.fromEntries(Object.entries(stranger).map(([k, v]) => [k, (v as { canListReactors: boolean }).canListReactors]))).toEqual({
+      "youthy/pub": false,
+      "odd/pub": false,
+      "league_x1/pub": false,
+      "adult/pub": true,
+    }); // t1/inner is members-only: left out
+    const member = (await s.call("GET", `/v1/teams/posts/state?refs=${refs}`)).json();
+    for (const k of ["youthy/pub", "odd/pub", "league_x1/pub", "adult/pub", "t1/inner"]) expect(member[k].canListReactors).toBe(true);
+    // A team with no directory listing counts as private for a stranger, as the list route does.
+    s.store.put("teams/nolist", { name: "N", kind: "team", memberIds: ["pat"] });
+    s.store.put("teams/nolist/posts/pub", { title: "T", body: "B", public: true, authorId: "pat", createdAt: new Date(now) });
+    const nolist = (await s.call("GET", "/v1/teams/posts/state?refs=nolist/pub", undefined, "out")).json();
+    expect(nolist["nolist/pub"].canListReactors).toBe(false);
+    expect((await s.call("GET", "/v1/teams/nolist/posts/pub/reactions", undefined, "out")).statusCode).toBe(404);
   });
 
   it("ignores malformed refs, takes none, and caps at 50", async () => {
@@ -413,25 +443,65 @@ describe("who reacted: GET …/reactions", () => {
 describe("cursor", () => {
   const codec = new CursorCodec("a-shared-secret");
   const c = { at: [1_700_000_000, 123_456_000] as [number, number], id: "u1" };
+  const X = "teams/t1/posts/tp|all|me";
 
   it("round-trips, hides the position and the id, and rejects junk", () => {
-    const token = codec.encode(c);
-    expect(codec.decode(token)).toEqual(c);
+    const token = codec.encode(c, X);
+    expect(codec.decode(token, X)).toEqual(c);
     expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain("u1");
     expect(token).not.toContain("u1");
     for (const junk of ["", "x", Buffer.from("{}").toString("base64url"), Buffer.from('[1,2,""]').toString("base64url"), Buffer.from('[1,-1,"a"]').toString("base64url")]) {
-      expect(() => codec.decode(junk)).toThrow();
+      expect(() => codec.decode(junk, X)).toThrow();
     }
   });
 
   it("is sealed: a marker from another key, a tampered one and an unsigned plain one are all refused", () => {
-    const token = codec.encode(c);
-    expect(() => new CursorCodec("another-secret").decode(token)).toThrow();
+    const token = codec.encode(c, X);
+    expect(() => new CursorCodec("another-secret").decode(token, X)).toThrow();
     const bytes = Buffer.from(token, "base64url");
     bytes[bytes.length - 1] ^= 1;
-    expect(() => codec.decode(bytes.toString("base64url"))).toThrow();
-    expect(() => codec.decode(Buffer.from(JSON.stringify([1, 2, "u1"])).toString("base64url"))).toThrow();
+    expect(() => codec.decode(bytes.toString("base64url"), X)).toThrow();
+    expect(() => codec.decode(Buffer.from(JSON.stringify([1, 2, "u1"])).toString("base64url"), X)).toThrow();
     // Different every time (random IV), same position.
-    expect(codec.encode(c)).not.toBe(token);
+    expect(codec.encode(c, X)).not.toBe(token);
+  });
+});
+
+describe("who reacted: a page marker only works for the list, filter and person it was made for (P3-1)", () => {
+  const lists = {
+    "player post": { path: "/v1/posts/pp/reactions", parent: "posts/pp", other: "/v1/posts/pp2/reactions", otherParent: "posts/pp2" },
+    "player comment": { path: "/v1/posts/pp/comments/a/reactions", parent: "posts/pp/comments/a", other: "/v1/posts/pp/comments/b/reactions", otherParent: "posts/pp/comments/b" },
+    "team post": { path: "/v1/teams/t1/posts/tp/reactions", parent: "teams/t1/posts/tp", other: "/v1/teams/t1/posts/inner/reactions", otherParent: "teams/t1/posts/inner" },
+    "team comment": { path: "/v1/teams/t1/posts/tp/comments/c1/reactions", parent: "teams/t1/posts/tp/comments/c1", other: "/v1/teams/t1/posts/tp/comments/c2/reactions", otherParent: "teams/t1/posts/tp/comments/c2" },
+  };
+  for (const [name, l] of Object.entries(lists)) {
+    it(`${name}: pages in its own context; another item, another filter or another person gets 400`, async () => {
+      for (const id of ["pp", "pp2"]) s.store.put(`posts/${id}`, { authorId: "pat", body: "b", private: false });
+      for (const id of ["a", "b"]) for (const pid of ["pp"]) s.store.put(`posts/${pid}/comments/${id}`, { authorId: "pat", body: id });
+      s.store.put("teams/t1/posts/tp/comments/c2", { authorId: "pat", body: "x", createdAt: new Date(now) });
+      for (const parent of [l.parent, l.otherParent]) seed(parent, reactorPageSize + 5);
+      const first = (await s.call("GET", `${l.path}?type=like`)).json() as { next: string | null };
+      expect(first.next).toBeTruthy();
+      const after = `after=${first.next}`;
+      // Same item, filter and person: it pages.
+      const ok = await s.call("GET", `${l.path}?type=like&${after}`);
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().reactors).toHaveLength(5);
+      // Another item.
+      expect((await s.call("GET", `${l.other}?type=like&${after}`)).statusCode).toBe(400);
+      // Another filter (none, or a different type).
+      expect((await s.call("GET", `${l.path}?${after}`)).statusCode).toBe(400);
+      expect((await s.call("GET", `${l.path}?type=fire&${after}`)).statusCode).toBe(400);
+      // Another person (a member of the team, so only the marker can refuse).
+      s.store.put("teams/t1", { name: "T1", kind: "team", memberIds: ["me", "pat", "sam"], members: { me: "player", pat: "owner", sam: "player" } });
+      expect((await s.call("GET", `${l.path}?type=like&${after}`, undefined, "sam")).statusCode).toBe(400);
+    });
+  }
+
+  it("a marker made without a filter doesn't open the filtered list either", async () => {
+    seed("teams/t1/posts/tp", reactorPageSize + 5);
+    const first = (await s.call("GET", `${P}/reactions`)).json() as { next: string };
+    expect((await s.call("GET", `${P}/reactions?type=like&after=${first.next}`)).statusCode).toBe(400);
+    expect((await s.call("GET", `${P}/reactions?after=${first.next}`)).statusCode).toBe(200);
   });
 });

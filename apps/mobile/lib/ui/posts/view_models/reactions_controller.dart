@@ -51,6 +51,11 @@ class ReactionsController extends ChangeNotifier {
   /// for none, or while it isn't loaded ([isKnown]).
   ReactionType? myReaction(ReactionTarget t) => _items[t.key]?.mine;
 
+  /// Whether the user may open "who reacted" on [t]: false only when the
+  /// API said so (a team post's state); true while unknown.
+  bool canListReactors(ReactionTarget t) =>
+      _items[t.key]?.canListReactors ?? true;
+
   /// Whether the user's reaction on [t] has loaded.
   bool isKnown(ReactionTarget t) => _items[t.key]?.known ?? false;
 
@@ -101,6 +106,7 @@ class ReactionsController extends ChangeNotifier {
         } else if (await _backend.state(t) case Ok(:final value)) {
           ok = true;
           mine = value?.myReaction;
+          item.canListReactors = value?.canListReactors ?? true;
         }
         if (ok && !item.pumping) {
           item.mine = item.confirmed = item.wanted = mine;
@@ -235,6 +241,7 @@ class _Item {
   ReactionType? wanted;
   bool known = false;
   bool failed = false;
+  bool canListReactors = true;
   Future<void>? loading;
   bool pumping = false;
   final waiters = <Completer<Result<void>>>[];

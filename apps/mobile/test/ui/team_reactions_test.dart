@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
@@ -152,6 +154,7 @@ void main() {
       List<String>? opened,
       double scale = 1,
       ThemeData? theme,
+      bool settle = true,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -179,7 +182,12 @@ void main() {
         ),
       );
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
     }
 
     testWidgets('All, then a tab per reaction, each with its people', (
@@ -238,6 +246,20 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(find.text('Ann'), findsOneWidget);
+    });
+
+    testWidgets('the loading spinner is labelled "Loading reactions"', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final gate = Completer<void>();
+      backend.reactorGate = gate;
+      await open(tester, settle: false);
+      await tester.pump();
+      expect(find.bySemanticsLabel('Loading reactions'), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      handle.dispose();
     });
 
     testWidgets('nobody yet says so', (tester) async {
