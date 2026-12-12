@@ -279,6 +279,24 @@ void main() {
       expect(byId['g1']!.coverPreset, isNull);
     });
 
+    testWidgets('200% text: the cover card subtitle wraps to two lines, '
+        'whole', (tester) async {
+      await pumpInApp(tester, screen(), width: 390, height: 1600, textScale: 2);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final card in tester.widgetList<CoverCard>(find.byType(CoverCard))) {
+        expect(card.subtitleMaxLines, 2);
+      }
+    });
+
+    testWidgets('normal text keeps the one-line subtitle', (tester) async {
+      await pumpInApp(tester, screen(), width: 390, height: 1000);
+      await tester.pumpAndSettle();
+      for (final card in tester.widgetList<CoverCard>(find.byType(CoverCard))) {
+        expect(card.subtitleMaxLines, 1);
+      }
+    });
+
     testWidgets('large text does not overflow', (tester) async {
       await expectNoOverflowWithLargeText(
         tester,

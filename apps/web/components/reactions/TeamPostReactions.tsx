@@ -38,6 +38,8 @@ export function TeamPostReactions({
   const { load, syncLive } = react;
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  // The API says whether this member may open the "who reacted" list; an older API says nothing: allowed.
+  const [canList, setCanList] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -48,6 +50,7 @@ export function TeamPostReactions({
         if (!current) return;
         if (!s) return setStatus("unavailable");
         load(s);
+        setCanList(s.canListReactors !== false);
         setStatus("ready");
       },
       // An API older than team-post reactions has no such route: the totals alone.
@@ -71,7 +74,7 @@ export function TeamPostReactions({
   return (
     <PostFooter
       summary={react.summary}
-      listPath={path}
+      listPath={canList ? path : undefined}
       like={{ value: react.mine, ready: react.ready, onChange: react.set }}
       commentCount={commentCount}
       onComment={onComment}

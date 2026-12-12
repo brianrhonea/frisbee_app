@@ -390,9 +390,12 @@ class _Row extends StatelessWidget {
       leading: TeamInitials(name: name, kind: kind),
       title: name,
       subtitle: meta.isEmpty ? null : meta,
-      // One line, cut with an ellipsis: the pill keeps its width. The
+      // One line, cut with an ellipsis (two at 150% text or more): the pill
+      // keeps its width. The
       // chevron only shows when there is no pill to make room for.
-      subtitleMaxLines: 1,
+      subtitleMaxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+          ? 2
+          : 1,
       trailing: switch (role) {
         final r? => _RolePill(r, kind),
         null => Icon(Icons.chevron_right, size: 20, color: c.muted),

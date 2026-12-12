@@ -22,12 +22,7 @@ const itemKey = (item: FeedItem) => (item.kind === "user" ? userFeedKey(item.pos
 function FeedPost({ item }: { item: FeedItem }) {
   if (item.kind === "user") return <PostCard post={item.post} />;
   return (
-    <div className="feed-team-post">
-      <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
-        {item.teamName}
-      </Link>
-      <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={item.member} />
-    </div>
+    <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} />
   );
 }
 
@@ -41,12 +36,7 @@ function SuggestedPost({ item }: { item: SuggestedItem }) {
       {item.kind === "user" ? (
         <PostCard post={item.post} />
       ) : (
-        <div className="feed-team-post">
-          <Link className="feed-team-link" href={`/teams/${encodeURIComponent(item.teamId)}`}>
-            {item.teamName}
-          </Link>
-          <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} showAudience={false} />
-        </div>
+        <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={false} />
       )}
     </div>
   );

@@ -198,7 +198,11 @@ class _ReactorList extends StatelessWidget {
             );
           }
           if (!tab.loaded) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Loading reactions',
+              ),
+            );
           }
           return Center(
             child: Text('No reactions yet.', style: TextStyle(color: c.muted)),
@@ -224,7 +228,10 @@ class _ReactorList extends StatelessWidget {
                         )
                       : const SizedBox.square(
                           dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Loading reactions',
+                          ),
                         ),
                 ),
               );

@@ -437,6 +437,30 @@ void main() {
       expect(badge.width, badge.height);
     });
 
+    testWidgets('200% text: a long team name and author line wrap in full', (
+      tester,
+    ) async {
+      const long = 'Bay Area Sirens';
+      await loadAppFonts(tester);
+      await pumpInApp(
+        tester,
+        card(_team(), teamName: long),
+        width: 320,
+        height: 2000,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      final name = tester.renderObject<RenderParagraph>(find.text(long));
+      expect(name.didExceedMaxLines, isFalse, reason: 'team name cut off');
+      expect(tester.widget<Text>(find.text(long)).maxLines, 2);
+      final meta = find.textContaining('Coach Dee · ');
+      expect(
+        tester.renderObject<RenderParagraph>(meta).didExceedMaxLines,
+        isFalse,
+        reason: 'author and time cut off',
+      );
+    });
+
     testWidgets('on the team page the author is the name; badge from it', (
       tester,
     ) async {
@@ -460,6 +484,7 @@ void main() {
       await pumpInApp(tester, card(_team()));
       final text = tester.widget<Text>(find.text('TRYOUTS ARE OPEN'));
       expect(text.style!.fontFamily, scoreFont);
+      expect(text.style!.fontWeight, FontWeight.w800);
       expect(find.bySemanticsLabel('Tryouts are open'), findsOneWidget);
       expect(find.bySemanticsLabel('TRYOUTS ARE OPEN'), findsNothing);
       expect(_labels(tester), isNot(contains('TRYOUTS ARE OPEN')));

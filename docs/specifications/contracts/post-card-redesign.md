@@ -31,7 +31,7 @@ Mock-ups: https://claude.ai/artifact/MZxUVmvmxmq1SvER1p3fwm. The direction is "B
 ## Layout
 
 - **Player card:**
-  - 12 px side margin, 20 px radius, shadow token, about 14 px padding.
+  - 16 px side margin on phones (the page gutter, on the website and the app; owner 2026-12-11), 20 px radius, shadow token, about 14 px padding.
   - Header: round avatar, name, meta line, ⋯ menu.
   - Text above the photos, cut off after 3 lines with "…more".
   - Text-only posts use larger body text (about 18).

@@ -3,8 +3,8 @@ import {
   type PostState,
   type PostStates,
   postStateLimit,
-  type ReactionState,
   type TeamPostStates,
+  type TeamPostState,
   teamPostRef,
   teamPostStateLimit,
 } from "@stall10/shared";
@@ -57,7 +57,7 @@ function batcher<V>(limit: number, fetchChunk: (user: User, keys: string[]) => P
 const ids = (keys: string[]) => keys.map(encodeURIComponent).join(",");
 
 const playerPosts = batcher<PostState>(postStateLimit, (user, keys) => callApi<PostStates>(user, `/v1/posts/state?ids=${ids(keys)}`, { timeoutMs: footerTimeoutMs }));
-const teamPosts = batcher<ReactionState>(teamPostStateLimit, (user, keys) => callApi<TeamPostStates>(user, `/v1/teams/posts/state?refs=${ids(keys)}`, { timeoutMs: footerTimeoutMs }));
+const teamPosts = batcher<TeamPostState>(teamPostStateLimit, (user, keys) => callApi<TeamPostStates>(user, `/v1/teams/posts/state?refs=${ids(keys)}`, { timeoutMs: footerTimeoutMs }));
 
 /** [user]'s state for post [id] (undefined when it's gone, or they can't see it). */
 export function postState(user: User, id: string): Promise<PostState | undefined> {
@@ -65,6 +65,6 @@ export function postState(user: User, id: string): Promise<PostState | undefined
 }
 
 /** [user]'s reaction and the totals for team post [postId] of [teamId] (undefined when it's gone, or they can't see it). */
-export function teamPostState(user: User, teamId: string, postId: string): Promise<ReactionState | undefined> {
+export function teamPostState(user: User, teamId: string, postId: string): Promise<TeamPostState | undefined> {
   return teamPosts(user, teamPostRef(teamId, postId));
 }

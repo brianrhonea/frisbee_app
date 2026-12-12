@@ -75,6 +75,13 @@ describe("PostFooter counts line", () => {
     expect(screen.getByRole("button", { name: /12 reactions/ })).toHaveTextContent("You and 11 others");
   });
 
+  it("the accessible name starts with the visible text (label in name)", () => {
+    const { rerender } = render(<PostFooter summary={some({ like: 8, fire: 4 })} listPath="/v1/posts/p1" like={like("fire")} />);
+    expect(screen.getByRole("button", { name: /^You and 11 others, 12 reactions/ })).toBeInTheDocument();
+    rerender(<PostFooter summary={some({ like: 8, fire: 4 })} listPath="/v1/posts/p1" like={like()} />);
+    expect(screen.getByRole("button", { name: /^12 reactions/ })).toBeInTheDocument();
+  });
+
   it("opens who reacted", () => {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute("open", "");
