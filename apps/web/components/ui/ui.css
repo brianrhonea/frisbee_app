@@ -116,11 +116,11 @@ img.ui-logo { background: var(--field); }
 .ui-cal .ui-cal-month { color: var(--accent); letter-spacing: 0.08em; }
 .ui-cal .ui-cal-weekday { color: var(--muted); letter-spacing: 0.04em; }
 .ui-cal-small { min-width: 64px; gap: 2px; padding: 6px 8px; border-radius: var(--radius-control); }
-.ui-cal-small small { font-size: 11px; }
-.ui-cal-small b { font-size: 32px; }
+.ui-cal-small small { font-size: 0.75rem; }
+.ui-cal-small b { font-size: 2rem; }
 .ui-cal-large { min-width: 84px; gap: 3px; padding: 10px 12px; border-radius: var(--radius); }
-.ui-cal-large small { font-size: 13px; }
-.ui-cal-large b { font-size: 44px; }
+.ui-cal-large small { font-size: 0.8125rem; }
+.ui-cal-large b { font-size: 2.75rem; }
 
 /* --- EventCard ------------------------------------------------------------ */
 .ui-event {
@@ -182,7 +182,7 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .ui-cover--team .ui-cover-avatar .ui-logo { width: var(--pa) !important; height: var(--pa) !important; font-size: calc(var(--pa) * 0.42) !important; border-radius: var(--cover-radius) !important; }
 .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 2; grid-row: 1; margin-top: 0; padding-top: var(--space-lg); }
 .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: var(--space-lg); min-height: 0; }
-.ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 44px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
+.ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2.75rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
 .ui-cover--team .ui-cover-sub, .ui-cover--profile .ui-cover-sub { margin-top: var(--space-xs); font-size: 15px; color: var(--ink-soft); }
 /* Team: the logo spans the name row and the meta row, so the meta line sits in the name column beside the logo. */
 .ui-cover--team .ui-cover-avatar { grid-row: 1 / span 2; }
@@ -196,6 +196,8 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .ui-cover--profile .profile-stats b { font-size: 30px; }
 .ui-cover--profile .bio { font-size: 17px; }
 @media (max-width: 900px) {
+  /* A name beside the 152px logo wraps badly at 44px here: 36px (the 560px rule below takes it to 32px). */
+  .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2.25rem; }
   /* The buttons drop under the name, in a row. */
   .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 1 / -1; grid-row: 2; justify-self: start; justify-content: flex-start; padding-top: var(--space-md); }
   .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 2 / -1; }
@@ -212,7 +214,7 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
   .ui-cover--team .ui-cover-extra { grid-column: 1; grid-row: 3; }
   .ui-cover--team .ui-cover-actions { grid-row: 4; }
   .ui-cover--profile .ui-cover-actions { grid-row: 3; }
-  .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 32px; }
+  .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2rem; }
   .ui-cover-foot > .ui-cover-stats { margin-left: 0; }
 }
 /* Profile header: the stats card, the avatar button and its camera, "Change cover", the inline edit form. */
@@ -231,7 +233,7 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .profile-avatar-camera:hover, .ui-cover-action button:hover { background: var(--field); }
 .profile-avatar-camera:focus-visible, .ui-cover-action button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ui-cover-action { position: absolute; right: var(--space-sm); bottom: var(--space-sm); z-index: 2; display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; }
-.ui-cover-action button { min-height: 40px; padding: 0 var(--space-md); border-radius: var(--radius-control); }
+.ui-cover-action button { min-height: 44px; padding: 0 var(--space-md); border-radius: var(--radius-control); }
 .ui-cover-identity { display: grid; gap: var(--space-sm); }
 .profile-edit-more { display: grid; gap: var(--space-md); border-top: 1px solid var(--line); padding-top: var(--space-md); }
 .profile-edit-more h2 { margin: 0; font-size: var(--text-body-size); font-weight: 800; }

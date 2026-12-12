@@ -28,7 +28,7 @@ function cardWidth(px: number) {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: px, height: 100, top: 0, left: 0, right: px, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
 }
 
-const actionButtons = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".post-footer-row .post-action")];
+const actionButtons = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".post-footer-row .post-action:not(.repost-sizer)")];
 
 function expectOneIconSize(buttons: HTMLElement[], count = 4) {
   expect(buttons).toHaveLength(count);

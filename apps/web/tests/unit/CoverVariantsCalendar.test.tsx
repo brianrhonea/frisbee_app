@@ -61,7 +61,25 @@ describe("variant sizes (ui.css)", () => {
     expect(rule(".ui-cover--team")).toMatch(/--cover-h: 240px/);
     expect(rule(".ui-cover--team")).toMatch(/--cover-pa: 152px/);
     expect(rule(".ui-cover--team")).toMatch(/--cover-radius: 32px/);
-    expect(css).toMatch(/\.ui-cover--team \.ui-cover-title, \.ui-cover--profile \.ui-cover-title \{ font-size: 44px/);
+    expect(css).toMatch(/\.ui-cover--team \.ui-cover-title, \.ui-cover--profile \.ui-cover-title \{ font-size: 2\.75rem/);
+  });
+  it("headings and calendar text are in rem (they follow text zoom); calendar text is at least 12px", () => {
+    expect(rule(".ui-cal-small small")).toMatch(/font-size: 0\.75rem/);
+    expect(rule(".ui-cal-large small")).toMatch(/font-size: 0\.8125rem/);
+    expect(rule(".ui-cal-small b")).toMatch(/font-size: 2rem/);
+    expect(rule(".ui-cal-large b")).toMatch(/font-size: 2\.75rem/);
+    const titleRules = css.match(/\.ui-cover--team \.ui-cover-title, \.ui-cover--profile \.ui-cover-title \{[^}]*\}/g)!;
+    for (const r of titleRules) expect(r).not.toMatch(/font-size: \d+px/);
+  });
+  it("between 561px and 900px the name is 36px (2.25rem); at 560px and below 32px, later in the file so it wins", () => {
+    const mid = css.indexOf("@media (max-width: 900px)");
+    const small = css.indexOf("@media (max-width: 560px)");
+    expect(css.slice(mid, small)).toMatch(/\.ui-cover-title \{ font-size: 2\.25rem; \}/);
+    expect(css.slice(small)).toMatch(/\.ui-cover-title \{ font-size: 2rem; \}/);
+  });
+  it("Change cover and the cover buttons are at least 44px tall", () => {
+    expect(css).toMatch(/\.ui-cover-action button \{ min-height: 44px;/);
+    expect(rule(".ui-cover-menu-btn")).toMatch(/width: 48px; height: 48px/);
   });
   it("profile: 300 px cover, 184 px circle", () => {
     expect(rule(".ui-cover--profile")).toMatch(/--cover-h: 300px/);

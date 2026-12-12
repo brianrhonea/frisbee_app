@@ -103,7 +103,7 @@
   padding: 4px 10px; border-radius: var(--radius-pill); background: var(--card); color: var(--accent-ink);
   font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
 }
-.team-hub .event-detail h2.ev-title { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.team-hub .event-detail h2.ev-title { margin: 0; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .team-hub .ev-body { display: grid; gap: 20px; }
 .team-hub .ev-row { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
 .team-hub .ev-row > svg { flex: none; margin-top: 2px; color: var(--accent); }
@@ -111,6 +111,8 @@
 .team-hub .event-detail .ev-row-main { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .team-hub .ev-row-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .team-hub .ev-row-sub .cal-menu, .team-hub .ev-row-sub .directions { display: inline-block; vertical-align: baseline; }
+/* The inline links keep their look but hit a 44px area (the negative margin gives the extra height back). */
+.team-hub .ev-row-sub summary.text-btn { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; }
 .team-hub .ev-foot { display: flex; gap: 10px; padding-top: var(--space-lg); border-top: 1px solid var(--line); }
 .team-hub .ev-foot .post-admin { margin-left: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .team-hub .ev-foot .btn { min-height: 44px; padding: 0 18px; border-radius: var(--radius-control); font-weight: 700; }
@@ -118,7 +120,7 @@
 @media (max-width: 560px) {
   .team-hub .ev-head { padding: var(--space-lg); gap: var(--space-lg); }
   .team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-lg); }
-  .team-hub .event-detail h2.ev-title { font-size: 24px; }
+  .team-hub .event-detail h2.ev-title { font-size: 1.5rem; }
 }
 .team-hub .event-detail a { color: var(--accent); }
 .team-hub .rsvp-ask { margin: 4px 0 0; padding: var(--space-xl) 0 0; border-top: 1px solid var(--line); }
