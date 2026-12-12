@@ -20,6 +20,8 @@
 .team-hub .team-meta .member-count { color: var(--muted); font-weight: 500; font-size: inherit; gap: 6px; }
 .team-hub .team-meta .member-count:hover { color: var(--ink); }
 .team-hub .team-meta .avatar-stack .avatar { font-size: 9px !important; }
+/* Phones: the meta line wraps, and a leading bullet would start each new line; spacing alone separates the items there. */
+@media (max-width: 560px) { .team-hub .team-meta { column-gap: 14px; } .team-hub .team-meta > * + *::before { content: none; margin: 0; } }
 .team-hub .team-head .team-about-wrap { margin-top: var(--space-sm); }
 .team-hub .team-head .team-about { color: var(--ink-soft); font-size: 0.92rem; white-space: pre-wrap; }
 .team-hub .team-head .invite-only { margin-top: 8px; }
