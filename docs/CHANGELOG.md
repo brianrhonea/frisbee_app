@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.109 | 2026-12-12 | `feature/ui-pages-repost`                   |                     |
 | 0.0.108 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.107 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
@@ -121,6 +122,14 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.109 — No Repost button on posts that can't be reposted (app)
+
+Branch `feature/ui-pages-repost`. Website counterpart: `PostActions.tsx` (parallel lane).
+
+- The Repost button is left out, not shown disabled, on your own posts, posts from private
+  profiles (unless you already reposted, so you can still undo) and posts with no original to
+  repost. The other footer buttons stay evenly spread. Team and score posts never had one.
 
 ## 0.0.108 — Design review and security fixes for reactions and post cards (app)
 
