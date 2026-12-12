@@ -17,6 +17,7 @@ import '../data/repositories/calendar/calendar_repository.dart';
 import '../data/repositories/chat/chat_repository.dart';
 import '../data/repositories/direct_message/direct_message_repository.dart';
 import '../data/repositories/notification/notification_repository.dart';
+import '../data/repositories/post_comment/post_comment_repository.dart';
 import '../data/repositories/auth/auth_repository.dart';
 import '../data/repositories/meeting/meeting_repository.dart';
 import '../data/repositories/schedule/schedule_settings_repository.dart';
@@ -285,6 +286,7 @@ Widget homePage() => ViewModelHost(
     userPostRepository: c.read(),
     filePicker: c.read(),
     tournamentRepository: c.read<HostedTournamentRepository?>(),
+    commentRepository: c.read<PostCommentRepository>(),
   ),
   builder: (_, vm) => HomeScreen(
     viewModel: vm,

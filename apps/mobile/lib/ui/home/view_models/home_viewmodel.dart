@@ -8,6 +8,7 @@ import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/event/event_repository.dart';
 import '../../../data/repositories/follow/follow_repository.dart';
 import '../../../data/repositories/meeting/meeting_repository.dart';
+import '../../../data/repositories/post_comment/post_comment_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/team_post/team_post_repository.dart';
 import '../../../data/repositories/user_post/user_post_repository.dart';
@@ -18,15 +19,19 @@ import '../../../domain/models/feed_item.dart';
 import '../../../domain/models/schedule_entry.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_post.dart';
+import '../../../domain/models/user_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/pending_removals.dart';
 import '../../../utils/result.dart';
+import '../../posts/view_models/comment_drafts.dart';
 import '../../posts/view_models/home_feed.dart';
 import '../../posts/view_models/inline_composer_viewmodel.dart';
 import '../../posts/view_models/post_actions.dart';
+import '../../posts/view_models/post_detail_viewmodel.dart';
 import '../../posts/view_models/suggested_feed.dart';
 import '../../schedule/view_models/my_schedule.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
+import '../../teams/view_models/team_post_comments_viewmodel.dart';
 
 /// A post to save on [teamId]'s page.
 typedef FeedPostDraft = ({String teamId, PostDraft draft});
@@ -61,8 +66,10 @@ class HomeViewModel extends ChangeNotifier {
     required UserPostRepository userPostRepository,
     required FilePickerService filePicker,
     HostedTournamentRepository? tournamentRepository,
+    PostCommentRepository? commentRepository,
     DateTime Function()? clock,
   }) : _auth = authRepository,
+       _comments = commentRepository,
        _teamRepo = teamRepository,
        _posts = teamPostRepository,
        _userPosts = userPostRepository,
@@ -121,6 +128,7 @@ class HomeViewModel extends ChangeNotifier {
   final TeamRepository _teamRepo;
   final TeamPostRepository _posts;
   final UserPostRepository _userPosts;
+  final PostCommentRepository? _comments;
   final FilePickerService _picker;
   final DateTime Function() _clock;
   final _downloads = <String, Future<Result<Uint8List>>>{};
@@ -305,6 +313,43 @@ class HomeViewModel extends ChangeNotifier {
       onboarding.any((s) => !s.$2);
 
   // Posts, continued -------------------------------------------------------
+
+  /// Comments written and not sent, kept while Home is open, so a comments
+  /// sheet closed and opened again for the same post still has them.
+  final commentDrafts = CommentDrafts();
+
+  /// Whether comments are available (not in every test).
+  bool get canOpenComments => _comments != null;
+
+  /// The comments of a user's post for its sheet on Home (the sheet
+  /// disposes it): the same view model as the post's page, without the
+  /// page's "seen" notification clearing. Null without the comments API.
+  PostDetailViewModel? commentsForPost(UserPost post) {
+    final repo = _comments;
+    if (repo == null) return null;
+    return PostDetailViewModel(
+      postId: post.id,
+      userPostRepository: _userPosts,
+      authRepository: _auth,
+      commentRepository: repo,
+    );
+  }
+
+  /// Whether the user may read and write the comments of [item]: the
+  /// team's members (as on the team's own page).
+  bool canCommentOnTeamPost(TeamPostItem item) => teamOf(item) != null;
+
+  /// The comment thread of a team post for its sheet on Home (the sheet
+  /// disposes it).
+  TeamPostCommentsViewModel commentsForTeamPost(TeamPostItem item) =>
+      TeamPostCommentsViewModel(
+        teamId: item.teamId,
+        postId: item.post.id,
+        repository: _posts,
+        reactions: actions.reactions,
+        uid: _uid,
+        canModerate: canEditPost(item),
+      );
 
   /// The team behind [item] if the user is on it.
   Team? teamOf(TeamPostItem item) =>

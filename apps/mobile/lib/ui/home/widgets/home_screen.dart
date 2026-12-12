@@ -11,7 +11,13 @@ import '../../../routing/routes.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
+import 'package:provider/provider.dart';
+
+import '../../../data/repositories/outbox/outbox_repository.dart';
 import '../../core/ui/brand.dart';
+import '../../core/ui/comments_sheet.dart';
+import '../../posts/widgets/post_comments_sheet.dart';
+import '../../teams/widgets/team_post_comments_sheet.dart';
 import '../../core/ui/undo_snack_bar.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/event_card.dart';
@@ -394,9 +400,48 @@ class _HomeScreenState extends State<HomeScreen> {
     reactions: vm.actions.reactions,
     showVisibility: vm.teamOf(p) != null,
     onOpenTeam: () => context.go(Routes.team(p.teamId)),
+    onComments: vm.canCommentOnTeamPost(p) ? () => _openTeamComments(p) : null,
     onEdit: vm.canEditPost(p) ? () => _edit(p) : null,
     onDelete: vm.canEditPost(p) ? () => _remove(p) : null,
   );
+
+  /// The offline state for a comments sheet, when the app has one.
+  OutboxRepository? get _outbox {
+    try {
+      return context.read<OutboxRepository>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  /// A user post's comments in a sheet over the feed.
+  Future<void> _openComments(UserPost post) {
+    final outbox = _outbox;
+    return showPostCommentsSheet(
+      context,
+      create: () => vm.commentsForPost(post)!,
+      drafts: vm.commentDrafts,
+      postId: post.id,
+      isOffline: outbox == null ? null : () => !outbox.online,
+      connectivity: outbox,
+    );
+  }
+
+  /// A team post's comments in a sheet over the feed.
+  Future<void> _openTeamComments(TeamPostItem p) {
+    final outbox = _outbox;
+    return showCommentsSheet(
+      context,
+      builder: (context, scroll) => TeamPostCommentsSheet(
+        create: () => vm.commentsForTeamPost(p),
+        title: 'Comments',
+        scroll: scroll,
+        drafts: vm.commentDrafts,
+        isOffline: outbox == null ? null : () => !outbox.online,
+        connectivity: outbox,
+      ),
+    );
+  }
 
   /// Create a team, or join one with a code (the strip's New / Join).
   Future<void> _newOrJoin() async {
@@ -459,6 +504,9 @@ class _HomeScreenState extends State<HomeScreen> {
       post: post,
       loadImage: vm.imageData,
       onOpen: () => context.push(Routes.post(post.id)),
+      // Comment and "N comments" open the comments in a sheet; the rest of
+      // the card opens the post's page.
+      onComment: vm.canOpenComments ? () => _openComments(post) : null,
       onEdit: mine ? () => showPostComposer(context, postId: post.id) : null,
       onDelete: mine ? () => _remove(item) : null,
       actions: vm.actions,

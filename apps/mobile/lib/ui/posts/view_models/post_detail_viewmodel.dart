@@ -155,6 +155,14 @@ class PostDetailViewModel extends ChangeNotifier {
     return on?.authorId == uid;
   }
 
+  /// Listens for the comments again after they failed to load.
+  void retryComments() {
+    final id = _commentsOf;
+    _commentsOf = null;
+    _watchComments(id);
+    notifyListeners();
+  }
+
   void _watchComments(String? id) {
     final repo = _commentRepo;
     if (repo == null || id == _commentsOf) return;
