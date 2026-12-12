@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,11 +8,26 @@ import '../themes/theme.dart';
 /// The reactions to choose from, in a pill: tap one. [selected] is the
 /// user's current one (marked). Each is a 48 dp target a screen reader
 /// reads as its name.
+///
+/// While a finger holds and slides over the bar ([ReactionHold]), [hovered]
+/// is the emoji under it: highlighted and enlarged. [cellKeys] locate each
+/// emoji on screen for that hit test.
 class ReactionPicker extends StatelessWidget {
-  const ReactionPicker({super.key, required this.onPick, this.selected});
+  const ReactionPicker({
+    super.key,
+    required this.onPick,
+    this.selected,
+    this.hovered,
+    this.cellKeys,
+  });
+
+  /// How much the emoji under the finger grows.
+  static const hoverScale = 1.4;
 
   final ValueChanged<ReactionType> onPick;
   final ReactionType? selected;
+  final ValueListenable<ReactionType?>? hovered;
+  final Map<ReactionType, GlobalKey>? cellKeys;
 
   @override
   Widget build(BuildContext context) {
@@ -52,19 +68,38 @@ class ReactionPicker extends StatelessWidget {
                         key: Key('reaction-${type.wire}'),
                         radius: 26,
                         onTap: () => pick(type),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          alignment: Alignment.center,
-                          decoration: type == selected
-                              ? BoxDecoration(
-                                  color: c.accentSoft,
-                                  shape: BoxShape.circle,
-                                )
-                              : null,
-                          child: Text(
-                            type.emoji,
-                            style: const TextStyle(fontSize: 26, height: 1),
+                        child: SizedBox.square(
+                          key: cellKeys?[type],
+                          dimension: 48,
+                          child: ValueListenableBuilder<ReactionType?>(
+                            valueListenable: hovered ?? const _NoHover(),
+                            builder: (context, over, _) {
+                              final lifted = over == type;
+                              return AnimatedScale(
+                                scale: lifted ? hoverScale : 1,
+                                alignment: Alignment.bottomCenter,
+                                duration: AppMotion.of(context, AppMotion.fast),
+                                curve: AppMotion.easing,
+                                child: Container(
+                                  width: 48,
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: type == selected || lifted
+                                      ? BoxDecoration(
+                                          color: c.accentSoft,
+                                          shape: BoxShape.circle,
+                                        )
+                                      : null,
+                                  child: Text(
+                                    type.emoji,
+                                    style: const TextStyle(
+                                      fontSize: 26,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -133,4 +168,150 @@ class _AbovePlace extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_AbovePlace old) =>
       old.anchor != anchor || old.padding != padding;
+}
+
+/// "Nothing hovered": the picker's [ReactionPicker.hovered] when no finger
+/// slides over it.
+class _NoHover implements ValueListenable<ReactionType?> {
+  const _NoHover();
+
+  @override
+  ReactionType? get value => null;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
+/// The picker held open by a finger (LinkedIn style): press and hold Like,
+/// slide along the bar, lift on an emoji to react with it. Lifting anywhere
+/// else closes the bar and changes nothing.
+///
+/// It is an overlay, not a route, so the finger that opened it keeps
+/// sending its moves to the button that started the press. The bar ignores
+/// touches (the finger is the only input); [move] and [finish] take the
+/// finger's position on screen.
+class ReactionHold {
+  ReactionHold._(this._entry, this._cells, this.hovered);
+
+  /// Opens the bar over [anchor] (the button's rectangle on the screen).
+  /// Null when there is no overlay to put it in.
+  static ReactionHold? open(
+    BuildContext context, {
+    required Rect anchor,
+    ReactionType? selected,
+  }) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return null;
+    final cells = {for (final t in ReactionType.values) t: GlobalKey()};
+    final hovered = ValueNotifier<ReactionType?>(null);
+    final padding = MediaQuery.paddingOf(context);
+    // The overlay sits above the app's own MediaQuery and theme, so carry
+    // them in.
+    final inherited = InheritedTheme.capture(
+      from: context,
+      to: overlay.context,
+    );
+    final media = MediaQuery.of(context);
+    final theme = Theme.of(context);
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => MediaQuery(
+        data: media,
+        child: Theme(
+          data: theme,
+          child: inherited.wrap(
+            IgnorePointer(
+              child: _FadeIn(
+                child: CustomSingleChildLayout(
+                  delegate: _AbovePlace(anchor, padding),
+                  child: ReactionPicker(
+                    selected: selected,
+                    hovered: hovered,
+                    cellKeys: cells,
+                    onPick: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    return ReactionHold._(entry, cells, hovered);
+  }
+
+  final OverlayEntry _entry;
+  final Map<ReactionType, GlobalKey> _cells;
+
+  /// The reaction under the finger, null between emoji or off the bar.
+  final ValueNotifier<ReactionType?> hovered;
+  bool _closed = false;
+
+  /// How far above and below the bar the finger may stray and still count
+  /// (a thumb isn't exact).
+  static const _slack = 8.0;
+
+  /// The reaction whose cell holds [global], if any.
+  ReactionType? at(Offset global) {
+    for (final entry in _cells.entries) {
+      final box = entry.value.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final rect = box.localToGlobal(Offset.zero) & box.size;
+      final zone = Rect.fromLTRB(
+        rect.left,
+        rect.top - _slack,
+        rect.right,
+        rect.bottom + _slack,
+      );
+      if (zone.contains(global)) return entry.key;
+    }
+    return null;
+  }
+
+  /// The finger moved: highlights what is under it, with a tick each time
+  /// that changes to another emoji.
+  void move(Offset global) {
+    if (_closed) return;
+    final over = at(global);
+    if (over == hovered.value) return;
+    hovered.value = over;
+    if (over != null) HapticFeedback.selectionClick();
+  }
+
+  /// The finger lifted at [global]: closes the bar and returns the emoji
+  /// it was on, or null.
+  ReactionType? finish(Offset global) {
+    if (_closed) return null;
+    final over = at(global);
+    close();
+    return over;
+  }
+
+  /// Closes the bar, choosing nothing.
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _entry.remove();
+    _entry.dispose();
+    hovered.dispose();
+  }
+}
+
+class _FadeIn extends StatelessWidget {
+  const _FadeIn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: AppMotion.of(context, AppMotion.fast),
+    curve: AppMotion.easing,
+    builder: (context, t, child) => Opacity(opacity: t, child: child),
+    child: child,
+  );
 }
