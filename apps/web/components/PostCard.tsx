@@ -386,12 +386,15 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
         if (!e.currentTarget.contains(e.target)) return;
         const own = e.target.closest(ownClick);
         if (own && e.currentTarget.contains(own)) return;
-        // Selecting text (a drag, a double click) is not a click on the card.
-        if (window.getSelection()?.toString()) return;
         const link = pageLink();
         if (!link) return;
-        if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(link.href, "_blank", "noopener");
-        else link.click();
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+          window.open(link.href, "_blank", "noopener");
+          return;
+        }
+        // Selecting text (a drag, a double click) is not a click on the card.
+        if (window.getSelection()?.toString()) return;
+        link.click();
       }
     : undefined;
   const onCardAux = openable

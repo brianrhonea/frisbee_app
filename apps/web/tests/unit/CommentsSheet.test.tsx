@@ -171,6 +171,8 @@ describe("CommentsSheet: writing", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({ path: "/v1/posts/p1/comments", body: { body: "Nice play" } });
     await waitFor(() => expect(box().value).toBe(""));
+    // The send button goes dark with the empty box: focus stays in the box, not lost to the page.
+    expect(box()).toHaveFocus();
   });
 
   it("posts with the Comment button; it is off while the box is empty; Shift+Enter does not send", async () => {

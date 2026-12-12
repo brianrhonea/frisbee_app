@@ -117,6 +117,15 @@ describe("PostCard: a click on the card opens the post", () => {
     expect(opened).toHaveLength(0);
   });
 
+  it("a modified click opens a new tab even with text selected, a plain click does not", () => {
+    selection = "Great game";
+    render(<PostCard post={post()} />);
+    fireEvent.click(screen.getByText("Great game today"), { ctrlKey: true });
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Great game today"));
+    expect(opened).toHaveLength(0);
+  });
+
   it("Ctrl, Cmd and Shift click open a new tab, and so does a middle click", () => {
     render(<PostCard post={post()} />);
     const body = screen.getByText("Great game today");

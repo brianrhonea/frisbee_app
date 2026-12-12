@@ -333,6 +333,8 @@ function CommentBox({
         });
         if (done === "queued") setQueued(queuedNotice("Comment"));
         setBody("");
+        // The button that sent it goes dark with the empty box: keep focus in the box, not lost to the page.
+        box.current?.focus();
       }
       onDone?.();
     } catch (err) {
