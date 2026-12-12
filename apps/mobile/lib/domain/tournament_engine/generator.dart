@@ -138,16 +138,89 @@ List<List<(T, T)>> roundRobin<T>(List<T> teams) {
   return rounds;
 }
 
-/// Bracket seeds from pool finish: every pool's 1st, then every 2nd in
-/// reverse pool order, and so on, so pool-mates meet as late as possible.
+/// Bracket seeds from pool finish: every pool's 1st, then every 2nd, and
+/// so on. Pool-mates must not meet in the first round (a rematch of a pool
+/// game), so this tries a snake (2nds in reverse pool order) and a straight
+/// order (A, B, C... each rank) and keeps the one with fewer same-pool
+/// first-round games, the snake on a tie; then swaps teams between games to clear any that are left, when it can. With two pools
+/// the straight order gives A1 v B4, B2 v A3, B1 v A4, A2 v B3.
 List<_Entrant> _crossSeed(Map<String, List<String>> pools) {
   final ids = pools.keys.toList();
   final deepest = pools.values.map((p) => p.length).fold(0, max);
-  return [
+  List<_Entrant> seeds(bool snake) => [
     for (var rank = 1; rank <= deepest; rank++)
-      for (final p in rank.isOdd ? ids : ids.reversed)
+      for (final p in snake && rank.isEven ? ids.reversed : ids)
         if (pools[p]!.length >= rank) _Entrant.source(PoolRank(p, rank)),
   ];
+  final snake = seeds(true);
+  final straight = seeds(false);
+  final best = _clashes(straight) < _clashes(snake) ? straight : snake;
+  return _separatePools(best);
+}
+
+PoolRank _pool(_Entrant e) => e.source! as PoolRank;
+
+/// First-round games of a bracket of [seeds] as seed-index pairs (byes
+/// left out).
+List<(int, int)> _firstGames(int n) {
+  final order = seedOrder(_bracketSize(n));
+  return [
+    for (var i = 0; i < order.length; i += 2)
+      if (order[i] <= n && order[i + 1] <= n) (order[i] - 1, order[i + 1] - 1),
+  ];
+}
+
+/// First-round games between two teams of one pool.
+int _clashes(List<_Entrant> seeds) => [
+  for (final (a, b) in _firstGames(seeds.length))
+    if (_pool(seeds[a]).poolId == _pool(seeds[b]).poolId) 1,
+].length;
+
+/// Swaps teams between first-round games while that lowers the number of
+/// same-pool games: a team of the same pool finish first, then one a place
+/// either side, the nearest seed first. Byes stay put.
+List<_Entrant> _separatePools(List<_Entrant> start) {
+  final seeds = [...start];
+  var now = _clashes(seeds);
+  final playing = {
+    for (final (a, b) in _firstGames(seeds.length)) ...[a, b],
+  };
+  while (now > 0) {
+    var improved = false;
+    for (final (a, b) in _firstGames(seeds.length)) {
+      if (_pool(seeds[a]).poolId != _pool(seeds[b]).poolId) continue;
+      for (final i in [b, a]) {
+        int apart(int j) => (_pool(seeds[j]).rank - _pool(seeds[i]).rank).abs();
+        final others =
+            [
+              for (final j in playing)
+                if (j != a && j != b && apart(j) <= 1) j,
+            ]..sort((x, y) {
+              final byRank = apart(x) - apart(y);
+              if (byRank != 0) return byRank;
+              final byDistance = (x - i).abs() - (y - i).abs();
+              return byDistance != 0 ? byDistance : x - y;
+            });
+        for (final j in others) {
+          final t = seeds[i];
+          seeds[i] = seeds[j];
+          seeds[j] = t;
+          final after = _clashes(seeds);
+          if (after < now) {
+            now = after;
+            improved = true;
+            break;
+          }
+          seeds[j] = seeds[i];
+          seeds[i] = t;
+        }
+        if (improved) break;
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+  return seeds;
 }
 
 /// Bracket positions for [size] seeds (a power of two), in match order:

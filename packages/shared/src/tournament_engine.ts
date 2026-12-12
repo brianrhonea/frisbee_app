@@ -316,16 +316,81 @@ function pools(b: Builder, teams: string[], count: number): Map<string, string[]
   return map;
 }
 
+/**
+ * Bracket seeds from pool finish: every pool's 1st, then every 2nd, and so
+ * on. Pool-mates must not meet in the first round (a rematch of a pool
+ * game), so this tries a snake (2nds in reverse pool order) and a straight
+ * order (A, B, C... each rank) and keeps the one with fewer same-pool
+ * first-round games, the snake on a tie; then swaps teams between
+ * games to clear any that are left, when it can. With two pools the straight
+ * order gives A1 v B4, B2 v A3, B1 v A4, A2 v B3. Mirrors generator.dart.
+ */
 function crossSeed(map: Map<string, string[]>): Entrant[] {
   const ids = [...map.keys()];
   const deepest = Math.max(0, ...[...map.values()].map((p) => p.length));
-  const out: Entrant[] = [];
-  for (let rank = 1; rank <= deepest; rank++) {
-    for (const p of rank % 2 === 1 ? ids : [...ids].reverse()) {
-      if ((map.get(p)?.length ?? 0) >= rank) out.push(source({ type: "pool", pool: p, rank }));
+  const seeds = (snake: boolean): Entrant[] => {
+    const out: Entrant[] = [];
+    for (let rank = 1; rank <= deepest; rank++) {
+      for (const p of snake && rank % 2 === 0 ? [...ids].reverse() : ids) {
+        if ((map.get(p)?.length ?? 0) >= rank) out.push(source({ type: "pool", pool: p, rank }));
+      }
     }
+    return out;
+  };
+  const snake = seeds(true);
+  const straight = seeds(false);
+  return separatePools(clashes(straight) < clashes(snake) ? straight : snake);
+}
+
+const poolOf = (e: Entrant) => e.source as { type: "pool"; pool: string; rank: number };
+
+/** First-round games of a bracket of [n] seeds as seed-index pairs (byes left out). */
+function firstGames(n: number): Array<[number, number]> {
+  const order = seedOrder(bracketSize(n));
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < order.length; i += 2) {
+    if (order[i] <= n && order[i + 1] <= n) out.push([order[i] - 1, order[i + 1] - 1]);
   }
   return out;
+}
+
+/** First-round games between two teams of one pool. */
+const clashes = (seeds: Entrant[]) => firstGames(seeds.length).filter(([a, b]) => poolOf(seeds[a]).pool === poolOf(seeds[b]).pool).length;
+
+/**
+ * Swaps teams between first-round games while that lowers the number of
+ * same-pool games: a team of the same pool finish first, then one a place
+ * either side, the nearest seed first. Byes stay put.
+ */
+function separatePools(start: Entrant[]): Entrant[] {
+  const seeds = [...start];
+  let now = clashes(seeds);
+  const playing = [...new Set(firstGames(seeds.length).flat())];
+  while (now > 0) {
+    let improved = false;
+    for (const [a, b] of firstGames(seeds.length)) {
+      if (poolOf(seeds[a]).pool !== poolOf(seeds[b]).pool) continue;
+      for (const i of [b, a]) {
+        const apart = (j: number) => Math.abs(poolOf(seeds[j]).rank - poolOf(seeds[i]).rank);
+        const others = playing.filter((j) => j !== a && j !== b && apart(j) <= 1);
+        others.sort((x, y) => apart(x) - apart(y) || Math.abs(x - i) - Math.abs(y - i) || x - y);
+        for (const j of others) {
+          [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
+          const after = clashes(seeds);
+          if (after < now) {
+            now = after;
+            improved = true;
+            break;
+          }
+          [seeds[i], seeds[j]] = [seeds[j], seeds[i]];
+        }
+        if (improved) break;
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+  return seeds;
 }
 
 /** Bracket positions for [size] seeds (a power of two), in match order. */
