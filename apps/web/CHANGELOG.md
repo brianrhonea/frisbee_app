@@ -13,6 +13,7 @@ Design-review fixes.
 - Change cover is 44 px tall everywhere; "Add to calendar" and "Directions" in the event rows have 44 px hit areas.
 - Text zoom: the team and profile names, the event title and the calendar block use rem; the calendar's small text is at least 12 px.
 - Between 561 and 900 px the team and profile name is 36 px beside the logo.
+- Phones: the team meta line (kind, members, year) drops its bullets, so a wrapped line never starts with one.
 
 ## 0.97.0 — 2026-12-12
 
