@@ -3,7 +3,7 @@ import { open } from "./helpers";
 
 // Fluid pages (owner 2026-12-03): content flexes to the screen instead of holding exact pixel widths.
 // Signed-out pages at five widths: nothing scrolls the page sideways, and the page content grows
-// between 1280 and 1920 px, stopping at the shell's 1600 px cap.
+// between 1280 and 1920 px (the shell fills the window: no 1600 px cap since 2026-12-12).
 // The viewport is set here, so this spec runs once (in the "laptop" project) rather than per project.
 
 const widths = [360, 768, 1024, 1280, 1920];
@@ -42,7 +42,7 @@ test.describe("fluid layout", () => {
   }
 
   for (const path of fills) {
-    test(`${path} content grows from 1280 to 1920 px, up to the 1600 px cap`, async ({ page }) => {
+    test(`${path} content grows from 1280 to 1920 px and fills the window (no cap, owner 2026-12-12)`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: 1280, height: 900 });
       await open(page, path);
@@ -52,7 +52,7 @@ test.describe("fluid layout", () => {
       const b = await measure(page);
       expect(b.main, `${path} main`).toBeGreaterThan(a.main);
       expect(b.content, `${path} content`).toBeGreaterThan(a.content);
-      expect(b.main, `${path} main stays inside the cap`).toBeLessThanOrEqual(1600);
+      expect(b.main, `${path} main stays inside the window`).toBeLessThanOrEqual(1920);
     });
   }
 

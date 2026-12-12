@@ -4,6 +4,19 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.97.0 — 2026-12-12
+
+Team page, profile and edit profile redesign; full-width app frame; Repost only where it works.
+
+- Team header: a 240 px cover, a 152 px rounded-square logo half over it on a solid 6 px ring, the name at 44 px, one meta line (kind, city, members, year, your role) and Invite, Message, Share and Settings on the name row. The shared cover header gained "team" and "profile" variants; the old look is the default.
+- Team schedule: an open event has a header with a full calendar block (month, day, weekday; never clipped), a type tag and the title, then rows for the time (with Add to calendar, a .ics download) and the place (with Directions), the RSVP, and Edit event and Delete at the bottom. List rows show the small calendar block.
+- Profile header: a 300 px cover, a 184 px round photo on the same ring, the name at 44 px with @username under it, Edit profile on the name row and Posts, Followers and Following at the lower right.
+- Edit profile is a page of its own: a sticky bar (Cancel, Save changes), then Photos, About you (the bio counter beside its label; the username shown as "Can't be changed") and Player details (throwing hand as four radio buttons), and a link to Settings > Privacy. Every field and behaviour is unchanged.
+- The signed-in app now fills the window (no 1600 px cap) with the sidebar at the left edge and the right column at the right.
+- "Learn to play" is no longer in the members' sidebar; Discover's page still links to it, and /learn keeps Discover highlighted. Visitors keep their Learn tab.
+- Fixed a profile's recent games printing "[object Object]": the stat line now reads "4 goals, 1 assist, 2 blocks".
+- Repost shows only when it can be used: not on your own posts, private posts, signed out, or before the post's state has loaded. If you already reposted, it stays so you can undo it.
+
 ## 0.96.1 — 2026-12-11
 
 Design review and security fixes for the post cards and reactions.

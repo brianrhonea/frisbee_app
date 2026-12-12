@@ -7,18 +7,14 @@
 /* --- Header: badge, name, meta line, actions (TeamBanner.tsx) ---------- */
 .team-hub .team-head { margin: 0 0 var(--space-md); }
 .team-hub .team-head .ui-cover { border-color: transparent; }
-.team-hub .team-head .ui-cover-photo { height: 88px; }
-.team-hub .team-head .ui-cover-title { font-size: clamp(1.4rem, 2.6vw, 1.75rem); line-height: 1.15; }
-.team-hub .team-head .ui-cover-actions { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
-.team-hub .team-head .ui-cover-extra { margin-top: var(--space-xs); }
 .team-hub .team-head p { margin: 2px 0 0; }
 .team-hub .team-meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 3px 0 0;
-  color: var(--muted); font-size: 0.9rem;
+  color: var(--ink-soft); font-size: 15px;
 }
 .team-hub .team-meta { column-gap: 12px; }
-.team-hub .team-meta > * + *::before { content: "·"; margin: 0 7px; color: var(--muted); font-weight: 400; }
-.team-hub .team-meta > .pill::before, .team-hub .team-meta > .ui-pill::before, .team-hub .team-meta > .member-count::before { content: none; margin: 0; }
+.team-hub .team-meta > * + *::before { content: "•"; margin: 0 8px; color: var(--muted); font-weight: 400; }
+.team-hub .team-meta > .pill::before, .team-hub .team-meta > .ui-pill::before { content: none; margin: 0; }
 .team-hub .team-meta > .pill { margin: 0 0 0 10px; padding: 2px 9px; font-size: 0.74rem; }
 .team-hub .team-meta > .ui-pill { padding: 2px 9px; font-size: 0.74rem; }
 .team-hub .team-meta .member-count { color: var(--muted); font-weight: 500; font-size: inherit; gap: 6px; }
@@ -27,10 +23,10 @@
 .team-hub .team-head .team-about-wrap { margin-top: var(--space-sm); }
 .team-hub .team-head .team-about { color: var(--ink-soft); font-size: 0.92rem; white-space: pre-wrap; }
 .team-hub .team-head .invite-only { margin-top: 8px; }
-.team-hub .team-head .ui-cover-actions .btn-small { min-height: 40px; padding: 0 16px; border-radius: var(--radius-control); }
+.team-hub .team-head .ui-cover-actions .btn-small { min-height: 44px; padding: 0 16px; border-radius: var(--radius-control); }
 .team-hub .team-head .ui-cover-actions .follow { display: inline-flex; align-items: center; gap: 8px; }
 .team-hub .team-gear {
-  width: 40px; height: 40px; border-radius: var(--radius-control); border: 1px solid var(--line-2);
+  width: 44px; height: 44px; border-radius: var(--radius-control); border: 1px solid var(--line-2);
   background: var(--card); color: var(--ink);
 }
 .team-hub .team-gear.on { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -94,22 +90,44 @@
 .team-hub .schedule-meeting-live { color: var(--live-ink); font-weight: 700; }
 .team-hub .sched-list + .pager { margin-top: var(--space-md); }
 
-/* The open event. */
-.team-hub .event-detail { display: grid; gap: var(--space-md); align-content: start; }
+/* The open event: a header strip (calendar block, type tag, title), icon rows, the RSVP, Edit and Delete at the bottom. */
+.team-hub .event-detail {
+  display: grid; gap: var(--space-lg); align-content: start; padding-bottom: var(--space-xl);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card);
+}
 .team-hub .event-detail > p, .team-hub .event-detail > .event-cal { margin: 0; }
-.team-hub .event-detail .ui-cover-photo { height: 64px; }
-.team-hub .event-detail .ui-cover-title { font-size: var(--text-section-size); }
-.team-hub .event-detail-head .type-chip { display: inline-flex; align-items: center; margin: 0; background: var(--field); color: var(--ink-soft); }
-.team-hub .event-detail-head .type-chip .type-dot { margin-right: 6px; vertical-align: 0; }
-.team-hub .event-detail h2 { margin: 12px 0 4px; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+.team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-xl); }
+.team-hub .ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: var(--space-xl); background: var(--accent-soft); border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.team-hub .ev-head-text { display: grid; flex: 1 1 14rem; gap: var(--space-sm); min-width: 0; justify-items: start; }
+.team-hub .ev-type {
+  padding: 4px 10px; border-radius: var(--radius-pill); background: var(--card); color: var(--accent-ink);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.team-hub .event-detail h2.ev-title { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.team-hub .ev-body { display: grid; gap: 20px; }
+.team-hub .ev-row { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
+.team-hub .ev-row > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.team-hub .ev-row > div { min-width: 0; }
+.team-hub .event-detail .ev-row-main { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.team-hub .ev-row-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.team-hub .ev-row-sub .cal-menu, .team-hub .ev-row-sub .directions { display: inline-block; vertical-align: baseline; }
+.team-hub .ev-foot { display: flex; gap: 10px; padding-top: var(--space-lg); border-top: 1px solid var(--line); }
+.team-hub .ev-foot .post-admin { margin-left: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.team-hub .ev-foot .btn { min-height: 44px; padding: 0 18px; border-radius: var(--radius-control); font-weight: 700; }
+.team-hub .ev-foot .ev-delete { color: var(--error); }
+@media (max-width: 560px) {
+  .team-hub .ev-head { padding: var(--space-lg); gap: var(--space-lg); }
+  .team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-lg); }
+  .team-hub .event-detail h2.ev-title { font-size: 24px; }
+}
 .team-hub .event-detail a { color: var(--accent); }
-.team-hub .rsvp-ask { margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--bg-2); }
-.team-hub .rsvp-ask.needs { background: var(--disc-soft); }
-.team-hub .rsvp-ask-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-weight: 700; font-size: 0.9rem; }
+.team-hub .rsvp-ask { margin: 4px 0 0; padding: var(--space-xl) 0 0; border-top: 1px solid var(--line); }
 .team-hub .rsvp-ask.needs .rsvp-ask-title { color: var(--disc-ink); }
-.team-hub .rsvp-ask .rsvp-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; gap: 6px; background: none; border: 0; border-radius: 0; }
+.team-hub .rsvp-ask-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-weight: 700; font-size: 17px; }
+.team-hub .rsvp-ask.needs .rsvp-ask-title { color: var(--disc-ink); }
+.team-hub .rsvp-ask .rsvp-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; gap: 10px; background: none; border: 0; border-radius: 0; }
 .team-hub .rsvp-ask .rsvp-buttons button {
-  min-height: 40px; padding: 6px 8px; border-radius: var(--radius-control); background: var(--card);
+  min-height: 56px; padding: 6px 8px; border-radius: var(--radius-control); background: var(--card);
   border: 1px solid var(--line-2); color: var(--ink); font-weight: 700;
 }
 .team-hub .rsvp-ask .rsvp-buttons button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; }
@@ -477,11 +495,6 @@
 .entry-overdue { color: var(--disc-ink); font-weight: 700; }
 .tournament-invite-main .home-actions { margin-top: 4px; }
 .tournament-invites { border-left: 3px solid var(--accent); }
-@media (max-width: 560px) {
-  /* The actions go under the name and meta, in a row, rather than stacking beside the logo. */
-  .team-hub .team-head .ui-cover-avatar { grid-row: 1; }
-  .team-hub .team-head .ui-cover-actions { grid-column: 1 / -1; grid-row: 4; justify-content: flex-start; padding-top: var(--space-md); }
-}
 
 /* --- Roster (TeamRosterView.tsx): sections without boxes, members as list rows (C3) -------- */
 .team-hub .roster-section { display: grid; gap: var(--space-sm); }
@@ -490,19 +503,8 @@
 .team-hub .roster-rows .ui-row-trailing .member-roles { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: flex-end; }
 .team-hub .toolbar { align-items: center; }
 
-/* A phone: a compact header. The cover is a thin band, the logo sits beside the name, the actions run in one row. */
+/* A phone: the buttons wrap under the name and the Settings gear takes the end of the last line (S4 fix: every action stays on screen). */
 @media (max-width: 560px) {
-  .team-hub .team-head .ui-cover-photo { height: 0; }
-  .team-hub .team-head .ui-cover-body { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-md); padding: 0 var(--space-md) var(--space-md); }
-  .team-hub .team-head .ui-cover-avatar { margin-top: var(--space-md); grid-row: 1 / span 2; }
-  .team-hub .team-head .ui-logo { width: 64px !important; height: 64px !important; font-size: 26px !important; }
-  .team-hub .team-head .ui-cover-text { grid-column: 2; grid-row: 1; margin-top: var(--space-md); }
-  .team-hub .team-head .ui-cover-extra { grid-column: 2; grid-row: 2; margin-top: 2px; }
-  .team-hub .team-head .ui-cover-actions { grid-column: 1 / -1; grid-row: 3; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; justify-self: stretch; padding-top: var(--space-sm); min-height: 0; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-  .team-hub .team-head .ui-cover-actions > * { flex: none; }
-  /* Every action stays on screen and none covers another (S4 fix): the row wraps instead of scrolling, and the
-     Settings gear takes the end of the last line. */
-  .team-hub .team-head .ui-cover-actions { flex-wrap: wrap; overflow: visible; mask-image: none; row-gap: var(--space-xs); }
+  .team-hub .team-head .ui-cover-actions { row-gap: var(--space-xs); }
   .team-hub .team-head .ui-cover-actions .team-gear { margin-left: auto; }
-  .team-hub .team-head .ui-cover-title { font-size: 1.3rem; }
 }

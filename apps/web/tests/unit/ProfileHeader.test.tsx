@@ -299,7 +299,7 @@ describe("in-place profile editing", () => {
     render(
       <ConfirmProvider>
         <a href="/explore">Explore</a>
-        <ProfileEditor username="jamie" onClose={onClose} stats={<span>stats</span>} />
+        <ProfileEditor username="jamie" onClose={onClose} />
       </ConfirmProvider>,
     );
     return onClose;
@@ -314,14 +314,14 @@ describe("in-place profile editing", () => {
     expect(screen.getByLabelText("Pronouns")).toHaveValue("she/her");
     expect(screen.getByLabelText("School")).toHaveValue("UW");
     expect(screen.getByLabelText("Playing since")).toHaveValue(2015);
-    expect(screen.getByRole("button", { name: "Right" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "Right" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("@jamie")).toBeInTheDocument();
-    expect(screen.getByText("More details")).toBeInTheDocument();
+    expect(screen.getByText("Player details")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change cover" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Change profile photo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change photo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove cover" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remove profile photo" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
@@ -332,8 +332,8 @@ describe("in-place profile editing", () => {
     type("Name", "Jamie C");
     type("Bio", "Handler.");
     type("Location", "Portland");
-    fireEvent.click(screen.getByRole("button", { name: "Left" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Left" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const [, idPath, idInit] = callApi.mock.calls[0]!;
     expect(idPath).toBe("/v1/me/identity");
@@ -349,7 +349,7 @@ describe("in-place profile editing", () => {
     const onClose = setup();
     await screen.findByLabelText("Name");
     type("Bio", "New bio");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(callApi).toHaveBeenCalledOnce();
     expect(callApi.mock.calls[0]![1]).toBe("/v1/me/profile/details");
@@ -360,7 +360,7 @@ describe("in-place profile editing", () => {
     await screen.findByLabelText("Name");
     type("Name", "  ");
     type("Playing since", "1850");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Enter your name.")).toBeInTheDocument();
     expect(screen.getByText(/Playing since is a year from 1960/)).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
@@ -373,11 +373,11 @@ describe("in-place profile editing", () => {
     const onClose = setup();
     await screen.findByLabelText("Name");
     type("Name", "Bad Name");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("That name isn't allowed.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Name")).toHaveValue("Bad Name");
-    expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save changes" })).not.toBeDisabled();
   });
 
   it("a details error after a saved name keeps edit mode and does not resend the name", async () => {
@@ -386,12 +386,12 @@ describe("in-place profile editing", () => {
     await screen.findByLabelText("Name");
     type("Name", "Jamie C");
     type("Bio", "x");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Couldn't save the details.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     callApi.mockClear();
     callApi.mockResolvedValue(undefined);
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(callApi.mock.calls.map((c) => c[1])).toEqual(["/v1/me/profile/details"]);
   });
@@ -470,7 +470,7 @@ describe("in-place profile editing", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Staged, not sent yet; Save uploads it as an avatar-purpose photo and sets the header.
     expect(uploadPhoto).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save changes" })));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const [, sent, opts] = uploadPhoto.mock.calls[0]!;
     expect((sent as File).type).toBe("image/jpeg");
