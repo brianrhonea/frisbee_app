@@ -127,7 +127,8 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
       repostCount={repostCount}
       actions={(iconOnly) => (
         <>
-          {(!state || state.canRepost) && (
+          {/* Only when it can be used: hidden until the state loads, for your own post and private ones. Kept once reposted, so it can be undone. */}
+          {state && (state.canRepost || state.reposted) && (
             <button
               type="button"
               className={`post-action${reposted ? " on" : ""}`}

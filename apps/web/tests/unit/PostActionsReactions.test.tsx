@@ -227,3 +227,52 @@ describe("PostActions for visitors", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe("PostActions Repost visibility", () => {
+  const repostBtn = () => screen.queryByRole("button", { name: /^Repost(ed)?$/ });
+  const stateWith = (over: Partial<PostState>) => () => Promise.resolve({ ...baseState, myReaction: null, reactions: summary({}), ...over } as PostState);
+
+  it("is shown when the post can be reposted", async () => {
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(repostBtn()).toBeInTheDocument();
+  });
+
+  it("is hidden while the state has not loaded (no button stuck disabled)", () => {
+    stateFor = () => new Promise(() => {});
+    render(<PostActions post={post()} />);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden when the state could not load", async () => {
+    stateFor = () => Promise.reject(new Error("offline"));
+    render(<PostActions post={post()} />);
+    await screen.findByText(/Couldn't load your reactions/);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden for my own post and for a private one (the server says canRepost is false)", async () => {
+    stateFor = stateWith({ canRepost: false });
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("stays when I have already reposted, even if the post is now private, so it can be undone", async () => {
+    stateFor = stateWith({ canRepost: false, reposted: true });
+    render(<PostActions post={post()} />);
+    const b = await screen.findByRole("button", { name: "Reposted" });
+    expect(b).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("is hidden when signed out", () => {
+    user = null;
+    render(<PostActions post={post()} />);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden when the original is missing", () => {
+    render(<PostActions post={post({ repostOf: { postId: "gone", authorId: "a" } })} />);
+    expect(repostBtn()).toBeNull();
+  });
+});
