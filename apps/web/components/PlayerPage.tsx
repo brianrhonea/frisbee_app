@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
 import { type Signal, useChangeSignal, useLiveDoc } from "@/lib/live";
+import { gameLine } from "@/lib/profileGame";
 import { useAuth } from "./AuthProvider";
 import { FollowButton } from "./FollowButton";
 import { ForVisitors } from "./ForVisitors";
@@ -310,11 +311,10 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
 
   return (
     <div className="page page-wide player-page">
-      {editing && isMe ? (
-        <ProfileEditor username={profile.username} stats={stats} menu={menu} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />
-      ) : (
-        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
-      )}
+      {/* Editing replaces the whole page with the editor (the dashboard comes back on Save or Cancel). */}
+      {editing && isMe && <ProfileEditor username={profile.username} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />}
+      {!(editing && isMe) && <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />}
+      {!(editing && isMe) && (
       <DashboardLayout side={side}>
         {seasons.length > 0 && profile.visibility?.stats !== false && (
           <div className="card">
@@ -379,7 +379,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
                   </b>
                   <small>
                     <LocalTime iso={g.date} />
-                    {g.line ? ` · ${g.line}` : ""}
+                    {gameLine(g.line) ? ` · ${gameLine(g.line)}` : ""}
                   </small>
                 </li>
               ))}
@@ -419,6 +419,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
           </div>
         </ForVisitors>
       </DashboardLayout>
+      )}
     </div>
   );
 }

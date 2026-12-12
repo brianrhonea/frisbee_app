@@ -8,6 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let user: { uid: string; getIdToken: () => Promise<string> } | null = { uid: "me", getIdToken: async () => "t" };
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
 vi.mock("@/lib/firebase", () => ({ appCheckToken: async () => null }));
+// The icons describe answers the post state (Repost shows only once it is known); everything else uses the real reader.
+let stateOverride: (() => Promise<unknown>) | null = null;
+vi.mock("@/lib/postState", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/postState")>("@/lib/postState");
+  return { ...actual, postState: (...a: Parameters<typeof actual.postState>) => (stateOverride ? stateOverride() : actual.postState(...a)) };
+});
 
 import { PostActions } from "@/components/PostActions";
 import { PostFooter } from "@/components/reactions/PostFooter";
@@ -22,7 +28,7 @@ function cardWidth(px: number) {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: px, height: 100, top: 0, left: 0, right: px, bottom: 100, x: 0, y: 0, toJSON: () => ({}) });
 }
 
-const actionButtons = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".post-footer-row .post-action")];
+const actionButtons = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>(".post-footer-row .post-action:not(.repost-sizer)")];
 
 function expectOneIconSize(buttons: HTMLElement[], count = 4) {
   expect(buttons).toHaveLength(count);
@@ -38,6 +44,7 @@ beforeEach(() => {
   user = { uid: "me", getIdToken: async () => "t" };
 });
 afterEach(() => {
+  stateOverride = null;
   vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -52,14 +59,16 @@ function renderFull() {
 }
 
 describe("post footer icons", () => {
-  // The state read never answers: the footer still renders its four actions.
+  // The post state is known (Repost shows only once it is): the footer renders its four actions.
   beforeEach(() => {
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    stateOverride = () => Promise.resolve({ liked: false, reposted: false, canRepost: true, likeCount: 0, repostCount: 0, myReaction: null, reactions: none });
   });
+  const four = () => screen.findByRole("button", { name: "Repost" });
 
   it.each([375, 1440])("all four actions show the same 20 px icon and their word at %i px", async (w) => {
     cardWidth(w);
     const { container } = renderFull();
+    await four();
     const buttons = actionButtons(container);
     expectOneIconSize(buttons);
     expect(buttons.map((b) => b.textContent)).toEqual(["Like", "Comment", "Repost", "Send"]);
@@ -67,10 +76,11 @@ describe("post footer icons", () => {
     expect(container.querySelector(".post-footer.icon-only")).toBeNull();
   });
 
-  it("no stacked variant: four words show side by side at a 343 px card (375 px phone) and at 1440 px", () => {
+  it("no stacked variant: four words show side by side at a 343 px card (375 px phone) and at 1440 px", async () => {
     for (const w of [343, 1440]) {
       cardWidth(w);
       const { container, unmount } = renderFull();
+      await four();
       expect(container.querySelector(".post-footer.stacked")).toBeNull();
       expect(container.querySelector(".post-footer.icon-only")).toBeNull();
       expect(actionButtons(container).map((b) => b.textContent)).toEqual(["Like", "Comment", "Repost", "Send"]);
@@ -78,7 +88,7 @@ describe("post footer icons", () => {
     }
   });
 
-  it("when the content-sized buttons do not fit the row, all four drop their words together, and come back once there is room", () => {
+  it("when the content-sized buttons do not fit the row, all four drop their words together, and come back once there is room", async () => {
     const need = 360;
     let rowWidth = 311;
     cardWidth(343);
@@ -87,6 +97,7 @@ describe("post footer icons", () => {
       return this.classList.contains("post-footer-row") && this.querySelector(".post-action-label") ? need : 0;
     });
     const { container, rerender } = renderFull();
+    await four();
     expect(container.querySelector(".post-footer.icon-only")).not.toBeNull();
     expect(container.querySelectorAll(".post-action-label")).toHaveLength(0);
     expectOneIconSize(actionButtons(container));
@@ -105,9 +116,10 @@ describe("post footer icons", () => {
     expect(actionButtons(container).map((b) => b.textContent)).toEqual(["Like", "Comment", "Repost", "Send"]);
   });
 
-  it("icon-only drops every word together and keeps every name and icon", () => {
+  it("icon-only drops every word together and keeps every name and icon", async () => {
     cardWidth(300);
     const { container } = renderFull();
+    await four();
     const buttons = actionButtons(container);
     expectOneIconSize(buttons);
     expect(container.querySelector(".post-footer.icon-only")).not.toBeNull();

@@ -44,12 +44,21 @@ describe("AppFrame tabs", () => {
     ]);
   });
 
-  it("members: the sidebar has the same tabs with Learn to play under Discover", () => {
+  it("members: the sidebar has the same five tabs and no Learn to play entry (Discover's page links to it)", () => {
     state.user = { uid: "u1" };
     render(<AppFrame footer={null}>x</AppFrame>);
     const side = links(screen.getByRole("navigation", { name: "Site" }));
-    expect(side.map((l) => l[0])).toEqual(["Home", "Discover", "Learn to play", "Teams", "Schedule", "Chats"]);
-    expect(side[2]).toEqual(["Learn to play", "/learn"]);
+    expect(side.map((l) => l[0])).toEqual(["Home", "Discover", "Teams", "Schedule", "Chats"]);
+    expect(side.some((l) => l[1] === "/learn")).toBe(false);
+  });
+
+  it("members: /learn highlights Discover in the sidebar too", () => {
+    state.user = { uid: "u1" };
+    state.path = "/learn";
+    render(<AppFrame footer={null}>x</AppFrame>);
+    const side = screen.getByRole("navigation", { name: "Site" });
+    expect(within(side).getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
+    expect(within(side).getAllByRole("link").filter((a) => a.getAttribute("aria-current"))).toHaveLength(1);
   });
 
   it("members: /learn highlights Discover in the bottom bar", () => {

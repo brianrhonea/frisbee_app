@@ -16,7 +16,9 @@ import 'reactors_sheet.dart';
 const postFooterNarrowWidth = 320.0;
 const postFooterNarrowScale = 1.5;
 
-/// The Repost button of a [PostFooter]: [onTap] null shows it disabled.
+/// The Repost button of a [PostFooter]. A post that can't be reposted passes
+/// no [PostFooterRepost] at all; [onTap] null (a request in flight) shows it
+/// disabled.
 class PostFooterRepost {
   const PostFooterRepost({required this.reposted, required this.onTap});
 

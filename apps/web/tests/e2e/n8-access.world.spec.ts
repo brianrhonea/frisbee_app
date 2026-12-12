@@ -47,19 +47,11 @@ test("a signed-in member who opens Log in or Sign up is moved on, to the destina
   await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
 });
 
-// N10: members' Learn sits under Discover (UI-Q5). The unit tests pin the lists; this is the real shell.
-test("Learn to play is under Discover for a member, and /learn keeps Discover highlighted", async ({ page }) => {
+// N10: members' Learn is no longer a sidebar entry (owner, 2026-12-12); /learn keeps Discover highlighted. The unit tests pin the lists; this is the real shell.
+test("Learn is not a member tab or sidebar entry, and /learn keeps Discover highlighted", async ({ page }) => {
   const phone = page.viewportSize()!.width < 600;
   await openMember(page, "/learn");
   const nav = page.locator(phone ? "nav.tab-bar" : "nav.side-tabs");
   await expect(nav.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
-  if (phone) {
-    // The bottom bar has the five tabs only; Learn is reached from Discover.
-    await expect(nav.getByRole("link", { name: /^Learn/ })).toHaveCount(0);
-  } else {
-    // The sidebar lists Learn to play right under Discover, and it is the open page.
-    const items = await nav.getByRole("link").evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
-    expect(items.indexOf("Learn to play")).toBe(items.findIndex((t) => t.startsWith("Discover")) + 1);
-    await expect(nav.getByRole("link", { name: "Learn to play" })).toHaveAttribute("aria-current", "page");
-  }
+  await expect(nav.getByRole("link", { name: /^Learn/ })).toHaveCount(0);
 });

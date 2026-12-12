@@ -43,9 +43,6 @@ const memberTabs: Tab[] = [
   { href: "/messages", label: "Chats", icon: "messages" },
 ];
 
-/** Under Discover in the sidebar, where the labels show (members; visitors keep Learn as a tab). */
-const learnEntry: Tab = { href: "/learn", label: "Learn to play", icon: "learn" };
-
 /**
  * Visitors (and everyone while the browser restores a session): what they
  * can use without an account. No Teams or Chats; the brand goes Home.
@@ -139,10 +136,10 @@ function isActive(path: string, tab: Tab, only: string | null, tabs: Tab[]) {
   return tab.also?.some((p) => under(path, p)) ?? false;
 }
 
-type TabLinksProps = { tabs: Tab[]; className: string; path: string; only: string | null; chats?: number; withLearn?: boolean };
+type TabLinksProps = { tabs: Tab[]; className: string; path: string; only: string | null; chats?: number };
 
 /** The tabs as links. Teams always opens the list of your teams, even with only one. */
-function TabLinks({ tabs, className, path, only, chats = 0, withLearn = false }: TabLinksProps) {
+function TabLinks({ tabs, className, path, only, chats = 0 }: TabLinksProps) {
   return tabs.map((t) => {
     const active = isActive(path, t, only, tabs);
     const link = (
@@ -166,15 +163,7 @@ function TabLinks({ tabs, className, path, only, chats = 0, withLearn = false }:
         <span>{t.label}</span>
       </Link>
     );
-    if (!(withLearn && t.href === "/explore")) return link;
-    // Learn, indented under Discover; the icon rail hides it (Discover's page links to it).
-    const learn = under(path, learnEntry.href);
-    return [
-      link,
-      <Link key={learnEntry.href} href={learnEntry.href} className={`${className}-sub${learn ? " active" : ""}`} aria-current={learn ? "page" : undefined}>
-        <span>{learnEntry.label}</span>
-      </Link>,
-    ];
+    return link;
   });
 }
 
@@ -214,8 +203,8 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
     router.push(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
   }
 
-  const tabLinks = (className: string, withLearn = false) => {
-    const props = { tabs, className, path, chats, withLearn: withLearn && !!user };
+  const tabLinks = (className: string) => {
+    const props = { tabs, className, path, chats };
     return (
       <Suspense fallback={<TabLinks {...props} only={null} />}>
         <TabLinksWithFilter {...props} />
@@ -276,7 +265,7 @@ export function AppFrame({ children, footer }: { children: ReactNode; footer: Re
       <div className="side-nav">
         <nav aria-label="Site" className="side-tabs">
           <p className="side-label">Your sideline</p>
-          {tabLinks("nav-item", true)}
+          {tabLinks("nav-item")}
         </nav>
         {user ? (
           <button type="button" className="btn btn-primary side-create" aria-label="Create a post" onClick={() => compose(router)}>

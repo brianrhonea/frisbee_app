@@ -127,20 +127,27 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
       repostCount={repostCount}
       actions={(iconOnly) => (
         <>
-          {(!state || state.canRepost) && (
-            <button
-              type="button"
-              className={`post-action${reposted ? " on" : ""}`}
-              aria-pressed={reposted}
-              aria-label={reposted ? "Reposted" : "Repost"}
-              title={reposted ? "Undo your repost" : "Repost to your followers"}
-              disabled={!ready}
-              onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
-            >
+          {/* A fixed slot, so Send never moves. The button is in it only when it can be used: hidden until the state loads, for your own post and private ones. Kept once reposted, so it can be undone. The sizer is invisible, unfocusable and not announced. */}
+          <span className="repost-slot" data-testid="repost-slot">
+            <span className="post-action repost-sizer" aria-hidden="true">
               <NavIcon name="repost" size={20} />
-              {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
-            </button>
-          )}
+              {!iconOnly && <span className="post-action-label">Reposted</span>}
+            </span>
+            {state && (state.canRepost || state.reposted) && (
+              <button
+                type="button"
+                className={`post-action${reposted ? " on" : ""}`}
+                aria-pressed={reposted}
+                aria-label={reposted ? "Reposted" : "Repost"}
+                title={reposted ? "Undo your repost" : "Repost to your followers"}
+                disabled={!ready}
+                onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
+              >
+                <NavIcon name="repost" size={20} />
+                {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
+              </button>
+            )}
+          </span>
           <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />
         </>
       )}

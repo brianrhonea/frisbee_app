@@ -96,6 +96,31 @@ void main() {
     expect(actions.canRepost(current('secret')), isFalse);
   });
 
+  test('a private profile post already reposted can still be taken back', () {
+    posts.posts.add(
+      UserPost(
+        id: 'secret',
+        authorId: 'sam',
+        body: 'Hi',
+        isPrivate: true,
+        repostedBy: [testUser.uid],
+      ),
+    );
+    expect(actions.canRepost(current('secret')), isTrue);
+    expect(actions.isReposted(current('secret')), isTrue);
+  });
+
+  test('a repost whose original is not loaded has no target to repost', () {
+    final echo = UserPost(
+      id: 'echo',
+      authorId: 'zed',
+      body: 'Look',
+      repostOf: const RepostOf(postId: 'gone', authorId: 'sam'),
+      createdAt: DateTime(2026, 11, 2),
+    );
+    expect(actions.canRepost(echo), isFalse);
+  });
+
   test("a repost's likes and reposts go to its original", () async {
     posts.posts.addAll([
       by('p1', 'sam'),

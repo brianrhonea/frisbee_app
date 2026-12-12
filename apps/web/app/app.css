@@ -509,10 +509,8 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   grid-template-areas: "top top" "side main";
   grid-template-rows: auto 1fr;
   min-height: 100vh;
-  /* The whole shell (sidebar, page and right panel) is capped at 1600 px and centred. */
-  max-width: 1600px; margin-inline: auto;
-  /* The sidebar's column, filled to the bottom of the page: the left edge of the
-     shell, which is centred in the window above 1600 px. */
+  /* The shell fills the window (owner, 2026-12-12): no width cap, so the sidebar sits at the left edge and the right column at the right. */
+  /* The sidebar's column, filled to the bottom of the page. */
   --side-w: clamp(200px, 16vw, 260px);
   --aside-w: clamp(260px, 22vw, 360px);
   background: linear-gradient(to right, var(--card) var(--side-w), var(--line) var(--side-w) calc(var(--side-w) + 1px), transparent 0);
@@ -531,7 +529,8 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 }
 .skip-link:focus { top: var(--space-md); }
 .frame-main > main { flex: 1; }
-.frame .wrap { width: min(var(--wrap), 100% - 40px); }
+/* The app frame (signed in or a visitor) has no content cap either; site.css's --wrap still caps the pages outside it (sign-in, the home page). */
+.frame .wrap { width: calc(100% - 40px); }
 
 /* Top bar. The border image draws its bottom line without clipping the
    account menu. */
@@ -591,13 +590,6 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   color: var(--ink-soft); text-decoration: none; font-weight: 600; font-size: 14.5px; min-height: 48px;
 }
 .nav-item svg { width: 20px; height: 20px; flex: none; }
-/* Learn to play, under Discover: indented, no icon. The icon rail hides it. */
-.nav-item-sub {
-  display: flex; align-items: center; min-height: 48px; padding: 8px var(--space-md) 8px 44px; border-radius: var(--radius-control);
-  color: var(--ink-soft); text-decoration: none; font-weight: 600; font-size: 13.5px;
-}
-.nav-item-sub:hover { background: var(--field); color: var(--ink); }
-.nav-item-sub.active { color: var(--accent-ink); font-weight: 700; }
 .nav-item:hover { background: var(--field); color: var(--ink); }
 /* Selected: turf, with a turf bar at the leading edge. */
 .nav-item.active { color: var(--accent-ink); font-weight: 700; background: var(--accent-soft); }
@@ -677,7 +669,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 @media (max-width: 899px) {
   .frame, .frame.with-aside { grid-template-columns: 76px minmax(0, 1fr); --side-w: 76px; }
   .side-nav { align-items: center; padding: 14px var(--space-sm); gap: var(--space-lg); }
-  .side-nav .side-label, .side-create span, .side-nav .side-teams, .side-foot, .account-name, .nav-item-sub { display: none; }
+  .side-nav .side-label, .side-create span, .side-nav .side-teams, .side-foot, .account-name { display: none; }
   .nav-item {
     flex-direction: column; gap: var(--space-xs); width: 60px; padding: var(--space-sm) 2px;
     font-size: 11px; font-weight: 600; text-align: center; justify-content: center;

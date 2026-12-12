@@ -41,6 +41,11 @@
 .post-footer-row .post-action { gap: var(--space-xs); padding-inline: 0; white-space: nowrap; font-size: 0.85rem; }
 .post-footer-row .post-action-label { white-space: nowrap; }
 .like-label { display: inline-grid; }
+/* Repost's slot: always in the row, so Send never moves. A hidden copy of the widest Repost button ("Reposted") keeps the width; the real button sits over it only when it can be used. */
+.repost-slot { display: inline-grid; flex: none; }
+.repost-slot > * { grid-area: 1 / 1; }
+.repost-slot > .repost-sizer { visibility: hidden; pointer-events: none; }
+.repost-slot > button { width: 100%; }
 .like-label > * { grid-area: 1 / 1; }
 .like-label .label-sizer { visibility: hidden; height: 0; overflow: hidden; }
 .like-label .label-sizer::after { content: attr(data-label); }
