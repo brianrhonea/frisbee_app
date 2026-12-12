@@ -7,6 +7,11 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.66.1 - 2026-12-11
+
+- `GET /v1/teams/posts/state` carries `canListReactors` per post: the same rule as `GET …/reactions` (members always; strangers not on youth, private-host or drafted-league teams), from one shared helper.
+- The "who reacted" page marker is bound to its list, type filter and caller (AES-GCM additional authenticated data): a marker from another post, filter or person is a 400 (security review P3-1).
+
 ## 0.66.0 - 2026-12-11
 
 - Reactions (👍 ❤️ 🔥 👏 😂 😮) on player posts, team posts and comments: `PUT`/`DELETE …/reaction`, a paged "who reacted" list (`GET …/reactions`, members only on youth and private teams), batch state for team posts, and `myReaction` plus reaction totals in post state. The old `/like` routes stay as 👍 aliases and `likedBy` is kept in step for older app builds.

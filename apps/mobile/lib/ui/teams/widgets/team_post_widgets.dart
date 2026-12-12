@@ -170,7 +170,7 @@ class TeamPostCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _nameBlock(name, meta, c),
+                        _nameBlock(context, name, meta, c),
                         // Owner, 2026-12-10: only members-only posts carry a
                         // chip (website parity), on its own line under the
                         // author so it never squeezes the name or time.
@@ -298,7 +298,7 @@ class TeamPostCard extends StatelessWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: c.muted,
                             padding: const EdgeInsets.symmetric(horizontal: 6),
-                            visualDensity: VisualDensity.compact,
+                            minimumSize: const Size(48, 48),
                           ),
                           onPressed: onComments,
                           icon: const Icon(
@@ -321,32 +321,39 @@ class TeamPostCard extends StatelessWidget {
 
   /// The team's name over who wrote it and when; opens the team's page
   /// (as a 48 dp target) when [onOpenTeam] is set.
-  Widget _nameBlock(String name, String meta, AppColors c) {
-    final lines = Column(
+  Widget _nameBlock(
+    BuildContext context,
+    String name,
+    String meta,
+    AppColors c,
+  ) {
+    // At large text the name and "author · time" wrap instead of losing words.
+    final lines = MediaQuery.textScalerOf(context).scale(1) >= 1.5 ? 2 : 1;
+    final block = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           name,
-          maxLines: 1,
+          maxLines: lines,
           overflow: TextOverflow.ellipsis,
           style: AppText.label.copyWith(color: c.ink),
         ),
         if (meta.isNotEmpty)
           Text(
             meta,
-            maxLines: 1,
+            maxLines: lines,
             overflow: TextOverflow.ellipsis,
             style: AppText.caption.copyWith(color: c.muted),
           ),
       ],
     );
-    if (onOpenTeam == null) return lines;
+    if (onOpenTeam == null) return block;
     return InkWell(
       onTap: onOpenTeam,
       borderRadius: BorderRadius.circular(AppRadius.control),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: Align(alignment: Alignment.centerLeft, child: lines),
+        child: Align(alignment: Alignment.centerLeft, child: block),
       ),
     );
   }
@@ -382,7 +389,7 @@ class _Headline extends StatelessWidget {
         fontFamily: scoreFont,
         fontSize: 28,
         height: 1.05,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: 0.2,
         color: color,
       ),

@@ -101,7 +101,7 @@
   - **Fix:** a post the caller can't see is now left out. Today it returns counts for private posts.
 - **New:** `GET /v1/teams/posts/state?refs=teamId/postId,…`.
   - Up to `teamPostStateLimit` (50) refs.
-  - Returns `TeamPostStates` (`Record<ref, ReactionState>`).
+  - Returns `TeamPostStates` (`Record<ref, TeamPostState>`): `ReactionState` plus `canListReactors` (owner, 2026-12-11, design review / security P2-2). It is false for non-members of youth, private-host and drafted-league teams (S1); clients then show the totals without the tap target that opens "who reacted". The list route keeps its own check.
   - Posts the caller can't see are left out.
 - **New:** `GET /v1/posts/:id/comments/reactions/mine` and `GET /v1/teams/:teamId/posts/:postId/comments/reactions/mine`.
   - Return `MyCommentReactions`: only the comments the caller reacted to.

@@ -137,8 +137,8 @@ describe("ReactionButton picker", () => {
   it("opens on the current reaction", () => {
     render(<ReactionButton value="clap" onChange={() => {}} />);
     open();
-    expect(screen.getByRole("menuitemradio", { name: "Clap" })).toHaveFocus();
-    expect(screen.getByRole("menuitemradio", { name: "Clap" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemradio", { name: /^Clap/ })).toHaveFocus();
+    expect(screen.getByRole("menuitemradio", { name: /^Clap/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("menuitemradio", { name: "Like" })).toHaveAttribute("aria-checked", "false");
   });
 
@@ -183,12 +183,18 @@ describe("ReactionButton picker", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("picking the reaction you already have changes nothing", () => {
+  it("picking the reaction you already have removes it (as on the app), and the checked item says so", () => {
     const onChange = vi.fn();
     render(<ReactionButton value="love" onChange={onChange} />);
     open();
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Love" }));
-    expect(onChange).not.toHaveBeenCalled();
+    const checked = screen.getByRole("menuitemradio", { name: /^Love, your reaction, choose again to remove$/ });
+    expect(checked).toHaveAttribute("aria-checked", "true");
+    // The others keep their plain names.
+    expect(screen.getByRole("menuitemradio", { name: "Fire" })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(checked);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("the button reports the open state; ArrowUp opens it too and Escape on the button closes it", () => {

@@ -66,7 +66,7 @@ class ReactionSummaryRow extends StatelessWidget {
         Flexible(
           child: Text(
             text(summary, mine: mine),
-            maxLines: 1,
+            maxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.5 ? 2 : 1,
             overflow: TextOverflow.ellipsis,
             style: AppText.caption.copyWith(color: c.muted),
           ),
