@@ -267,6 +267,175 @@ void main() {
       expect(find.text('Edit'), findsOneWidget);
     });
 
+    group('Repost control only where a repost is possible', () {
+      Future<PostActions> pumpPost(
+        WidgetTester tester,
+        UserPost post, {
+        bool handler = true,
+      }) async {
+        final actions = PostActions(
+          userPostRepository: FakeUserPostRepository(),
+          authRepository: FakeAuthRepository(user: testUser),
+        );
+        addTearDown(actions.dispose);
+        actions.track([post]);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await pumpInApp(
+          tester,
+          SingleChildScrollView(
+            child: UserPostCard(
+              post: post,
+              loadImage: _bytes,
+              actions: actions,
+              onRepost: handler ? () {} : null,
+            ),
+          ),
+        );
+        return actions;
+      }
+
+      testWidgets("someone else's post: Repost shows", (tester) async {
+        await pumpPost(tester, _post());
+        expect(find.byIcon(Icons.repeat), findsOneWidget);
+        expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      });
+
+      testWidgets('my own post: no Repost, the others stay', (tester) async {
+        await pumpPost(
+          tester,
+          UserPost(
+            id: 'mine',
+            authorId: testUser.uid,
+            authorName: 'Me',
+            body: 'Mine',
+            createdAt: DateTime(2026, 11, 2),
+          ),
+        );
+        expect(find.byIcon(Icons.repeat), findsNothing);
+        expect(find.byIcon(Icons.repeat_on), findsNothing);
+        expect(find.byIcon(Icons.repeat), findsNothing);
+        expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+        expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      });
+
+      testWidgets('a private profile post: no Repost', (tester) async {
+        await pumpPost(
+          tester,
+          UserPost(
+            id: 'secret',
+            authorId: 'sam',
+            authorName: 'Sam',
+            body: 'Hi',
+            isPrivate: true,
+            createdAt: DateTime(2026, 11, 2),
+          ),
+        );
+        expect(find.byIcon(Icons.repeat), findsNothing);
+        expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      });
+
+      testWidgets('private but already reposted: Reposted shows, taps', (
+        tester,
+      ) async {
+        var taps = 0;
+        final post = UserPost(
+          id: 'secret',
+          authorId: 'sam',
+          authorName: 'Sam',
+          body: 'Hi',
+          isPrivate: true,
+          repostedBy: [testUser.uid],
+          createdAt: DateTime(2026, 11, 2),
+        );
+        final actions = PostActions(
+          userPostRepository: FakeUserPostRepository(),
+          authRepository: FakeAuthRepository(user: testUser),
+        );
+        addTearDown(actions.dispose);
+        actions.track([post]);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await pumpInApp(
+          tester,
+          SingleChildScrollView(
+            child: UserPostCard(
+              post: post,
+              loadImage: _bytes,
+              actions: actions,
+              onRepost: () => taps++,
+            ),
+          ),
+        );
+        expect(find.byIcon(Icons.repeat_on), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.repeat_on));
+        expect(taps, 1);
+      });
+
+      testWidgets('no handler: no Repost control', (tester) async {
+        await pumpPost(tester, _post(), handler: false);
+        expect(find.byIcon(Icons.repeat), findsNothing);
+        expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      });
+
+      testWidgets('a repost with no loaded original: no Repost', (
+        tester,
+      ) async {
+        await pumpPost(
+          tester,
+          UserPost(
+            id: 'r9',
+            authorId: 'zed',
+            authorName: 'Zed',
+            body: 'Look',
+            repostOf: const RepostOf(postId: 'gone', authorId: 'ana'),
+            createdAt: DateTime(2026, 11, 2),
+          ),
+        );
+        expect(find.byIcon(Icons.repeat), findsNothing);
+      });
+
+      testWidgets('large text, no Repost: the row has no gap or overflow', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final post = UserPost(
+          id: 'mine',
+          authorId: testUser.uid,
+          authorName: 'Me',
+          body: 'Mine',
+          createdAt: DateTime(2026, 11, 2),
+        );
+        final actions = PostActions(
+          userPostRepository: FakeUserPostRepository(),
+          authRepository: FakeAuthRepository(user: testUser),
+        );
+        addTearDown(actions.dispose);
+        actions.track([post]);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await pumpInApp(
+          tester,
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(400, 900),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: SingleChildScrollView(
+              child: UserPostCard(
+                post: post,
+                loadImage: _bytes,
+                actions: actions,
+                onRepost: () {},
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.repeat), findsNothing);
+        expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      });
+    });
+
     testWidgets('a repost: the quoted post is compact, with no shadow', (
       tester,
     ) async {

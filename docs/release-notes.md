@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.109
+
+- **Repost:** the Repost button no longer appears on your own posts or on posts from private profiles, where it could not be used. If you already reposted a private post, you can still take it back.
+
 ## 0.0.108
 
 - **Large text:** at big text sizes, post counts, team names and team cover lines now wrap instead of being cut off.
