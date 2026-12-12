@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.97.1 — 2026-12-12
+
+Design-review fixes.
+
+- Post footer: Repost has a fixed slot in the row (an invisible copy of its widest label holds the width), so Send no longer moves when Repost loads, or is missing on your own and private posts. The empty slot cannot be focused and is not announced; Repost is still only usable when allowed.
+- Throwing hand: tests now cover arrows, Home and End moving the selection with the focus.
+- Change cover is 44 px tall everywhere; "Add to calendar" and "Directions" in the event rows have 44 px hit areas.
+- Text zoom: the team and profile names, the event title and the calendar block use rem; the calendar's small text is at least 12 px.
+- Between 561 and 900 px the team and profile name is 36 px beside the logo.
+
 ## 0.97.0 — 2026-12-12
 
 Team page, profile and edit profile redesign; full-width app frame; Repost only where it works.

@@ -121,6 +121,17 @@ describe("the edit profile page", () => {
     expect(screen.getByRole("radio", { name: "Left" })).toHaveAttribute("aria-checked", "true");
     fireEvent.keyDown(group, { key: "Home" });
     expect(screen.getByRole("radio", { name: "Not set" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(group, { key: "End" });
+    expect(screen.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Both" })).toHaveFocus();
+    fireEvent.keyDown(group, { key: "ArrowRight" }); // wraps
+    expect(screen.getByRole("radio", { name: "Not set" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(group, { key: "ArrowUp" }); // back, wrapping
+    expect(screen.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    expect(screen.getByRole("radio", { name: "Left" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Left" })).toHaveFocus();
+    expect(radios.map((r) => r.tabIndex)).toEqual([-1, -1, 0, -1]);
     fireEvent.click(screen.getByRole("radio", { name: "Both" }));
     expect(screen.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "Not set" })).toHaveAttribute("aria-checked", "false");
