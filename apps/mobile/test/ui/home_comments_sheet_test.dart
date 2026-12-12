@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/data/repositories/draft/message_draft_repository.dart';
+import 'package:frisbee_app/data/repositories/outbox/outbox_repository.dart';
+import 'package:frisbee_app/data/services/connectivity_service.dart';
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/feed_item.dart';
 import 'package:frisbee_app/domain/models/follow.dart';
@@ -15,10 +18,12 @@ import 'package:frisbee_app/ui/core/ui/comments_sheet.dart';
 import 'package:frisbee_app/ui/home/view_models/home_viewmodel.dart';
 import 'package:frisbee_app/ui/home/widgets/home_screen.dart';
 import 'package:frisbee_app/ui/posts/widgets/comment_tile.dart';
-import 'package:frisbee_app/ui/posts/widgets/post_widgets.dart' show UserPostCard;
+import 'package:frisbee_app/ui/posts/widgets/post_widgets.dart'
+    show UserPostCard;
 import 'package:go_router/go_router.dart';
 
 import '../testing/fakes.dart';
+import '../testing/outbox_fakes.dart';
 import '../testing/social_fakes.dart';
 import '../ui_harness/harness.dart';
 
@@ -41,6 +46,8 @@ void main() {
     double textScale = 1,
     bool team = false,
     FakePostCommentRepository Function(FakeUserPostRepository)? makeComments,
+    OutboxRepository? outbox,
+    MessageDraftRepository? drafts,
   }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
@@ -95,6 +102,8 @@ void main() {
       userPostRepository: userPosts,
       filePicker: FakeFilePickerService(),
       commentRepository: withComments ? comments : null,
+      outboxRepository: outbox,
+      draftRepository: drafts,
       clock: () => now,
     );
     addTearDown(vm.dispose);
@@ -133,8 +142,6 @@ void main() {
       await comments.addComment(postId, 'From Zed $i', zed);
     }
   }
-
-  Finder commentButton() => find.bySemanticsLabel('Comment');
 
   Future<void> showPost(WidgetTester tester, String text) async {
     await tester.scrollUntilVisible(
@@ -473,43 +480,42 @@ void main() {
       expect(find.text('Back again'), findsOneWidget);
     });
 
-    testWidgets('offline shows a strip, and the comments still read', (
+    testWidgets('offline shows a strip that goes when back online', (
       tester,
     ) async {
-      await pumpHome(tester);
+      final network = StreamController<bool>.broadcast();
+      addTearDown(network.close);
+      final connectivity = ConnectivityService(
+        networkChanges: network.stream,
+        probe: () async => true,
+        probeEvery: const Duration(hours: 1),
+        grace: Duration.zero,
+      );
+      addTearDown(connectivity.dispose);
+      final outbox = OutboxRepository(
+        store: MemoryOutboxStore(),
+        connectivity: connectivity,
+        auth: FakeAuthRepository(user: testUser),
+        now: () => now,
+      );
+      addTearDown(outbox.dispose);
+      await pumpHome(tester, outbox: outbox);
       await addCommentsTo('p1');
       await tester.pump();
-      var offline = false;
-      final changes = ValueNotifier(0);
-      addTearDown(changes.dispose);
-      // Open the sheet directly with an offline source.
-      final context = tester.element(find.byType(HomeScreen));
-      showCommentsSheet(
-        context,
-        builder: (context, scroll) => CommentsSheetFrame(
-          scroll: scroll,
-          title: 'Comments',
-          offline: offline,
-          children: const [Text('cached comment')],
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openFromButton(tester);
       expect(find.byKey(const Key('comments-offline')), findsNothing);
-      offline = true;
-      Navigator.of(context).pop();
-      await tester.pumpAndSettle();
-      showCommentsSheet(
-        context,
-        builder: (context, scroll) => CommentsSheetFrame(
-          scroll: scroll,
-          title: 'Comments',
-          offline: offline,
-          children: const [Text('cached comment')],
-        ),
-      );
-      await tester.pumpAndSettle();
+
+      network.add(false);
+      await tester.pump();
+      await tester.pump();
       expect(find.byKey(const Key('comments-offline')), findsOneWidget);
-      expect(find.text('cached comment'), findsOneWidget);
+      // What was loaded still reads.
+      expect(find.text('From Zed 0'), findsOneWidget);
+
+      network.add(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('comments-offline')), findsNothing);
     });
 
     testWidgets('without the comments service, Comment still opens the page', (

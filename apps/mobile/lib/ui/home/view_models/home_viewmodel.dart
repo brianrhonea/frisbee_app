@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import '../../../data/repositories/hosted_tournament/hosted_tournament_repository.dart';
 import '../../../data/repositories/hosted_tournament/tournament_days.dart';
 import '../../../data/repositories/auth/auth_repository.dart';
+import '../../../data/repositories/draft/message_draft_repository.dart';
 import '../../../data/repositories/event/event_repository.dart';
 import '../../../data/repositories/follow/follow_repository.dart';
 import '../../../data/repositories/meeting/meeting_repository.dart';
+import '../../../data/repositories/outbox/outbox_repository.dart';
 import '../../../data/repositories/post_comment/post_comment_repository.dart';
 import '../../../data/repositories/team/team_repository.dart';
 import '../../../data/repositories/team_post/team_post_repository.dart';
@@ -67,9 +69,13 @@ class HomeViewModel extends ChangeNotifier {
     required FilePickerService filePicker,
     HostedTournamentRepository? tournamentRepository,
     PostCommentRepository? commentRepository,
+    MessageDraftRepository? draftRepository,
+    OutboxRepository? outboxRepository,
     DateTime Function()? clock,
   }) : _auth = authRepository,
        _comments = commentRepository,
+       commentDrafts = CommentDrafts(draftRepository),
+       _outbox = outboxRepository,
        _teamRepo = teamRepository,
        _posts = teamPostRepository,
        _userPosts = userPostRepository,
@@ -316,7 +322,16 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Comments written and not sent, kept while Home is open, so a comments
   /// sheet closed and opened again for the same post still has them.
-  final commentDrafts = CommentDrafts();
+  final CommentDrafts commentDrafts;
+
+  final OutboxRepository? _outbox;
+
+  /// Changes when the device goes offline or back (for a comments sheet's
+  /// offline strip); null without the outbox.
+  Listenable? get connectivity => _outbox;
+
+  /// Whether the app can't reach the network now.
+  bool get offline => _outbox != null && !_outbox.online;
 
   /// Whether comments are available (not in every test).
   bool get canOpenComments => _comments != null;

@@ -42,7 +42,13 @@ void main() {
     Alignment at = Alignment.center,
     bool reduceMotion = false,
     bool scrollable = false,
+    ThemeData? theme,
+    double width = 400,
+    double textScale = 1,
   }) async {
+    tester.view.physicalSize = Size(width, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final button = ReactionButton(
       controller: controller,
       target: target,
@@ -50,10 +56,11 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light,
+        theme: theme ?? AppTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            size: const Size(400, 800),
+            size: Size(width, 800),
+            textScaler: TextScaler.linear(textScale),
             disableAnimations: reduceMotion,
           ),
           child: child!,
@@ -319,6 +326,53 @@ void main() {
       expect(scale.duration, AppMotion.fast);
       await g.up();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('themes and large text', () {
+    for (final (name, theme) in [
+      ('light', AppTheme.light),
+      ('dark', AppTheme.dark),
+    ]) {
+      testWidgets('the held bar uses the $name theme tokens', (tester) async {
+        await pump(tester, theme: theme);
+        final g = await hold(tester);
+        final c = theme.extension<AppColors>()!;
+        final material = tester.widget<Material>(picker());
+        expect(material.color, c.card);
+        await g.moveTo(tester.getCenter(cell(ReactionType.fire)));
+        await tester.pump();
+        await tester.pump(AppMotion.fast);
+        final lifted = tester.widget<Container>(
+          find.descendant(
+            of: cell(ReactionType.fire),
+            matching: find.byType(Container),
+          ),
+        );
+        expect(
+          (lifted.decoration! as BoxDecoration).color,
+          c.accentSoft,
+          reason: 'the emoji under the finger is highlighted',
+        );
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('at 200% text on a 320 wide screen the bar stays on screen '
+        'and 48 dp, and sliding still picks', (tester) async {
+      await pump(tester, width: 320, textScale: 2, at: Alignment.centerRight);
+      final g = await hold(tester);
+      final bar = tester.getRect(picker());
+      expect(bar.left, greaterThanOrEqualTo(0));
+      expect(bar.right, lessThanOrEqualTo(320));
+      expect(tester.getSize(cell(ReactionType.fire)), const Size(48, 48));
+      await g.moveTo(tester.getCenter(cell(ReactionType.love)));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(backend.setCalls, [(target.key, ReactionType.love)]);
+      expect(tester.takeException(), isNull);
     });
   });
 }

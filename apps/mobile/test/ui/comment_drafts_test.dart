@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/data/repositories/draft/message_draft_repository.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/posts/view_models/comment_drafts.dart';
 import 'package:frisbee_app/ui/posts/view_models/post_detail_viewmodel.dart';
@@ -6,7 +7,28 @@ import 'package:frisbee_app/ui/posts/view_models/post_detail_viewmodel.dart';
 import '../testing/fakes.dart';
 import '../testing/social_fakes.dart';
 
+class _Store implements MessageDraftRepository {
+  final saved = <String, String>{};
+
+  @override
+  String draft(String key) => saved[key] ?? '';
+
+  @override
+  void save(String key, String text) =>
+      text.isEmpty ? saved.remove(key) : saved[key] = text;
+}
+
 void main() {
+  test('with the app\'s draft store, drafts go there under a comment key', () {
+    final store = _Store();
+    final drafts = CommentDrafts(store);
+    drafts.set('p1', 'Half');
+    expect(store.saved, {'comment:p1': 'Half'});
+    expect(CommentDrafts(store).of('p1'), 'Half', reason: 'a new object');
+    drafts.set('p1', ' ');
+    expect(store.saved, isEmpty);
+  });
+
   test('a draft is kept per post, and blank text clears it', () {
     final drafts = CommentDrafts();
     expect(drafts.of('p1'), isEmpty);
