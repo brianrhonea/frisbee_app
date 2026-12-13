@@ -32,6 +32,7 @@ export function PostFooter({
   commentCount = 0,
   onComment,
   commentsOpen,
+  commentsDialog = false,
   repostCount = 0,
   actions,
   notice,
@@ -42,9 +43,12 @@ export function PostFooter({
   /** The Like button's state (members); without it there is no Like. */
   like?: { value: ReactionType | null; ready: boolean; onChange: (next: ReactionType | null) => void };
   commentCount?: number;
-  /** Opens the comments (members); without it there is no Comment button, and the count is text. */
-  onComment?: () => void;
+  /** Opens the comments (members); without it there is no Comment button, and the count is text. It gets the button that was used, so focus can go back to it. */
+  onComment?: (opener?: HTMLElement) => void;
+  /** Whether the comments are open inline (aria-expanded); leave it out when they open in a dialog. */
   commentsOpen?: boolean;
+  /** The comments open in a dialog (a sheet): both buttons say so (aria-haspopup="dialog"). */
+  commentsDialog?: boolean;
   repostCount?: number;
   /** More buttons after Comment (Repost, Send); [iconOnly] says whether to leave the words out. */
   actions?: (iconOnly: boolean) => ReactNode;
@@ -67,7 +71,7 @@ export function PostFooter({
           <span className="post-counts-more">
             {commentsText &&
               (onComment ? (
-                <button type="button" className="post-count-link" aria-expanded={commentsOpen} onClick={onComment}>
+                <button type="button" className="post-count-link" aria-expanded={commentsOpen} aria-haspopup={commentsDialog ? "dialog" : undefined} onClick={(e) => onComment(e.currentTarget)}>
                   {commentsText}
                 </button>
               ) : (
@@ -82,7 +86,7 @@ export function PostFooter({
       <div className="post-footer-row">
         {like && <ReactionButton value={like.value} disabled={!like.ready} onChange={like.onChange} iconOnly={iconOnly} />}
         {onComment && (
-          <button type="button" className="post-action" aria-label="Comment" aria-expanded={commentsOpen} onClick={onComment}>
+          <button type="button" className="post-action" aria-label="Comment" aria-expanded={commentsOpen} aria-haspopup={commentsDialog ? "dialog" : undefined} onClick={(e) => onComment(e.currentTarget)}>
             <NavIcon name="comment" size={20} />
             {!iconOnly && <span className="post-action-label" aria-hidden="true">Comment</span>}
           </button>

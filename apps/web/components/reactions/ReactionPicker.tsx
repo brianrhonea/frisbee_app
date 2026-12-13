@@ -73,12 +73,15 @@ export function placePicker(anchor: Rect, box: Rect, bounds: Rect): Placement {
 export function ReactionPicker({
   current,
   focusFirst,
+  hot = null,
   onPick,
   onClose,
   id,
 }: {
   current: ReactionType | null;
   focusFirst: boolean;
+  /** The emoji a held finger is over while sliding across the picker: highlighted and enlarged. */
+  hot?: ReactionType | null;
   onPick: (type: ReactionType) => void;
   onClose: (returnFocus: boolean) => void;
   id?: string;
@@ -172,7 +175,8 @@ export function ReactionPicker({
           aria-label={current === t ? `${reactionLabel[t]}, your reaction, choose again to remove` : reactionLabel[t]}
           title={current === t ? `${reactionLabel[t]}, choose again to remove` : reactionLabel[t]}
           tabIndex={-1}
-          className={`reaction-choice${current === t ? " on" : ""}`}
+          data-reaction={t}
+          className={`reaction-choice${current === t ? " on" : ""}${hot === t ? " hot" : ""}`}
           onClick={() => onPick(t)}
         >
           <span aria-hidden="true">{reactionEmoji[t]}</span>

@@ -267,7 +267,7 @@ describe("ReactionButton hover and long press", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("a long press on touch opens it, and the click that ends it does not react", () => {
+  it("a long press on touch opens it; lifting without sliding closes it with no change, and the click that ends it does not react", () => {
     vi.useFakeTimers();
     const onChange = vi.fn();
     render(<ReactionButton value={null} onChange={onChange} />);
@@ -278,7 +278,7 @@ describe("ReactionButton hover and long press", () => {
     fireEvent.pointerUp(b, { pointerType: "touch" });
     fireEvent.click(b);
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("a short tap on touch is a plain click", () => {
@@ -293,5 +293,192 @@ describe("ReactionButton hover and long press", () => {
     fireEvent.click(b);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(onChange).toHaveBeenCalledWith("like");
+  });
+});
+
+describe("ReactionButton hold and drag (touch)", () => {
+  // jsdom has no layout: the element under the finger is whatever the test says.
+  let under: Element | null = null;
+  const at = (el: Element | null) => (under = el);
+  const emoji = (name: string) => screen.getByRole("menuitemradio", { name: new RegExp(`^${name}`) });
+  const hold = (b: HTMLElement) => {
+    fireEvent.pointerDown(b, { pointerType: "touch", clientX: 5, clientY: 5 });
+    act(() => void vi.advanceTimersByTime(500));
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    under = null;
+    (document as unknown as { elementFromPoint: unknown }).elementFromPoint = () => under;
+  });
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).elementFromPoint;
+    delete (navigator as unknown as Record<string, unknown>).vibrate;
+  });
+
+  it("hold, slide onto an emoji and lift reacts with it", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Fire").firstElementChild);
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    fireEvent.click(b);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("fire");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("lifting on the reaction you have removes it", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value="love" onChange={onChange} />);
+    const b = main("Reaction: Love");
+    hold(b);
+    at(emoji("Love"));
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("lifting outside the picker closes it with no change", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Haha"));
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    at(document.body);
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 300, clientY: 300 });
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 300, clientY: 300 });
+    fireEvent.click(b);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("a cancelled gesture (the browser took it) closes it with no change", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Wow"));
+    fireEvent.pointerCancel(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("the emoji under the finger is highlighted, and the highlight follows it", () => {
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    const b = main("Like");
+    hold(b);
+    expect(document.querySelector(".reaction-choice.hot")).toBeNull();
+    at(emoji("Clap"));
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    expect(emoji("Clap")).toHaveClass("hot");
+    at(emoji("Wow"));
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 80, clientY: -30 });
+    expect(emoji("Wow")).toHaveClass("hot");
+    expect(emoji("Clap")).not.toHaveClass("hot");
+    expect(document.querySelectorAll(".reaction-choice.hot")).toHaveLength(1);
+    at(null);
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 200, clientY: 200 });
+    expect(document.querySelector(".reaction-choice.hot")).toBeNull();
+  });
+
+  it("buzzes once each time the emoji under the finger changes, where the device can", () => {
+    const vibrate = vi.fn();
+    (navigator as unknown as { vibrate: unknown }).vibrate = vibrate;
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Clap"));
+    fireEvent.pointerMove(b, { pointerType: "touch" });
+    fireEvent.pointerMove(b, { pointerType: "touch" });
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith(10);
+    at(emoji("Wow"));
+    fireEvent.pointerMove(b, { pointerType: "touch" });
+    expect(vibrate).toHaveBeenCalledTimes(2);
+  });
+
+  it("works without navigator.vibrate (iOS Safari has none)", () => {
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Clap"));
+    expect(() => fireEvent.pointerMove(b, { pointerType: "touch" })).not.toThrow();
+    expect(emoji("Clap")).toHaveClass("hot");
+  });
+
+  it("blocks the page scroll for the held gesture only", () => {
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    const b = main("Like");
+    const move = () => {
+      const e = new Event("touchmove", { bubbles: true, cancelable: true });
+      b.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    // Before the hold fires the finger is scrolling: not blocked.
+    fireEvent.pointerDown(b, { pointerType: "touch" });
+    expect(move()).toBe(false);
+    act(() => void vi.advanceTimersByTime(500));
+    expect(move()).toBe(true);
+    fireEvent.pointerUp(b, { pointerType: "touch" });
+    expect(move()).toBe(false);
+  });
+
+  it("a scroll that starts before the hold (pointercancel) opens nothing and blocks nothing", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    fireEvent.pointerDown(b, { pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(200));
+    fireEvent.pointerCancel(b, { pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("the mouse path is unchanged: hover opens, a click on an emoji picks, leaving the button does not drag", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    fireEvent.pointerEnter(main("Like").parentElement!, { pointerType: "mouse" });
+    act(() => void vi.advanceTimersByTime(400));
+    at(emoji("Fire"));
+    fireEvent.pointerMove(main("Like"), { pointerType: "mouse" });
+    expect(document.querySelector(".reaction-choice.hot")).toBeNull();
+    fireEvent.pointerUp(main("Like"), { pointerType: "mouse" });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.click(emoji("Fire"));
+    expect(onChange).toHaveBeenCalledWith("fire");
+  });
+
+  it("the keyboard path is unchanged: Arrow-down opens it with focus, Arrow-right moves, Enter picks", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    fireEvent.keyDown(main("Like"), { key: "ArrowDown" });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(emoji("Like")).toHaveFocus();
+    fireEvent.keyDown(emoji("Like"), { key: "ArrowRight" });
+    expect(emoji("Love")).toHaveFocus();
+    fireEvent.keyDown(emoji("Love"), { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("love");
+  });
+
+  it("when no click follows a lift, the next real click still reacts", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    fireEvent.pointerUp(b, { pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(600));
+    fireEvent.click(b);
+    expect(onChange).toHaveBeenCalledWith("like");
+  });
+
+  it("the picker's items carry their reaction for the finger to find", () => {
+    render(<ReactionButton value={null} onChange={() => {}} />);
+    fireEvent.keyDown(main("Like"), { key: "ArrowDown" });
+    expect(screen.getAllByRole("menuitemradio").map((e) => e.getAttribute("data-reaction"))).toHaveLength(6);
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 import { type PublicTeamPost, type ReactionSummary, summarizeReactions } from "@stall10/shared";
 import Link from "next/link";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { CommentsSheet } from "../CommentsSheet";
 import { LocalTime } from "../LocalTime";
 import { type PhotoSource, PostPhotoGrid } from "../PostPhotoGrid";
 import { PhotoViewer } from "../ui/PhotoViewer";
@@ -71,6 +72,7 @@ export function TeamPostCard({
   comments,
   teamId,
   teamHref,
+  commentsSheet = false,
 }: {
   post: TeamPostView;
   teamName: string;
@@ -83,6 +85,8 @@ export function TeamPostCard({
   actions?: ReactNode;
   pinned?: boolean;
   comments?: () => ReactNode;
+  /** Home: a team member's Comment button and count open the thread in a dialog (CommentsSheet), not inline. Needs [teamId]. */
+  commentsSheet?: boolean;
 }) {
   const images = post.images ?? [];
   const links = (post.links ?? []).filter(isWebLink);
@@ -90,6 +94,15 @@ export function TeamPostCard({
   const hero = shown.length > 0;
   const headline = post.title?.trim() || undefined;
   const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const inSheet = commentsSheet && !!teamId;
+  const closeSheet = useCallback(() => {
+    setSheet(false);
+    // Safari does not focus a clicked button: go back to it explicitly.
+    const back = opener.current;
+    if (back) requestAnimationFrame(() => back.isConnected && back.focus());
+  }, []);
   // An automatic final-score post is a score row that opens the game; one with a malformed score is plain text below.
   const score = scoreViewOf(post);
   if (score) return <ScorePostCard view={score} tournamentName={(post as { tournamentName?: string }).tournamentName} createdAt={post.createdAt} />;
@@ -149,7 +162,22 @@ export function TeamPostCard({
         </ul>
       )}
       {teamId ? (
-        <TeamPostReactions teamId={teamId} post={post} onComment={comments ? () => setOpen((o) => !o) : undefined} commentsOpen={comments ? open : undefined} />
+        <TeamPostReactions
+          teamId={teamId}
+          post={post}
+          onComment={
+            inSheet
+              ? (from) => {
+                  opener.current = from ?? null;
+                  setSheet(true);
+                }
+              : comments
+                ? () => setOpen((o) => !o)
+                : undefined
+          }
+          commentsOpen={comments && !inSheet ? open : undefined}
+          commentsDialog={inSheet}
+        />
       ) : (
         comments && (
           <PostFooter
@@ -160,7 +188,8 @@ export function TeamPostCard({
           />
         )
       )}
-      {comments && open && comments()}
+      {comments && !inSheet && open && comments()}
+      {sheet && inSheet && <CommentsSheet postId={post.id} onClose={closeSheet} team={{ teamId: teamId!, moderator: false }} />}
     </article>
   );
 }

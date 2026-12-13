@@ -2,7 +2,7 @@
 import { commentBodyMax, type MyCommentReactions } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { newId } from "@/lib/upload";
 import { queuedNotice, submitOutbox } from "@/lib/outbox";
@@ -44,10 +44,19 @@ const commentsShown = 100;
  * Members comment, reply, react, and edit or delete their own (the post's
  * author may delete any). Enter sends; Shift+Enter adds a line.
  */
-export function Comments({ postId, postAuthorId, autoFocus = false }: {
+export function Comments({ postId, postAuthorId, autoFocus = false, layout = "inline", onCount, onRetry }: {
   postId: string;
   postAuthorId?: string;
   autoFocus?: boolean;
+  /**
+   * "inline" (the card's own block, a reply box under its thread) or "sheet" (inside the comments dialog: the
+   * thread scrolls, the writing box stays at the bottom, and a reply shows a "Replying to" bar over it).
+   */
+  layout?: "inline" | "sheet";
+  /** The number of comments (replies too) once it is exact, as the thread changes: the card shows it. Not called when the thread is cut at the most shown. */
+  onCount?: (count: number) => void;
+  /** With it a failed load offers "Try again". */
+  onRetry?: () => void;
 }) {
   const { user } = useAuth();
   const { data, error } = useLiveQuery<Comment>(
@@ -59,6 +68,12 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
   const blocks = useBlocks(user);
   // The member's own reactions on this thread, read once for all its comments.
   const mine = useMyCommentReactions(user, `/v1/posts/${encodeURIComponent(postId)}/comments/reactions/mine`);
+  const count = data && data.length < commentsShown ? data.length : null;
+  const report = useRef(onCount);
+  report.current = onCount;
+  useEffect(() => {
+    if (count !== null) report.current?.(count);
+  }, [count]);
 
   if (user === undefined) return null;
   if (!user) {
@@ -73,9 +88,42 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
   const top = all.filter((c) => !c.parentId);
   const replies = (id: string) => all.filter((c) => c.parentId === id);
 
+  if (layout === "sheet") {
+    return (
+      <section className="comments comments-in-sheet" aria-label="Comment thread">
+        <div className="comments-scroll">
+          {error && <ErrorState onRetry={onRetry}>{error}</ErrorState>}
+          {data === undefined && !error && <LoadingState label="Loading comments…" />}
+          {data !== undefined && top.length === 0 && <EmptyState quiet>No comments yet. Start the conversation.</EmptyState>}
+          {top.map((c) => (
+            <div key={c.id} className="comment-thread">
+              <CommentRow comment={c} postId={postId} postAuthorId={postAuthorId} myReactions={mine} onReply={() => setReplyTo(c)} />
+              {replies(c.id).map((r) => (
+                <CommentRow key={r.id} comment={r} postId={postId} postAuthorId={postAuthorId} myReactions={mine} reply onReply={() => setReplyTo(r)} />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="comments-composer">
+          {replyTo && (
+            <p className="comments-replying" role="status">
+              <span>
+                Replying to <b>{replyTo.authorName || "this comment"}</b>
+              </span>
+              <button type="button" className="text-btn" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>
+                Cancel
+              </button>
+            </p>
+          )}
+          <CommentBox postId={postId} replyTo={replyTo ?? undefined} onDone={() => setReplyTo(null)} />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="comments" aria-label="Comments">
-      {error && <ErrorState>{error}</ErrorState>}
+      {error && <ErrorState onRetry={onRetry}>{error}</ErrorState>}
       {data === undefined && !error && <LoadingState label="Loading comments…" />}
       {data !== undefined && top.length === 0 && <EmptyState quiet>No comments yet. Start the conversation.</EmptyState>}
       {top.map((c) => (
@@ -254,6 +302,11 @@ function CommentBox({
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Choosing Reply on another comment moves the writing to it (the one box of the comments dialog).
+  const replyId = replyTo?.id;
+  useEffect(() => {
+    if (replyId) box.current?.focus();
+  }, [replyId]);
   if (!user) return null;
   const me = user;
 
@@ -280,6 +333,8 @@ function CommentBox({
         });
         if (done === "queued") setQueued(queuedNotice("Comment"));
         setBody("");
+        // The button that sent it goes dark with the empty box: keep focus in the box, not lost to the page.
+        box.current?.focus();
       }
       onDone?.();
     } catch (err) {
