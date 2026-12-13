@@ -4,6 +4,41 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.98.0 — 2026-12-12
+
+Hold and drag to react on touch screens; comments open in a sheet on Home; a click on a post card opens the post.
+
+- Reactions on touch: hold Like until the picker opens, then slide across it without lifting. The emoji under the finger is highlighted and enlarged (no scaling with reduced motion, the ring stays) and the phone ticks when it changes, where the browser allows. Lift on an emoji to react with it (the one you already have removes it). Lift anywhere else, or without sliding, and the picker closes with no change. The page cannot scroll during that held gesture only; a scroll that starts on the button before the hold still scrolls. The mouse hover, the keyboard and the menu are unchanged.
+- Home feed: the Comment button and the "N comments" count open the post's comments in a dialog, not inline. Under 600 px it is a bottom sheet lifted above the on-screen keyboard; wider it is a centred dialog. It is a modal dialog named Comments (focus stays inside, Escape or a click outside closes it, focus goes back to the button). Inside: read, react, reply (with a "Replying to" bar), edit and delete your own, and write; the box stays fixed under the scrolling thread. Loading, empty, error (with Try again) and signed-out states are the same as before. The card's comment count follows the thread. Other pages (a profile, the community, the post's own page) keep their inline comments.
+- Home team posts: a team member's Comment button and count open the team thread in the same dialog (read, react, write and delete your own; team threads have no replies or edits). Non-members get no button, as on the team page.
+- Post cards (every feed): a click anywhere that is not a control opens the post's page, as on the app. The time link stays the one real link; Ctrl, Cmd or Shift click and middle click open a new tab; selecting text, using a control or a dialog, and editing do not navigate.
+- Review fixes (0.98.0): touch reactions follow the LinkedIn hybrid: hold and lift without sliding leaves the picker open to tap an emoji (a tap outside or Escape closes it), while sliding onto the bar and lifting off an emoji closes it with no change; the hit zone has 8 px of slack and snaps to the nearest emoji, and the enlarged emoji stays inside the bar. Team-post comments hide people you blocked or who blocked you, and a team manager can delete anyone's comment in the Home dialog. Comment actions (Reply, Edit, Delete, Report, Like) have 48 px targets. In the dialog: pinch-zoom no longer lifts it as if a keyboard were up, no safe-area padding while the keyboard is up, Escape ends an inline edit instead of closing the dialog, an unsent comment is kept per member and post (and cleared on send and sign-out), an offline note shows, Enter is a new line on a touch keyboard, focus goes to the writing box after a delete, a comment you send scrolls into view, the box says "Add a comment…", and type uses the shared sizes. The post time link has a focus ring.
+- Tests: reaction drag (unit and touch browser), the comments dialog, the card click.
+
+## 0.97.1 — 2026-12-12
+
+Design-review fixes.
+
+- Post footer: Repost has a fixed slot in the row (an invisible copy of its widest label holds the width), so Send no longer moves when Repost loads, or is missing on your own and private posts. The empty slot cannot be focused and is not announced; Repost is still only usable when allowed.
+- Throwing hand: tests now cover arrows, Home and End moving the selection with the focus.
+- Change cover is 44 px tall everywhere; "Add to calendar" and "Directions" in the event rows have 44 px hit areas.
+- Text zoom: the team and profile names, the event title and the calendar block use rem; the calendar's small text is at least 12 px.
+- Between 561 and 900 px the team and profile name is 36 px beside the logo.
+- Phones: the team meta line (kind, members, year) drops its bullets, so a wrapped line never starts with one.
+
+## 0.97.0 — 2026-12-12
+
+Team page, profile and edit profile redesign; full-width app frame; Repost only where it works.
+
+- Team header: a 240 px cover, a 152 px rounded-square logo half over it on a solid 6 px ring, the name at 44 px, one meta line (kind, city, members, year, your role) and Invite, Message, Share and Settings on the name row. The shared cover header gained "team" and "profile" variants; the old look is the default.
+- Team schedule: an open event has a header with a full calendar block (month, day, weekday; never clipped), a type tag and the title, then rows for the time (with Add to calendar, a .ics download) and the place (with Directions), the RSVP, and Edit event and Delete at the bottom. List rows show the small calendar block.
+- Profile header: a 300 px cover, a 184 px round photo on the same ring, the name at 44 px with @username under it, Edit profile on the name row and Posts, Followers and Following at the lower right.
+- Edit profile is a page of its own: a sticky bar (Cancel, Save changes), then Photos, About you (the bio counter beside its label; the username shown as "Can't be changed") and Player details (throwing hand as four radio buttons), and a link to Settings > Privacy. Every field and behaviour is unchanged.
+- The signed-in app now fills the window (no 1600 px cap) with the sidebar at the left edge and the right column at the right.
+- "Learn to play" is no longer in the members' sidebar; Discover's page still links to it, and /learn keeps Discover highlighted. Visitors keep their Learn tab.
+- Fixed a profile's recent games printing "[object Object]": the stat line now reads "4 goals, 1 assist, 2 blocks".
+- Repost shows only when it can be used: not on your own posts, private posts, signed out, or before the post's state has loaded. If you already reposted, it stays so you can undo it.
+
 ## 0.96.1 — 2026-12-11
 
 Design review and security fixes for the post cards and reactions.

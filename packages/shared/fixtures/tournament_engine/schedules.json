@@ -8719,7 +8719,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -8746,7 +8746,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -8886,12 +8886,12 @@
             "fills": [
               {
                 "gameId": "g007",
-                "teamA": "t1",
+                "teamA": "t2",
                 "teamB": "t5"
               },
               {
                 "gameId": "g008",
-                "teamA": "t2",
+                "teamA": "t1",
                 "teamB": "t6"
               },
               {
@@ -8914,7 +8914,7 @@
               {
                 "gameId": "g009",
                 "teamA": null,
-                "teamB": "t1"
+                "teamB": "t2"
               }
             ]
           },
@@ -8926,7 +8926,7 @@
               {
                 "gameId": "g010",
                 "teamA": null,
-                "teamB": "t2"
+                "teamB": "t1"
               }
             ]
           },
@@ -8950,7 +8950,7 @@
               {
                 "gameId": "g011",
                 "teamA": null,
-                "teamB": "t2"
+                "teamB": "t1"
               }
             ]
           },
@@ -8994,10 +8994,10 @@
           "g010"
         ],
         "pendingFills": [],
-        "champion": "t2",
+        "champion": "t1",
         "placements": [
-          "t2",
           "t1",
+          "t2",
           "t3",
           "t4",
           "t5",
@@ -9205,13 +9205,13 @@
             "round": 1,
             "label": "Quarterfinal",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T13:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T14:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -9232,7 +9232,7 @@
             "round": 1,
             "label": "Quarterfinal",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T14:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -9259,13 +9259,13 @@
             "round": 1,
             "label": "Quarterfinal",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T14:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T15:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -9286,7 +9286,7 @@
             "round": 2,
             "label": "Semifinal",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T15:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -9312,8 +9312,8 @@
             "round": 2,
             "label": "Semifinal",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T15:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T16:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
@@ -9338,7 +9338,7 @@
             "label": "Final",
             "pool": null,
             "field": 1,
-            "startsAt": "2026-06-06T16:00:00.000",
+            "startsAt": "2026-06-06T17:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
@@ -9359,7 +9359,7 @@
         "days": [
           {
             "startsAt": "2026-06-06T09:00:00.000",
-            "endsAt": "2026-06-06T16:50:00.000",
+            "endsAt": "2026-06-06T17:50:00.000",
             "games": 15
           }
         ]
@@ -9422,7 +9422,7 @@
             "fills": [
               {
                 "gameId": "g010",
-                "teamA": "t4",
+                "teamA": "t7",
                 "teamB": "t5"
               },
               {
@@ -9432,7 +9432,7 @@
               },
               {
                 "gameId": "g012",
-                "teamA": "t7",
+                "teamA": "t4",
                 "teamB": "t6"
               },
               {
@@ -9444,13 +9444,13 @@
           },
           {
             "game": "g010",
-            "scoreA": 13,
-            "scoreB": 9,
+            "scoreA": 9,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g013",
                 "teamA": null,
-                "teamB": "t4"
+                "teamB": "t5"
               }
             ]
           },
@@ -9468,13 +9468,13 @@
           },
           {
             "game": "g012",
-            "scoreA": 13,
-            "scoreB": 7,
+            "scoreA": 7,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g014",
                 "teamA": null,
-                "teamB": "t7"
+                "teamB": "t6"
               }
             ]
           },
@@ -9826,7 +9826,7 @@
             },
             "sourceB": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 4
             },
             "status": "scheduled",
@@ -9848,7 +9848,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -9880,7 +9880,7 @@
             },
             "sourceB": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 4
             },
             "status": "scheduled",
@@ -9902,7 +9902,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -10077,21 +10077,21 @@
               {
                 "gameId": "g013",
                 "teamA": "t4",
-                "teamB": "t8"
+                "teamB": "t6"
               },
               {
                 "gameId": "g014",
-                "teamA": "t1",
+                "teamA": "t7",
                 "teamB": "t5"
               },
               {
                 "gameId": "g015",
                 "teamA": "t2",
-                "teamB": "t6"
+                "teamB": "t8"
               },
               {
                 "gameId": "g016",
-                "teamA": "t7",
+                "teamA": "t1",
                 "teamB": "t3"
               }
             ]
@@ -10110,13 +10110,13 @@
           },
           {
             "game": "g014",
-            "scoreA": 13,
-            "scoreB": 5,
+            "scoreA": 5,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g017",
                 "teamA": null,
-                "teamB": "t1"
+                "teamB": "t5"
               }
             ]
           },
@@ -10127,31 +10127,31 @@
             "fills": [
               {
                 "gameId": "g018",
-                "teamA": "t6",
+                "teamA": "t8",
                 "teamB": null
               }
             ]
           },
           {
             "game": "g016",
-            "scoreA": 3,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 3,
             "fills": [
               {
                 "gameId": "g018",
                 "teamA": null,
-                "teamB": "t3"
+                "teamB": "t1"
               }
             ]
           },
           {
             "game": "g017",
-            "scoreA": 8,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 8,
             "fills": [
               {
                 "gameId": "g019",
-                "teamA": "t1",
+                "teamA": "t4",
                 "teamB": null
               }
             ]
@@ -10164,7 +10164,7 @@
               {
                 "gameId": "g019",
                 "teamA": null,
-                "teamB": "t6"
+                "teamB": "t8"
               }
             ]
           },
@@ -10214,12 +10214,12 @@
           "g018"
         ],
         "pendingFills": [],
-        "champion": "t1",
+        "champion": "t4",
         "placements": [
+          "t4",
           "t1",
           "t2",
           "t3",
-          "t4",
           "t5",
           "t6",
           "t7",
@@ -20795,7 +20795,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -20822,7 +20822,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -21015,12 +21015,12 @@
             "fills": [
               {
                 "gameId": "g007",
-                "teamA": "t1",
+                "teamA": "t2",
                 "teamB": "t5"
               },
               {
                 "gameId": "g008",
-                "teamA": "t2",
+                "teamA": "t1",
                 "teamB": "t6"
               },
               {
@@ -21043,7 +21043,7 @@
               {
                 "gameId": "g009",
                 "teamA": null,
-                "teamB": "t1"
+                "teamB": "t2"
               },
               {
                 "gameId": "g013",
@@ -21060,7 +21060,7 @@
               {
                 "gameId": "g010",
                 "teamA": null,
-                "teamB": "t2"
+                "teamB": "t1"
               },
               {
                 "gameId": "g013",
@@ -21081,7 +21081,7 @@
               },
               {
                 "gameId": "g012",
-                "teamA": "t1",
+                "teamA": "t2",
                 "teamB": null
               }
             ]
@@ -21094,7 +21094,7 @@
               {
                 "gameId": "g011",
                 "teamA": null,
-                "teamB": "t2"
+                "teamB": "t1"
               },
               {
                 "gameId": "g012",
@@ -21155,12 +21155,12 @@
           "g010"
         ],
         "pendingFills": [],
-        "champion": "t2",
+        "champion": "t1",
         "placements": [
-          "t2",
+          "t1",
           "t4",
           "t3",
-          "t1",
+          "t2",
           "t5",
           "t6"
         ]
@@ -21366,13 +21366,13 @@
             "round": 1,
             "label": "Crossover",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T13:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T14:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -21393,7 +21393,7 @@
             "round": 1,
             "label": "Crossover",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T14:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -21420,13 +21420,13 @@
             "round": 1,
             "label": "Crossover",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T14:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T15:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -21447,7 +21447,7 @@
             "round": 2,
             "label": "Semifinal",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T15:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -21473,8 +21473,8 @@
             "round": 2,
             "label": "Semifinal",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T15:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T16:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
@@ -21498,7 +21498,7 @@
             "round": 2,
             "label": "5th–8th semifinal",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T16:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -21523,8 +21523,8 @@
             "round": 3,
             "label": "Final",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T16:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T17:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
@@ -21549,7 +21549,7 @@
             "round": 3,
             "label": "3rd place",
             "pool": null,
-            "field": 1,
+            "field": 2,
             "startsAt": "2026-06-06T17:00:00.000",
             "teamA": null,
             "teamB": null,
@@ -21575,8 +21575,8 @@
             "round": 3,
             "label": "5th place",
             "pool": null,
-            "field": 2,
-            "startsAt": "2026-06-06T17:00:00.000",
+            "field": 1,
+            "startsAt": "2026-06-06T18:00:00.000",
             "teamA": null,
             "teamB": null,
             "sourceA": {
@@ -21598,7 +21598,7 @@
         "days": [
           {
             "startsAt": "2026-06-06T09:00:00.000",
-            "endsAt": "2026-06-06T17:50:00.000",
+            "endsAt": "2026-06-06T18:50:00.000",
             "games": 18
           }
         ]
@@ -21661,7 +21661,7 @@
             "fills": [
               {
                 "gameId": "g010",
-                "teamA": "t4",
+                "teamA": "t7",
                 "teamB": "t5"
               },
               {
@@ -21671,7 +21671,7 @@
               },
               {
                 "gameId": "g012",
-                "teamA": "t7",
+                "teamA": "t4",
                 "teamB": "t6"
               },
               {
@@ -21683,17 +21683,17 @@
           },
           {
             "game": "g010",
-            "scoreA": 13,
-            "scoreB": 9,
+            "scoreA": 9,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g013",
                 "teamA": null,
-                "teamB": "t4"
+                "teamB": "t5"
               },
               {
                 "gameId": "g018",
-                "teamA": "t5",
+                "teamA": "t7",
                 "teamB": null
               }
             ]
@@ -21717,18 +21717,18 @@
           },
           {
             "game": "g012",
-            "scoreA": 13,
-            "scoreB": 7,
+            "scoreA": 7,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g014",
                 "teamA": null,
-                "teamB": "t7"
+                "teamB": "t6"
               },
               {
                 "gameId": "g015",
                 "teamA": null,
-                "teamB": "t6"
+                "teamB": "t4"
               }
             ]
           },
@@ -21744,7 +21744,7 @@
               },
               {
                 "gameId": "g017",
-                "teamA": "t4",
+                "teamA": "t5",
                 "teamB": null
               }
             ]
@@ -21762,7 +21762,7 @@
               {
                 "gameId": "g017",
                 "teamA": null,
-                "teamB": "t7"
+                "teamB": "t6"
               }
             ]
           },
@@ -21774,7 +21774,7 @@
               {
                 "gameId": "g018",
                 "teamA": null,
-                "teamB": "t6"
+                "teamB": "t4"
               }
             ]
           },
@@ -21792,8 +21792,8 @@
           },
           {
             "game": "g018",
-            "scoreA": 1,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 1,
             "fills": []
           }
         ],
@@ -21838,10 +21838,10 @@
         "placements": [
           "t1",
           "t2",
-          "t4",
-          "t7",
-          "t6",
           "t5",
+          "t6",
+          "t7",
+          "t4",
           "t3"
         ]
       }
@@ -22115,7 +22115,7 @@
             },
             "sourceB": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 4
             },
             "status": "scheduled",
@@ -22137,7 +22137,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -22169,7 +22169,7 @@
             },
             "sourceB": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 4
             },
             "status": "scheduled",
@@ -22191,7 +22191,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "sourceB": {
@@ -22495,21 +22495,21 @@
               {
                 "gameId": "g013",
                 "teamA": "t4",
-                "teamB": "t8"
+                "teamB": "t6"
               },
               {
                 "gameId": "g014",
-                "teamA": "t1",
+                "teamA": "t7",
                 "teamB": "t5"
               },
               {
                 "gameId": "g015",
                 "teamA": "t2",
-                "teamB": "t6"
+                "teamB": "t8"
               },
               {
                 "gameId": "g016",
-                "teamA": "t7",
+                "teamA": "t1",
                 "teamB": "t3"
               }
             ]
@@ -22526,25 +22526,25 @@
               },
               {
                 "gameId": "g019",
-                "teamA": "t8",
+                "teamA": "t6",
                 "teamB": null
               }
             ]
           },
           {
             "game": "g014",
-            "scoreA": 13,
-            "scoreB": 5,
+            "scoreA": 5,
+            "scoreB": 13,
             "fills": [
               {
                 "gameId": "g017",
                 "teamA": null,
-                "teamB": "t1"
+                "teamB": "t5"
               },
               {
                 "gameId": "g019",
                 "teamA": null,
-                "teamB": "t5"
+                "teamB": "t7"
               }
             ]
           },
@@ -22555,7 +22555,7 @@
             "fills": [
               {
                 "gameId": "g018",
-                "teamA": "t6",
+                "teamA": "t8",
                 "teamB": null
               },
               {
@@ -22567,34 +22567,34 @@
           },
           {
             "game": "g016",
-            "scoreA": 3,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 3,
             "fills": [
               {
                 "gameId": "g018",
                 "teamA": null,
-                "teamB": "t3"
+                "teamB": "t1"
               },
               {
                 "gameId": "g020",
                 "teamA": null,
-                "teamB": "t7"
+                "teamB": "t3"
               }
             ]
           },
           {
             "game": "g017",
-            "scoreA": 8,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 8,
             "fills": [
               {
                 "gameId": "g021",
-                "teamA": "t1",
+                "teamA": "t4",
                 "teamB": null
               },
               {
                 "gameId": "g022",
-                "teamA": "t4",
+                "teamA": "t5",
                 "teamB": null
               }
             ]
@@ -22607,28 +22607,28 @@
               {
                 "gameId": "g021",
                 "teamA": null,
-                "teamB": "t6"
+                "teamB": "t8"
               },
               {
                 "gameId": "g022",
                 "teamA": null,
-                "teamB": "t3"
+                "teamB": "t1"
               }
             ]
           },
           {
             "game": "g019",
-            "scoreA": 6,
-            "scoreB": 13,
+            "scoreA": 13,
+            "scoreB": 6,
             "fills": [
               {
                 "gameId": "g023",
-                "teamA": "t5",
+                "teamA": "t6",
                 "teamB": null
               },
               {
                 "gameId": "g024",
-                "teamA": "t8",
+                "teamA": "t7",
                 "teamB": null
               }
             ]
@@ -22646,7 +22646,7 @@
               {
                 "gameId": "g024",
                 "teamA": null,
-                "teamB": "t7"
+                "teamB": "t3"
               }
             ]
           },
@@ -22716,16 +22716,16 @@
           "g020"
         ],
         "pendingFills": [],
-        "champion": "t6",
+        "champion": "t8",
         "placements": [
-          "t6",
-          "t1",
-          "t3",
-          "t4",
-          "t2",
-          "t5",
           "t8",
-          "t7"
+          "t4",
+          "t1",
+          "t5",
+          "t2",
+          "t6",
+          "t7",
+          "t3"
         ]
       }
     },
@@ -27624,7 +27624,7 @@
             "teamB": null,
             "sourceA": {
               "type": "pool",
-              "pool": "A",
+              "pool": "B",
               "rank": 2
             },
             "sourceB": {
@@ -27682,7 +27682,7 @@
             },
             "sourceB": {
               "type": "pool",
-              "pool": "B",
+              "pool": "A",
               "rank": 2
             },
             "status": "scheduled",
@@ -27753,7 +27753,7 @@
             "fills": [
               {
                 "gameId": "g005",
-                "teamA": "t4",
+                "teamA": "t3",
                 "teamB": "t5"
               },
               {
@@ -27764,7 +27764,7 @@
               {
                 "gameId": "g007",
                 "teamA": "t2",
-                "teamB": "t3"
+                "teamB": "t4"
               }
             ]
           },
@@ -27776,7 +27776,7 @@
               {
                 "gameId": "g006",
                 "teamA": null,
-                "teamB": "t4"
+                "teamB": "t3"
               }
             ]
           },
@@ -27787,7 +27787,7 @@
             "fills": [
               {
                 "gameId": "g008",
-                "teamA": "t4",
+                "teamA": "t3",
                 "teamB": null
               }
             ]

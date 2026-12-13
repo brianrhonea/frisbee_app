@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { NeedsPill, RsvpPill } from "../RsvpPill";
-import { DateBadge } from "./DateBadge";
+import { CalendarBlock, DateBadge } from "./DateBadge";
 import { StatusPill } from "./StatusPill";
 import "./ui.css";
 
@@ -30,14 +30,16 @@ export interface EventCardProps {
   selected?: boolean;
   /** Link without scrolling to the top: for a list that opens its details beside it. */
   scroll?: boolean;
+  /** The date tile: "badge" (weekday or month over the day, the default) or "calendar" (month, day and weekday: the team schedule's). */
+  dateStyle?: "badge" | "calendar";
   /** Extra pills or actions after the details. */
   children?: ReactNode;
 }
 
-export function EventCard({ startsAt, title, meta, answer, needsRsvp = false, cancelled = false, recurring = false, href, selected = false, scroll, children }: EventCardProps) {
+export function EventCard({ startsAt, title, meta, answer, needsRsvp = false, cancelled = false, recurring = false, href, selected = false, scroll, dateStyle = "badge", children }: EventCardProps) {
   const body = (
     <>
-      <DateBadge startsAt={startsAt} />
+      {dateStyle === "calendar" ? <CalendarBlock startsAt={startsAt} size="small" /> : <DateBadge startsAt={startsAt} />}
       <span className="ui-event-body">
         <b className="ui-event-title">{title}</b>
         {meta ? <small className="ui-event-meta">{meta}</small> : null}

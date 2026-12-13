@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { open } from "./helpers";
 
 // The website shell (Sprint 3 S3, N9): sidebar from 900 px, an icon rail from
-// 600 to 899, the tabs as a bottom bar under 600, the page capped at 1600 px.
+// 600 to 899, the tabs as a bottom bar under 600, the page filling the window.
 // Signed out (visitors keep Learn as a tab; members' order is unit-tested in
 // tests/unit/AppFrame.test.tsx).
 
@@ -247,15 +247,17 @@ test.describe("breakpoint edges", () => {
     });
   }
 
-  test("1920 px: the page is capped at 1600 px", async ({ page }) => {
+  test("1920 px: the page fills the window (no 1600 px cap, owner 2026-12-12)", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     await open(page, "/explore");
     const w = await page.locator(".frame").evaluate((el) => Math.round(el.getBoundingClientRect().width));
-    expect(w).toBeLessThanOrEqual(1600);
-    expect(w).toBeGreaterThan(1500);
-    // The right panel stays with the page, not at the far edge of the window.
+    expect(w).toBeGreaterThan(1600);
+    expect(w).toBeLessThanOrEqual(1920);
+    // The sidebar is at the left edge and the right panel at the right edge of the window.
+    const side = await page.locator(".side-nav").evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    expect(side).toBeLessThanOrEqual(1);
     const aside = await page.locator(".frame-aside").evaluate((el) => Math.round(el.getBoundingClientRect().right));
-    expect(aside).toBeLessThanOrEqual(1760);
+    expect(aside).toBeGreaterThan(1850);
     expect((await shell(page)).overflow).toBeLessThanOrEqual(0);
   });
 });

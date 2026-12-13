@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { PostState, PublicPost, ReactionResult } from "@stall10/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -225,5 +227,102 @@ describe("PostActions for visitors", () => {
     expect(screen.getByRole("link", { name: "Sign up to react and reply" })).toHaveAttribute("href", "/sign-up");
     expect(screen.queryByRole("button", { name: /Like|Reaction/ })).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("PostActions Repost visibility", () => {
+  const repostBtn = () => screen.queryByRole("button", { name: /^Repost(ed)?$/ });
+  const stateWith = (over: Partial<PostState>) => () => Promise.resolve({ ...baseState, myReaction: null, reactions: summary({}), ...over } as PostState);
+
+  it("is shown when the post can be reposted", async () => {
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(repostBtn()).toBeInTheDocument();
+  });
+
+  it("is hidden while the state has not loaded (no button stuck disabled)", () => {
+    stateFor = () => new Promise(() => {});
+    render(<PostActions post={post()} />);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden when the state could not load", async () => {
+    stateFor = () => Promise.reject(new Error("offline"));
+    render(<PostActions post={post()} />);
+    await screen.findByText(/Couldn't load your reactions/);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden for my own post and for a private one (the server says canRepost is false)", async () => {
+    stateFor = stateWith({ canRepost: false });
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("stays when I have already reposted, even if the post is now private, so it can be undone", async () => {
+    stateFor = stateWith({ canRepost: false, reposted: true });
+    render(<PostActions post={post()} />);
+    const b = await screen.findByRole("button", { name: "Reposted" });
+    expect(b).toHaveAttribute("aria-pressed", "true");
+  });
+
+  // The footer row: Like, Comment, the Repost slot, Send. Send keeps its slot (no layout shift) with or without Repost.
+  const rowKinds = () => {
+    const row = document.querySelector(".post-footer-row")!;
+    return [...row.children].map((c) => (c.classList.contains("repost-slot") ? "slot" : c.classList.contains("reaction-wrap") ? "like" : "other"));
+  };
+  it("keeps one fixed slot for Repost, so Send is in the same place with and without it", async () => {
+    stateFor = () => new Promise(() => {});
+    const loading = render(<PostActions post={post()} />);
+    const before = rowKinds();
+    expect(before).toContain("slot");
+    const indexLoading = [...document.querySelector(".post-footer-row")!.children].length;
+    loading.unmount();
+
+    stateFor = stateWith({ canRepost: false });
+    const off = render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(rowKinds()).toEqual(before);
+    off.unmount();
+
+    stateFor = stateWith({ canRepost: true });
+    render(<PostActions post={post()} />);
+    await screen.findByRole("button", { name: "Repost" });
+    expect(rowKinds()).toEqual(before);
+    expect([...document.querySelector(".post-footer-row")!.children].length).toBe(indexLoading);
+  });
+
+  it("the empty slot has nothing to focus or announce: only an aria-hidden sizer", async () => {
+    stateFor = stateWith({ canRepost: false });
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    const slot = screen.getByTestId("repost-slot");
+    expect(slot.querySelector("button, a, input, [tabindex]")).toBeNull();
+    const sizer = slot.querySelector(".repost-sizer")!;
+    expect(sizer).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByText("Repost")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Repost/ })).toBeNull();
+  });
+
+  it("the slot reserves the width of the widest label (Reposted), (the sizer is visibility:hidden)", async () => {
+    stateFor = stateWith({ canRepost: false });
+    render(<PostActions post={post()} />);
+    await waitFor(() => expect(like()).toBeEnabled());
+    const slot = screen.getByTestId("repost-slot");
+    expect(slot.querySelector(".repost-sizer")).toHaveTextContent("Reposted");
+    const css = readFileSync(join(__dirname, "../../components/reactions/reactions.css"), "utf8");
+    expect(css).toMatch(/\.repost-slot > \.repost-sizer \{ visibility: hidden;/);
+  });
+
+  it("is hidden when signed out", () => {
+    user = null;
+    render(<PostActions post={post()} />);
+    expect(repostBtn()).toBeNull();
+  });
+
+  it("is hidden when the original is missing", () => {
+    render(<PostActions post={post({ repostOf: { postId: "gone", authorId: "a" } })} />);
+    expect(repostBtn()).toBeNull();
   });
 });

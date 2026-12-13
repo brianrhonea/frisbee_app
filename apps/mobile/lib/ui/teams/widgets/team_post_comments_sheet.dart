@@ -9,6 +9,9 @@ import '../../core/themes/theme.dart';
 import '../../core/ui/confirm_dialog.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/user_avatar.dart';
+import '../../core/ui/comments_sheet.dart';
+import '../../posts/widgets/post_comments_panel.dart' show CommentComposer;
+import '../../posts/view_models/comment_drafts.dart';
 import '../view_models/team_post_comments_viewmodel.dart';
 import '../../../domain/models/moderation.dart';
 import '../../moderation/widgets/report_sheet.dart';
@@ -21,10 +24,25 @@ class TeamPostCommentsSheet extends StatefulWidget {
     super.key,
     required this.create,
     required this.title,
+    this.scroll,
+    this.drafts,
+    this.isOffline,
+    this.connectivity,
   });
 
   final TeamPostCommentsViewModel Function() create;
   final String title;
+
+  /// With the controller of a [showCommentsSheet] sheet, the comments show
+  /// in its frame (Home): a handle, "Comments" on top, the box pinned
+  /// below, "No comments yet" and Retry. Without it, the sheet is the
+  /// compact one of the team's page.
+  final ScrollController? scroll;
+
+  /// Keeps an unsent comment for the next opening (Home's sheet), by post.
+  final CommentDrafts? drafts;
+  final bool Function()? isOffline;
+  final Listenable? connectivity;
 
   @override
   State<TeamPostCommentsSheet> createState() => _TeamPostCommentsSheetState();
@@ -32,17 +50,26 @@ class TeamPostCommentsSheet extends StatefulWidget {
 
 class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
   late final TeamPostCommentsViewModel vm = widget.create();
-  final _text = TextEditingController();
+  String get _draftKey => 'team:${vm.teamId}/${vm.postId}';
+  late final _text = TextEditingController(
+    text: widget.drafts?.of(_draftKey) ?? '',
+  );
 
   /// The last add or delete that failed, shown in the sheet (a snack bar
   /// would sit under it).
   String? _problem;
+  final _focus = FocusNode();
 
   @override
   void initState() {
     super.initState();
     vm.add.addListener(_onAdd);
     vm.delete.addListener(_onDelete);
+    _text.addListener(() {
+      widget.drafts?.set(_draftKey, _text.text);
+      // The send button follows the box being empty or not.
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -51,6 +78,7 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
     vm.delete.removeListener(_onDelete);
     vm.dispose();
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -64,6 +92,8 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
       } else {
         _problem = null;
         _text.clear();
+        final scroll = widget.scroll;
+        if (scroll != null) scrollCommentsToEnd(context, scroll);
       }
     });
   }
@@ -97,9 +127,44 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
     vm.add.execute(_text.text);
   }
 
+  List<Widget> _rows(BuildContext context) => [
+    // Nothing from someone blocked either way (as in a user post's thread).
+    for (final comment in vm.comments)
+      if (!watchBlocks(context).hides(comment.authorId))
+        _CommentRow(
+          key: ValueKey(comment.id),
+          comment: comment,
+          reactions: vm.reactions,
+          target: ReactionTarget.teamComment(vm.teamId, vm.postId, comment.id),
+          onDelete: vm.canDelete(comment) ? () => _delete(comment) : null,
+          onReport: canReport(context, comment.authorId)
+              ? () => showReportSheet(
+                  context,
+                  target: TeamPostCommentReport(
+                    vm.teamId,
+                    vm.postId,
+                    comment.id,
+                  ),
+                  authorName: comment.authorName,
+                  authorId: comment.authorId,
+                )
+              : null,
+        ),
+  ];
+
+  Widget _box() => CommentComposer(
+    controller: _text,
+    focusNode: _focus,
+    sending: vm.add.running,
+    onSend: _send,
+    maxLength: TeamPostComment.maxLength,
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final scroll = widget.scroll;
+    if (scroll != null) return _framed(context, c, scroll);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ConstrainedBox(
@@ -113,16 +178,17 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  0,
+                  AppSpace.lg,
+                  AppSpace.sm,
+                ),
                 child: Text(
                   widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: c.ink,
-                  ),
+                  style: AppText.bodyStrong.copyWith(color: c.ink),
                 ),
               ),
               Flexible(
@@ -133,52 +199,33 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
                       )
                     : vm.error != null
                     ? Padding(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(AppSpace.lg),
                         child: Text(errorMessage(vm.error)),
                       )
                     : vm.comments.isEmpty
                     ? Padding(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(AppSpace.lg),
                         child: Text(
                           'No comments yet.',
-                          style: TextStyle(color: c.muted),
+                          style: AppText.secondary.copyWith(color: c.muted),
                         ),
                       )
                     : ListView(
                         shrinkWrap: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        children: [
-                          for (final comment in vm.comments)
-                            _CommentRow(
-                              comment: comment,
-                              reactions: vm.reactions,
-                              target: ReactionTarget.teamComment(
-                                vm.teamId,
-                                vm.postId,
-                                comment.id,
-                              ),
-                              onDelete: vm.canDelete(comment)
-                                  ? () => _delete(comment)
-                                  : null,
-                              onReport: canReport(context, comment.authorId)
-                                  ? () => showReportSheet(
-                                      context,
-                                      target: TeamPostCommentReport(
-                                        vm.teamId,
-                                        vm.postId,
-                                        comment.id,
-                                      ),
-                                      authorName: comment.authorName,
-                                      authorId: comment.authorId,
-                                    )
-                                  : null,
-                            ),
-                        ],
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md,
+                        ),
+                        children: _rows(context),
                       ),
               ),
               if (_problem != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.xs,
+                    AppSpace.lg,
+                    AppSpace.sm,
+                  ),
                   child: Text(
                     _problem!,
                     style: TextStyle(
@@ -188,32 +235,7 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
                 ),
               const Divider(height: 1),
               if (vm.canWrite)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _text,
-                          minLines: 1,
-                          maxLines: 4,
-                          maxLength: TeamPostComment.maxLength,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: const InputDecoration(
-                            hintText: 'Add a comment',
-                            counterText: '',
-                          ),
-                          onSubmitted: (_) => _send(),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Send',
-                        onPressed: vm.add.running ? null : _send,
-                        icon: Icon(Icons.send, color: c.accent),
-                      ),
-                    ],
-                  ),
-                )
+                _box()
               else
                 const Padding(
                   padding: EdgeInsets.all(AppSpace.lg),
@@ -225,10 +247,94 @@ class _TeamPostCommentsSheetState extends State<TeamPostCommentsSheet> {
       ),
     );
   }
+
+  /// Home's sheet: the frame of [showCommentsSheet].
+  Widget _framed(
+    BuildContext context,
+    AppColors c,
+    ScrollController scroll,
+  ) => ListenableBuilder(
+    listenable: Listenable.merge([vm, ?widget.connectivity]),
+    builder: (context, _) {
+      final Widget body = !vm.loaded
+          ? const Padding(
+              padding: EdgeInsets.all(AppSpace.xl),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : vm.error != null
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Semantics(
+                liveRegion: true,
+                container: true,
+                child: Column(
+                  children: [
+                    Text(errorMessage(vm.error), textAlign: TextAlign.center),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: vm.retry,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : vm.comments.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+              child: Text(
+                'No comments yet. Start the conversation.',
+                textAlign: TextAlign.center,
+                style: AppText.secondary.copyWith(color: c.muted),
+              ),
+            )
+          : Column(children: _rows(context));
+      final footer = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_problem != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.xs,
+                AppSpace.lg,
+                AppSpace.sm,
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _problem!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
+          const Divider(height: 1),
+          if (vm.canWrite)
+            TextFieldTapRegion(child: _box())
+          else
+            const Padding(
+              padding: EdgeInsets.all(AppSpace.lg),
+              child: Text('Update the app to comment.'),
+            ),
+        ],
+      );
+      return CommentsSheetFrame(
+        scroll: scroll,
+        title: 'Comments',
+        offline: widget.isOffline?.call() ?? false,
+        footer: footer,
+        children: [body],
+      );
+    },
+  );
 }
 
 class _CommentRow extends StatelessWidget {
   const _CommentRow({
+    super.key,
     required this.comment,
     required this.target,
     this.reactions,
@@ -248,7 +354,7 @@ class _CommentRow extends StatelessWidget {
     final name = comment.authorName.isEmpty ? 'Member' : comment.authorName;
     final when = comment.createdAt;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -277,15 +383,12 @@ class _CommentRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: c.ink,
-                          ),
-                        ),
+                        Text(name, style: AppText.label.copyWith(color: c.ink)),
                         const SizedBox(height: 2),
-                        Text(comment.body, style: TextStyle(color: c.ink)),
+                        Text(
+                          comment.body,
+                          style: AppText.secondary.copyWith(color: c.ink),
+                        ),
                       ],
                     ),
                   ),
@@ -318,14 +421,14 @@ class _CommentRow extends StatelessWidget {
           if (onReport != null)
             IconButton(
               tooltip: 'Report comment',
-              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: onReport,
               icon: Icon(Icons.flag_outlined, size: 18, color: c.muted),
             ),
           if (onDelete != null)
             IconButton(
               tooltip: 'Delete comment',
-              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: onDelete,
               icon: Icon(Icons.delete_outline, size: 18, color: c.muted),
             ),

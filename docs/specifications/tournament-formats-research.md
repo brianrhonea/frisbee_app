@@ -18,8 +18,8 @@ Owner asked to compare our engine with published ultimate tournament formats. So
 | | Our engine today | Reference pattern |
 |---|---|---|
 | Pool seeding | Snake (8 teams: A = 1, 4, 5, 8; B = 2, 3, 6, 7) | Same |
-| First bracket round | Pairs 1st seed with last seed, often from the same pool (A1 v A4) | Always across pools (A1 v B4); see board BR1 |
-| Crossovers | Same-pool (A2 v A3) with 4 pools of 3 | A2 v B3, B2 v A3 |
+| First bracket round | Across pools since BR1 (8 teams in 2 pools: A1 v B4, B2 v A3, B1 v A4, A2 v B3); a same-pool game stays only when unavoidable (e.g. 7 or 15 teams in 2 pools) | Always across pools (A1 v B4) |
+| Crossovers | Across pools since BR1 (12 teams in 4 pools: C2 v B3, B2 v C3, D2 v A3, A2 v D3; 10 teams in 2 pools: B4 v A5, A4 v B5, top seeds on byes) | A2 v B3, B2 v A3 |
 | Byes | Top seeds, only when the bracket isn't full | Pool winners wait while others cross over, chosen by the format |
 | Tiebreakers | Wins, head-to-head, point difference, points scored | Head-to-head, then point difference and points among tied teams, then common opponents, restarting within subgroups |
 | Two tiers | Placement format plays every place | Championship and second brackets |

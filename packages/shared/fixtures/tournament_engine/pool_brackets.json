@@ -1,0 +1,2937 @@
+{
+  "about": "scheduleFor(t1..tN, settings) for poolsSingleElim and poolsPlacement: the first bracket round as \"A1 v B4\" (pool letter + finishing place; team ids when no pools) in game order, and the pool slots that wait for round 2 (byes).",
+  "cases": [
+    {
+      "format": "poolsSingleElim",
+      "teams": 6,
+      "pools": 1,
+      "firstRound": [
+        "A4 v A5",
+        "A3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 6,
+      "pools": 2,
+      "firstRound": [
+        "B2 v A3",
+        "A2 v B3"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 6,
+      "pools": 3,
+      "firstRound": [
+        "C2 v B2",
+        "C1 v A2"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 7,
+      "pools": 1,
+      "firstRound": [
+        "A4 v A5",
+        "A2 v A7",
+        "A3 v A6"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 7,
+      "pools": 2,
+      "firstRound": [
+        "B2 v A3",
+        "B1 v B4",
+        "A2 v B3"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 7,
+      "pools": 3,
+      "firstRound": [
+        "C2 v B2",
+        "B1 v A3",
+        "C1 v A2"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 8,
+      "pools": 1,
+      "firstRound": [
+        "A1 v A8",
+        "A4 v A5",
+        "A2 v A7",
+        "A3 v A6"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 8,
+      "pools": 2,
+      "firstRound": [
+        "A1 v B4",
+        "B2 v A3",
+        "B1 v A4",
+        "A2 v B3"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 8,
+      "pools": 3,
+      "firstRound": [
+        "A1 v B3",
+        "C2 v B2",
+        "B1 v A3",
+        "C1 v A2"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 8,
+      "pools": 4,
+      "firstRound": [
+        "A1 v D2",
+        "D1 v A2",
+        "B1 v C2",
+        "C1 v B2"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 9,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9"
+      ],
+      "byes": [
+        "A4",
+        "A5",
+        "A2",
+        "A7",
+        "A3",
+        "A6",
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 9,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5"
+      ],
+      "byes": [
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A2",
+        "B3",
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 9,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3"
+      ],
+      "byes": [
+        "C2",
+        "B2",
+        "A1",
+        "B1",
+        "A3",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 9,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3"
+      ],
+      "byes": [
+        "B1",
+        "C2",
+        "D1",
+        "A2",
+        "A1",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 10,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A7 v A10"
+      ],
+      "byes": [
+        "A4",
+        "A5",
+        "A3",
+        "A6",
+        "A1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 10,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A4 v B5"
+      ],
+      "byes": [
+        "B2",
+        "A3",
+        "A2",
+        "B3",
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 10,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "A3 v C4"
+      ],
+      "byes": [
+        "A1",
+        "C2",
+        "B2",
+        "B1",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 10,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "C2 v B3"
+      ],
+      "byes": [
+        "D1",
+        "A2",
+        "A1",
+        "B1",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 11,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A7 v A10",
+        "A6 v A11"
+      ],
+      "byes": [
+        "A4",
+        "A5",
+        "A1",
+        "A2",
+        "A3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 11,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A4 v B5",
+        "B3 v B6"
+      ],
+      "byes": [
+        "B2",
+        "A3",
+        "A1",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 11,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "A3 v C4",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "C2",
+        "B2",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 11,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "C2 v B3",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1",
+        "D1",
+        "A2",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 12,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A5 v A12",
+        "A7 v A10",
+        "A6 v A11"
+      ],
+      "byes": [
+        "A1",
+        "A4",
+        "A2",
+        "A3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 12,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A3 v B6",
+        "A4 v B5",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B2",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 12,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "B2 v A4",
+        "A3 v C4",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "C2",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 12,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "A2 v D3",
+        "C2 v B3",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1",
+        "D1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 13,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A4 v A13",
+        "A5 v A12",
+        "A7 v A10",
+        "A6 v A11"
+      ],
+      "byes": [
+        "A1",
+        "A2",
+        "A3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 13,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "A4 v B5",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 13,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "C2 v A5",
+        "B2 v A4",
+        "A3 v C4",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 13,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "D1 v C3",
+        "A2 v D3",
+        "C2 v B3",
+        "B2 v D4"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 14,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A4 v A13",
+        "A5 v A12",
+        "A7 v A10",
+        "A3 v A14",
+        "A6 v A11"
+      ],
+      "byes": [
+        "A1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 14,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 14,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "C2 v A5",
+        "B2 v A4",
+        "A3 v C4",
+        "C1 v B5",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 14,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "D1 v C4",
+        "A2 v D3",
+        "C2 v B3",
+        "C1 v D4",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 15,
+      "pools": 1,
+      "firstRound": [
+        "A8 v A9",
+        "A4 v A13",
+        "A5 v A12",
+        "A2 v A15",
+        "A7 v A10",
+        "A3 v A14",
+        "A6 v A11"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 15,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "B1 v B8",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 15,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "C2 v A5",
+        "B2 v A4",
+        "B1 v C5",
+        "A3 v C4",
+        "C1 v B5",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 15,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "D1 v C4",
+        "A2 v D3",
+        "B1 v D4",
+        "C2 v B3",
+        "C1 v B4",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 16,
+      "pools": 1,
+      "firstRound": [
+        "A1 v A16",
+        "A8 v A9",
+        "A4 v A13",
+        "A5 v A12",
+        "A2 v A15",
+        "A7 v A10",
+        "A3 v A14",
+        "A6 v A11"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 16,
+      "pools": 2,
+      "firstRound": [
+        "A1 v B8",
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "B1 v A8",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 16,
+      "pools": 3,
+      "firstRound": [
+        "B2 v A4",
+        "A2 v B4",
+        "A1 v C6",
+        "B3 v C3",
+        "C2 v A5",
+        "B1 v C5",
+        "A3 v C4",
+        "C1 v B5"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 16,
+      "pools": 4,
+      "firstRound": [
+        "A1 v D4",
+        "D2 v A3",
+        "D1 v A4",
+        "A2 v D3",
+        "B1 v C4",
+        "C2 v B3",
+        "C1 v B4",
+        "B2 v C3"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 17,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17"
+      ],
+      "byes": [
+        "A8",
+        "A9",
+        "A4",
+        "A13",
+        "A5",
+        "A12",
+        "A1",
+        "A2",
+        "A15",
+        "A7",
+        "A10",
+        "A3",
+        "A14",
+        "A6",
+        "A11"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 17,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9"
+      ],
+      "byes": [
+        "B4",
+        "A5",
+        "B2",
+        "A7",
+        "A3",
+        "B6",
+        "A1",
+        "B1",
+        "A8",
+        "A4",
+        "B5",
+        "A2",
+        "B7",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 17,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6"
+      ],
+      "byes": [
+        "B2",
+        "A4",
+        "A2",
+        "B4",
+        "B3",
+        "C3",
+        "C2",
+        "A5",
+        "B1",
+        "C5",
+        "A1",
+        "A3",
+        "C4",
+        "C1",
+        "B5"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 17,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "B1",
+        "C4",
+        "C2",
+        "B3",
+        "C1",
+        "B4",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 18,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A15 v A18"
+      ],
+      "byes": [
+        "A8",
+        "A9",
+        "A4",
+        "A13",
+        "A1",
+        "A5",
+        "A12",
+        "A2",
+        "A7",
+        "A10",
+        "A3",
+        "A14",
+        "A6",
+        "A11"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 18,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A8 v B9"
+      ],
+      "byes": [
+        "B4",
+        "A5",
+        "B2",
+        "A7",
+        "A1",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B7",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 18,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "C5 v A6"
+      ],
+      "byes": [
+        "B2",
+        "A4",
+        "B3",
+        "C3",
+        "C2",
+        "A5",
+        "A1",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "B5",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 18,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "C4 v B5"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B4",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 19,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A15 v A18",
+        "A14 v A19"
+      ],
+      "byes": [
+        "A8",
+        "A9",
+        "A1",
+        "A4",
+        "A13",
+        "A5",
+        "A12",
+        "A2",
+        "A7",
+        "A10",
+        "A3",
+        "A6",
+        "A11"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 19,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A8 v B9",
+        "B7 v B10"
+      ],
+      "byes": [
+        "B4",
+        "A5",
+        "A1",
+        "B2",
+        "A7",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 19,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "C5 v A6",
+        "B5 v A7"
+      ],
+      "byes": [
+        "B3",
+        "C3",
+        "A1",
+        "C2",
+        "A5",
+        "B2",
+        "A4",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 19,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "C4 v B5",
+        "B4 v C5"
+      ],
+      "byes": [
+        "D2",
+        "A3",
+        "A1",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 20,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A13 v A20",
+        "A15 v A18",
+        "A14 v A19"
+      ],
+      "byes": [
+        "A1",
+        "A8",
+        "A9",
+        "A4",
+        "A5",
+        "A12",
+        "A2",
+        "A7",
+        "A10",
+        "A3",
+        "A6",
+        "A11"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 20,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "A8 v B9",
+        "B7 v A10"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 20,
+      "pools": 3,
+      "firstRound": [
+        "C5 v A6",
+        "C6 v B6",
+        "A5 v B7",
+        "B5 v A7"
+      ],
+      "byes": [
+        "A3",
+        "C4",
+        "B3",
+        "C3",
+        "A1",
+        "C2",
+        "B2",
+        "A4",
+        "B1",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 20,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "A4 v D5",
+        "C4 v B5",
+        "B4 v C5"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "D3",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 21,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A13 v A20",
+        "A12 v A21",
+        "A15 v A18",
+        "A14 v A19"
+      ],
+      "byes": [
+        "A1",
+        "A8",
+        "A9",
+        "A4",
+        "A5",
+        "A2",
+        "A7",
+        "A10",
+        "A3",
+        "A6",
+        "A11"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 21,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B7 v A10"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 21,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "C6 v B6",
+        "A4 v C7",
+        "C5 v A6",
+        "B5 v A7"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 21,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C5",
+        "B4 v D6"
+      ],
+      "byes": [
+        "C2",
+        "B3",
+        "B2",
+        "C3",
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 22,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A13 v A20",
+        "A12 v A21",
+        "A15 v A18",
+        "A14 v A19",
+        "A11 v A22"
+      ],
+      "byes": [
+        "A1",
+        "A8",
+        "A9",
+        "A4",
+        "A5",
+        "A2",
+        "A7",
+        "A10",
+        "A3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 22,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 22,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "B5 v A7",
+        "C6 v B6",
+        "A4 v C7",
+        "C5 v A6",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 22,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "B4 v C5",
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C6",
+        "C3 v D6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 23,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A13 v A20",
+        "A12 v A21",
+        "A15 v A18",
+        "A10 v A23",
+        "A14 v A19",
+        "A11 v A22"
+      ],
+      "byes": [
+        "A1",
+        "A8",
+        "A9",
+        "A4",
+        "A5",
+        "A2",
+        "A7",
+        "A3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 23,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B5 v B12",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 23,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "C6 v B6",
+        "A4 v C7",
+        "C5 v A6",
+        "C4 v B8",
+        "B5 v A7",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 23,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C6",
+        "B3 v D6",
+        "B4 v C5",
+        "C3 v B6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 24,
+      "pools": 1,
+      "firstRound": [
+        "A16 v A17",
+        "A9 v A24",
+        "A13 v A20",
+        "A12 v A21",
+        "A15 v A18",
+        "A10 v A23",
+        "A14 v A19",
+        "A11 v A22"
+      ],
+      "byes": [
+        "A1",
+        "A8",
+        "A4",
+        "A5",
+        "A2",
+        "A7",
+        "A3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 24,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A5 v B12",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B5 v A12",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 24,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "C3 v A8",
+        "A5 v B7",
+        "A4 v C7",
+        "C5 v A6",
+        "C4 v B8",
+        "B5 v A7",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsSingleElim",
+      "teams": 24,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "A3 v D6",
+        "A4 v D5",
+        "D3 v A6",
+        "C4 v B5",
+        "B3 v C6",
+        "B4 v C5",
+        "C3 v B6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 6,
+      "pools": 1,
+      "firstRound": [
+        "t4 v t5",
+        "t3 v t6"
+      ],
+      "byes": [
+        "t1",
+        "t2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 6,
+      "pools": 2,
+      "firstRound": [
+        "B2 v A3",
+        "A2 v B3"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 6,
+      "pools": 3,
+      "firstRound": [
+        "C2 v B2",
+        "C1 v A2"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 7,
+      "pools": 1,
+      "firstRound": [
+        "t4 v t5",
+        "t2 v t7",
+        "t3 v t6"
+      ],
+      "byes": [
+        "t1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 7,
+      "pools": 2,
+      "firstRound": [
+        "B2 v A3",
+        "B1 v B4",
+        "A2 v B3"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 7,
+      "pools": 3,
+      "firstRound": [
+        "C2 v B2",
+        "B1 v A3",
+        "C1 v A2"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 8,
+      "pools": 1,
+      "firstRound": [
+        "t1 v t8",
+        "t4 v t5",
+        "t2 v t7",
+        "t3 v t6"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 8,
+      "pools": 2,
+      "firstRound": [
+        "A1 v B4",
+        "B2 v A3",
+        "B1 v A4",
+        "A2 v B3"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 8,
+      "pools": 3,
+      "firstRound": [
+        "A1 v B3",
+        "C2 v B2",
+        "B1 v A3",
+        "C1 v A2"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 8,
+      "pools": 4,
+      "firstRound": [
+        "A1 v D2",
+        "D1 v A2",
+        "B1 v C2",
+        "C1 v B2"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 9,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9"
+      ],
+      "byes": [
+        "t4",
+        "t5",
+        "t2",
+        "t7",
+        "t3",
+        "t6",
+        "t1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 9,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5"
+      ],
+      "byes": [
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A1",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 9,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3"
+      ],
+      "byes": [
+        "B1",
+        "A3",
+        "C2",
+        "B2",
+        "C1",
+        "A2",
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 9,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3"
+      ],
+      "byes": [
+        "A1",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 10,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t7 v t10"
+      ],
+      "byes": [
+        "t4",
+        "t5",
+        "t1",
+        "t2",
+        "t3",
+        "t6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 10,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A4 v B5"
+      ],
+      "byes": [
+        "B2",
+        "A3",
+        "A1",
+        "B1",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 10,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "A3 v C4"
+      ],
+      "byes": [
+        "C2",
+        "B2",
+        "C1",
+        "A2",
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 10,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "C2 v B3"
+      ],
+      "byes": [
+        "D1",
+        "A2",
+        "C1",
+        "B2",
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 11,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t7 v t10",
+        "t6 v t11"
+      ],
+      "byes": [
+        "t4",
+        "t5",
+        "t1",
+        "t2",
+        "t3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 11,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A4 v B5",
+        "B3 v B6"
+      ],
+      "byes": [
+        "A1",
+        "B2",
+        "A3",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 11,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "A3 v C4",
+        "A2 v B4"
+      ],
+      "byes": [
+        "C2",
+        "B2",
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 11,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "C2 v B3",
+        "B2 v C3"
+      ],
+      "byes": [
+        "D1",
+        "A2",
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 12,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t5 v t12",
+        "t7 v t10",
+        "t6 v t11"
+      ],
+      "byes": [
+        "t1",
+        "t4",
+        "t2",
+        "t3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 12,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "A3 v B6",
+        "A4 v B5",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B2",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 12,
+      "pools": 3,
+      "firstRound": [
+        "B2 v A4",
+        "A2 v B4",
+        "B3 v C3",
+        "A3 v C4"
+      ],
+      "byes": [
+        "C2",
+        "C1",
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 12,
+      "pools": 4,
+      "firstRound": [
+        "C2 v B3",
+        "B2 v C3",
+        "D2 v A3",
+        "A2 v D3"
+      ],
+      "byes": [
+        "B1",
+        "C1",
+        "A1",
+        "D1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 13,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t4 v t13",
+        "t5 v t12",
+        "t7 v t10",
+        "t6 v t11"
+      ],
+      "byes": [
+        "t1",
+        "t2",
+        "t3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 13,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "A4 v B5",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 13,
+      "pools": 3,
+      "firstRound": [
+        "B3 v C3",
+        "C2 v A5",
+        "B2 v A4",
+        "A3 v C4",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 13,
+      "pools": 4,
+      "firstRound": [
+        "C2 v B3",
+        "D2 v A3",
+        "D1 v C3",
+        "A2 v D3",
+        "B2 v D4"
+      ],
+      "byes": [
+        "A1",
+        "B1",
+        "C1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 14,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t4 v t13",
+        "t5 v t12",
+        "t7 v t10",
+        "t3 v t14",
+        "t6 v t11"
+      ],
+      "byes": [
+        "t1",
+        "t2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 14,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 14,
+      "pools": 3,
+      "firstRound": [
+        "C2 v A5",
+        "A3 v C4",
+        "B3 v C3",
+        "B2 v A4",
+        "C1 v B5",
+        "A2 v B4"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 14,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "D1 v C4",
+        "A2 v D3",
+        "C2 v B3",
+        "C1 v D4",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1",
+        "B1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 15,
+      "pools": 1,
+      "firstRound": [
+        "t8 v t9",
+        "t4 v t13",
+        "t5 v t12",
+        "t2 v t15",
+        "t7 v t10",
+        "t3 v t14",
+        "t6 v t11"
+      ],
+      "byes": [
+        "t1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 15,
+      "pools": 2,
+      "firstRound": [
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "B1 v B8",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 15,
+      "pools": 3,
+      "firstRound": [
+        "B2 v A4",
+        "A2 v B4",
+        "B3 v C3",
+        "C2 v A5",
+        "B1 v C5",
+        "A3 v C4",
+        "C1 v B5"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 15,
+      "pools": 4,
+      "firstRound": [
+        "D2 v A3",
+        "D1 v C4",
+        "A2 v D3",
+        "B1 v D4",
+        "C2 v B3",
+        "C1 v B4",
+        "B2 v C3"
+      ],
+      "byes": [
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 16,
+      "pools": 1,
+      "firstRound": [
+        "t1 v t16",
+        "t8 v t9",
+        "t4 v t13",
+        "t5 v t12",
+        "t2 v t15",
+        "t7 v t10",
+        "t3 v t14",
+        "t6 v t11"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 16,
+      "pools": 2,
+      "firstRound": [
+        "A1 v B8",
+        "B4 v A5",
+        "B2 v A7",
+        "A3 v B6",
+        "B1 v A8",
+        "A4 v B5",
+        "A2 v B7",
+        "B3 v A6"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 16,
+      "pools": 3,
+      "firstRound": [
+        "A1 v C6",
+        "B3 v C3",
+        "C2 v A5",
+        "B2 v A4",
+        "B1 v C5",
+        "A3 v C4",
+        "C1 v B5",
+        "A2 v B4"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 16,
+      "pools": 4,
+      "firstRound": [
+        "B1 v C4",
+        "C2 v B3",
+        "C1 v B4",
+        "A1 v D4",
+        "D2 v A3",
+        "D1 v A4",
+        "A2 v D3",
+        "B2 v C3"
+      ],
+      "byes": []
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 17,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17"
+      ],
+      "byes": [
+        "t8",
+        "t9",
+        "t4",
+        "t13",
+        "t5",
+        "t12",
+        "t1",
+        "t2",
+        "t15",
+        "t7",
+        "t10",
+        "t3",
+        "t14",
+        "t6",
+        "t11"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 17,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A7",
+        "A3",
+        "B6",
+        "B1",
+        "A8",
+        "A4",
+        "B5",
+        "A2",
+        "B7",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 17,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6"
+      ],
+      "byes": [
+        "B2",
+        "A4",
+        "B3",
+        "C3",
+        "C2",
+        "A5",
+        "B1",
+        "C5",
+        "A1",
+        "A3",
+        "C4",
+        "C1",
+        "B5",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 17,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5"
+      ],
+      "byes": [
+        "B1",
+        "C4",
+        "C2",
+        "B3",
+        "C1",
+        "B4",
+        "B2",
+        "C3",
+        "D2",
+        "A3",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "A1"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 18,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t15 v t18"
+      ],
+      "byes": [
+        "t8",
+        "t9",
+        "t4",
+        "t13",
+        "t1",
+        "t5",
+        "t12",
+        "t2",
+        "t7",
+        "t10",
+        "t3",
+        "t14",
+        "t6",
+        "t11"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 18,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A8 v B9"
+      ],
+      "byes": [
+        "B4",
+        "A5",
+        "B2",
+        "A7",
+        "A1",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B7",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 18,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "C5 v A6"
+      ],
+      "byes": [
+        "B2",
+        "A4",
+        "B3",
+        "C3",
+        "C2",
+        "A5",
+        "A1",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "B5",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 18,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "C4 v B5"
+      ],
+      "byes": [
+        "D2",
+        "A3",
+        "A1",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B4",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 19,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t15 v t18",
+        "t14 v t19"
+      ],
+      "byes": [
+        "t8",
+        "t9",
+        "t1",
+        "t4",
+        "t13",
+        "t5",
+        "t12",
+        "t2",
+        "t7",
+        "t10",
+        "t3",
+        "t6",
+        "t11"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 19,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A8 v B9",
+        "B7 v B10"
+      ],
+      "byes": [
+        "B4",
+        "A5",
+        "A1",
+        "B2",
+        "A7",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 19,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "C5 v A6",
+        "B5 v A7"
+      ],
+      "byes": [
+        "B3",
+        "C3",
+        "A1",
+        "C2",
+        "A5",
+        "B2",
+        "A4",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 19,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "C4 v B5",
+        "B4 v C5"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A4",
+        "A2",
+        "D3",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 20,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t13 v t20",
+        "t15 v t18",
+        "t14 v t19"
+      ],
+      "byes": [
+        "t1",
+        "t8",
+        "t9",
+        "t4",
+        "t5",
+        "t12",
+        "t2",
+        "t7",
+        "t10",
+        "t3",
+        "t6",
+        "t11"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 20,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "A8 v B9",
+        "B7 v A10"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B6",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 20,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "A5 v B7",
+        "C5 v A6",
+        "B5 v A7"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "A4",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 20,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "B4 v C5",
+        "D4 v A5",
+        "A4 v D5"
+      ],
+      "byes": [
+        "C2",
+        "B3",
+        "D2",
+        "A3",
+        "A2",
+        "D3",
+        "A1",
+        "D1",
+        "B1",
+        "C1",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 21,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t13 v t20",
+        "t12 v t21",
+        "t15 v t18",
+        "t14 v t19"
+      ],
+      "byes": [
+        "t1",
+        "t8",
+        "t9",
+        "t4",
+        "t5",
+        "t2",
+        "t7",
+        "t10",
+        "t3",
+        "t6",
+        "t11"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 21,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B7 v A10"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3",
+        "A6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 21,
+      "pools": 3,
+      "firstRound": [
+        "C6 v B6",
+        "A5 v B7",
+        "A4 v C7",
+        "C5 v A6",
+        "B5 v A7"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2",
+        "B4"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 21,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C5",
+        "C4 v B5",
+        "B4 v D6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2",
+        "C3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 22,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t13 v t20",
+        "t12 v t21",
+        "t15 v t18",
+        "t14 v t19",
+        "t11 v t22"
+      ],
+      "byes": [
+        "t1",
+        "t8",
+        "t9",
+        "t4",
+        "t5",
+        "t2",
+        "t7",
+        "t10",
+        "t3",
+        "t6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 22,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "B5",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 22,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "C6 v B6",
+        "A4 v C7",
+        "C5 v A6",
+        "B5 v A7",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C4",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 22,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "B4 v C5",
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C6",
+        "C3 v D6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "B3",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 23,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t13 v t20",
+        "t12 v t21",
+        "t15 v t18",
+        "t10 v t23",
+        "t14 v t19",
+        "t11 v t22"
+      ],
+      "byes": [
+        "t1",
+        "t8",
+        "t9",
+        "t4",
+        "t5",
+        "t2",
+        "t7",
+        "t3",
+        "t6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 23,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B5 v B12",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "A5",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 23,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "C6 v B6",
+        "A4 v C7",
+        "C5 v A6",
+        "C4 v B8",
+        "B5 v A7",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 23,
+      "pools": 4,
+      "firstRound": [
+        "D4 v A5",
+        "A4 v D5",
+        "D3 v C6",
+        "C4 v B5",
+        "B3 v D6",
+        "B4 v C5",
+        "C3 v B6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "A3",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "C1",
+        "B2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 24,
+      "pools": 1,
+      "firstRound": [
+        "t16 v t17",
+        "t9 v t24",
+        "t13 v t20",
+        "t12 v t21",
+        "t15 v t18",
+        "t10 v t23",
+        "t14 v t19",
+        "t11 v t22"
+      ],
+      "byes": [
+        "t1",
+        "t8",
+        "t4",
+        "t5",
+        "t2",
+        "t7",
+        "t3",
+        "t6"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 24,
+      "pools": 2,
+      "firstRound": [
+        "B8 v A9",
+        "A5 v B12",
+        "A7 v B10",
+        "B6 v A11",
+        "A8 v B9",
+        "B5 v A12",
+        "B7 v A10",
+        "A6 v B11"
+      ],
+      "byes": [
+        "A1",
+        "B4",
+        "B2",
+        "A3",
+        "B1",
+        "A4",
+        "A2",
+        "B3"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 24,
+      "pools": 3,
+      "firstRound": [
+        "A5 v B7",
+        "B5 v A7",
+        "C6 v B6",
+        "C3 v A8",
+        "A4 v C7",
+        "C5 v A6",
+        "C4 v B8",
+        "B4 v C8"
+      ],
+      "byes": [
+        "A1",
+        "B3",
+        "C2",
+        "B2",
+        "B1",
+        "A3",
+        "C1",
+        "A2"
+      ]
+    },
+    {
+      "format": "poolsPlacement",
+      "teams": 24,
+      "pools": 4,
+      "firstRound": [
+        "C4 v B5",
+        "B3 v C6",
+        "D4 v A5",
+        "A3 v D6",
+        "A4 v D5",
+        "D3 v A6",
+        "B4 v C5",
+        "C3 v B6"
+      ],
+      "byes": [
+        "A1",
+        "D2",
+        "D1",
+        "A2",
+        "B1",
+        "C2",
+        "C1",
+        "B2"
+      ]
+    }
+  ]
+}

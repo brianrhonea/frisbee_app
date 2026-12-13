@@ -24,7 +24,19 @@ import { postUrl, ShareButton } from "./ShareButton";
  * repost's go to its original, as in the app) and open the comments with
  * [onComment]; visitors are asked to sign up.
  */
-export function PostActions({ post, onComment }: { post: PublicPost; onComment?: () => void }) {
+export function PostActions({
+  post,
+  onComment,
+  commentsDialog = false,
+  commentCount: liveCommentCount,
+}: {
+  post: PublicPost;
+  onComment?: (opener?: HTMLElement) => void;
+  /** The comments open in a dialog (the Home feed), not inline. */
+  commentsDialog?: boolean;
+  /** The comment count the card knows better than the post it was given (the open comments just counted them). */
+  commentCount?: number;
+}) {
   const { user } = useAuth();
   // What likes and reposts count toward: the post, or a repost's original.
   const target = post.repostOf ? post.original : post;
@@ -75,7 +87,7 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
   }, [liveReposts]);
   if (!target) return null;
   const repostCount = state?.repostCount ?? target.repostCount;
-  const commentCount = target.commentCount ?? 0;
+  const commentCount = liveCommentCount ?? target.commentCount ?? 0;
 
   if (!user) {
     return (
@@ -124,23 +136,31 @@ export function PostActions({ post, onComment }: { post: PublicPost; onComment?:
       like={{ value: react.mine, ready: react.ready, onChange: react.set }}
       commentCount={commentCount}
       onComment={onComment}
+      commentsDialog={commentsDialog}
       repostCount={repostCount}
       actions={(iconOnly) => (
         <>
-          {(!state || state.canRepost) && (
-            <button
-              type="button"
-              className={`post-action${reposted ? " on" : ""}`}
-              aria-pressed={reposted}
-              aria-label={reposted ? "Reposted" : "Repost"}
-              title={reposted ? "Undo your repost" : "Repost to your followers"}
-              disabled={!ready}
-              onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
-            >
+          {/* A fixed slot, so Send never moves. The button is in it only when it can be used: hidden until the state loads, for your own post and private ones. Kept once reposted, so it can be undone. The sizer is invisible, unfocusable and not announced. */}
+          <span className="repost-slot" data-testid="repost-slot">
+            <span className="post-action repost-sizer" aria-hidden="true">
               <NavIcon name="repost" size={20} />
-              {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
-            </button>
-          )}
+              {!iconOnly && <span className="post-action-label">Reposted</span>}
+            </span>
+            {state && (state.canRepost || state.reposted) && (
+              <button
+                type="button"
+                className={`post-action${reposted ? " on" : ""}`}
+                aria-pressed={reposted}
+                aria-label={reposted ? "Reposted" : "Repost"}
+                title={reposted ? "Undo your repost" : "Repost to your followers"}
+                disabled={!ready}
+                onClick={() => (reposted ? void repost(true) : setComposing((c) => !c))}
+              >
+                <NavIcon name="repost" size={20} />
+                {!iconOnly && <span className="post-action-label" aria-hidden="true">{reposted ? "Reposted" : "Repost"}</span>}
+              </button>
+            )}
+          </span>
           <ShareButton url={postUrl(post.id)} label="Send" iconOnly={iconOnly} iconSize={20} />
         </>
       )}

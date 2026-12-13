@@ -2,7 +2,8 @@
 import { commentBodyMax, type MyCommentReactions } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
 import Link from "next/link";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { loadDraft, saveDraft } from "@/lib/drafts";
 import { callApi, problem } from "@/lib/client";
 import { newId } from "@/lib/upload";
 import { queuedNotice, submitOutbox } from "@/lib/outbox";
@@ -38,16 +39,43 @@ interface Comment {
  */
 const commentsShown = 100;
 
+/** A touch screen (a phone keyboard): Enter is a new line and the button sends; a desktop keyboard sends with Enter. */
+export const touchKeyboard = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+
+/** Where the comment dialog's thread scrolls to: the newest, as it opens and when you send one. */
+export function useStickToNewest(scroller: RefObject<HTMLElement | null>, list: Array<{ authorId: string }> | undefined, uid: string | undefined) {
+  const seen = useRef(0);
+  const n = list?.length ?? 0;
+  const last = list && n > 0 ? list[n - 1]!.authorId : undefined;
+  useEffect(() => {
+    const el = scroller.current;
+    if (el && n > seen.current && (seen.current === 0 || last === uid)) el.scrollTop = el.scrollHeight;
+    seen.current = n;
+  }, [n, last, uid, scroller]);
+}
+
+/** After a delete the button is gone: put focus in the writing box of the dialog, not lost to the page. */
+export const focusComposer = () => document.querySelector<HTMLElement>(".comments-in-sheet .comments-composer textarea")?.focus();
+
 
 /**
  * A post's comments, live, with replies one level deep under each one.
  * Members comment, reply, react, and edit or delete their own (the post's
  * author may delete any). Enter sends; Shift+Enter adds a line.
  */
-export function Comments({ postId, postAuthorId, autoFocus = false }: {
+export function Comments({ postId, postAuthorId, autoFocus = false, layout = "inline", onCount, onRetry }: {
   postId: string;
   postAuthorId?: string;
   autoFocus?: boolean;
+  /**
+   * "inline" (the card's own block, a reply box under its thread) or "sheet" (inside the comments dialog: the
+   * thread scrolls, the writing box stays at the bottom, and a reply shows a "Replying to" bar over it).
+   */
+  layout?: "inline" | "sheet";
+  /** The number of comments (replies too) once it is exact, as the thread changes: the card shows it. Not called when the thread is cut at the most shown. */
+  onCount?: (count: number) => void;
+  /** With it a failed load offers "Try again". */
+  onRetry?: () => void;
 }) {
   const { user } = useAuth();
   const { data, error } = useLiveQuery<Comment>(
@@ -59,6 +87,15 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
   const blocks = useBlocks(user);
   // The member's own reactions on this thread, read once for all its comments.
   const mine = useMyCommentReactions(user, `/v1/posts/${encodeURIComponent(postId)}/comments/reactions/mine`);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Oldest first, as shown (the query is newest first).
+  useStickToNewest(scroller, data ? [...data].reverse() : undefined, user?.uid);
+  const count = data && data.length < commentsShown ? data.length : null;
+  const report = useRef(onCount);
+  report.current = onCount;
+  useEffect(() => {
+    if (count !== null) report.current?.(count);
+  }, [count]);
 
   if (user === undefined) return null;
   if (!user) {
@@ -73,9 +110,42 @@ export function Comments({ postId, postAuthorId, autoFocus = false }: {
   const top = all.filter((c) => !c.parentId);
   const replies = (id: string) => all.filter((c) => c.parentId === id);
 
+  if (layout === "sheet") {
+    return (
+      <section className="comments comments-in-sheet" aria-label="Comment thread">
+        <div className="comments-scroll" ref={scroller}>
+          {error && <ErrorState onRetry={onRetry}>{error}</ErrorState>}
+          {data === undefined && !error && <LoadingState label="Loading comments…" />}
+          {data !== undefined && top.length === 0 && <EmptyState quiet>No comments yet. Start the conversation.</EmptyState>}
+          {top.map((c) => (
+            <div key={c.id} className="comment-thread">
+              <CommentRow comment={c} postId={postId} postAuthorId={postAuthorId} myReactions={mine} onReply={() => setReplyTo(c)} />
+              {replies(c.id).map((r) => (
+                <CommentRow key={r.id} comment={r} postId={postId} postAuthorId={postAuthorId} myReactions={mine} reply onReply={() => setReplyTo(r)} />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="comments-composer">
+          {replyTo && (
+            <p className="comments-replying" role="status">
+              <span>
+                Replying to <b>{replyTo.authorName || "this comment"}</b>
+              </span>
+              <button type="button" className="text-btn" aria-label="Cancel reply" onClick={() => setReplyTo(null)}>
+                Cancel
+              </button>
+            </p>
+          )}
+          <CommentBox postId={postId} replyTo={replyTo ?? undefined} onDone={() => setReplyTo(null)} remember />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="comments" aria-label="Comments">
-      {error && <ErrorState>{error}</ErrorState>}
+      {error && <ErrorState onRetry={onRetry}>{error}</ErrorState>}
       {data === undefined && !error && <LoadingState label="Loading comments…" />}
       {data !== undefined && top.length === 0 && <EmptyState quiet>No comments yet. Start the conversation.</EmptyState>}
       {top.map((c) => (
@@ -216,7 +286,7 @@ function CommentRow({
               type="button"
               disabled={busy}
               onClick={async () => {
-                if ((await askConfirm({ message: "Delete this comment?", confirmLabel: "Delete", destructive: true }))) void run(() => callApi(me, path, { method: "DELETE" }));
+                if ((await askConfirm({ message: "Delete this comment?", confirmLabel: "Delete", destructive: true }))) void run(() => callApi(me, path, { method: "DELETE" })).then(focusComposer);
               }}
             >
               Delete
@@ -240,8 +310,11 @@ function CommentBox({
   autoFocus = false,
   onDone,
   onCancel,
+  remember = false,
 }: {
   postId: string;
+  /** Keep what is typed here, per member and post (the app keeps an unsent comment), until it is sent or they sign out. */
+  remember?: boolean;
   replyTo?: Doc<Comment>;
   editing?: Doc<Comment>;
   autoFocus?: boolean;
@@ -249,11 +322,17 @@ function CommentBox({
   onCancel?: () => void;
 }) {
   const { user } = useAuth();
-  const [body, setBody] = useState(editing?.body ?? "");
+  const draftKey = `post_comment_${postId}`;
+  const [body, setBody] = useState(() => editing?.body ?? (remember && user ? loadDraft(user.uid, draftKey) : ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Choosing Reply on another comment moves the writing to it (the one box of the comments dialog).
+  const replyId = replyTo?.id;
+  useEffect(() => {
+    if (replyId) box.current?.focus();
+  }, [replyId]);
   if (!user) return null;
   const me = user;
 
@@ -280,6 +359,9 @@ function CommentBox({
         });
         if (done === "queued") setQueued(queuedNotice("Comment"));
         setBody("");
+        if (remember) saveDraft(me.uid, draftKey, "");
+        // The button that sent it goes dark with the empty box: keep focus in the box, not lost to the page.
+        box.current?.focus();
       }
       onDone?.();
     } catch (err) {
@@ -298,18 +380,24 @@ function CommentBox({
         maxLength={commentBodyMax}
         autoFocus={autoFocus}
         aria-label={editing ? "Edit your comment" : replyTo ? `Reply to ${replyTo.authorName ?? "this comment"}` : "Write a comment"}
-        placeholder={editing ? "" : replyTo ? `Reply to ${replyTo.authorName ?? "this comment"}` : "Write a comment"}
+        placeholder={editing ? "" : replyTo ? `Reply to ${replyTo.authorName ?? "this comment"}` : "Add a comment…"}
         onChange={(e) => {
           setBody(e.target.value);
+          if (remember) saveDraft(me.uid, draftKey, e.target.value);
           e.target.style.height = "auto";
           e.target.style.height = `${e.target.scrollHeight}px`;
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && !e.shiftKey && !touchKeyboard()) {
             e.preventDefault();
             void send();
           }
-          if (e.key === "Escape") onCancel?.();
+          // Escape ends the edit or reply, not the dialog around it (which would lose what is typed).
+          if (e.key === "Escape" && onCancel) {
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel();
+          }
         }}
       />
       <Button variant="primary" size="small" type="submit" disabled={busy || !body.trim()}>

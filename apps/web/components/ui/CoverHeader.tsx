@@ -12,7 +12,14 @@ import "./ui.css";
  * The cover is decoration (empty alt). Pass the picture as [avatar], an
  * Avatar or TeamLogo from this folder, ideally 88 px or more.
  */
+export type CoverHeaderVariant = "default" | "team" | "profile";
+
 export interface CoverHeaderProps {
+  /**
+   * The look: "default" (a 3:1 band, the picture at 120 to 160 px), "team" (a 240 px cover, a 152 px rounded-square logo with a
+   * solid ring, the name at 44 px and the buttons on the name row) or "profile" (300 px, a 184 px round photo, the counts at the lower right).
+   */
+  variant?: CoverHeaderVariant;
   coverUrl?: string | null;
   /**
    * The effective cover: the photo, else the chosen design, else the default design for `docId`. Wins over
@@ -40,11 +47,11 @@ export interface CoverHeaderProps {
   children?: ReactNode;
 }
 
-export function CoverHeader({ coverUrl, cover, watermark, avatar, title, subtitle, actions, menu, stats, coverAction, identity, as: Heading = "h1", children }: CoverHeaderProps) {
+export function CoverHeader({ variant = "default", coverUrl, cover, watermark, avatar, title, subtitle, actions, menu, stats, coverAction, identity, as: Heading = "h1", children }: CoverHeaderProps) {
   const image = cover ? coverImage(cover) : null;
   const plain = !image && !coverUrl;
   return (
-    <header className="ui-cover">
+    <header className={`ui-cover${variant === "default" ? "" : ` ui-cover--${variant}`}`}>
       <div
         className={`ui-cover-photo${plain && watermark ? " ui-cover-default" : ""}`}
         data-initials={plain ? watermark : undefined}
@@ -72,9 +79,19 @@ export function CoverHeader({ coverUrl, cover, watermark, avatar, title, subtitl
               {subtitle ? <p className="ui-cover-sub">{subtitle}</p> : null}
             </div>
           )}
-          {stats ? <div className="ui-cover-stats">{stats}</div> : null}
+          {stats && variant !== "profile" ? <div className="ui-cover-stats">{stats}</div> : null}
         </div>
-        {children ? <div className="ui-cover-extra">{children}</div> : null}
+        {variant === "profile" ? (
+          // The about text on the left, the counts at the lower right (they wrap under it on a narrow screen).
+          children || stats ? (
+            <div className="ui-cover-foot">
+              {children ? <div className="ui-cover-extra">{children}</div> : <span />}
+              {stats ? <div className="ui-cover-stats">{stats}</div> : null}
+            </div>
+          ) : null
+        ) : children ? (
+          <div className="ui-cover-extra">{children}</div>
+        ) : null}
       </div>
     </header>
   );

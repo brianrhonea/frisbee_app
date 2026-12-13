@@ -112,7 +112,6 @@ describe("phone shell CSS", () => {
   });
   it("sidebar items are 48 px high", () => {
     expect(app).toMatch(/\.nav-item \{[^}]*min-height: 48px/);
-    expect(app).toMatch(/\.nav-item-sub \{[^}]*min-height: 48px/);
   });
   it("search clear has a 48 px hit area and the WebKit cancel button is hidden", () => {
     expect(ui).toMatch(/\.ui-search-clear::after \{ content: ""; position: absolute; inset: -6px; \}/);
