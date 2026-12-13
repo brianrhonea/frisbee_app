@@ -5,11 +5,14 @@ import { openMember } from "./helpers";
 // Tournament dashboard A, signed in (synthetic world, emulators: see world/start.md): the one action under
 // the event info for a team admin. Ada runs Seattle Sidewinders (Mixed, Club) and hosts the event, so her
 // team fits it and she gets Apply with a team (an organizer gets what any viewer in her position would).
-// Cam runs only Capitol Hill Pickup Crew (Open, Pickup), which fits no division, so he gets the greyed Not
-// able to register with the reason. Both see it on every tab, and nothing else on the page enters a team.
+// Cam runs Capitol Hill Pickup Crew (Open, Pickup) and, through a role, the Sidewinders (Mixed, Club) too, so on
+// the Mixed Club event he would get Apply like Ada. A second event, for Women only, fits none of his teams, so
+// there he gets the greyed Not able to register with the reason. Both see it on every tab, and nothing else on
+// the page enters a team.
 
 const tabs = ["Overview", "Teams", "Schedule", "Results", "News"];
 let eventId = "";
+let womenEventId = "";
 
 async function asUser(browser: Browser, baseURL: string, who: "ben" | "cam") {
   const w = world();
@@ -47,6 +50,25 @@ test.beforeAll(async () => {
   });
   eventId = made.id as string;
   await api(ada, "PUT", `/v1/tournaments/${eventId}/status`, { status: "registration" });
+  // Women only: none of Ada's or Cam's teams (Mixed or Open) fits it.
+  const women = await api(ada, "POST", "/v1/tournaments", {
+    hostId: w.teamId,
+    kind: "tournament",
+    entryType: "teams",
+    enterHost: false,
+    name: `Header Action Women ${Date.now()}`,
+    startsOn,
+    visibility: "public",
+    divisions: ["women"],
+    format: {
+      level: "club",
+      maxTeams: 8,
+      minRoster: null,
+      settings: { format: "poolsSingleElim", playersOnField: 5, poolCount: 1, gameMinutes: 40, breakMinutes: 10, scoreCap: 13, timeoutsPerHalf: 1, fields: 2, startsAt: startsOn },
+    },
+  });
+  womenEventId = women.id as string;
+  await api(ada, "PUT", `/v1/tournaments/${womenEventId}/status`, { status: "registration" });
   await teamIdByName("Capitol Hill Pickup Crew");
 });
 
@@ -68,7 +90,7 @@ test("a team admin gets Apply with a team on every tab, and no other way to ente
 
 test("a team that fits no division gets the greyed Not able to register, with the reason", async ({ browser, baseURL }) => {
   const { ctx, page } = await asUser(browser, baseURL!, "cam");
-  await openMember(page, `/tournaments/${eventId}`);
+  await openMember(page, `/tournaments/${womenEventId}`);
   const nav = page.getByRole("navigation", { name: "Sections" });
   for (const tab of tabs) {
     await nav.getByRole("button", { name: tab }).click();
