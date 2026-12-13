@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
@@ -373,12 +374,20 @@ void main() {
       expect(backend.reactorCalls.first.$1, 'team/t1/p1');
     });
 
-    testWidgets('a long-press opens the picker', (tester) async {
+    testWidgets('holding opens the picker; sliding to 🔥 and lifting reacts', (
+      tester,
+    ) async {
       await pump(tester, reactions: controller);
-      await tester.longPress(find.byIcon(Icons.thumb_up_outlined));
-      await tester.pumpAndSettle();
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.thumb_up_outlined)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump(AppMotion.fast);
       expect(find.text(ReactionType.fire.emoji), findsWidgets);
-      await tester.tap(find.text(ReactionType.fire.emoji).last);
+      await finger.moveTo(
+        tester.getCenter(find.byKey(const Key('reaction-fire'))),
+      );
+      await finger.up();
       await tester.pumpAndSettle();
       expect(backend.setCalls.single, ('team/t1/p1', ReactionType.fire));
     });

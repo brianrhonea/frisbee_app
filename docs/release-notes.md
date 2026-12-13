@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.110
+
+- **Reactions:** press and hold Like, slide your finger to the reaction you want and let go. The one under your finger grows. Let go anywhere else and nothing changes. A quick tap still gives a 👍.
+- **Comments on Home:** tap Comment (or "3 comments") on a post and the comments open in a sheet over your feed. Read, reply, react, edit or delete yours, and write a new comment without leaving Home. A comment you haven't sent is kept if you close the sheet. Tap anywhere else on the post to open it as before.
+
 ## 0.0.109
 
 - **Repost:** the Repost button no longer appears on your own posts or on posts from private profiles, where it could not be used. If you already reposted a private post, you can still take it back.

@@ -12,7 +12,12 @@ import 'reaction_picker.dart';
 /// The Like button of a post, team post or comment, with reactions.
 ///
 /// - **Tap** gives 👍, or takes the user's reaction back.
-/// - **Long press** opens the [ReactionPicker], with a haptic tick.
+/// - **Hold, then slide** (LinkedIn style): holding opens the
+///   [ReactionPicker] with a haptic tick, the emoji under the finger grows,
+///   and lifting on one reacts with it ([ReactionHold]). Lifting anywhere
+///   else, or without sliding, just closes the bar.
+/// - **A screen reader's long press** opens the picker to tap (no finger to
+///   slide).
 /// - **Screen readers** hear the current reaction ("Reaction: Fire. Double
 ///   tap to remove.") and get one custom action per reaction, plus "Remove
 ///   reaction" while there is one.
@@ -48,6 +53,7 @@ class ReactionButton extends StatefulWidget {
 
 class _ReactionButtonState extends State<ReactionButton> {
   final _box = GlobalKey();
+  ReactionHold? _hold;
 
   ReactionsController get controller => widget.controller;
 
@@ -64,6 +70,12 @@ class _ReactionButtonState extends State<ReactionButton> {
         (old.target != widget.target || old.controller != controller)) {
       controller.ensureState(widget.target);
     }
+  }
+
+  @override
+  void dispose() {
+    _hold?.close();
+    super.dispose();
   }
 
   Future<void> _settle(Future<Result<void>> change) async {
@@ -89,6 +101,36 @@ class _ReactionButtonState extends State<ReactionButton> {
   void _pick(ReactionType? type) =>
       _settle(controller.react(widget.target, type, live: widget.live));
 
+  void _holdStart(LongPressStartDetails d) {
+    if (!widget.enabled || _hold != null) return;
+    final box = _box.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return;
+    HapticFeedback.mediumImpact();
+    _hold = ReactionHold.open(
+      context,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      selected: controller.myReaction(widget.target),
+    );
+    _hold?.move(d.globalPosition);
+  }
+
+  void _holdMove(LongPressMoveUpdateDetails d) => _hold?.move(d.globalPosition);
+
+  void _holdEnd(LongPressEndDetails d) {
+    final picked = _hold?.finish(d.globalPosition);
+    _hold = null;
+    if (picked == null || !mounted) return;
+    final mine = controller.myReaction(widget.target);
+    // Lifting on the reaction the user has takes it back.
+    _pick(picked == mine ? null : picked);
+  }
+
+  void _holdCancel() {
+    _hold?.close();
+    _hold = null;
+  }
+
+  /// The screen reader's long press: a bar to tap.
   Future<void> _openPicker() async {
     if (!widget.enabled) return;
     final box = _box.currentContext?.findRenderObject() as RenderBox?;
@@ -145,32 +187,37 @@ class _ReactionButtonState extends State<ReactionButton> {
                         _pick(null),
                 }
               : const {},
-          child: TextButton(
-            key: _box,
-            onPressed: widget.enabled ? _toggle : null,
-            onLongPress: widget.enabled ? _openPicker : null,
-            style: TextButton.styleFrom(
-              foregroundColor: color,
-              minimumSize: const Size(48, 48),
-              padding: EdgeInsets.symmetric(
-                horizontal: widget.inline ? AppSpace.sm : AppSpace.xs,
+          child: GestureDetector(
+            onLongPressStart: widget.enabled ? _holdStart : null,
+            onLongPressMoveUpdate: widget.enabled ? _holdMove : null,
+            onLongPressEnd: widget.enabled ? _holdEnd : null,
+            onLongPressCancel: _holdCancel,
+            child: TextButton(
+              key: _box,
+              onPressed: widget.enabled ? _toggle : null,
+              style: TextButton.styleFrom(
+                foregroundColor: color,
+                minimumSize: const Size(48, 48),
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.inline ? AppSpace.sm : AppSpace.xs,
+                ),
+                textStyle: widget.inline
+                    ? AppText.caption.copyWith(fontWeight: FontWeight.w600)
+                    : AppText.label,
               ),
-              textStyle: widget.inline
-                  ? AppText.caption.copyWith(fontWeight: FontWeight.w600)
-                  : AppText.label,
-            ),
-            child: widget.inline
-                ? Text(label)
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      icon,
-                      if (!widget.compact) ...[
-                        const SizedBox(width: AppSpace.xs),
-                        Text(label, maxLines: 1, softWrap: false),
+              child: widget.inline
+                  ? Text(label)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        if (!widget.compact) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          Text(label, maxLines: 1, softWrap: false),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+            ),
           ),
         );
       },

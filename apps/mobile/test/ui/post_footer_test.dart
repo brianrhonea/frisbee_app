@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -396,11 +397,22 @@ void main() {
       expect(backend.setCalls.last, (target.key, null));
     });
 
-    testWidgets('a long press opens the picker', (tester) async {
+    testWidgets('holding opens the picker; lifting off it closes it', (
+      tester,
+    ) async {
       await pump(tester);
       await tester.longPress(find.byType(ReactionButton));
       await tester.pumpAndSettle();
+      // The finger lifted on the button, not an emoji: closed, no change.
+      expect(find.byKey(const Key('reaction-picker')), findsNothing);
+      expect(backend.setCalls, isEmpty);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(ReactionButton)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
     });
 
     for (final t in ReactionType.values) {
@@ -724,9 +736,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(backend.setCalls, [(comment.key, ReactionType.like)]);
-      await tester.longPress(find.text('Like'));
-      await tester.pumpAndSettle();
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('Like')),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('the pill shows the top emoji and total, and opens who', (
