@@ -11,6 +11,8 @@ export const hoverOpenMs = 400;
 export const longPressMs = 500;
 /** The pointer may leave for this long (to reach the picker) before it closes again. */
 const hoverCloseMs = 250;
+/** A finger sliding over the bar may be this far above or below it (px; the app's _slack). */
+export const dragSlack = 8;
 
 /**
  * The reaction button of a post or comment, in place of Like.
@@ -26,12 +28,15 @@ const hoverCloseMs = 250;
  * - `aria-pressed` says whether you reacted and the name says which: "Like",
  *   or "Reaction: Fire".
  *
- * - Touch (and pen): hold to open the picker, then, without lifting, slide
- *   across it (LinkedIn style). The emoji under the finger is highlighted and
- *   a tick buzzes where the device can. Lifting on an emoji reacts with it
- *   (the one you have removes it); lifting anywhere else closes the picker
- *   and changes nothing. Scrolling is blocked for that one gesture only (a
- *   non-passive touchmove), so a scroll that starts before the hold still scrolls.
+ * - Touch (and pen), the LinkedIn way: hold to open the picker. Lift without
+ *   having slid onto it and it stays open, so you can tap an emoji (WCAG
+ *   2.5.7: no drag needed); a tap outside or Escape closes it. Slide over it
+ *   without lifting and the emoji under the finger is highlighted (a tick
+ *   buzzes where the device can); lifting on one reacts with it (the one you
+ *   have removes it), lifting anywhere else closes it with no change. The
+ *   hit zone has 8 px of vertical slack and snaps to the nearest emoji across
+ *   the gaps. Scrolling is blocked for that one gesture only (a non-passive
+ *   touchmove), so a scroll that starts before the hold still scrolls.
  *
  * The caller owns the state ([value], [onChange]), see useReaction.
  */
@@ -67,6 +72,8 @@ export function ReactionButton({
   /** The emoji under the finger while sliding. */
   const [hot, setHot] = useState<ReactionType | null>(null);
   const hotRef = useRef<ReactionType | null>(null);
+  /** The finger has been over the bar during this hold: only then does lifting decide (react, or close). */
+  const slid = useRef(false);
 
   const clear = (t: typeof hover) => {
     if (t.current) clearTimeout(t.current);
@@ -99,13 +106,25 @@ export function ReactionButton({
 
   /** The reaction of the picker's emoji at a point of the window, if there is one of this button's picker. */
   const typeAt = (x: number, y: number): ReactionType | null => {
+    const known = (t: string | undefined) => (t && (reactionTypes as readonly string[]).includes(t) ? (t as ReactionType) : null);
     const el = typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null;
     const item = el?.closest<HTMLElement>("[data-reaction]");
-    if (!item || !wrap.current?.contains(item)) return null;
-    const t = item.dataset.reaction as ReactionType | undefined;
-    return t && reactionTypes.includes(t) ? t : null;
+    if (item && wrap.current?.contains(item)) return known(item.dataset.reaction);
+    // Not exactly on one: within the bar's width and 8 px above or below it (a finger is not that exact), the nearest emoji across the gaps.
+    const menu = wrap.current?.querySelector<HTMLElement>('[role="menu"]');
+    if (!menu) return null;
+    const m = menu.getBoundingClientRect();
+    if (m.width === 0 || x < m.left || x > m.right || y < m.top - dragSlack || y > m.bottom + dragSlack) return null;
+    let best: { t: ReactionType | null; d: number } = { t: null, d: Infinity };
+    for (const c of menu.querySelectorAll<HTMLElement>("[data-reaction]")) {
+      const r = c.getBoundingClientRect();
+      const d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (d < best.d) best = { t: known(c.dataset.reaction), d };
+    }
+    return best.t;
   };
   const track = (t: ReactionType | null) => {
+    if (t) slid.current = true;
     if (hotRef.current === t) return;
     hotRef.current = t;
     setHot(t);
@@ -119,19 +138,28 @@ export function ReactionButton({
     const t = cancelled ? null : typeAt(x, y);
     hotRef.current = null;
     setHot(null);
-    // Lifted on an emoji: react with it. Anywhere else (the button, the gap, outside): close, no change.
+    // Lifted without having slid onto the bar: it stays open for a tap (a cancelled gesture is the browser's, so it closes).
+    if (!slid.current && !cancelled) return;
+    // Slid, then lifted on an emoji: react with it. Anywhere else (the button, the gap, outside): close, no change.
     if (t) pick(t);
     else close(false);
   };
 
-  // A click or tap outside closes it.
+  // A click or tap outside closes it, and so does Escape (a picker left open by a touch has no focus to hear it).
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => {
       if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) setOpen(null);
     };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+    };
     document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
 
   const pick = (t: ReactionType) => {
@@ -195,6 +223,7 @@ export function ReactionButton({
           if (e.pointerType === "mouse" || disabled) return;
           longPressed.current = false;
           dragging.current = false;
+          slid.current = false;
           clear(press);
           press.current = setTimeout(() => {
             longPressed.current = true;

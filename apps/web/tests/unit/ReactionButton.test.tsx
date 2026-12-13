@@ -267,7 +267,7 @@ describe("ReactionButton hover and long press", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("a long press on touch opens it; lifting without sliding closes it with no change, and the click that ends it does not react", () => {
+  it("a long press on touch opens it; lifting without sliding leaves it open for a tap, and the click that ends it does not react", () => {
     vi.useFakeTimers();
     const onChange = vi.fn();
     render(<ReactionButton value={null} onChange={onChange} />);
@@ -278,6 +278,10 @@ describe("ReactionButton hover and long press", () => {
     fireEvent.pointerUp(b, { pointerType: "touch" });
     fireEvent.click(b);
     expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    // A tap on an emoji picks it.
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Fire/ }));
+    expect(onChange).toHaveBeenCalledWith("fire");
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
@@ -339,6 +343,67 @@ describe("ReactionButton hold and drag (touch)", () => {
     fireEvent.pointerUp(b, { pointerType: "touch", clientX: 40, clientY: -30 });
     expect(onChange).toHaveBeenCalledWith(null);
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("lifted without sliding, a tap outside closes it and so does Escape, with no change", () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">elsewhere</button>
+        <ReactionButton value={null} onChange={onChange} />
+      </>,
+    );
+    const b = main("Like");
+    hold(b);
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 5, clientY: 5 });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("elsewhere"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    hold(b);
+    fireEvent.pointerUp(b, { pointerType: "touch" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("slid over the bar, then lifted off it, closes it with no change", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    at(emoji("Haha"));
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 40, clientY: -30 });
+    at(null);
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 40, clientY: 300 });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("the hit zone has 8 px of slack above and below the bar and snaps to the nearest emoji across the gaps", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    const rect = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect;
+    const menu = screen.getByRole("menu");
+    menu.getBoundingClientRect = () => rect(100, 100, 280, 52);
+    screen.getAllByRole("menuitemradio").forEach((el, i) => (el.getBoundingClientRect = () => rect(104 + i * 46, 104, 44, 44)));
+    at(menu); // not on an emoji: the gap, or the bar's padding
+    // Over the 2 px gap between Like (104-148) and Love (150-194): the nearer one wins.
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 149, clientY: 126 });
+    expect(document.querySelectorAll(".reaction-choice.hot")).toHaveLength(1);
+    // 6 px above the bar's top edge is still in the zone, over Fire (the 3rd cell: 196-240).
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 220, clientY: 94 });
+    expect(emoji("Fire")).toHaveClass("hot");
+    // 12 px below the bottom is out.
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 220, clientY: 164 });
+    expect(document.querySelector(".reaction-choice.hot")).toBeNull();
+    // Beyond the bar's sides is out too.
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 90, clientY: 126 });
+    expect(document.querySelector(".reaction-choice.hot")).toBeNull();
+    fireEvent.pointerMove(b, { pointerType: "touch", clientX: 220, clientY: 94 });
+    fireEvent.pointerUp(b, { pointerType: "touch", clientX: 220, clientY: 94 });
+    expect(onChange).toHaveBeenCalledWith("fire");
   });
 
   it("lifting outside the picker closes it with no change", () => {

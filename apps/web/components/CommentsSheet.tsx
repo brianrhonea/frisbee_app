@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useOnline } from "@/lib/online";
 import { Comments } from "./Comments";
 import { TeamPostComments } from "./team/TeamPostComments";
 import { Dialog } from "./Dialog";
@@ -14,7 +15,8 @@ function useKeyboardInset(): number {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    // Pinch-zoom shrinks the visual viewport too, and is not a keyboard: leave the sheet where it is.
+    const update = () => setInset(vv.scale > 1 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
@@ -50,9 +52,10 @@ export function CommentsSheet({
 }) {
   const [attempt, setAttempt] = useState(0);
   const keyboard = useKeyboardInset();
+  const online = useOnline();
   return (
     <Dialog label="Comments" onClose={onClose} className="comments-sheet" dismissOnBackdrop>
-      <div className="comments-sheet-card" style={keyboard ? ({ "--kb": `${keyboard}px` } as React.CSSProperties) : undefined}>
+      <div className="comments-sheet-card" data-kb={keyboard ? "up" : undefined} style={keyboard ? ({ "--kb": `${keyboard}px` } as React.CSSProperties) : undefined}>
         <header className="comments-sheet-head">
           <h2>Comments</h2>
           <button type="button" className="icon-btn" aria-label="Close comments" onClick={onClose}>
@@ -61,6 +64,11 @@ export function CommentsSheet({
             </svg>
           </button>
         </header>
+        {!online && (
+          <p className="comments-offline" role="status">
+            You&apos;re offline. Comments may be out of date, and new ones send when you&apos;re back online.
+          </p>
+        )}
         {team ? (
           <TeamPostComments key={attempt} teamId={team.teamId} postId={postId} moderator={team.moderator} layout="sheet" onRetry={() => setAttempt((a) => a + 1)} />
         ) : (

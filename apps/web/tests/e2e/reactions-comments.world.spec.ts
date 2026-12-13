@@ -132,7 +132,7 @@ test("Post card: a click anywhere that is not a control opens the post, a contro
   await expect(page.locator("article").filter({ hasText: pickup }).first()).toBeVisible({ timeout: 20_000 });
 });
 
-test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lifting elsewhere closes it with no change", async ({ page }) => {
+test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lifting off the bar closes it, lifting without sliding leaves it open to tap", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 600, "touch screens only (the phone project has touch)");
   const card = await openHome(page);
   const like = card.getByRole("button", { name: "Like", exact: true });
@@ -147,7 +147,11 @@ test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lift
   };
   const menu = page.getByRole("menu", { name: "Choose a reaction" });
 
-  // 1. Hold, slide onto Fire (highlighted), lift: reacts with Fire.
+  // 1. Hold, slide onto Fire (highlighted), lift: reacts with Fire, and sends exactly one /reaction request.
+  const reactionWrites: string[] = [];
+  page.on("request", (r) => {
+    if (/\/v1\/posts\/[^/]+\/reaction$/.test(new URL(r.url()).pathname) && r.method() !== "GET" && r.method() !== "OPTIONS") reactionWrites.push(r.method());
+  });
   let from = await center(like);
   await touch("touchStart", from.x, from.y);
   await page.waitForTimeout(700);
@@ -166,6 +170,9 @@ test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lift
   const mine = card.getByRole("button", { name: "Reaction: Fire" });
   await expect(mine).toHaveAttribute("aria-pressed", "true");
   expect(new URL(page.url()).pathname).toBe("/"); // the lift did not open the post
+  await page.waitForTimeout(1500);
+  expect(reactionWrites).toEqual(["PUT"]); // one hold, slide and lift: one request
+  reactionWrites.length = 0;
 
   // 2. Hold again, lift on the Fire you have: it is removed.
   from = await center(mine);
@@ -199,14 +206,33 @@ test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lift
   expect(wrote).toBe(false);
   await expect(card.getByRole("button", { name: "Like", exact: true })).toHaveAttribute("aria-pressed", "false");
 
-  // 4. Hold and lift without sliding: closes, nothing written.
+  // 4. Hold and lift without sliding: the picker stays open (no drag needed), nothing is written, and a tap on an emoji reacts.
   from = await center(like);
   await touch("touchStart", from.x, from.y);
   await page.waitForTimeout(700);
   await expect(menu).toBeVisible();
   await touch("touchEnd");
+  await page.waitForTimeout(400);
+  await expect(menu).toBeVisible();
+  expect(wrote).toBe(false);
+  const tapPut = page.waitForResponse((r) => r.request().method() === "PUT" && /\/v1\/posts\/[^/]+\/reaction$/.test(new URL(r.url()).pathname) && r.ok());
+  await menu.getByRole("menuitemradio", { name: "Clap" }).tap();
+  await tapPut;
   await expect(menu).toBeHidden();
-  await page.waitForTimeout(500);
+  await expect(card.getByRole("button", { name: "Reaction: Clap" })).toHaveAttribute("aria-pressed", "true");
+  // Take it back (a click on the button), so the world is as it was.
+  const tapDel = page.waitForResponse((r) => r.request().method() === "DELETE" && /\/v1\/posts\/[^/]+\/reaction$/.test(new URL(r.url()).pathname) && r.ok());
+  await card.getByRole("button", { name: "Reaction: Clap" }).tap();
+  await tapDel;
+  wrote = false;
+  // ...and a tap outside closes a picker left open.
+  from = await center(like);
+  await touch("touchStart", from.x, from.y);
+  await page.waitForTimeout(700);
+  await touch("touchEnd");
+  await expect(menu).toBeVisible();
+  await page.mouse.click(5, 300);
+  await expect(menu).toBeHidden();
   expect(wrote).toBe(false);
 
   // 5. A scroll that starts on the button before the hold still scrolls the page, and opens no picker.
