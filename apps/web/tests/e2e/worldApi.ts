@@ -52,4 +52,16 @@ export async function removeYouthTeam(): Promise<void> {
   await api(cam, "DELETE", `/v1/teams/${id}`, { name: "Cascade Youth Team" });
 }
 
+/** The uids the roster spots of [teamId] are linked to now (an emulator read as the owner), so a test can say who the link picker offers whatever ran before it. */
+export async function linkedRosterUids(teamId: string): Promise<Set<string>> {
+  const res = await fetch(`http://${FS}/v1/projects/demo-stall10/databases/(default)/documents/teams/${teamId}:runQuery`, {
+    method: "POST",
+    headers: { authorization: "Bearer owner", "content-type": "application/json" },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "roster" }] } }),
+  });
+  if (!res.ok) throw new Error(`read roster: ${await res.text()}`);
+  const rows = (await res.json()) as { document?: { fields?: { userId?: { stringValue?: string } } } }[];
+  return new Set(rows.flatMap((r) => (r.document?.fields?.userId?.stringValue ? [r.document.fields.userId.stringValue] : [])));
+}
+
 export { api };

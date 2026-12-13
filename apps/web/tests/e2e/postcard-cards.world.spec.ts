@@ -30,11 +30,11 @@ for (const size of sizes) {
       if (theme === "dark") expect(shadow).toBe("none");
       else expect(shadow).not.toBe("none");
     }
-    // The side margin on a phone is 12 px, and nothing scrolls sideways.
+    // The side margin on a phone is the 16 px page margin (web 0.96.1 removed the 12 px card margin: "Phone cards keep the 16 px page margin on both platforms"), and nothing scrolls sideways.
     if (size.width === 375) {
       const box = await card.boundingBox();
-      expect(box!.x).toBeGreaterThanOrEqual(11);
-      expect(box!.x).toBeLessThanOrEqual(13);
+      expect(box!.x).toBeGreaterThanOrEqual(15);
+      expect(box!.x).toBeLessThanOrEqual(17);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // "…more" shows only where the text is cut, and opens the post page.

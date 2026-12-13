@@ -40,11 +40,12 @@ test("Q1 athlete profile: cover header, Follow and Message, quiet Report and Blo
   await expect(page.getByText("No stats yet. Stats come from games kept in the app.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible();
   // The Posts count (a Firestore count of the posts this member may see): Ben has one.
-  const counts = head.getByRole("list", { name: "Activity" });
+  const counts = head.getByRole("list", { name: "Profile stats" });
   await expect(counts).toContainText("1", { timeout: 15_000 });
   await expect(counts).toContainText("Post");
-  // No header photo: the designed default band with the initials.
-  await expect(head.locator(".ui-cover-default")).toHaveAttribute("data-initials", "BO");
+  // No header photo or chosen design: the profile's default design (picked from its id), not the plain initials band.
+  await expect(head.locator(".ui-cover-photo")).toHaveAttribute("data-cover", /^design:/);
+  await expect(head.locator(".ui-cover-default")).toHaveCount(0);
   await noSideScroll(page);
   await axeBothThemes(page, "Q1 profile");
 });
@@ -71,14 +72,14 @@ test("Q2 Discover: search results are list rows, empty and hint states are the s
   await noSideScroll(page);
   await axeBothThemes(page, "Q2 discover");
   await page.getByRole("searchbox", { name: "Search Hylite" }).fill("cascade");
-  await expect(page.locator(".explore-rows .ui-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".explore-rows .cover-card").first()).toBeVisible({ timeout: 30_000 });
   // The title comes back with the page after the address changes (search rewrites ?q=).
   await expect(page).toHaveTitle(/Discover/);
   await noSideScroll(page);
   await axeBothThemes(page, "Q2 discover results");
   // Teams and communities Ada belongs to say Joined (a success pill with words, not colour alone).
   await page.getByRole("searchbox", { name: "Search Hylite" }).fill("seattle");
-  await expect(page.locator(".explore-rows .ui-row", { hasText: "Seattle Ultimate Community" }).getByText("Joined")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".explore-rows .cover-card", { hasText: "Seattle Ultimate Community" }).getByText("Joined")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Your group")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search Hylite" }).fill("zzzzqq");
   await expect(page.getByText("Nothing found")).toBeVisible({ timeout: 30_000 });

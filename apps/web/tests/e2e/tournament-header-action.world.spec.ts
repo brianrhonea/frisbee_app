@@ -42,7 +42,7 @@ test.beforeAll(async () => {
       level: "club",
       maxTeams: 8,
       minRoster: null,
-      settings: { format: "pool_play", playersOnField: 5, poolCount: 1, gameMinutes: 40, breakMinutes: 10, scoreCap: 13, timeoutsPerHalf: 1, fields: 2, startsAt: startsOn },
+      settings: { format: "poolsSingleElim", playersOnField: 5, poolCount: 1, gameMinutes: 40, breakMinutes: 10, scoreCap: 13, timeoutsPerHalf: 1, fields: 2, startsAt: startsOn },
     },
   });
   eventId = made.id as string;
