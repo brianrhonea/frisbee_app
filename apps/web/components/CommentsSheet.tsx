@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Comments } from "./Comments";
+import { TeamPostComments } from "./team/TeamPostComments";
 import { Dialog } from "./Dialog";
 import "./comments_sheet.css";
 
@@ -37,12 +38,15 @@ export function CommentsSheet({
   postAuthorId,
   onClose,
   onCount,
+  team,
 }: {
   postId: string;
   postAuthorId?: string;
   onClose: () => void;
   /** The thread's exact number of comments, as it changes. */
   onCount?: (count: number) => void;
+  /** A team post's thread (Home): its team, and whether the viewer may delete anyone's comment. No replies or edits there. */
+  team?: { teamId: string; moderator: boolean };
 }) {
   const [attempt, setAttempt] = useState(0);
   const keyboard = useKeyboardInset();
@@ -57,7 +61,11 @@ export function CommentsSheet({
             </svg>
           </button>
         </header>
-        <Comments key={attempt} postId={postId} postAuthorId={postAuthorId} layout="sheet" onCount={onCount} onRetry={() => setAttempt((a) => a + 1)} />
+        {team ? (
+          <TeamPostComments key={attempt} teamId={team.teamId} postId={postId} moderator={team.moderator} layout="sheet" onRetry={() => setAttempt((a) => a + 1)} />
+        ) : (
+          <Comments key={attempt} postId={postId} postAuthorId={postAuthorId} layout="sheet" onCount={onCount} onRetry={() => setAttempt((a) => a + 1)} />
+        )}
       </div>
     </Dialog>
   );

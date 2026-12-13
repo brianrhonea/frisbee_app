@@ -220,3 +220,36 @@ test("Reactions on touch: hold Like, slide onto an emoji and lift to react; lift
   await expect(menu).toBeHidden();
   expect(wrote).toBe(false);
 });
+
+test("Team post on Home: a member's Comment opens the team thread in the sheet or dialog (no Reply or Edit), and writing and deleting work", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await openMember(page, "/");
+  const card = page.locator("article.post-team", { hasText: "Practice moves to the north field" }).first();
+  await expect(card).toBeVisible();
+  const button = card.getByRole("button", { name: "Comment", exact: true });
+  await expect(button).toHaveAttribute("aria-haspopup", "dialog");
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Comments" });
+  await expect(dialog).toBeVisible();
+  await expect(card.locator(":scope > .comments")).toHaveCount(0); // not inline
+  const sheet = dialog.locator(".comments-sheet-card");
+  const box = (await sheet.boundingBox())!;
+  if (width < 600) expect(box.y + box.height).toBeGreaterThanOrEqual(page.viewportSize()!.height - 2);
+  else expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(2);
+  await expect(dialog.getByText("No comments yet.")).toBeVisible({ timeout: 20_000 });
+  expect(describeViolations(await axeViolations(page))).toEqual([]);
+  await page.screenshot({ path: `${shots}/after-team-sheet-${width}.png` });
+
+  const text = `Team sheet ${Date.now()}`;
+  await dialog.getByRole("textbox", { name: "Write a comment" }).fill(text);
+  await dialog.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(dialog.getByText(text)).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole("button", { name: "Reply" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("dialog", { name: "Are you sure?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(dialog.getByText("No comments yet.")).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+});

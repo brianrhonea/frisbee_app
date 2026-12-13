@@ -22,11 +22,14 @@ export function TeamPostReactions({
   post,
   onComment,
   commentsOpen,
+  commentsDialog,
 }: {
   teamId: string;
   post: { id: string; reactions?: Summary; reactionCounts?: unknown; commentCount?: number };
-  onComment?: () => void;
+  onComment?: (opener?: HTMLElement) => void;
   commentsOpen?: boolean;
+  /** The thread opens in a dialog (Home): the buttons say so. */
+  commentsDialog?: boolean;
 }) {
   const { user } = useAuth();
   const live = useMemo(() => post.reactions ?? summarizeReactions(post.reactionCounts), [post.reactions, post.reactionCounts]);
@@ -69,7 +72,7 @@ export function TeamPostReactions({
 
   const commentCount = post.commentCount ?? 0;
   if (!user || status === "unavailable") {
-    return <PostFooter summary={react.summary} commentCount={commentCount} onComment={onComment} commentsOpen={commentsOpen} />;
+    return <PostFooter summary={react.summary} commentCount={commentCount} onComment={onComment} commentsOpen={commentsOpen} commentsDialog={commentsDialog} />;
   }
   return (
     <PostFooter
@@ -79,6 +82,7 @@ export function TeamPostReactions({
       commentCount={commentCount}
       onComment={onComment}
       commentsOpen={commentsOpen}
+      commentsDialog={commentsDialog}
       notice={
         <>
           {status === "error" && (

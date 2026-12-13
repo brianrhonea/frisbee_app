@@ -30,7 +30,21 @@ interface TeamPostComment {
  * 100), with a box to add one. Members only; written through the API. Its
  * author or a team admin ([moderator]) deletes a comment.
  */
-export function TeamPostComments({ teamId, postId, moderator }: { teamId: string; postId: string; moderator: boolean }) {
+export function TeamPostComments({
+  teamId,
+  postId,
+  moderator,
+  layout = "inline",
+  onRetry,
+}: {
+  teamId: string;
+  postId: string;
+  moderator: boolean;
+  /** "sheet": inside the comments dialog, the thread scrolls and the box stays at the bottom. */
+  layout?: "inline" | "sheet";
+  /** With it a failed load offers "Try again". */
+  onRetry?: () => void;
+}) {
   const askConfirm = useConfirm();
   const { user } = useAuth();
   const { data, error } = useLiveQuery<TeamPostComment>(
@@ -77,10 +91,11 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
   }
 
   const all = [...(data ?? [])].reverse();
-  return (
-    <section className="comments" aria-label="Comments">
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {data === undefined && !error && <p className="muted small">Loading comments…</p>}
+  const sheet = layout === "sheet";
+  const rows = (
+    <>
+      {error && <ErrorNote onRetry={onRetry}>{error}</ErrorNote>}
+      {data === undefined && !error && <p className="muted small" role="status">Loading comments…</p>}
       {data !== undefined && all.length === 0 && <p className="muted small">No comments yet.</p>}
       {all.map((c) => {
         const name = c.authorName || "Member";
@@ -142,6 +157,10 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
           </div>
         );
       })}
+    </>
+  );
+  const composer = (
+    <>
       <form className="comment-box" onSubmit={(e) => void send(e)}>
         <textarea
           value={body}
@@ -166,6 +185,20 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
         </button>
       </form>
       {problemText && <p className="post-error">{problemText}</p>}
+    </>
+  );
+  if (sheet) {
+    return (
+      <section className="comments comments-in-sheet" aria-label="Comment thread">
+        <div className="comments-scroll">{rows}</div>
+        <div className="comments-composer">{composer}</div>
+      </section>
+    );
+  }
+  return (
+    <section className="comments" aria-label="Comments">
+      {rows}
+      {composer}
     </section>
   );
 }

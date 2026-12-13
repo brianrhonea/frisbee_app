@@ -22,7 +22,7 @@ const itemKey = (item: FeedItem) => (item.kind === "user" ? userFeedKey(item.pos
 function FeedPost({ item }: { item: FeedItem }) {
   if (item.kind === "user") return <PostCard post={item.post} commentsIn="sheet" />;
   return (
-    <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} />
+    <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} commentsSheet={item.member} />
   );
 }
 
