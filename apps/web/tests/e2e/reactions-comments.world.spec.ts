@@ -7,7 +7,7 @@ import { axeViolations, describeViolations, openMember } from "./helpers";
 test.setTimeout(100_000);
 
 const pickup = "Looking for a pickup game on Sunday";
-const shots = "../../review/web/reactions-comments";
+const shots = "../review/reactions-comments";
 
 /** Cam's seeded post, on Home (where it is suggested to Ada). */
 async function openHome(page: import("@playwright/test").Page) {

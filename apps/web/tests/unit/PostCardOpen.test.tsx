@@ -104,6 +104,18 @@ describe("PostCard: a click on the card opens the post", () => {
     expect(opened).toHaveLength(0);
   });
 
+  it("a click inside the inline comments or a form in the card does not navigate", () => {
+    const { container } = render(<PostCard post={post()} />);
+    for (const html of ['<div class="comments"><p id="c1">a comment</p></div>', '<form><div id="c2">padding</div></form>']) {
+      const host = document.createElement("div");
+      host.innerHTML = html;
+      container.querySelector("article")!.appendChild(host);
+    }
+    fireEvent.click(container.querySelector("#c1")!);
+    fireEvent.click(container.querySelector("#c2")!);
+    expect(opened).toHaveLength(0);
+  });
+
   it("a click on a link in the text does not navigate the card", () => {
     render(<PostCard post={post({ body: "see https://example.com/x now" })} />);
     fireEvent.click(screen.getByRole("link", { name: /example\.com/ }));

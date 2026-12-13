@@ -4,6 +4,15 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.98.0 — 2026-12-12
+
+Hold and drag to react on touch screens; comments open in a sheet on Home; a click on a post card opens the post.
+
+- Reactions on touch: hold Like until the picker opens, then slide across it without lifting. The emoji under the finger is highlighted and enlarged (no scaling with reduced motion, the ring stays) and the phone ticks when it changes, where the browser allows. Lift on an emoji to react with it (the one you already have removes it). Lift anywhere else, or without sliding, and the picker closes with no change. The page cannot scroll during that held gesture only; a scroll that starts on the button before the hold still scrolls. The mouse hover, the keyboard and the menu are unchanged.
+- Home feed: the Comment button and the "N comments" count open the post's comments in a dialog, not inline. Under 600 px it is a bottom sheet lifted above the on-screen keyboard; wider it is a centred dialog. It is a modal dialog named Comments (focus stays inside, Escape or a click outside closes it, focus goes back to the button). Inside: read, react, reply (with a "Replying to" bar), edit and delete your own, and write; the box stays fixed under the scrolling thread. Loading, empty, error (with Try again) and signed-out states are the same as before. The card's comment count follows the thread. Other pages (a profile, the community, the post's own page) keep their inline comments.
+- Post cards (every feed): a click anywhere that is not a control opens the post's page, as on the app. The time link stays the one real link; Ctrl, Cmd or Shift click and middle click open a new tab; selecting text, using a control or a dialog, and editing do not navigate.
+- Tests: reaction drag (unit and touch browser), the comments dialog, the card click.
+
 ## 0.97.1 — 2026-12-12
 
 Design-review fixes.

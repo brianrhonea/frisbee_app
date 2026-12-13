@@ -465,6 +465,17 @@ describe("ReactionButton hold and drag (touch)", () => {
     expect(onChange).toHaveBeenCalledWith("love");
   });
 
+  it("when no click follows a lift, the next real click still reacts", () => {
+    const onChange = vi.fn();
+    render(<ReactionButton value={null} onChange={onChange} />);
+    const b = main("Like");
+    hold(b);
+    fireEvent.pointerUp(b, { pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(600));
+    fireEvent.click(b);
+    expect(onChange).toHaveBeenCalledWith("like");
+  });
+
   it("the picker's items carry their reaction for the finger to find", () => {
     render(<ReactionButton value={null} onChange={() => {}} />);
     fireEvent.keyDown(main("Like"), { key: "ArrowDown" });

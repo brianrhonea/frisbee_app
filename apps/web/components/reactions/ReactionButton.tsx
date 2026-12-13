@@ -114,6 +114,8 @@ export function ReactionButton({
   const endDrag = (x: number, y: number, cancelled: boolean) => {
     if (!dragging.current) return;
     dragging.current = false;
+    // The click that ends a long press is swallowed; if the browser sends none, do not swallow the next real one.
+    setTimeout(() => (longPressed.current = false), 500);
     const t = cancelled ? null : typeAt(x, y);
     hotRef.current = null;
     setHot(null);

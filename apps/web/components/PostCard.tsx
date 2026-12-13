@@ -44,7 +44,7 @@ function linkLabel(url: string): string {
 const postHref = (id: string) => `/posts/${encodeURIComponent(id)}`;
 
 /** What a click on the card leaves to itself: anything with its own job (links, buttons, fields, menus, the dialogs inside it). */
-const ownClick = 'a, button, input, textarea, select, summary, label, details, dialog, [role="button"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="link"], [contenteditable="true"], [data-own-click]';
+const ownClick = 'a, button, input, textarea, select, summary, label, details, dialog, [role="button"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="link"], [contenteditable="true"], [data-own-click], form, .comments, .comments-join';
 
 /** Only web links become anchors (never javascript: or other schemes). */
 const isWebLink = (url: string) => /^https?:\/\//i.test(url);
@@ -272,6 +272,9 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
   const [sheet, setSheet] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const [counted, setCounted] = useState<number | undefined>();
+  // A new count from the live page wins over the one the dialog last reported.
+  const givenCount = (initial.repostOf ? initial.original : initial)?.commentCount;
+  useEffect(() => setCounted(undefined), [givenCount]);
   const article = useRef<HTMLElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -392,7 +395,7 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
           window.open(link.href, "_blank", "noopener");
           return;
         }
-        // Selecting text (a drag, a double click) is not a click on the card.
+        // Selecting text by dragging is not a click on the card (the first click of a double click still is: a known limit).
         if (window.getSelection()?.toString()) return;
         link.click();
       }
