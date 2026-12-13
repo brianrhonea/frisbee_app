@@ -10,6 +10,7 @@ vi.mock("@/lib/client", async () => {
 });
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
 vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }), useLiveDoc: () => ({ data: null }) }));
+vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: () => false }) }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
 vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => async () => true }));
 vi.mock("@/lib/messages", () => ({

@@ -13,8 +13,8 @@ dialog.dialog > .comments-sheet { overflow: visible; max-height: none; }
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
   padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg); border-bottom: 1px solid var(--line); flex: none;
 }
-.comments-sheet-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
-.comments-sheet-head .icon-btn { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.comments-sheet-head h2 { margin: 0; font-size: var(--text-section-size); font-weight: 600; }
+.comments-sheet-head .icon-btn { min-width: 48px; min-height: 48px; display: grid; place-items: center; }
 
 /* The thread scrolls; the writing box stays. */
 .comments-in-sheet { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; padding: 0; border: 0; }
@@ -24,9 +24,12 @@ dialog.dialog > .comments-sheet { overflow: visible; max-height: none; }
 .comments-replying {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
   margin: 0 0 var(--space-xs); padding: 0 var(--space-sm); min-height: 44px; border-radius: var(--radius-control);
-  background: var(--accent-soft); color: var(--accent-ink); font-size: 0.88rem;
+  background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-secondary-size);
 }
-.comments-replying .text-btn { min-height: 44px; min-width: 44px; }
+.comments-replying { min-height: 48px; }
+.comments-replying .text-btn { min-height: 48px; min-width: 48px; }
+.comments-offline { margin: 0; padding: var(--space-sm) var(--space-lg); color: var(--muted); background: var(--field); font-size: var(--text-caption-size); flex: none; }
+.comments-in-sheet .comments-composer .btn, .comments-in-sheet .comments-composer textarea { min-height: 48px; }
 
 /* Phones: a sheet from the bottom edge, as tall as fits, lifted above the on-screen keyboard (--kb). */
 @media (max-width: 599px) {
@@ -37,5 +40,7 @@ dialog.dialog > .comments-sheet { overflow: visible; max-height: none; }
     transform: translateY(calc(-1 * var(--kb, 0px)));
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+  /* The keyboard covers the home-indicator strip: no padding for it then. */
+  .comments-sheet-card[data-kb="up"] { padding-bottom: 0; }
   .comments-in-sheet .comments-scroll, .comments-in-sheet .comments-composer { padding-inline: var(--space-md); }
 }

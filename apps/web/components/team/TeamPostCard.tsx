@@ -73,6 +73,7 @@ export function TeamPostCard({
   teamId,
   teamHref,
   commentsSheet = false,
+  moderator = false,
 }: {
   post: TeamPostView;
   teamName: string;
@@ -87,6 +88,8 @@ export function TeamPostCard({
   comments?: () => ReactNode;
   /** Home: a team member's Comment button and count open the thread in a dialog (CommentsSheet), not inline. Needs [teamId]. */
   commentsSheet?: boolean;
+  /** The viewer manages the team (manageTeam): they may delete anyone's comment in the dialog, as on the team page. */
+  moderator?: boolean;
 }) {
   const images = post.images ?? [];
   const links = (post.links ?? []).filter(isWebLink);
@@ -189,7 +192,7 @@ export function TeamPostCard({
         )
       )}
       {comments && !inSheet && open && comments()}
-      {sheet && inSheet && <CommentsSheet postId={post.id} onClose={closeSheet} team={{ teamId: teamId!, moderator: false }} />}
+      {sheet && inSheet && <CommentsSheet postId={post.id} onClose={closeSheet} team={{ teamId: teamId!, moderator }} />}
     </article>
   );
 }

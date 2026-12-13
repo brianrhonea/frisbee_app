@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The comments dialog of the Home feed: the thread of a post in a modal dialog (a bottom sheet on a phone, centred on wider
@@ -14,6 +14,8 @@ vi.mock("@/lib/live", () => ({
   },
 }));
 vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: () => false }) }));
+const net = { online: true };
+vi.mock("@/lib/online", () => ({ useOnline: () => net.online }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
 const confirmAnswer = { yes: true };
 vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(confirmAnswer.yes) }));
@@ -55,6 +57,10 @@ beforeEach(() => {
   live.error = null;
   live.calls = 0;
   confirmAnswer.yes = true;
+  net.online = true;
+  window.localStorage.clear();
+  delete (window as unknown as Record<string, unknown>).matchMedia;
+  delete (window as unknown as Record<string, unknown>).visualViewport;
   api.length = 0;
   sent.length = 0;
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -255,5 +261,90 @@ describe("CommentsSheet: writing", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Like" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Like" }));
     await waitFor(() => expect(api.some((c) => c.method === "PUT" && /\/comments\/c1\/reaction$/.test(c.path))).toBe(true));
+  });
+});
+
+describe("CommentsSheet: review fixes", () => {
+  it("Escape during an inline edit ends the edit, keeps the text and does not close the dialog", () => {
+    live.data = [comment("c1", { authorId: "me", authorName: "Me", body: "mine" })];
+    const onClose = open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByRole("textbox", { name: "Edit your comment" });
+    const notPrevented = fireEvent.keyDown(editor, { key: "Escape" });
+    expect(notPrevented).toBe(false); // preventDefault: the browser's dialog cancel does not follow
+    expect(screen.queryByRole("textbox", { name: "Edit your comment" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps an unsent comment per member and post, restores it, and clears it on send", async () => {
+    const { unmount } = render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    write("half a thought");
+    unmount();
+    render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    expect(box().value).toBe("half a thought");
+    cleanup();
+    render(<CommentsSheet postId="p2" onClose={() => {}} />);
+    expect(box().value).toBe(""); // another post
+    cleanup();
+    render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(sent).toHaveLength(1));
+    cleanup();
+    render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    expect(box().value).toBe("");
+  });
+
+  it("a signed-in drafts store is cleared with the member's other drafts at sign-out", async () => {
+    render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    write("left unsent");
+    const { clearDrafts } = await import("@/lib/drafts");
+    clearDrafts("me");
+    cleanup();
+    render(<CommentsSheet postId="p1" onClose={() => {}} />);
+    expect(box().value).toBe("");
+  });
+
+  it("says so when offline, and nothing when online", () => {
+    net.online = false;
+    open();
+    expect(screen.getByText(/You're offline\. Comments may be out of date/)).toBeInTheDocument();
+    cleanup();
+    net.online = true;
+    open();
+    expect(screen.queryByText(/You're offline/)).toBeNull();
+  });
+
+  it("the box says 'Add a comment…'", () => {
+    open();
+    expect(box()).toHaveAttribute("placeholder", "Add a comment…");
+  });
+
+  it("on a touch keyboard Enter is a new line and the button sends; Shift+Enter never sends", async () => {
+    (window as unknown as { matchMedia: unknown }).matchMedia = (q: string) => ({ matches: q.includes("coarse") });
+    open();
+    write("two\nlines");
+    expect(fireEvent.keyDown(box(), { key: "Enter" })).toBe(true); // not prevented: a newline
+    expect(sent).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
+  it("after a delete focus goes to the writing box", async () => {
+    live.data = [comment("c1", { authorId: "me", authorName: "Me" })];
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.some((c) => c.method === "DELETE")).toBe(true));
+    await waitFor(() => expect(box()).toHaveFocus());
+  });
+
+  it("the keyboard inset lifts the sheet, and pinch-zoom is not a keyboard", () => {
+    const vv = (scale: number) => ({ scale, height: 400, offsetTop: 0, addEventListener: () => {}, removeEventListener: () => {} });
+    (window as unknown as { visualViewport: unknown }).visualViewport = vv(1);
+    open();
+    expect(document.querySelector(".comments-sheet-card")).toHaveAttribute("data-kb", "up");
+    cleanup();
+    (window as unknown as { visualViewport: unknown }).visualViewport = vv(2);
+    open();
+    expect(document.querySelector(".comments-sheet-card")).not.toHaveAttribute("data-kb");
   });
 });

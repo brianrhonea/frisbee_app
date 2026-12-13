@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Team posts on the Home feed: a member's Comment button opens the team thread in the comments dialog (no replies or edits there);
@@ -12,6 +12,9 @@ vi.mock("@/lib/live", () => ({
     return { data: live.error ? undefined : live.data, error: live.error };
   },
 }));
+const blocked = new Set<string>();
+vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (id?: string) => !!id && blocked.has(id) }) }));
+vi.mock("@/lib/online", () => ({ useOnline: () => true }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
 vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(true) }));
 const posted: Array<{ path: string; body: unknown }> = [];
@@ -36,6 +39,7 @@ vi.mock("@/components/reactions/TeamPostReactions", () => ({
 }));
 
 import { TeamPostCard } from "@/components/team/TeamPostCard";
+import { TeamPostComments } from "@/components/team/TeamPostComments";
 
 const post = { id: "tp1", body: "Practice moves", authorName: "Coach", createdAt: "2026-12-01T10:00:00Z", commentCount: 2 } as never;
 const card = (props: Record<string, unknown> = {}) =>
@@ -47,6 +51,8 @@ beforeEach(() => {
   live.error = null;
   live.calls = 0;
   posted.length = 0;
+  blocked.clear();
+  window.localStorage.clear();
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
   };
@@ -135,5 +141,42 @@ describe("team post comments on Home", () => {
     fireEvent.click(screen.getByRole("button", { name: "Comment" }));
     expect(screen.getByText("inline thread")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("hides comments from people you blocked or who blocked you, in the dialog and inline", () => {
+    live.data = [comment("c1", "from a friend"), { ...comment("c22", "from a blocked one"), authorId: "mal", authorName: "Mal" }];
+    blocked.add("mal");
+    card();
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(screen.getByText("from a friend")).toBeInTheDocument();
+    expect(screen.queryByText("from a blocked one")).toBeNull();
+    cleanup();
+    card({ commentsSheet: false, comments: () => <TeamPostComments teamId="t1" postId="tp1" moderator={false} /> });
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(screen.getByText("from a friend")).toBeInTheDocument();
+    expect(screen.queryByText("from a blocked one")).toBeNull();
+  });
+
+  it("a team manager may delete anyone's comment in the dialog; others only their own", () => {
+    live.data = [comment("c1", "theirs"), { ...comment("c22", "mine"), authorId: "me", authorName: "Me" }];
+    card();
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+    cleanup();
+    card({ moderator: true });
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(2);
+  });
+
+  it("keeps an unsent team comment per post, and the box says 'Add a comment…'", () => {
+    card();
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    const box = screen.getByRole("textbox", { name: "Write a comment" });
+    expect(box).toHaveAttribute("placeholder", "Add a comment…");
+    fireEvent.change(box, { target: { value: "draft" } });
+    cleanup();
+    card();
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("draft");
   });
 });
