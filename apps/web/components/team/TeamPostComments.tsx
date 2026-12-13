@@ -7,6 +7,9 @@ import { callApi, problem } from "@/lib/client";
 import { postWithId } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
 import { useLiveQuery } from "@/lib/live";
+import { useBlocks } from "@/lib/moderation";
+import { loadDraft, saveDraft } from "@/lib/drafts";
+import { focusComposer, touchKeyboard, useStickToNewest } from "../Comments";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
 import { LocalTime } from "../LocalTime";
@@ -30,7 +33,21 @@ interface TeamPostComment {
  * 100), with a box to add one. Members only; written through the API. Its
  * author or a team admin ([moderator]) deletes a comment.
  */
-export function TeamPostComments({ teamId, postId, moderator }: { teamId: string; postId: string; moderator: boolean }) {
+export function TeamPostComments({
+  teamId,
+  postId,
+  moderator,
+  layout = "inline",
+  onRetry,
+}: {
+  teamId: string;
+  postId: string;
+  moderator: boolean;
+  /** "sheet": inside the comments dialog, the thread scrolls and the box stays at the bottom. */
+  layout?: "inline" | "sheet";
+  /** With it a failed load offers "Try again". */
+  onRetry?: () => void;
+}) {
   const askConfirm = useConfirm();
   const { user } = useAuth();
   const { data, error } = useLiveQuery<TeamPostComment>(
@@ -38,13 +55,19 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
     [orderBy("createdAt", "desc"), limit(teamPostCommentLimits.shown)],
     `team-post-comments-${teamId}-${postId}`,
   );
-  const [body, setBody] = useState("");
+  const blocks = useBlocks(user);
+  const draftKey = `team_post_comment_${teamId}_${postId}`;
+  const [body, setBody] = useState(() => (user ? loadDraft(user.uid, draftKey) : ""));
+  const scroller = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const mine = useMyCommentReactions(user, `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(postId)}/comments/reactions/mine`);
   const [problemText, setProblem] = useState<string | null>(null);
   // One id per comment: every try of it sends the same, and a posted comment makes the next a new id.
   const commentId = useClientId();
   const working = useRef(false);
+  // Nothing from someone blocked either way (as the post comments and the app).
+  const all = [...(data ?? [])].reverse().filter((c) => !blocks.hides(c.authorId));
+  useStickToNewest(scroller, data ? all : undefined, user?.uid);
   if (!user) return null;
   const me = user;
   const base = `/v1/teams/${encodeURIComponent(teamId)}/posts/${encodeURIComponent(postId)}/comments`;
@@ -73,14 +96,15 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
     if (await run(() => postWithId(me, base, { body: text }, commentId.current, { conflictIsSuccess: true }))) {
       commentId.reset();
       setBody("");
+      saveDraft(me.uid, draftKey, "");
     }
   }
 
-  const all = [...(data ?? [])].reverse();
-  return (
-    <section className="comments" aria-label="Comments">
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {data === undefined && !error && <p className="muted small">Loading comments…</p>}
+  const sheet = layout === "sheet";
+  const rows = (
+    <>
+      {error && <ErrorNote onRetry={onRetry}>{error}</ErrorNote>}
+      {data === undefined && !error && <p className="muted small" role="status">Loading comments…</p>}
       {data !== undefined && all.length === 0 && <p className="muted small">No comments yet.</p>}
       {all.map((c) => {
         const name = c.authorName || "Member";
@@ -128,7 +152,7 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
                     type="button"
                     disabled={busy}
                     onClick={async () => {
-                      if ((await askConfirm({ message: "Delete this comment?", confirmLabel: "Delete", destructive: true }))) void run(() => callApi(me, `${base}/${encodeURIComponent(c.id)}`, { method: "DELETE" }));
+                      if ((await askConfirm({ message: "Delete this comment?", confirmLabel: "Delete", destructive: true }))) void run(() => callApi(me, `${base}/${encodeURIComponent(c.id)}`, { method: "DELETE" })).then(focusComposer);
                     }}
                   >
                     Delete
@@ -142,20 +166,25 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
           </div>
         );
       })}
+    </>
+  );
+  const composer = (
+    <>
       <form className="comment-box" onSubmit={(e) => void send(e)}>
         <textarea
           value={body}
           rows={1}
           maxLength={teamPostCommentLimits.body}
           aria-label="Write a comment"
-          placeholder="Write a comment"
+          placeholder="Add a comment…"
           onChange={(e) => {
             setBody(e.target.value);
+            saveDraft(me.uid, draftKey, e.target.value);
             e.target.style.height = "auto";
             e.target.style.height = `${e.target.scrollHeight}px`;
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !touchKeyboard()) {
               e.preventDefault();
               void send();
             }
@@ -166,6 +195,20 @@ export function TeamPostComments({ teamId, postId, moderator }: { teamId: string
         </button>
       </form>
       {problemText && <p className="post-error">{problemText}</p>}
+    </>
+  );
+  if (sheet) {
+    return (
+      <section className="comments comments-in-sheet" aria-label="Comment thread">
+        <div className="comments-scroll" ref={scroller}>{rows}</div>
+        <div className="comments-composer">{composer}</div>
+      </section>
+    );
+  }
+  return (
+    <section className="comments" aria-label="Comments">
+      {rows}
+      {composer}
     </section>
   );
 }

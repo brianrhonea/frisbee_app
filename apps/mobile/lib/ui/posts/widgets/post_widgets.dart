@@ -641,10 +641,15 @@ class _PostFooter extends StatelessWidget {
         onComments:
             onComment ??
             () => openPage(context, Routes.post(target.id, comment: true)),
-        repost: PostFooterRepost(
-          reposted: actions.isReposted(post),
-          onTap: canRepost ? onRepost : null,
-        ),
+        // No Repost control at all on a post that can't be reposted (own,
+        // private profile, no handler); a repost already made always shows
+        // so it can be taken back (canRepost allows it).
+        repost: canRepost
+            ? PostFooterRepost(
+                reposted: actions.isReposted(post),
+                onTap: onRepost,
+              )
+            : null,
         onSend: () => showSendPost(context, target),
       ),
     );

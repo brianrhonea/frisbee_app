@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
 import { ErrorState, LoadingState } from "@/components/ui/States";
+import { memberViewer } from "../team/TeamContext";
 import { useMyTeams } from "../useMyTeams";
 import { StartOrJoinButton } from "./StartOrJoin";
 import { FeedPager } from "./useInfiniteFeed";
@@ -19,10 +20,10 @@ type FeedItem = Feed["items"][number];
 const itemKey = (item: FeedItem) => (item.kind === "user" ? userFeedKey(item.post.id) : teamFeedKey(item.teamId, item.post.id));
 
 /** A feed post: a player's, or a team's under its name. */
-function FeedPost({ item }: { item: FeedItem }) {
-  if (item.kind === "user") return <PostCard post={item.post} />;
+function FeedPost({ item, manages }: { item: FeedItem; manages: (teamId: string) => boolean }) {
+  if (item.kind === "user") return <PostCard post={item.post} commentsIn="sheet" />;
   return (
-    <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} />
+    <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={item.member} commentsSheet={item.member} moderator={item.member && manages(item.teamId)} />
   );
 }
 
@@ -34,7 +35,7 @@ function SuggestedPost({ item }: { item: SuggestedItem }) {
         <b>Suggested</b> · Popular in the community
       </p>
       {item.kind === "user" ? (
-        <PostCard post={item.post} />
+        <PostCard post={item.post} commentsIn="sheet" />
       ) : (
         <TeamPostCard post={item.post} teamName={item.teamName} teamId={item.teamId} teamHref={`/teams/${encodeURIComponent(item.teamId)}`} showAudience={false} />
       )}
@@ -48,12 +49,12 @@ function mixed(feed: Feed, suggested: SuggestedItem[]): Placed<FeedItem, Suggest
 }
 
 /** The feed's posts, newest first, with suggestions mixed in, ending in the pager. */
-function FeedList({ feed, suggested, busy, error }: { feed: Feed; suggested: SuggestedItem[]; busy: boolean; error: boolean }) {
+function FeedList({ feed, suggested, busy, error, manages }: { feed: Feed; suggested: SuggestedItem[]; busy: boolean; error: boolean; manages: (teamId: string) => boolean }) {
   return (
     <>
       <div className="stack">
         {mixed(feed, suggested).map((p) =>
-          p.suggested ? <SuggestedPost key={`s:${suggestedFeedKey(p.item)}`} item={p.item} /> : <FeedPost key={p.item.id} item={p.item} />,
+          p.suggested ? <SuggestedPost key={`s:${suggestedFeedKey(p.item)}`} item={p.item} /> : <FeedPost key={p.item.id} item={p.item} manages={manages} />,
         )}
       </div>
       <FeedPager hasMore={feed.hasMore} busy={feed.loadingMore || busy} error={error} count={feed.items.length} loadMore={feed.loadMore} />
@@ -90,7 +91,17 @@ export function ForYouFeed({
       <>
         {/* No team yet (as the app's For you): the checklist covers it on an empty feed. */}
         {teams.data?.length === 0 && <JoinCard />}
-        <FeedList feed={feed} suggested={suggested} busy={users.busy} error={users.error} />
+        <FeedList
+          feed={feed}
+          suggested={suggested}
+          busy={users.busy}
+          error={users.error}
+          // The team docs the feed already listens to say who manages which (the same rule as the team page's manageTeam).
+          manages={(id) => {
+            const t = teams.data?.find((x) => x.id === id);
+            return !!t && memberViewer(t, uid).can("manageTeam");
+          }}
+        />
       </>
     );
   }

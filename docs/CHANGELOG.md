@@ -13,6 +13,8 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.110 | 2026-12-12 | `feature/reactions-drag-comments-app`       |                     |
+| 0.0.109 | 2026-12-12 | `feature/ui-pages-repost`                   |                     |
 | 0.0.108 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.107 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
 | 0.0.106 | 2026-12-05 | `feature/flavors-hylite`                    |                     |
@@ -121,6 +123,48 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.110 — Hold and slide to react; Home comments in a sheet (app)
+
+Branch `feature/reactions-drag-comments-app` (owner approved 2026-12-12). Website counterparts:
+the reactions bar and the comments on a post's page (parallel web lane). No backend, rules, index or
+schema change.
+
+- **Reactions, LinkedIn style:** press and hold Like (medium haptic) and the bar opens; slide along
+  it without lifting. The emoji under the finger grows and is highlighted, with a selection tick each
+  time it changes. Lift on an emoji to react with it (lifting on your current one takes it back);
+  lift anywhere else after sliding over the bar and it closes with no change. Lifting without ever
+  sliding onto the bar leaves it open to tap an emoji (outside or Back closes it), so every reaction
+  has a non-drag way to be picked. Tap still gives or removes 👍. The bar is an overlay of `ReactionHold` (not a route), so the finger that opened it
+  keeps driving it; it is above the button, or below it near the top of the screen. Screen readers
+  keep their long-press action, which opens a bar to tap, and the per-reaction custom actions.
+  The same button is on posts, team posts and comments.
+- **Home comments sheet:** on Home, the Comment button and "N comments" on a card open the comments
+  in a draggable sheet (opens at 75%, drags to full height, closes with back or a swipe down)
+  instead of the post page; the rest of the card still opens the post. User posts get the page's
+  comments, reactions, replies ("Replying to X"), edit and delete with Undo; team posts (members) get
+  the team thread. New: Retry when comments fail to load, an offline strip, and the unsent comment is
+  kept per post while Home is open (`CommentDrafts`, in memory only). Home team cards gain a Comment
+  button for members, as on the team's page. Other feeds are unchanged.
+- **Shared code:** the post page's comment handling moved to `PostCommentsHandler`,
+  `PostCommentsList` and `CommentComposer` (`post_comments_panel.dart`) and `CommentTile` to
+  `comment_tile.dart`; the page and the sheet use the same code. `PostDetailViewModel.retryComments`
+  and `TeamPostCommentsViewModel.retry` re-listen after a failure.
+
+Review fixes (same version): the hold keeps the item it began on (a comment inserted above can no
+longer take the reaction) and ends if the button is reused for another; the hovered emoji has an
+accent ring; team-post comments hide blocked people (both directions) in Home's sheet and the team
+page's; both sheets use one composer (hint "Add a comment…", send off when empty, 48 dp cancel and
+delete buttons); a comment just sent scrolls into view; the sheet has a 1 px border and the theme's
+sheet shape; comment drafts are tested to vanish at sign-out.
+
+## 0.0.109 — No Repost button on posts that can't be reposted (app)
+
+Branch `feature/ui-pages-repost`. Website counterpart: `PostActions.tsx` (parallel lane).
+
+- The Repost button is left out, not shown disabled, on your own posts, posts from private
+  profiles (unless you already reposted, so you can still undo) and posts with no original to
+  repost. The other footer buttons stay evenly spread. Team and score posts never had one.
 
 ## 0.0.108 — Design review and security fixes for reactions and post cards (app)
 

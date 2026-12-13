@@ -102,6 +102,16 @@ void main() {
 
   Finder button() => find.byType(ReactionButton);
 
+  /// A screen reader's long press: opens the bar to tap (a finger holds and
+  /// slides instead; see the hold tests).
+  Future<void> openPicker(WidgetTester tester) async {
+    final handle = tester.ensureSemantics();
+    final node = tester.getSemantics(button());
+    node.owner!.performAction(node.id, SemanticsAction.longPress);
+    await tester.pumpAndSettle();
+    handle.dispose();
+  }
+
   group('the button', () {
     testWidgets('a tap gives a 👍 and a second takes it back', (tester) async {
       await pump(tester);
@@ -141,8 +151,7 @@ void main() {
     testWidgets('a long press opens the picker with a haptic tick; a pick '
         'sets that reaction', (tester) async {
       await pump(tester);
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       expect(haptics, ['HapticFeedbackType.mediumImpact']);
       expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
       for (final t in ReactionType.values) {
@@ -163,8 +172,7 @@ void main() {
       live.value = summarizeReactions({'love': 1});
       await pump(tester);
       await tester.pump();
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       await tester.tap(find.byKey(const Key('reaction-love')));
       await tester.pumpAndSettle();
       expect(backend.setCalls, [(target.key, null)]);
@@ -173,8 +181,7 @@ void main() {
 
     testWidgets('dismissing the picker changes nothing', (tester) async {
       await pump(tester);
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       await tester.tapAt(const Offset(390, 500));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('reaction-picker')), findsNothing);
@@ -205,8 +212,7 @@ void main() {
     testWidgets('disabled does nothing', (tester) async {
       await pump(tester, enabled: false);
       await tester.tap(find.byType(TextButton));
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       expect(backend.setCalls, isEmpty);
       expect(backend.stateRequests, isEmpty);
       expect(find.byKey(const Key('reaction-picker')), findsNothing);
@@ -300,8 +306,7 @@ void main() {
       live.value = summarizeReactions({'clap': 1});
       await pump(tester);
       await tester.pump();
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       final wow = tester
           .getSemantics(find.byKey(const Key('reaction-wow')))
           .getSemanticsData();
@@ -388,8 +393,7 @@ void main() {
       live.value = summarizeReactions({'like': 12, 'fire': 3});
       await pump(tester, scale: 2, width: 320);
       expect(tester.takeException(), isNull);
-      await tester.longPress(find.byType(TextButton));
-      await tester.pumpAndSettle();
+      await openPicker(tester);
       expect(tester.takeException(), isNull);
       // The picker keeps its 48 dp boxes.
       expect(
@@ -420,8 +424,7 @@ void main() {
             .foregroundColor!
             .resolve({});
         expect(style, c.highlightInk, reason: 'Fire is the highlight ink');
-        await tester.longPress(find.byType(TextButton));
-        await tester.pumpAndSettle();
+        await openPicker(tester);
         final material = tester.widget<Material>(
           find.byKey(const Key('reaction-picker')),
         );

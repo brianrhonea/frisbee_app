@@ -25,6 +25,10 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
     delete = Command1<void, String>(
       (id) => _repo.deleteComment(teamId, postId, id),
     );
+    _listen();
+  }
+
+  void _listen() {
     _sub = _repo
         .watchComments(teamId, postId)
         .listen(
@@ -42,6 +46,15 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
         );
   }
 
+  /// Listens for the comments again after they failed to load.
+  void retry() {
+    _sub.cancel();
+    _error = null;
+    _loaded = false;
+    notifyListeners();
+    _listen();
+  }
+
   final String teamId;
   final String postId;
   final String uid;
@@ -53,7 +66,7 @@ class TeamPostCommentsViewModel extends ChangeNotifier {
   /// A team admin: deletes anyone's comment.
   final bool canModerate;
   final TeamPostRepository _repo;
-  late final StreamSubscription<List<TeamPostComment>> _sub;
+  late StreamSubscription<List<TeamPostComment>> _sub;
 
   List<TeamPostComment> _comments = const [];
   bool _loaded = false;
