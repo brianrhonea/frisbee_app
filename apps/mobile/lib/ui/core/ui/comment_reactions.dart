@@ -46,8 +46,9 @@ class CommentMetaLine extends StatelessWidget {
 }
 
 /// A comment's "Like" in its meta line: it becomes the reaction's name in
-/// its colour once the user reacts. Tap toggles 👍, press and hold opens the
-/// picker. A [ReactionButton] without the icon.
+/// its colour once the user reacts. Tap toggles 👍; press and hold opens the
+/// picker, to slide to an emoji and lift, or (lifting without sliding) to
+/// tap one. A [ReactionButton] without the icon.
 class CommentLikeButton extends StatelessWidget {
   const CommentLikeButton({
     super.key,

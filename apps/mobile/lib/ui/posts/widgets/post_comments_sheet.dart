@@ -88,6 +88,7 @@ class _PostCommentsSheetState extends State<PostCommentsSheet> {
       showError: (r) => _say(r is Error<void> ? errorMessage(r.error) : null),
       showUndo: (message, undo) => _say(message, undo: undo),
       onTextChanged: (t) => widget.drafts.set(widget.postId, t),
+      onSent: () => scrollCommentsToEnd(context, widget.scroll),
     )..attach();
   }
 

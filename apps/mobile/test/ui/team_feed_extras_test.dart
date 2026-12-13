@@ -199,7 +199,8 @@ void main() {
       await tester.tap(find.text('2 comments'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'On it');
-      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Post comment'));
       await tester.pumpAndSettle();
       expect(find.text('On it'), findsOneWidget);
       expect(posts.comments['t1/old']!.single.body, 'On it');

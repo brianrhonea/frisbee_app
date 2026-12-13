@@ -11,6 +11,8 @@ import 'package:frisbee_app/domain/models/follow.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/domain/models/team_post.dart';
+import 'package:frisbee_app/ui/teams/view_models/team_post_comments_viewmodel.dart';
+import 'package:frisbee_app/ui/teams/widgets/team_post_comments_sheet.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/utils/result.dart';
@@ -21,8 +23,12 @@ import 'package:frisbee_app/ui/posts/widgets/comment_tile.dart';
 import 'package:frisbee_app/ui/posts/widgets/post_widgets.dart'
     show UserPostCard;
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import 'package:frisbee_app/data/repositories/moderation/moderation_repository.dart';
+import 'package:frisbee_app/domain/models/moderation.dart';
 
 import '../testing/fakes.dart';
+import '../testing/moderation_fakes.dart';
 import '../testing/outbox_fakes.dart';
 import '../testing/social_fakes.dart';
 import '../ui_harness/harness.dart';
@@ -48,6 +54,7 @@ void main() {
     FakePostCommentRepository Function(FakeUserPostRepository)? makeComments,
     OutboxRepository? outbox,
     MessageDraftRepository? drafts,
+    FakeModerationRepository? moderation,
   }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
@@ -122,17 +129,22 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(
-        routerConfig: router,
-        theme: theme == GoldenTheme.dark ? AppTheme.dark : AppTheme.light,
-        builder: (context, child) => MediaQuery.withClampedTextScaling(
-          minScaleFactor: textScale,
-          maxScaleFactor: textScale,
-          child: child!,
-        ),
+    Widget app = MaterialApp.router(
+      routerConfig: router,
+      theme: theme == GoldenTheme.dark ? AppTheme.dark : AppTheme.light,
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: textScale,
+        maxScaleFactor: textScale,
+        child: child!,
       ),
     );
+    if (moderation != null) {
+      app = ChangeNotifierProvider<ModerationRepository>.value(
+        value: moderation,
+        child: app,
+      );
+    }
+    await tester.pumpWidget(app);
     await tester.pump();
     await tester.pump();
   }
@@ -548,6 +560,206 @@ void main() {
     });
   });
 
+  group('review fixes', () {
+    Future<void> openTeamSheet(WidgetTester tester) async {
+      await showPost(tester, 'Wet fields.');
+      final button = find.descendant(
+        of: find.byKey(const Key('post-footer-actions')),
+        matching: find.byIcon(Icons.chat_bubble_outline),
+      );
+      await tester.ensureVisible(button.last);
+      await tester.tap(button.last);
+      await tester.pumpAndSettle();
+    }
+
+    const zedC = TeamPostComment(
+      id: 'c1',
+      authorId: 'zed',
+      authorName: 'Zed',
+      body: 'From a blocked person',
+    );
+    const kiC = TeamPostComment(
+      id: 'c2',
+      authorId: 'ki',
+      authorName: 'Ki',
+      body: 'From a friend',
+    );
+
+    testWidgets('the Home team sheet hides comments by blocked people', (
+      tester,
+    ) async {
+      await pumpHome(
+        tester,
+        team: true,
+        moderation: FakeModerationRepository(
+          blocks: const BlockList(hidden: {'zed'}),
+        ),
+      );
+      teamPosts.comments['t1/tp1'] = [zedC, kiC];
+      await openTeamSheet(tester);
+      expect(find.text('From a friend'), findsOneWidget);
+      expect(find.text('From a blocked person'), findsNothing);
+    });
+
+    testWidgets('and a block made while it is open hides them at once', (
+      tester,
+    ) async {
+      final moderation = FakeModerationRepository();
+      await pumpHome(tester, team: true, moderation: moderation);
+      teamPosts.comments['t1/tp1'] = [zedC, kiC];
+      await openTeamSheet(tester);
+      expect(find.text('From a blocked person'), findsOneWidget);
+      moderation.current = const BlockList(hidden: {'zed'});
+      await tester.pump();
+      expect(find.text('From a blocked person'), findsNothing);
+    });
+
+    testWidgets("the team page's own sheet hides them too", (tester) async {
+      final repo = FakeTeamPostRepository()..comments['t1/tp1'] = [zedC, kiC];
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ModerationRepository>.value(
+          value: FakeModerationRepository(
+            blocks: const BlockList(hidden: {'zed'}),
+          ),
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: TeamPostCommentsSheet(
+                title: 'Post',
+                create: () => TeamPostCommentsViewModel(
+                  teamId: 't1',
+                  postId: 'tp1',
+                  repository: repo,
+                  uid: testUser.uid,
+                  canModerate: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('From a friend'), findsOneWidget);
+      expect(find.text('From a blocked person'), findsNothing);
+    });
+
+    testWidgets('both sheets use one composer: hint, and send off when empty', (
+      tester,
+    ) async {
+      await pumpHome(tester, team: true);
+      await openFromButton(tester);
+      expect(find.text('Add a comment…'), findsOneWidget);
+      IconButton send() => tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.send),
+      );
+      expect(send().onPressed, isNull);
+      await write(tester, 'x');
+      expect(send().onPressed, isNotNull);
+      await tester.tap(find.byTooltip('Close comments'));
+      await tester.pumpAndSettle();
+
+      await openTeamSheet(tester);
+      expect(find.text('Add a comment…'), findsOneWidget);
+      expect(send().onPressed, isNull);
+      await write(tester, 'y');
+      expect(send().onPressed, isNotNull);
+    });
+
+    testWidgets('a comment just sent is scrolled into view, in both sheets', (
+      tester,
+    ) async {
+      await pumpHome(tester, team: true);
+      await addCommentsTo('p1', n: 25);
+      await tester.pump();
+      await openFromButton(tester);
+      await write(tester, 'The newest one');
+      await send(tester);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('The newest one')).bottom,
+        lessThanOrEqualTo(tester.getRect(box()).top),
+      );
+      await tester.tap(find.byTooltip('Close comments'));
+      await tester.pumpAndSettle();
+
+      teamPosts.comments['t1/tp1'] = [
+        for (var i = 0; i < 25; i++)
+          TeamPostComment(
+            id: 'k$i',
+            authorId: 'ki',
+            authorName: 'Ki',
+            body: 'Older $i',
+          ),
+      ];
+      await openTeamSheet(tester);
+      await write(tester, 'Team newest');
+      await tester.tap(find.byTooltip('Post comment'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Team newest')).bottom,
+        lessThanOrEqualTo(tester.getRect(box()).top),
+      );
+    });
+
+    for (final theme in GoldenTheme.values) {
+      testWidgets('the sheet has a 1 px border in ${theme.name}', (
+        tester,
+      ) async {
+        await pumpHome(tester, theme: theme);
+        await openFromButton(tester);
+        final material = tester.widget<Material>(
+          find.descendant(of: sheet(), matching: find.byType(Material)).first,
+        );
+        final shape = material.shape! as OutlinedBorder;
+        final c = (theme == GoldenTheme.dark ? AppTheme.dark : AppTheme.light)
+            .extension<AppColors>()!;
+        expect(shape.side, BorderSide(color: c.border));
+      });
+    }
+
+    testWidgets('delete, cancel and close are 48 dp targets', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester);
+      await comments.addComment('p1', 'Mine', testUser);
+      await comments.addComment('p1', 'Theirs', zed);
+      await tester.pump();
+      await openFromButton(tester);
+      await tester.tap(find.text('Reply').first);
+      await tester.pump();
+      expect(find.byTooltip('Cancel reply'), findsOneWidget);
+      for (final tip in ['Cancel reply', 'Delete comment', 'Close comments']) {
+        final size = tester.getSemantics(find.byTooltip(tip).first).rect.size;
+        expect(size.width, greaterThanOrEqualTo(48), reason: tip);
+        expect(size.height, greaterThanOrEqualTo(48), reason: tip);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('the team sheet delete and close are 48 dp too', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester, team: true);
+      teamPosts.comments['t1/tp1'] = [
+        const TeamPostComment(
+          id: 'm',
+          authorId: 'u1',
+          authorName: 'Me',
+          body: 'Mine',
+        ),
+      ];
+      await openTeamSheet(tester);
+      expect(find.byTooltip('Delete comment'), findsOneWidget);
+      for (final tip in ['Delete comment', 'Close comments']) {
+        final size = tester.getSemantics(find.byTooltip(tip)).rect.size;
+        expect(size.width, greaterThanOrEqualTo(48), reason: tip);
+        expect(size.height, greaterThanOrEqualTo(48), reason: tip);
+      }
+      handle.dispose();
+    });
+  });
+
   group('team posts', () {
     Future<void> openTeam(WidgetTester tester) async {
       await showPost(tester, 'Wet fields.');
@@ -576,7 +788,7 @@ void main() {
       expect(sheet(), findsOneWidget);
       expect(find.text('See you there'), findsOneWidget);
       await write(tester, 'Count me in');
-      await tester.tap(find.byTooltip('Send'));
+      await tester.tap(find.byTooltip('Post comment'));
       await tester.pumpAndSettle();
       expect(teamPosts.comments['t1/tp1']!.last.body, 'Count me in');
       expect(find.text('Count me in'), findsOneWidget);

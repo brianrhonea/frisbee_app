@@ -397,15 +397,9 @@ void main() {
       expect(backend.setCalls.last, (target.key, null));
     });
 
-    testWidgets('holding opens the picker; lifting off it closes it', (
-      tester,
-    ) async {
+    testWidgets('holding opens the picker; lifting without sliding leaves it '
+        'open to tap', (tester) async {
       await pump(tester);
-      await tester.longPress(find.byType(ReactionButton));
-      await tester.pumpAndSettle();
-      // The finger lifted on the button, not an emoji: closed, no change.
-      expect(find.byKey(const Key('reaction-picker')), findsNothing);
-      expect(backend.setCalls, isEmpty);
       final finger = await tester.startGesture(
         tester.getCenter(find.byType(ReactionButton)),
       );
@@ -413,6 +407,11 @@ void main() {
       expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
       await finger.up();
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
+      expect(backend.setCalls, isEmpty);
+      await tester.tapAt(const Offset(2, 590));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reaction-picker')), findsNothing);
     });
 
     for (final t in ReactionType.values) {
@@ -742,6 +741,8 @@ void main() {
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
       expect(find.byKey(const Key('reaction-picker')), findsOneWidget);
       await finger.up();
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(2, 590));
       await tester.pumpAndSettle();
     });
 

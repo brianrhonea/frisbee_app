@@ -88,6 +88,15 @@ class ReactionPicker extends StatelessWidget {
                                       ? BoxDecoration(
                                           color: c.accentSoft,
                                           shape: BoxShape.circle,
+                                          // The ring shows the hovered one
+                                          // even with no scale (reduced
+                                          // motion).
+                                          border: lifted
+                                              ? Border.all(
+                                                  color: c.accent,
+                                                  width: 2,
+                                                )
+                                              : null,
                                         )
                                       : null,
                                   child: Text(
@@ -186,8 +195,9 @@ class _NoHover implements ValueListenable<ReactionType?> {
 }
 
 /// The picker held open by a finger (LinkedIn style): press and hold Like,
-/// slide along the bar, lift on an emoji to react with it. Lifting anywhere
-/// else closes the bar and changes nothing.
+/// slide along the bar, lift on an emoji to react with it. After sliding
+/// over the bar, lifting anywhere else closes it and changes nothing; if the
+/// finger never reached the bar the caller keeps a bar open to tap.
 ///
 /// It is an overlay, not a route, so the finger that opened it keeps
 /// sending its moves to the button that started the press. The bar ignores
@@ -251,6 +261,9 @@ class ReactionHold {
   final ValueNotifier<ReactionType?> hovered;
   bool _closed = false;
 
+  /// Whether the finger has been over the bar at any point.
+  bool touchedBar = false;
+
   /// How far above and below the bar the finger may stray and still count
   /// (a thumb isn't exact).
   static const _slack = 8.0;
@@ -279,7 +292,10 @@ class ReactionHold {
     final over = at(global);
     if (over == hovered.value) return;
     hovered.value = over;
-    if (over != null) HapticFeedback.selectionClick();
+    if (over != null) {
+      touchedBar = true;
+      HapticFeedback.selectionClick();
+    }
   }
 
   /// The finger lifted at [global]: closes the bar and returns the emoji

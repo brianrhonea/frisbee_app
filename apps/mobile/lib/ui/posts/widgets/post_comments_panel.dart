@@ -27,7 +27,11 @@ class PostCommentsHandler {
     required this.showError,
     required this.showUndo,
     this.onTextChanged,
+    this.onSent,
   });
+
+  /// A new comment was saved (to scroll it into view).
+  final VoidCallback? onSent;
 
   final PostDetailViewModel vm;
   final TextEditingController text;
@@ -60,15 +64,16 @@ class PostCommentsHandler {
     if (vm.editing == null) onTextChanged?.call(text.text);
   }
 
-  void _onAdd() => _saved(vm.addComment);
+  void _onAdd() => _saved(vm.addComment, sent: true);
 
   void _onEdit() => _saved(vm.editComment);
 
-  void _saved(Command<void> cmd) {
+  void _saved(Command<void> cmd, {bool sent = false}) {
     switch (cmd.result) {
       case Ok():
         cmd.clearResult();
         _clearBox();
+        if (sent) onSent?.call();
       case Error():
         showError(cmd.result);
         cmd.clearResult();
@@ -223,9 +228,13 @@ class PostCommentsList extends StatelessWidget {
     return Column(
       children: [
         for (final t in vm.threads ?? const <CommentThread>[]) ...[
-          handler.tile(t.comment),
+          KeyedSubtree(
+            key: ValueKey(t.comment.id),
+            child: handler.tile(t.comment),
+          ),
           for (final r in t.replies)
             Padding(
+              key: ValueKey(r.id),
               padding: const EdgeInsets.only(left: 42),
               child: handler.tile(r),
             ),
@@ -248,7 +257,11 @@ class CommentComposer extends StatelessWidget {
     this.editing = false,
     this.replyingTo,
     this.onCancel,
+    this.maxLength = PostComment.maxBody,
   });
+
+  /// The longest comment.
+  final int maxLength;
 
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -302,7 +315,10 @@ class CommentComposer extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: editing ? 'Cancel editing' : 'Cancel reply',
-                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         onPressed: onCancel,
                         icon: const Icon(Icons.close, size: 18),
                       ),
@@ -320,7 +336,7 @@ class CommentComposer extends StatelessWidget {
                         focusNode: focusNode,
                         minLines: 1,
                         maxLines: 5,
-                        maxLength: PostComment.maxBody,
+                        maxLength: maxLength,
                         textCapitalization: TextCapitalization.sentences,
                         decoration: InputDecoration(
                           hintText: replyingTo != null

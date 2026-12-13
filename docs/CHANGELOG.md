@@ -133,8 +133,9 @@ schema change.
 - **Reactions, LinkedIn style:** press and hold Like (medium haptic) and the bar opens; slide along
   it without lifting. The emoji under the finger grows and is highlighted, with a selection tick each
   time it changes. Lift on an emoji to react with it (lifting on your current one takes it back);
-  lift anywhere else, or without sliding, and the bar closes with no change. Tap still gives or
-  removes 👍. The bar is an overlay of `ReactionHold` (not a route), so the finger that opened it
+  lift anywhere else after sliding over the bar and it closes with no change. Lifting without ever
+  sliding onto the bar leaves it open to tap an emoji (outside or Back closes it), so every reaction
+  has a non-drag way to be picked. Tap still gives or removes 👍. The bar is an overlay of `ReactionHold` (not a route), so the finger that opened it
   keeps driving it; it is above the button, or below it near the top of the screen. Screen readers
   keep their long-press action, which opens a bar to tap, and the per-reaction custom actions.
   The same button is on posts, team posts and comments.
@@ -149,6 +150,13 @@ schema change.
   `PostCommentsList` and `CommentComposer` (`post_comments_panel.dart`) and `CommentTile` to
   `comment_tile.dart`; the page and the sheet use the same code. `PostDetailViewModel.retryComments`
   and `TeamPostCommentsViewModel.retry` re-listen after a failure.
+
+Review fixes (same version): the hold keeps the item it began on (a comment inserted above can no
+longer take the reaction) and ends if the button is reused for another; the hovered emoji has an
+accent ring; team-post comments hide blocked people (both directions) in Home's sheet and the team
+page's; both sheets use one composer (hint "Add a comment…", send off when empty, 48 dp cancel and
+delete buttons); a comment just sent scrolls into view; the sheet has a 1 px border and the theme's
+sheet shape; comment drafts are tested to vanish at sign-out.
 
 ## 0.0.109 — No Repost button on posts that can't be reposted (app)
 

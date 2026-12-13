@@ -192,13 +192,53 @@ void main() {
       expect(backend.setCalls, isEmpty);
     });
 
-    testWidgets('lifting without sliding closes it, no change', (tester) async {
+    testWidgets('lifting without sliding leaves the bar open to tap', (
+      tester,
+    ) async {
       await pump(tester);
       final g = await hold(tester);
       expect(picker(), findsOneWidget);
       await g.up();
       await tester.pumpAndSettle();
+      expect(picker(), findsOneWidget, reason: 'a way to pick without drag');
+      expect(backend.setCalls, isEmpty);
+      await tester.tap(cell(ReactionType.haha));
+      await tester.pumpAndSettle();
       expect(picker(), findsNothing);
+      expect(backend.setCalls, [(target.key, ReactionType.haha)]);
+    });
+
+    testWidgets('the open bar closes on a tap outside, and on Back', (
+      tester,
+    ) async {
+      await pump(tester);
+      var g = await hold(tester);
+      await g.up();
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 700));
+      await tester.pumpAndSettle();
+      expect(picker(), findsNothing);
+
+      g = await hold(tester);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(picker(), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(picker(), findsNothing);
+      expect(backend.setCalls, isEmpty);
+    });
+
+    testWidgets('slid onto the bar then off it: lifting closes, no change', (
+      tester,
+    ) async {
+      await pump(tester);
+      final g = await hold(tester);
+      await g.moveTo(tester.getCenter(cell(ReactionType.wow)));
+      await g.moveTo(const Offset(20, 700));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(picker(), findsNothing, reason: 'not left open after a slide');
       expect(backend.setCalls, isEmpty);
     });
 
@@ -314,6 +354,33 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('the hovered emoji has an accent ring, even with no motion', (
+      tester,
+    ) async {
+      await pump(tester, reduceMotion: true);
+      final g = await hold(tester);
+      await g.moveTo(tester.getCenter(cell(ReactionType.wow)));
+      await tester.pump();
+      final box = tester.widget<Container>(
+        find.descendant(
+          of: cell(ReactionType.wow),
+          matching: find.byType(Container),
+        ),
+      );
+      final deco = box.decoration! as BoxDecoration;
+      final c = AppTheme.light.extension<AppColors>()!;
+      expect(deco.border, Border.all(color: c.accent, width: 2));
+      final other = tester.widget<Container>(
+        find.descendant(
+          of: cell(ReactionType.fire),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(other.decoration, isNull);
+      await g.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('normal motion uses the fast token', (tester) async {
       await pump(tester);
       final g = await hold(tester);
@@ -373,6 +440,90 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.setCalls, [(target.key, ReactionType.love)]);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the item under the finger', () {
+    testWidgets('a hold on comment B still reacts on B after a comment is '
+        'inserted above it', (tester) async {
+      final a = ReactionTarget.comment('p', 'a');
+      final b = ReactionTarget.comment('p', 'b');
+      late StateSetter set;
+      var ids = ['b'];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                set = setState;
+                return Column(
+                  children: [
+                    for (final id in ids)
+                      ReactionButton(
+                        key: ValueKey(id),
+                        controller: controller,
+                        target: ReactionTarget.comment('p', id),
+                        live: ReactionSummary.empty,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(TextButton)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await tester.pump(AppMotion.fast);
+      // A comment arrives above B while the finger is down.
+      set(() => ids = ['a', 'b']);
+      await tester.pump();
+      await g.moveTo(tester.getCenter(cell(ReactionType.fire)));
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(backend.setCalls, [(b.key, ReactionType.fire)]);
+      expect(backend.setCalls.map((c) => c.$1), isNot(contains(a.key)));
+    });
+
+    testWidgets('a button that now stands for another item ends the hold', (
+      tester,
+    ) async {
+      var id = 'b';
+      late StateSetter set;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                set = setState;
+                return ReactionButton(
+                  controller: controller,
+                  target: ReactionTarget.comment('p', id),
+                  live: ReactionSummary.empty,
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(TextButton)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      expect(picker(), findsOneWidget);
+      set(() => id = 'c');
+      await tester.pump();
+      await tester.pump();
+      expect(picker(), findsNothing);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(backend.setCalls, isEmpty);
     });
   });
 }

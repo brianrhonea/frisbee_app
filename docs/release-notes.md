@@ -12,7 +12,7 @@ Firebase project; App Store builds come from `main` and use production.
 
 ## 0.0.110
 
-- **Reactions:** press and hold Like, slide your finger to the reaction you want and let go. The one under your finger grows. Let go anywhere else and nothing changes. A quick tap still gives a 👍.
+- **Reactions:** press and hold Like, slide your finger to the reaction you want and let go. The one under your finger grows. Let go anywhere else after sliding and nothing changes; let go without sliding and the bar stays open so you can tap one. A quick tap still gives a 👍.
 - **Comments on Home:** tap Comment (or "3 comments") on a post and the comments open in a sheet over your feed. Read, reply, react, edit or delete yours, and write a new comment without leaving Home. A comment you haven't sent is kept if you close the sheet. Tap anywhere else on the post to open it as before.
 
 ## 0.0.109

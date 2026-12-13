@@ -81,10 +81,9 @@ class CommentsSheetFrame extends StatelessWidget {
       child: Material(
         color: c.card,
         clipBehavior: Clip.antiAlias,
-        // The app's sheet shape (the bottom sheet theme's).
-        shape: const RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+        // The app's sheet shape (the bottom sheet theme's) with a hairline
+        // edge, which dark mode needs to show where the sheet starts.
+        shape: _edge(Theme.of(context).bottomSheetTheme.shape, c.border),
         child: Column(
           children: [
             Expanded(
@@ -224,3 +223,25 @@ class _Header extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(_Header old) => old.title != title || old.color != color;
 }
+
+/// Scrolls a comments sheet to its end once the next frame has laid out a
+/// comment just sent, so the new one is in view.
+void scrollCommentsToEnd(BuildContext context, ScrollController scroll) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted || !scroll.hasClients) return;
+    scroll.animateTo(
+      scroll.position.maxScrollExtent,
+      duration: AppMotion.of(context, AppMotion.base),
+      curve: AppMotion.easing,
+    );
+  });
+}
+
+/// [base] (the theme's sheet shape) with a 1 px [color] side.
+ShapeBorder _edge(ShapeBorder? base, Color color) => switch (base) {
+  final OutlinedBorder b => b.copyWith(side: BorderSide(color: color)),
+  _ => RoundedSuperellipseBorder(
+    side: BorderSide(color: color),
+    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+  ),
+};
