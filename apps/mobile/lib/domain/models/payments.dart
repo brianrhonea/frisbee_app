@@ -30,6 +30,11 @@ const refundPolicyNote =
     "A refund returns the fee. The service and processing fees aren't "
     'refunded.';
 
+/// [refundPolicyNote] for an event Hylite hosts itself, where there is no
+/// Hylite service fee: only the card processing fee isn't refunded.
+const refundPolicyNoteNoServiceFee =
+    "A refund returns the fee. The card processing fee isn't refunded.";
+
 /// One fee paid online, as the host's earnings list it.
 enum EarningsStatus {
   held('Held until the event is over'),
@@ -230,6 +235,7 @@ class PayOptions {
   final int chargeCents;
 
   /// Stall 10's and Stripe's fees, added to the fee (payers always pay them).
+  /// Only Stripe's card fee when [feeCents] is 0 (an official host's event).
   final int processingCents;
 
   /// A bank payment is clearing (days): no Pay button until it settles.
@@ -336,6 +342,14 @@ class PaymentFees {
     available: m['available'] == true,
     platform: FeeRate.fromMap(m['platform'], defaultPlatform),
     card: FeeRate.fromMap(m['card'], defaultCard),
+  );
+
+  /// These fees without Hylite's own: an official host's events carry only
+  /// Stripe's card fee (display only; the server decides what is charged).
+  PaymentFees withoutPlatformFee() => PaymentFees(
+    available: available,
+    platform: const FeeRate(percentBps: 0, fixedCents: 0),
+    card: card,
   );
 
   /// How [amountCents] splits between Stall 10, Stripe and the host.

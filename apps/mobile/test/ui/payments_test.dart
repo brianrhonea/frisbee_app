@@ -285,7 +285,7 @@ void main() {
       expect(find.text('Take payments online'), findsOneWidget);
       expect(
         find.textContaining(
-          "payers also pay Hylite's 3% and Stripe's card fee",
+          "Payers also pay Hylite's 3% and Stripe's card fee",
         ),
         findsOneWidget,
       );
@@ -561,6 +561,143 @@ void main() {
         find.textContaining(r'Includes $6.39 in service and processing fees.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('an official host: card fee only, never a Hylite fee', (
+      tester,
+    ) async {
+      payments.options = const PayOptions(
+        online: true,
+        amountCents: 5000,
+        chargeCents: 5180,
+        processingCents: 180,
+        feeCents: 0,
+        feeLabel: '0%',
+        paid: false,
+      );
+      await pump(tester, PayOnlineButton(tournamentId: 't1', open: open));
+      expect(find.text(r'Pay $51.80 online'), findsOneWidget);
+      expect(
+        find.textContaining(r'Includes $1.80 card processing fee.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('service'), findsNothing);
+      expect(find.textContaining('0%'), findsNothing);
+      expect(find.textContaining(refundPolicyNoteNoServiceFee), findsOneWidget);
+      expect(find.textContaining(refundPolicyNote), findsNothing);
+    });
+
+    testWidgets('another host at 50 dollars: unchanged wording', (
+      tester,
+    ) async {
+      payments.options = const PayOptions(
+        online: true,
+        amountCents: 5000,
+        chargeCents: 5335,
+        processingCents: 335,
+        feeCents: 150,
+        feeLabel: '3%',
+        paid: false,
+      );
+      await pump(tester, PayOnlineButton(tournamentId: 't1', open: open));
+      expect(find.text(r'Pay $53.35 online'), findsOneWidget);
+      expect(
+        find.textContaining(r'Includes $3.35 in service and processing fees.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(refundPolicyNote), findsOneWidget);
+    });
+
+    test('official host: fee preview for 50 dollars is card fee only', () {
+      const fees = PaymentFees(
+        available: true,
+        platform: PaymentFees.defaultPlatform,
+        card: PaymentFees.defaultCard,
+      );
+      final off = fees.withoutPlatformFee();
+      expect(off.chargeCoveringFees(5000), 5180);
+      expect(off.platformOn(5000), 0);
+      expect(fees.chargeCoveringFees(5000), 5335);
+      expect(
+        feeNote(fees, 5000, 'USD', official: true),
+        r'Paid online, they pay $51.80: $50, plus about $1.80 for '
+        r"Stripe's card fee. You get the whole $50. Paid your own way, "
+        r'they pay $50.',
+      );
+      expect(
+        feeNote(fees, 5000, 'USD'),
+        r'Paid online, they pay $53.35: $50, plus $1.50 for Hylite (3%) '
+        r"and about $1.85 for Stripe's card fee. You get the whole $50. "
+        r'Paid your own way, they pay $50.',
+      );
+      expect(
+        feeNote(fees, 5000, 'USD', compact: true, official: true),
+        r'On a $50 fee, payers pay $51.80 online and you get the whole $50.',
+      );
+    });
+
+    testWidgets('payout card: other hosts keep the Hylite fee sentence, a 0% '
+        'label drops it', (tester) async {
+      payments.account = const PayoutAccount(
+        available: true,
+        status: PayoutStatus.none,
+        feeLabel: '3%',
+      );
+      await pump(tester, PayoutsCard(key: UniqueKey(), teamId: 'host'));
+      expect(
+        find.textContaining(
+          "Payers also pay Hylite's 3% and Stripe's card fee.",
+        ),
+        findsOneWidget,
+      );
+      payments.account = const PayoutAccount(
+        available: true,
+        status: PayoutStatus.none,
+        feeLabel: '0%',
+      );
+      await pump(tester, PayoutsCard(key: UniqueKey(), teamId: 'host'));
+      expect(
+        find.textContaining("Payers only pay Stripe's card fee."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('host form note and payout card: official shows no Hylite', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const FeeBreakdownNote(
+          amountCents: 5000,
+          currency: 'USD',
+          official: true,
+        ),
+      );
+      final note = tester.widget<Text>(find.byKey(const Key('fee-breakdown')));
+      expect(note.data, isNot(contains('Hylite')));
+      expect(note.data, contains(r'$51.80'));
+      for (final status in [PayoutStatus.none, PayoutStatus.ready]) {
+        payments.account = PayoutAccount(
+          available: true,
+          status: status,
+          feeLabel: '3%',
+        );
+        await pump(
+          tester,
+          PayoutsCard(
+            key: UniqueKey(),
+            teamId: 'host',
+            official: true,
+            amountCents: 5000,
+          ),
+        );
+        expect(find.textContaining("Hylite's 3%"), findsNothing);
+        expect(find.textContaining('Hylite (3%)'), findsNothing);
+        expect(
+          find.textContaining("Payers only pay Stripe's card fee."),
+          findsOneWidget,
+        );
+      }
     });
 
     testWidgets("the host form has no switch for it", (tester) async {

@@ -993,6 +993,7 @@ class _OverviewTab extends StatelessWidget {
             PayoutsCard(
               teamId: t.hostId,
               amountCents: (fee ?? t.entryFee)?.amountCents,
+              official: t.hostOfficial,
             ),
           ...owed,
           // The director (a contact) and when rosters and fees are due.
