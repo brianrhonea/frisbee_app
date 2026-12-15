@@ -464,6 +464,82 @@ describe("paying", () => {
     expect(s.store.doc("charges/cs_1")).toMatchObject({ flow: "platform", official: true });
   });
 
+  describe("service fee: Hylite's own events", () => {
+    const official = () => s.store.put("teams/host", { ...s.store.doc("teams/host"), official: true });
+    const setFee = (amountCents: number) => s.store.put("tournaments/t1", { ...s.store.doc("tournaments/t1"), bidFee: fee(amountCents) });
+    const options = async () => (await s.call("GET", "/v1/tournaments/t1/pay?team=haze", undefined, "captain")).json();
+
+    it("an official host's payers pay the card fee only: $50 comes to $51.80", async () => {
+      official();
+      setFee(5000);
+      expect(await options()).toMatchObject({ online: true, amountCents: 5000, chargeCents: 5180, processingCents: 180, feeCents: 0, feeLabel: "0%" });
+    });
+
+    it("exact cents for several amounts, and the checkout and the payment sheet charge what the options say", async () => {
+      official();
+      for (const [amount, charge] of [[1000, 1061], [5000, 5180], [12345, 12745]] as const) {
+        setFee(amount);
+        const o = await options();
+        expect(o).toMatchObject({ amountCents: amount, feeCents: 0, chargeCents: charge, processingCents: charge - amount });
+        // Stripe's card fee on the charge is all that's added.
+        expect(charge - Math.round(charge * 0.029) - 30).toBeGreaterThanOrEqual(amount);
+        const before = s.gateway.checkouts.length;
+        expect((await s.call("POST", "/v1/tournaments/t1/checkout", team, "captain")).status).toBe(200);
+        const made = s.gateway.checkouts[before];
+        expect(made.amountCents).toBe(charge);
+        expect(made.items).toEqual([
+          { name: "Bid fee: Spring Fling (Haze)", amountCents: amount },
+          { name: "Service and processing fees", amountCents: charge - amount },
+        ]);
+        expect(s.store.doc(`charges/cs_${before + 1}`)).toMatchObject({ official: true, amountCents: charge, baseCents: amount, processingCents: charge - amount, feeCents: 0 });
+        // A new fee closes the previous page; the payment sheet is the same amount.
+        const i = await s.call("POST", "/v1/tournaments/t1/pay/intent", team, "captain");
+        expect(i.status).toBe(200);
+        expect(i.json()).toMatchObject({ amountCents: charge });
+        expect(s.gateway.intentsMade.at(-1)?.amountCents).toBe(charge);
+        expect(s.store.doc(`charges/pi_sheet_${s.gateway.intentsMade.length}`)).toMatchObject({ official: true, feeCents: 0, baseCents: amount });
+      }
+    });
+
+    it("a non-official host is unchanged: 3% on top", async () => {
+      ready();
+      setFee(5000);
+      expect(await options()).toMatchObject({ online: true, chargeCents: 5335, processingCents: 335, feeCents: 150, feeLabel: "3%" });
+    });
+
+    it("the request can't ask for it: only the host team's own doc counts", async () => {
+      ready();
+      setFee(5000);
+      const body = { ...team, official: true, feeCents: 0, platformFee: 0, amountCents: 1 };
+      expect((await s.call("POST", "/v1/tournaments/t1/checkout", body, "captain")).status).toBe(400);
+      expect((await s.call("GET", "/v1/tournaments/t1/pay?team=haze&official=true", undefined, "captain")).json()).toMatchObject({ chargeCents: 5335, feeCents: 150 });
+      // The paying team being official doesn't matter either, nor a flag on the event.
+      s.store.put("teams/haze", { ...s.store.doc("teams/haze"), official: true });
+      s.store.put("tournaments/t1", { ...s.store.doc("tournaments/t1"), official: true });
+      expect(await options()).toMatchObject({ chargeCents: 5335, feeCents: 150 });
+    });
+
+    it("a host that loses official pays the normal fee on new payments", async () => {
+      official();
+      setFee(5000);
+      expect((await options()).chargeCents).toBe(5180);
+      s.store.put("teams/host", { ...s.store.doc("teams/host"), official: false });
+      ready();
+      expect(await options()).toMatchObject({ chargeCents: 5335, feeCents: 150, feeLabel: "3%" });
+    });
+
+    it("refunding an official charge returns the fee, and never touches an application fee", async () => {
+      official();
+      setFee(5000);
+      await paid();
+      expect(s.store.doc("charges/cs_1")).toMatchObject({ official: true, feeCents: 0, baseCents: 5000, amountCents: 5180 });
+      expect((await s.call("POST", "/v1/tournaments/t1/payments/haze/refund", undefined, "coach")).status).toBe(204);
+      expect(s.gateway.refunds).toEqual([{ account: null, paymentIntent: "pi_1", amountCents: 5000, idempotencyKey: "refund:cs_1" }]);
+      expect(s.gateway.reversals).toHaveLength(0);
+      expect(s.store.doc("charges/cs_1")).toMatchObject({ status: "refunded", refundCents: 5000 });
+    });
+  });
+
   it("turns away people who can't pay this fee", async () => {
     ready();
     expect((await s.call("POST", "/v1/tournaments/t1/checkout", team, "player")).status).toBe(403);

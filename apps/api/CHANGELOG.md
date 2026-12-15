@@ -7,6 +7,10 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.66.2 - 2026-12-15
+
+- Events hosted by Hylite's official organization no longer charge payers Hylite's service fee (owner decision 2026-12-15). `GET …/pay`, Checkout and the payment sheet charge the fee plus Stripe's card fee only: `feeCents` 0, `feeLabel` "0%", `processingCents` the card fee. Decided from the host team's `official` flag on the server; every other host is unchanged. New shared exports `noPlatformFee` and `officialFeeLabel`; no shape changes.
+
 ## 0.66.1 - 2026-12-11
 
 - `GET /v1/teams/posts/state` carries `canListReactors` per post: the same rule as `GET …/reactions` (members always; strangers not on youth, private-host or drafted-league teams), from one shared helper.
