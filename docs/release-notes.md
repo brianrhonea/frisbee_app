@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.111
+
+- **Large text:** on Home at big text sizes, "Posting to" and the "Get started" steps now wrap instead of running off the edge of the screen.
+
 ## 0.0.110
 
 - **Reactions:** press and hold Like, slide your finger to the reaction you want and let go. The one under your finger grows. Let go anywhere else after sliding and nothing changes; let go without sliding and the bar stays open so you can tap one. A quick tap still gives a 👍.
