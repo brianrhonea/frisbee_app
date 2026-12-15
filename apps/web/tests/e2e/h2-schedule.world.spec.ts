@@ -25,8 +25,11 @@ test("Schedule: Week has a seven-day strip, previous and next week, and the pick
   await page.getByRole("button", { name: "Previous week" }).click();
   expect(await page.locator(".sched-month-head b").innerText()).toBe(start);
   // Pick the day after tomorrow: a "Thursday throwing" is on it (the weekly series starts then).
-  const day = new Date();
+  // The week starts on Sunday: on a Friday or Saturday that day is in the next week, so open that week first.
+  const today = new Date();
+  const day = new Date(today);
   day.setDate(day.getDate() + 2);
+  if (day.getDay() < today.getDay()) await page.getByRole("button", { name: "Next week" }).click();
   await page.getByRole("gridcell", { name: day.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }).click();
   await expect(page.locator(".sched-day.picked .ui-event", { hasText: "Thursday throwing" })).toBeVisible();
   // Only the picked day's events are listed.

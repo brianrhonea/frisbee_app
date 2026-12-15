@@ -59,7 +59,7 @@ test("pictures: Roster, Roles tab, Add member, link picker", async ({ page }) =>
 test("pictures: Teams search with Join", async ({ page }) => {
   await openMember(page, "/teams");
   await page.getByRole("searchbox", { name: "Search teams and communities by name" }).fill("cascade");
-  await expect(page.locator(".team-finder-list .ui-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".team-finder-list .cover-card").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
   await page.locator("#find").scrollIntoViewIfNeeded();
   await snap(page, `${P}teams-search`);

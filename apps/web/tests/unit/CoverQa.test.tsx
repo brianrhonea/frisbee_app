@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { coverPresetUrl, defaultCoverPreset } from "@stall10/shared";
@@ -184,12 +184,16 @@ describe("a cover change on a team, group or club uses the cover-only route", ()
     callApi.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { container } = render(<TeamCoverHeader coverPreset="park" avatar={null} title="Haze" />);
     pick("Teal");
-    await screen.findByRole("status");
+    // The status element is always there (empty until there is a message), and the picked design shows at once, so
+    // wait for the message itself: the rejection has been handled and the previous cover restored by then.
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/\S/));
     expect(coverImgOf(container)).toHaveAttribute("src", full("park"));
-    expect(screen.getByRole("status").textContent).toMatch(/\S/);
     callApi.mockResolvedValueOnce({ coverPreset: "solid-teal" });
     pick("Teal");
-    await act(async () => {});
+    // The picked design shows at once (before the call settles), so let the second call finish before looking.
+    await act(async () => {
+      await callApi.mock.results.at(-1)!.value;
+    });
     expect(coverImgOf(container)).toHaveAttribute("src", full("solid-teal"));
     expect(callApi).toHaveBeenCalledTimes(2);
   });

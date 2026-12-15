@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { axeViolations, describeViolations, openMember } from "./helpers";
+import { linkedRosterUids } from "./worldApi";
 
 // Sprint 4, owner feedback (lane C, signed in, synthetic world): the Month list, the roster's Roles tab and
 // Add member with the link picker, Join in Teams search, no claiming a roster spot, the overlap warning, the
@@ -39,10 +40,16 @@ test("C1 Month: the whole month is a scrollable list by day, and a day in the gr
   if (offsets.length === 0) test.skip(true, "no seeded event falls in this month");
   await expect(list).toBeVisible();
   expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
-  await expect(list.locator(".sched-day")).toHaveCount(offsets.length);
+  // Other tests add events to this world (D1 puts two on +5, the Overlap tests more on +1), so count the days that
+  // hold a seeded event: those are the offsets above, whatever order the specs ran in.
+  await expect(list.locator(".sched-day").filter({ hasText: /Tuesday practice|Thursday throwing|Scrimmage vs Rainiers/ })).toHaveCount(offsets.length);
+  // ... and any other day in the list holds only events other tests added (nothing unexplained).
+  const others = await list.locator(".sched-day").filter({ hasNotText: /Tuesday practice|Thursday throwing|Scrimmage vs Rainiers/ }).allInnerTexts();
+  for (const text of others) expect(text, "an unexpected day in the month list").toMatch(/Early swim|Early run|Late film|Film from Schedule|Film session|Overlap on purpose|Daily film|Run\b/);
   await expect(page.getByRole("heading", { level: 3 }).filter({ hasText: dayAt(offsets[0]!).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }) })).toBeVisible();
   // A day with no events: the list goes to the next day that has some, and highlights it.
-  const empty = [3, 5, 6, 7, 8, 10].find((n) => inMonth(n) && offsets.some((o) => o > n));
+  // (+3, +5 and +10 are left out: other tests add events to those days, the "Late film" series on +3, +10, ...; D1 on +5.)
+  const empty = [6, 7, 8].find((n) => inMonth(n) && offsets.some((o) => o > n));
   if (empty !== undefined) {
     const next = offsets.find((o) => o > empty)!;
     await page.getByRole("gridcell", { name: dayLabel(dayAt(empty)) }).click();
@@ -91,11 +98,15 @@ test("C2 Roster: a Roles tab, Add member with a link picker, and axe", async ({ 
   await page.getByRole("menuitem", { name: "Add player to roster" }).click();
   const dialog = page.getByRole("dialog", { name: "Add player to roster" });
   const picker = dialog.getByLabel(/Link to a member/);
-  // Ada already has a spot, so she is not offered. The phone run links Cam, the desktop run Ben (each is
-  // then taken, so the other run starts without them).
-  const who = page.viewportSize()!.width < 600 ? "Cam Lindqvist" : "Ben Okafor";
+  // Ada already has a spot, so she is not offered, nor is anyone the roster already links. The phone run links Cam,
+  // the desktop run Ben (each is then taken, so the other run starts without them); a run on its own, or on a
+  // world the other width has not touched, is offered both and takes its own pick, or the one left.
+  const linked = await linkedRosterUids(w.teamId); // from the emulator, not the page under test
+  const offered = (["cam", "ben"] as const).filter((k) => !linked.has(w.users[k].uid)).map((k) => (k === "cam" ? "Cam Lindqvist" : "Ben Okafor"));
+  const wanted = page.viewportSize()!.width < 600 ? "Cam Lindqvist" : "Ben Okafor";
+  const who = offered.includes(wanted) ? wanted : offered[0]!;
   const options = await picker.locator("option").allTextContents();
-  expect(options).toEqual(who === "Cam Lindqvist" ? ["Not linked (no account)", "Cam Lindqvist", "Ben Okafor"] : ["Not linked (no account)", "Ben Okafor"]);
+  expect(options).toEqual(["Not linked (no account)", ...offered]);
   expect(describeViolations(await axeViolations(page)), "link picker").toEqual([]);
   await picker.selectOption({ label: who });
   await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(who);
@@ -131,7 +142,7 @@ test("C3 Teams search: Join only where a join path exists", async ({ page, brows
   });
   await openMember(page, "/teams");
   await page.getByRole("searchbox", { name: "Search teams and communities by name" }).fill("cascade");
-  const rows = page.locator(".team-finder-list .ui-row");
+  const rows = page.locator(".team-finder-list .cover-card");
   await expect(rows).toHaveCount(6);
   await expect(rows.filter({ hasText: "Cascade Request Team" }).getByRole("button", { name: /Ask to join/ })).toBeVisible();
   await expect(rows.filter({ hasText: approval }).getByRole("button", { name: /Ask to join/ })).toBeVisible();
@@ -148,7 +159,7 @@ test("C3 Teams search: Join only where a join path exists", async ({ page, brows
   const ctx = await browser.newContext({ baseURL: baseURL!, storageState: { cookies: [], origins: [] } });
   const visitor = await ctx.newPage();
   await visitor.goto("/teams?q=cascade");
-  await expect(visitor.locator(".team-finder-list .ui-row").first()).toBeVisible({ timeout: 30_000 });
+  await expect(visitor.locator(".team-finder-list .cover-card").first()).toBeVisible({ timeout: 30_000 });
   await expect(visitor.locator(".team-finder-list").getByRole("button")).toHaveCount(0);
   await ctx.close();
 });
@@ -249,7 +260,7 @@ test("C6 Header Message: Team chat and the staff for a member; staff only for an
   // A signed-in outsider (Ada on Cam's team): the staff only, no Team chat.
   await openMember(page, "/teams");
   await page.getByRole("searchbox", { name: "Search teams and communities by name" }).fill("cascade request");
-  await page.locator(".team-finder-list .ui-row a.ui-row-main", { hasText: "Cascade Request Team" }).click();
+  await page.locator(".team-finder-list .cover-card a.cover-card-link", { hasText: "Cascade Request Team" }).click();
   await expect(page.locator(".team-head").getByRole("heading", { level: 1 })).toHaveText("Cascade Request Team", { timeout: 20_000 });
   const teamUrl = page.url();
   await page.locator(".team-head").getByRole("button", { name: "Message" }).click();
