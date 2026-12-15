@@ -33,6 +33,16 @@ export const paymentLimits = {
   checkoutMinutes: 60,
 } as const;
 
+/**
+ * No Hylite service fee: what a payer is charged when the event is hosted
+ * by Hylite's own official organization (all the money is Hylite's
+ * already). The payer still covers Stripe's card fee.
+ */
+export const noPlatformFee: PlatformFee = { percentBps: 0, fixedCents: 0 };
+
+/** The fee label pay options carry for an official host's event. */
+export const officialFeeLabel = "0%";
+
 /** Hylite's fee on [amountCents], rounded to the cent. */
 export function platformFeeCents(amountCents: number, fee: PlatformFee): number {
   return Math.round((amountCents * fee.percentBps) / 10_000) + fee.fixedCents;

@@ -61,6 +61,8 @@ import {
   markPaymentRequestSchema,
   payOfflineRequestSchema,
   defaultPlatformFee,
+  noPlatformFee,
+  officialFeeLabel,
   type FeeDoc,
   onlineCharge,
   onlinePaymentProblem,
@@ -461,9 +463,13 @@ export class PaymentService {
     // paying sees it paid even if the webhook hasn't landed yet.
     const latest = this.config ? await this.latest(id, payer.id) : ({ state: "none" } as Latest);
     const payment = await this.store.get(p.payment(id, payer.id));
+    // Hylite's own events: no Hylite service fee (the money is Hylite's
+    // already); the payer still covers Stripe's card fee. Decided here from
+    // the host team doc only, so a host that loses `official` pays the normal fee.
+    const platformFee = official ? noPlatformFee : this.fee;
     const amountCents = payer.fee?.amountCents ?? 0;
     const currency = payer.fee?.currency ?? "USD";
-    const { chargeCents, processingCents, platformCents } = payer.fee && amountCents > 0 ? onlineCharge(payer.fee, this.fee) : { chargeCents: 0, processingCents: 0, platformCents: 0 };
+    const { chargeCents, processingCents, platformCents } = payer.fee && amountCents > 0 ? onlineCharge(payer.fee, platformFee) : { chargeCents: 0, processingCents: 0, platformCents: 0 };
     // Stripe says the last checkout went through: paid, even before the webhook lands.
     const paid = payment?.paid === true || latest.state === "paid";
     const pending = !paid && latest.state === "processing" ? "processing" : null;
@@ -476,7 +482,7 @@ export class PaymentService {
     // (the pattern of stolen-card fraud): organizers mark it paid instead.
     else if (!official && hostTeam && can(hostTeam, caller.uid, "manageEvents")) reason = selfPaymentMessage;
     else if (pending) reason = processingPaymentNote;
-    else reason = onlinePaymentProblem(chargeCents, currency, this.fee);
+    else reason = onlinePaymentProblem(chargeCents, currency, platformFee);
     const options: PayOptions = {
       online: reason === null && !paid,
       amountCents,
@@ -484,7 +490,7 @@ export class PaymentService {
       processingCents,
       currency,
       feeCents: platformCents,
-      feeLabel: platformFeeLabel(this.fee),
+      feeLabel: official ? officialFeeLabel : platformFeeLabel(this.fee),
       paid,
       reason: paid ? null : reason,
       pending,
