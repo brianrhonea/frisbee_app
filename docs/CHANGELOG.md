@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.112 | 2026-12-15 | `fix/pay3-app-wording`                      |                     |
 | 0.0.111 | 2026-12-14 | `fix/fx3-home-header-text-scale`            |                     |
 | 0.0.110 | 2026-12-12 | `feature/reactions-drag-comments-app`       |                     |
 | 0.0.109 | 2026-12-12 | `feature/ui-pages-repost`                   |                     |
@@ -124,6 +125,15 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.112 — No Hylite fee wording on official hosts' events (app)
+
+Branch `fix/pay3-app-wording` (PAY3, owner approved 2026-12-15; API 0.66.2 already merged). App only.
+When the event's host is Hylite's own official organization, the pay sheet says "Includes $1.80 card
+processing fee." (feeCents 0), the refund note says only the card processing fee isn't refunded, and
+the host form, payout card and team settings show only Stripe's card fee (display only, from the
+host team's `official`; the server enforces). Other hosts unchanged. Website counterpart: parallel
+web lane, same sentence. Tests: `test/ui/payments_test.dart`.
 
 ## 0.0.111 — Home at large text sizes (app)
 
