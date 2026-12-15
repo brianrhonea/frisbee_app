@@ -227,7 +227,7 @@ export function EmbeddedOnboarding({
  * status and who to ask. [amountCents] is the event's fee, for the
  * "payers pay…" line ($100 without one).
  */
-export function PayoutsCard({ user, teamId, amountCents }: { user: User; teamId: string; amountCents?: number }) {
+export function PayoutsCard({ user, teamId, amountCents, official = false }: { user: User; teamId: string; amountCents?: number; official?: boolean }) {
   const [account, setAccount] = useState<PayoutAccountView | null>(null);
   const [earnings, setEarnings] = useState<EarningsView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -265,13 +265,13 @@ export function PayoutsCard({ user, teamId, amountCents }: { user: User; teamId:
   const copy = {
     none: {
       title: "Take payments online",
-      body: `Let teams and players pay their fees in Hylite instead of collecting them yourself. Hylite takes the payments and sends you the whole fee a few days after each event: payers also pay Hylite's ${account.feeLabel} and Stripe's card fee. Add your bank details here; you don't need a Stripe account.`,
+      body: `Let teams and players pay their fees in Hylite instead of collecting them yourself. Hylite takes the payments and sends you the whole fee a few days after each event. ${payerFeesNote(account.feeLabel, official)} Add your bank details here; you don't need a Stripe account.`,
       action: "Set up payouts",
     },
     pending: { title: "Finish setting up payments", body: "Stripe needs a few more details before Hylite can send you your fees.", action: "Finish setup" },
     ready: {
       title: "Online payments are on",
-      body: `Teams and players pay their fees in Hylite, and Hylite sends you the whole fee a few days after each event. ${payoutReviewNote} Refund a team from the event's Teams tab. Payers also pay Hylite's ${account.feeLabel} and Stripe's card fee.`,
+      body: `Teams and players pay their fees in Hylite, and Hylite sends you the whole fee a few days after each event. ${payoutReviewNote} Refund a team from the event's Teams tab. ${payerFeesNote(account.feeLabel, official)}`,
       action: null,
     },
   }[account.status];
@@ -284,7 +284,7 @@ export function PayoutsCard({ user, teamId, amountCents }: { user: User; teamId:
         <StatusPill tone={account.status === "ready" ? "success" : "attention"}>Payments: {payoutStatusLabels[account.status].label}</StatusPill>
       </div>
       <p>{copy.body}</p>
-      <FeeBreakdownNote user={user} amountCents={amountCents ?? 10_000} currency="USD" compact />
+      <FeeBreakdownNote user={user} amountCents={amountCents ?? 10_000} currency="USD" compact official={official} />
       {hasEarnings && (
         <>
           <p className="payout-totals">
@@ -508,7 +508,7 @@ export function PayOnline({ user, tournamentId, teamId, withStatus = false }: { 
               {busy ? "Opening checkout…" : `Pay ${centsLabel(options.chargeCents)} online`}
             </button>
             <small className="muted">
-              {options.processingCents > 0 ? `Includes ${centsLabel(options.processingCents)} in service and processing fees. ` : ""}
+              {options.processingCents > 0 ? `${includesFeesNote(options)} ` : ""}
               Secure checkout by Stripe. It shows as paid here once Stripe confirms it. {payoutTimingNote} {refundPolicyNote}
             </small>
           </>
@@ -520,18 +520,34 @@ export function PayOnline({ user, tournamentId, teamId, withStatus = false }: { 
   );
 }
 
+const noPlatformFee = { percentBps: 0, fixedCents: 0 };
+
+/** "Includes $1.80 card processing fee." when Hylite takes no fee (official hosts); else service and processing fees. */
+export function includesFeesNote(o: { feeCents: number; processingCents: number }): string {
+  return o.feeCents === 0 ? `Includes ${centsLabel(o.processingCents)} card processing fee.` : `Includes ${centsLabel(o.processingCents)} in service and processing fees.`;
+}
+
+/** What payers add on top of the fee, for the host's payout card. */
+export function payerFeesNote(feeLabel: string, official = false): string {
+  return official || feeLabel === "0%" ? "Payers only pay Stripe's card fee." : `Payers also pay Hylite's ${feeLabel} and Stripe's card fee.`;
+}
+
 /**
  * What reaches the host of [amountCents] paid online: the host form's note
  * under the price, and (with [compact]) the payout card's example. Mirrors
  * feeNote in apps/mobile/lib/ui/payments/widgets/payment_widgets.dart.
  */
-export function feeNote(fees: PaymentFees, amountCents: number, currency: string, compact = false): string | null {
+export function feeNote(fees: PaymentFees, amountCents: number, currency: string, compact = false, official = false): string | null {
   if (!fees.available || amountCents <= 0) return null;
-  const c = onlineCharge({ amountCents }, fees.platform, fees.card);
-  const why = onlinePaymentProblem(c.chargeCents, currency, fees.platform);
+  // Display only: the server charges the real amount. Hylite's own official
+  // organization's events carry no Hylite fee, only Stripe's card fee.
+  const platform = official ? noPlatformFee : fees.platform;
+  const c = onlineCharge({ amountCents }, platform, fees.card);
+  const why = onlinePaymentProblem(c.chargeCents, currency, platform);
   if (why) return compact ? null : why;
   const [total, amount, ours, stripe] = [c.chargeCents, amountCents, c.platformCents, c.processingCents - c.platformCents].map(centsLabel);
   if (compact) return `On a ${amount} fee, payers pay ${total} online and you get the whole ${amount}.`;
+  if (official) return `Paid online, they pay ${total}: ${amount}, plus about ${stripe} for Stripe's card fee. You get the whole ${amount}. Paid your own way, they pay ${amount}.`;
   return (
     `Paid online, they pay ${total}: ${amount}, plus ${ours} for Hylite (${platformFeeLabel(fees.platform)}) and about ${stripe} for Stripe's card fee. ` +
     `You get the whole ${amount}. Paid your own way, they pay ${amount}.`
@@ -561,14 +577,17 @@ export function FeeBreakdownNote({
   amountCents,
   currency,
   compact = false,
+  official = false,
 }: {
   user: User | null | undefined;
   amountCents: number | null;
   currency: string;
   compact?: boolean;
+  /** The hosting team is Hylite's official organization (display only). */
+  official?: boolean;
 }) {
   const fees = usePaymentFees(user);
-  const note = fees && amountCents != null ? feeNote(fees, amountCents, currency, compact) : null;
+  const note = fees && amountCents != null ? feeNote(fees, amountCents, currency, compact, official) : null;
   if (!note) return null;
   return compact ? <p className="fee-note">{note}</p> : <small className="muted fee-note">{note}</small>;
 }

@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.98.1 — 2026-12-15
+
+No Hylite fee wording on official events (PAY3; API 0.66.2 charges none there).
+
+- Pay sheet: when Hylite's part is $0 it says "Includes $1.80 card processing fee." (on a $50 fee) instead of "Includes $X in service and processing fees." Other hosts are unchanged.
+- Host fee preview and payout card (display only, from the hosting team's official flag; the server sets the real amount): on an official team's event the preview shows no Hylite line, "Paid online, they pay $51.80: $50, plus about $1.80 for Stripe's card fee.", and the payout card says "Payers only pay Stripe's card fee."
+- Tests: PaymentsOfficialFee.
+
 ## 0.98.0 — 2026-12-12
 
 Hold and drag to react on touch screens; comments open in a sheet on Home; a click on a post card opens the post.
