@@ -509,7 +509,7 @@ export function PayOnline({ user, tournamentId, teamId, withStatus = false }: { 
             </button>
             <small className="muted">
               {options.processingCents > 0 ? `${includesFeesNote(options)} ` : ""}
-              Secure checkout by Stripe. It shows as paid here once Stripe confirms it. {payoutTimingNote} {refundPolicyNote}
+              Secure checkout by Stripe. It shows as paid here once Stripe confirms it. {payoutTimingNote} {payRefundNote(options)}
             </small>
           </>
         )
@@ -523,6 +523,9 @@ export function PayOnline({ user, tournamentId, teamId, withStatus = false }: { 
 const noPlatformFee = { percentBps: 0, fixedCents: 0 };
 
 /** "Includes $1.80 card processing fee." when Hylite takes no fee (official hosts); else service and processing fees. */
+/** The pay sheet's refund line: on an official host's event (no Hylite fee) only the card fee is kept. Mirrors the app's refundPolicyNoteNoServiceFee. */
+export function payRefundNote(o:{feeCents:number}):string{ return o.feeCents===0 ? "A refund returns the fee. The card processing fee isn't refunded." : refundPolicyNote; }
+
 export function includesFeesNote(o: { feeCents: number; processingCents: number }): string {
   return o.feeCents === 0 ? `Includes ${centsLabel(o.processingCents)} card processing fee.` : `Includes ${centsLabel(o.processingCents)} in service and processing fees.`;
 }

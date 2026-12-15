@@ -7,7 +7,7 @@ vi.mock("@/lib/client", async () => {
   return { ...actual, callApi: () => Promise.resolve({ available: true, platform: { percentBps: 300, fixedCents: 0 }, card: { percentBps: 290, fixedCents: 30 } }) };
 });
 
-import { FeeBreakdownNote, feeNote, includesFeesNote, payerFeesNote } from "@/components/payments/Payments";
+import { FeeBreakdownNote, feeNote, includesFeesNote, payRefundNote, payerFeesNote } from "@/components/payments/Payments";
 
 const fees = { available: true, platform: { percentBps: 300, fixedCents: 0 }, card: { percentBps: 290, fixedCents: 30 } };
 
@@ -17,6 +17,15 @@ describe("pay sheet wording", () => {
   });
   it("other host: unchanged", () => {
     expect(includesFeesNote({ feeCents: 150, processingCents: 335 })).toBe("Includes $3.35 in service and processing fees.");
+  });
+});
+
+describe("pay sheet refund line", () => {
+  it("official event: only the card fee is kept", () => {
+    expect(payRefundNote({ feeCents: 0 })).toBe("A refund returns the fee. The card processing fee isn't refunded.");
+  });
+  it("other host: unchanged", () => {
+    expect(payRefundNote({ feeCents: 150 })).toBe("A refund returns the fee. The service and processing fees aren't refunded.");
   });
 });
 

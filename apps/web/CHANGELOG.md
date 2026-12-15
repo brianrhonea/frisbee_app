@@ -4,6 +4,13 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.98.2 — 2026-12-15
+
+Pay sheet refund line on official events matches the app (PAY3).
+
+- When Hylite's part is $0 the pay sheet says "A refund returns the fee. The card processing fee isn't refunded." Other hosts are unchanged.
+- Tests: PaymentsOfficialFee.
+
 ## 0.98.1 — 2026-12-15
 
 No Hylite fee wording on official events (PAY3; API 0.66.2 charges none there).
