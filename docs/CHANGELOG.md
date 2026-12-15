@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.111 | 2026-12-14 | `fix/fx3-home-header-text-scale`            |                     |
 | 0.0.110 | 2026-12-12 | `feature/reactions-drag-comments-app`       |                     |
 | 0.0.109 | 2026-12-12 | `feature/ui-pages-repost`                   |                     |
 | 0.0.108 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
@@ -123,6 +124,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.111 — Home at large text sizes (app)
+
+Branch `fix/fx3-home-header-text-scale` (FX3, P2 accessibility). App only; no web, API, rules or data
+change. "Posting to ..." in the Home composer is a Wrap, and the "Get started" steps put their action
+under the label above 130% text, so nothing overflows at 320, 360 and 430 wide up to 300% text. Text
+is never clamped. Tests: `test/ui/home_header_text_scale_test.dart`.
 
 ## 0.0.110 — Hold and slide to react; Home comments in a sheet (app)
 
