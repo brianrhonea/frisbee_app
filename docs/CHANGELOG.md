@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.113 | 2026-12-15 | `fix/hf1-app-design`                        |                     |
 | 0.0.112 | 2026-12-15 | `fix/pay3-app-wording`                      |                     |
 | 0.0.111 | 2026-12-14 | `fix/fx3-home-header-text-scale`            |                     |
 | 0.0.110 | 2026-12-12 | `feature/reactions-drag-comments-app`       |                     |
@@ -125,6 +126,19 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.113 — HF1 design fixes (app)
+
+Branch `fix/hf1-app-design` (owner approved 2026-12-15). App only; no web, API, rules or data change.
+Team-post hero text left-aligned (S1); post bodies 16 sp via `AppText.body` (S2); card padding and
+emoji sizes from tokens (`AppSpace.postCard`, `AppEmoji`; S3); Home "Couldn't load posts." is the
+shared `ErrorState` with a live region (S4); feed and reactors-sheet errors say "You're offline.
+Check your connection and try again." when offline (S7); new `AppColors.borderStrong` (light
+#86868E, dark #71717A, 3:1 outline) on the reaction picker and comment pill (S9; needs a
+`tokens.json` entry for token parity); Needs you list grows with text size (N11); the retired
+`likedBy` is no longer read anywhere (M2: counts come from `reactionCounts`, "mine" from the
+reactions controller). Website counterpart: parallel web HF1 lane. Tests:
+`test/ui/hf1_app_design_test.dart`, `test/ui/home_feed_error_test.dart`.
 
 ## 0.0.112 — No Hylite fee wording on official hosts' events (app)
 

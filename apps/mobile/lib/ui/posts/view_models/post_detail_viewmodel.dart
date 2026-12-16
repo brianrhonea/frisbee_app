@@ -8,6 +8,7 @@ import '../../../data/repositories/post_comment/post_comment_repository.dart';
 import '../../../data/repositories/user_post/user_post_repository.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/post_comment.dart';
+import '../../../domain/models/reactions.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../utils/command.dart';
 import '../../../utils/pending_removals.dart';
@@ -235,12 +236,17 @@ class PostDetailViewModel extends ChangeNotifier {
     return r;
   }
 
+  /// A plain tap on a comment's like: through the reactions controller
+  /// (the same path as the reactions button), which gives a 👍 or takes
+  /// the user's reaction back.
   Future<Result<void>> _toggleCommentLike(PostComment c) async {
-    final repo = _commentRepo;
-    if (repo == null || uid.isEmpty) {
+    if (_commentRepo == null || uid.isEmpty) {
       return Result.error(Exception('Sign in to like comments'));
     }
-    return repo.setCommentLiked(c, uid, liked: !c.likedByUser(uid));
+    return actions.reactions.toggle(
+      ReactionTarget.comment(c.postId, c.id),
+      live: c.reactions,
+    );
   }
 
   Future<Result<void>> _deleteComment(PostComment c) async {

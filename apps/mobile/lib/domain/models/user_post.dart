@@ -128,7 +128,6 @@ class UserPost {
     this.workout,
     this.event,
     this.repostOf,
-    this.likedBy = const [],
     this.repostedBy = const [],
     this.commentCount = 0,
     this.isPrivate = false,
@@ -160,10 +159,8 @@ class UserPost {
   /// reposter's note, and the original is shown inside it.
   final RepostOf? repostOf;
 
-  /// Who reposted it (the API keeps this) and, for builds older than
-  /// reactions, who liked it: everyone who reacted, whatever the type. Kept
-  /// only for the API's sake; [reactions] has the counts.
-  final List<String> likedBy;
+  /// Who reposted it (the API keeps this). The old `likedBy` list is
+  /// retired: [reactions] has the counts.
   final List<String> repostedBy;
 
   final ReactionSummary? _reactions;
@@ -171,13 +168,8 @@ class UserPost {
   /// Whether the post carries `reactionCounts` (false before the backfill).
   bool get hasReactionCounts => _reactions != null;
 
-  /// What people reacted (`reactionCounts`). A post from before reactions
-  /// has none: its [likedBy] count as 👍 until the backfill.
-  ReactionSummary get reactions =>
-      _reactions ??
-      (likedBy.isEmpty
-          ? ReactionSummary.empty
-          : summarizeReactions({ReactionType.like.wire: likedBy.length}));
+  /// What people reacted (`reactionCounts`); none until there is a count.
+  ReactionSummary get reactions => _reactions ?? ReactionSummary.empty;
 
   /// Kept by the `follows-commentCount` Cloud Function; nobody writes it
   /// from the app.
@@ -264,7 +256,6 @@ class UserPost {
     workout: workout == null ? this.workout : workout(),
     event: event == null ? this.event : event(),
     repostOf: repostOf,
-    likedBy: likedBy,
     repostedBy: repostedBy,
     commentCount: commentCount,
     isPrivate: isPrivate,
@@ -303,7 +294,6 @@ class UserPost {
         RepostOf.fromMap(Map<String, dynamic>.from(r)),
       _ => null,
     },
-    likedBy: [for (final u in (map['likedBy'] as List?) ?? const []) '$u'],
     repostedBy: [
       for (final u in (map['repostedBy'] as List?) ?? const []) '$u',
     ],

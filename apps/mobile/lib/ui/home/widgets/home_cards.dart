@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/team.dart';
@@ -283,7 +284,9 @@ class NeedsYouCard extends StatelessWidget {
           card(items.single)
         else
           SizedBox(
-            height: 82,
+            // 82 at normal text; grows with the text size so the cards
+            // don't clip at 200%.
+            height: 82 * max(1.0, MediaQuery.textScalerOf(context).scale(1)),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,

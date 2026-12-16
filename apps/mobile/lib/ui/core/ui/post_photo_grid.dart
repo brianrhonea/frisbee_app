@@ -187,6 +187,8 @@ class _PostPhotoGridState extends State<PostPhotoGrid> {
         final hero = w / PostPhotoGrid.photoRatio;
         return Column(
           mainAxisSize: MainAxisSize.min,
+          // The text under the hero reads from the left (as on the website).
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
               width: w,

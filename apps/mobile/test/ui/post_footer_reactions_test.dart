@@ -19,11 +19,7 @@ void main() {
   late FakeUserPostRepository posts;
   late PostActions actions;
 
-  UserPost by(
-    String id, {
-    Map<String, Object?>? counts,
-    List<String>? likedBy,
-  }) {
+  UserPost by(String id, {Map<String, Object?>? counts}) {
     // What the API holds is what the post's counts say.
     if (counts != null) {
       posts.reactions.counts['user/$id'] = summarizeReactions(counts).counts;
@@ -34,7 +30,6 @@ void main() {
       authorName: 'Sam',
       body: 'Post $id',
       createdAt: DateTime(2026, 11, 2),
-      likedBy: likedBy ?? const [],
       reactions: counts == null ? null : summarizeReactions(counts),
     );
   }
@@ -129,7 +124,7 @@ void main() {
   testWidgets('a post from before reactions shows its likes as 👍', (
     tester,
   ) async {
-    posts.posts.add(by('p1', likedBy: ['a', 'b', 'c']));
+    posts.posts.add(by('p1', counts: {'like': 3}));
     await pump(tester, ['p1']);
     expect(find.text('👍'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);

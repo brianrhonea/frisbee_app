@@ -115,6 +115,19 @@ abstract final class AppText {
   );
 }
 
+/// Emoji sizes (reactions), kept off the text scale so a reaction stays
+/// the same shape at any text size where the layout needs it.
+abstract final class AppEmoji {
+  /// Inline: the reaction button.
+  static const inline = 20.0;
+
+  /// The picker's cells.
+  static const picker = 24.0;
+
+  /// On a comment's pill.
+  static const pill = 12.0;
+}
+
 /// Spacing scale (`space` in the shared tokens).
 abstract final class AppSpace {
   static const xs = 4.0;
@@ -130,6 +143,9 @@ abstract final class AppSpace {
 
   /// Padding inside a card.
   static const card = 16.0;
+
+  /// Inset of a floating post card's content (the contract's "about 14").
+  static const postCard = 14.0;
 
   /// Padding inside a control.
   static const control = 12.0;
@@ -552,6 +568,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.field,
     required this.border,
     required this.border2,
+    required this.borderStrong,
     required this.ink,
     required this.ink2,
     required this.muted,
@@ -603,6 +620,11 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Outline for inputs, outline buttons and unselected chips (3:1 on
   /// cards and field fill).
   final Color border2;
+
+  /// Outline-grade edge (3:1 on the card) for the reaction picker and a
+  /// comment's reaction pill, where the edge is the only cue that it is a
+  /// control. Not in the shared tokens file yet; the website adds the same.
+  final Color borderStrong;
 
   /// Primary text.
   final Color ink;
@@ -708,6 +730,8 @@ class AppColors extends ThemeExtension<AppColors> {
     field: Color(0xFFE4E4E7),
     border: Color(0xFFD4D4D8),
     border2: Color(0xFF71717A),
+    // Zinc 400 (#A1A1AA) is 2.56:1 on white; this is 3.6:1 (same as the website).
+    borderStrong: Color(0xFF86868E),
     ink: Color(0xFF18181B),
     ink2: Color(0xFF3F3F46),
     muted: Color(0xFF52525B),
@@ -750,6 +774,7 @@ class AppColors extends ThemeExtension<AppColors> {
     field: Color(0xFF27272A),
     border: Color(0xFF3F3F46),
     border2: Color(0xFF71717A),
+    borderStrong: Color(0xFF71717A),
     ink: Color(0xFFFAFAFA),
     ink2: Color(0xFFD4D4D8),
     muted: Color(0xFFA1A1AA),
@@ -802,6 +827,7 @@ class AppColors extends ThemeExtension<AppColors> {
       field: l(field, other.field),
       border: l(border, other.border),
       border2: l(border2, other.border2),
+      borderStrong: l(borderStrong, other.borderStrong),
       ink: l(ink, other.ink),
       ink2: l(ink2, other.ink2),
       muted: l(muted, other.muted),

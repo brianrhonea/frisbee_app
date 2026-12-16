@@ -117,7 +117,7 @@ class TeamPostCard extends StatelessWidget {
     final hero = images.isNotEmpty;
     final body = LinkifiedText(
       post.body,
-      style: TextStyle(fontSize: 14, height: 1.45, color: c.ink),
+      style: AppText.body.copyWith(color: c.ink),
     );
     final headline = title.isEmpty
         ? null
@@ -140,7 +140,12 @@ class TeamPostCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: shape,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 6, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.postCard,
+            AppSpace.postCard,
+            6,
+            AppSpace.sm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -153,8 +158,7 @@ class TeamPostCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         'Pinned',
-                        style: TextStyle(
-                          fontSize: 12,
+                        style: AppText.caption.copyWith(
                           fontWeight: FontWeight.w700,
                           color: c.accentInk,
                         ),
@@ -387,7 +391,7 @@ class _Headline extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontFamily: scoreFont,
-        fontSize: 28,
+        fontSize: AppText.heading2.fontSize,
         height: 1.05,
         fontWeight: FontWeight.w800,
         letterSpacing: 0.2,
@@ -429,7 +433,12 @@ class _HeroOverlay extends StatelessWidget {
             child: Container(
               key: const Key('team-post-hero-scrim'),
               color: scrim,
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.postCard,
+                0,
+                AppSpace.postCard,
+                AppSpace.postCard,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,7 +581,7 @@ class PostToTeamBox extends StatelessWidget {
                   ),
                   child: Text(
                     '$label…',
-                    style: TextStyle(fontSize: 14, color: c.muted),
+                    style: AppText.secondary.copyWith(color: c.muted),
                   ),
                 ),
               ),

@@ -189,7 +189,10 @@ class _ReactionButtonState extends State<ReactionButton> {
             : ExcludeSemantics(
                 child: Text(
                   mine.emoji,
-                  style: const TextStyle(fontSize: 18, height: 1.1),
+                  style: const TextStyle(
+                    fontSize: AppEmoji.inline,
+                    height: 1.1,
+                  ),
                 ),
               );
         return Semantics(

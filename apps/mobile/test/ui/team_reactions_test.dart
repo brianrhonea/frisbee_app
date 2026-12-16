@@ -46,7 +46,7 @@ void main() {
       expect(TeamPostComment.fromMap('c', {}).reactions.total, 0);
     });
 
-    test('PostComment: counts, else likedBy as 👍', () {
+    test('PostComment: counts only; a retired likedBy is ignored', () {
       final withCounts = PostComment.fromMap('p', 'c', {
         'reactionCounts': {'clap': 3},
         'likedBy': ['a'],
@@ -55,10 +55,10 @@ void main() {
       final old = PostComment.fromMap('p', 'c', {
         'likedBy': ['a', 'b'],
       });
-      expect(old.reactions.counts, {ReactionType.like: 2});
-      expect(old.likeCount, 2);
+      expect(old.reactions.total, 0);
+      expect(old.likeCount, 0);
       expect(PostComment.fromMap('p', 'c', {}).reactions.total, 0);
-      expect(old.copyWith(body: 'x').reactions.total, 2);
+      expect(withCounts.copyWith(body: 'x').reactions.total, 3);
     });
   });
 
@@ -610,7 +610,7 @@ void main() {
         authorName: 'Xia',
         body: 'Nice',
         createdAt: DateTime(2026, 11, 2),
-        likedBy: const ['a'],
+        reactions: summarizeReactions({'like': 1}),
       );
       await tester.pumpWidget(
         MaterialApp(

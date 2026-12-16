@@ -74,7 +74,6 @@ class UserPostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final c = AppColors.of(context);
     final repostOf = post.repostOf;
     // Someone blocked either way: not shown, nor reposts of them.
@@ -120,7 +119,12 @@ class UserPostCard extends StatelessWidget {
         child: InkWell(
           onTap: onOpen,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 6, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.postCard,
+              AppSpace.md,
+              6,
+              AppSpace.sm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -242,7 +246,9 @@ class UserPostCard extends StatelessWidget {
                               const SizedBox(height: 8),
                               _ClampedText(
                                 post.body,
-                                style: theme.textTheme.bodyMedium,
+                                style: AppText.body.copyWith(
+                                  color: AppColors.of(context).ink,
+                                ),
                                 onMore: onOpen,
                               ),
                             ],
@@ -384,7 +390,7 @@ class _PostContent extends StatelessWidget {
                     fontSize: textOnlySize,
                     height: 26 / textOnlySize,
                   )
-                : theme.textTheme.bodyMedium,
+                : AppText.body.copyWith(color: AppColors.of(context).ink),
             onMore: onOpen,
           ),
         ],

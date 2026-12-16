@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/follow/follow_repository.dart';
 import 'package:frisbee_app/data/repositories/team/team_repository.dart';
@@ -114,7 +115,7 @@ void main() {
             body:
                 'Great turnout at practice last night! Building momentum '
                 'for the tournament.',
-            likedBy: const ['sam'],
+            reactions: summarizeReactions({'like': 1}),
             commentCount: 2,
             createdAt: DateTime(2026, 11, 26, 9),
           ),
@@ -339,7 +340,7 @@ void main() {
             body:
                 'Great practice tonight! Highlights from the scrimmage '
                 'are up in the playbook.',
-            likedBy: const ['a', 'b', 'c'],
+            reactions: summarizeReactions({'like': 3}),
             commentCount: 3,
             createdAt: DateTime(2026, 11, 26, 20),
           ),
@@ -353,7 +354,7 @@ void main() {
           authorName: 'Jo Park',
           body: 'That layout D was unreal.',
           createdAt: DateTime(2026, 11, 26, 21),
-          likedBy: const ['sam'],
+          reactions: summarizeReactions({'like': 1}),
         ),
         PostComment(
           id: 'c2',

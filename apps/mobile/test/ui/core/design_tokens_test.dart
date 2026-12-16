@@ -18,6 +18,7 @@ final Map<String, Color Function(AppColors)> _getters = {
   'field': (c) => c.field,
   'border': (c) => c.border,
   'border2': (c) => c.border2,
+  'borderStrong': (c) => c.borderStrong,
   'ink': (c) => c.ink,
   'ink2': (c) => c.ink2,
   'muted': (c) => c.muted,
