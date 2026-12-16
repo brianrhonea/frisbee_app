@@ -779,7 +779,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 }
 .settings-form input, .settings-form select { height: 44px; padding-block: 0; width: 100%; }
 .settings-form select { padding-right: 40px; }
-.settings-form input[type="checkbox"], .settings-form input[type="radio"] { height: auto; width: auto; }
+.settings-form input[type="checkbox"], .settings-form input[type="radio"] { height: 24px; width: 24px; }
 .search-input:focus, .settings-form input:focus, .settings-form textarea:focus, .settings-form select:focus, .composer-link-row input:focus {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }

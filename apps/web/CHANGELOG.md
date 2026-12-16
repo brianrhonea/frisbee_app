@@ -4,6 +4,10 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.6 — 2026-12-16
+
+QA follow-up: checkboxes and radio buttons in settings and event forms (for example "Allow multiple") and in the Discord import picker are 24 px, like everywhere else, instead of the 13 px browser default: two scoped rules set their size back to auto. Toggle switches are unchanged (42 × 24). `selectChevronCss.test.ts` now also fails if a scoped rule sizes a checkbox or radio back to auto.
+
 ## 0.99.5 — 2026-12-16
 
 QA fix: dropdowns keep their arrow. The native-control baseline (0.99.1) draws the select chevron as a background image, and scoped rules that set the `background` shorthand on a select (settings and event forms, settings pages, create pages, the stats team filter, invite expiry, workout fields, audience chips, meeting device pickers and group-tournament chips) wiped it, so those dropdowns showed no arrow. They now set `background-color` only and leave room on the right for the arrow. A new unit test (`selectChevronCss.test.ts`) fails if any scoped select rule uses the `background` shorthand again. Website only: the app's dropdowns are unaffected.

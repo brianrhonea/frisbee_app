@@ -18,7 +18,7 @@
 .discord-import .discord-pick-folder { font-size: 12px; font-weight: 800 !important; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .discord-import .discord-pick-rooms { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .discord-import .discord-pick-rooms.nested { padding-left: 24px; }
-.discord-import .discord-pick input[type="checkbox"] { width: auto; height: auto; accent-color: var(--accent); }
+.discord-import .discord-pick input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent); }
 .discord-import .btn-primary { margin-top: 14px; }
 @media (max-width: 560px) {
   .discord-import .discord-link { flex-direction: column; }

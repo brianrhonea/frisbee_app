@@ -47,4 +47,21 @@ describe("select chevron survives scoped styles", () => {
     const site = readFileSync(join(root, "app/site.css"), "utf8");
     expect(site).toMatch(/:where\(select\)\s*\{[^}]*appearance:\s*none[^}]*background-image:\s*linear-gradient/);
   });
+
+  // QA 2026-12-16: scoped rules set checkboxes and radios back to auto (13 px native).
+  // The baseline makes them 24 px; scoped rules may restyle them (switches) but not shrink them to auto.
+  it("no scoped rule sizes checkboxes or radios back to auto", () => {
+    const offenders: string[] = [];
+    for (const f of files) {
+      const css = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      const re = /([^{}]+)\{([^{}]*)\}/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(css))) {
+        const sel = m[1].trim();
+        if (sel.includes(":where(") || !/type="(checkbox|radio)"\]/.test(sel.replace(/:not\([^)]*\)/g, ""))) continue;
+        if (/(^|[;\s])(width|height)\s*:\s*auto/.test(m[2])) offenders.push(`${relative(root, f)}: ${sel}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
