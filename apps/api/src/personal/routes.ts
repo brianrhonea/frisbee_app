@@ -3,6 +3,7 @@ import type { AccountGate } from "../account/gate.js";
 import { requireCaller } from "../auth.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import type { Limit } from "../limits/model.js";
+import { statusLimitDisabled } from "../limits/writes.js";
 import type { PersonalService } from "./service.js";
 
 /** Open to a not-yet-complete account: this is how a new account completes (the account gate). */
@@ -19,7 +20,17 @@ export const statusLimits: Limit[] = [
 ];
 
 /** The caller's own personal details. Never cached anywhere. */
-export function personalRoutes(app: FastifyInstance, personal: PersonalService, gate?: AccountGate, limiter?: MemoryRateLimiter) {
+export function personalRoutes(
+  app: FastifyInstance,
+  personal: PersonalService,
+  gate?: AccountGate,
+  limiter?: MemoryRateLimiter,
+  env: Record<string, string | undefined> = process.env,
+) {
+  // FX4: the website world e2e run signs in as one account all day, so the
+  // test-only switch (emulator only, see statusLimitDisabled) also lifts the
+  // daily status-check cap. The per-minute cap always applies.
+  const caps = statusLimitDisabled(env) ? statusLimits.slice(0, 1) : statusLimits;
   // Saving a birth date (or asking for the status) may complete the account:
   // then the claims are set and the client must refresh its token.
   const refreshed = async (req: FastifyRequest) => ((await gate?.sync(requireCaller(req), req.log)) ? { refreshToken: true as const } : {});
@@ -28,7 +39,7 @@ export function personalRoutes(app: FastifyInstance, personal: PersonalService, 
   // it sets any claim their records already earn.
   app.get("/v1/me/personal/status", async (req, reply) => {
     const caller = requireCaller(req);
-    statusLimits.forEach((limit, i) => limited(limiter, `personal-status#${i}:${caller.uid}`, limit));
+    caps.forEach((limit, i) => limited(limiter, `personal-status#${i}:${caller.uid}`, limit));
     const status = await personal.status(caller);
     return reply.header("cache-control", "private, no-store").send({ ...status, ...(await refreshed(req)) });
   });

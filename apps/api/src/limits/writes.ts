@@ -78,7 +78,10 @@ export function countFailedWrite(limiter: MemoryRateLimiter, uid: string): boole
   return limiter.admit(`any:${uid}`, anyWriteLimit);
 }
 
-/** Test-only switch (website world e2e runs): turns off the per-account status limit (`POST /v1/posts`, 10/min and 200/day). */
+/**
+ * Test-only switch (website world e2e runs): turns off the per-account status limit (`POST /v1/posts`, 10/min and 200/day)
+ * and the daily cap on status checks (`GET /v1/me/personal/status`, 200/day; its 10/min cap stays).
+ */
 export const statusLimitSwitch = "HYLITE_E2E_DISABLE_STATUS_LIMIT";
 const statusRoute = "POST /v1/posts";
 
