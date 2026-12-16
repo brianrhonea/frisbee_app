@@ -15,6 +15,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { ChatAttachment, type ChatFile } from "./ChatAttachment";
 import { ChatComposer, MessageActions } from "./ChatComposer";
+import { useSelectedMessage } from "./MessageActionButton";
 import { useBlocks, unblockPerson } from "@/lib/moderation";
 import { BlockButton, ReportButton } from "./Report";
 import { LocalTime } from "./LocalTime";
@@ -507,6 +508,7 @@ function ConversationView({
   const [replyTo, setReplyTo] = useState<Doc<Message> | null>(null);
   // The message whose reaction bubble is open (double-click, as the app's double-tap).
   const [reacting, setReacting] = useState<string | null>(null);
+  const { selected, selectRow } = useSelectedMessage();
   const [error, setError] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
   const typing = useTyping(conv.id, me, conv.names);
@@ -598,7 +600,7 @@ function ConversationView({
               Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
             );
             return (
-              <div key={m.id} className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}`} onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
+              <div key={m.id} className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${selected === m.id ? " selected" : ""}`} onClick={(e) => selectRow(e, m.id)} onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
                 {grouped && (
                   <span className="message-time">
                     <LocalTime iso={m.createdAt} style="time" />
@@ -643,6 +645,7 @@ function ConversationView({
                       <ReportButton
                         target={{ kind: "directMessage", conversationId: conv.id, messageId: m.id }}
                         authorName={m.authorName || "this player"}
+                        icon
                       />
                     ) : undefined
                   }

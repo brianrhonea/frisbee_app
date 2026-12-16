@@ -4,6 +4,15 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.2 — 2026-12-15
+
+Chat mute icon, message action bar and one event card (owner-approved mock-up boards 2 and 3).
+
+- Mute is an icon button (48 px, bell, or a slashed bell on the accent tint while muted) in team rooms and direct messages, with `aria-pressed`, an "Unmute notifications" name and a tooltip. The room list's muted marker and the room menu use the same icons; menu items stay text.
+- Reply, React, Pin, Report and Delete are a floating toolbar (`role="toolbar"`, "Message actions") of 40 px icon buttons, Delete in the error colour behind a divider. It shows on a message's hover or keyboard focus (opacity, so Tab still reaches it); on touch screens it shows on the tapped message. Delete still asks first; who sees Delete, Pin and Report is unchanged. "Pinned" is a pill, not an emoji.
+- A shared event in chat, Explore's Live now events and a video's linked event are the shared `EventCard`: date tile (grey, tinted while it needs an answer), title, grey detail lines and a status pill. The chat card's answer is a Going / Maybe / Can't go segmented control (`role="group"`, "Your answer"); picking your saved answer still takes it back.
+- Board 6: tournament list rows (`TournamentCard`) take the EventCard shape (16 px radius and padding, 56x60 tile tinted while registration is open, 14 px muted lines, the verified mark as an icon that keeps its words for screen readers, a slim `role="progressbar"` spots bar beside the unchanged "N spots left" text, status pill on the right). The schedule's event detail has Needs RSVP in its header, time and place as divided rows with Add to calendar and Directions as small buttons (still the same menus), and "Are you in?" on a band with the shared Going / Maybe / Can't go control with counts.
+
 ## 0.99.1 — 2026-12-15
 
 Native form controls (owner report: some fields looked like plain HTML).

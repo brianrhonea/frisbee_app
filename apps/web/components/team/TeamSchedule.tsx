@@ -24,7 +24,7 @@ import { validId } from "@/lib/text";
 import { EmptyState, Loading } from "../StatusViews";
 import { CalendarBlock } from "../ui/DateBadge";
 import { NavIcon } from "../NavIcons";
-import { EventCard } from "../ui/EventCard";
+import { EventCard, RsvpChoice } from "../ui/EventCard";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -380,18 +380,19 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
   return (
     <article className="event-detail">
       {scope.dialog}
-      <header className="ev-head">
+      <header className={`ev-head${unanswered ? " needs" : ""}`}>
         <CalendarBlock startsAt={event.startsAt} size="large" />
         <div className="ev-head-text">
           <span className="ev-type">{typeLabels[event.type ?? ""] ?? "Event"}</span>
           <h2 className="ev-title">{event.title || "Event"}</h2>
         </div>
+        {unanswered && <NeedsPill>Needs RSVP</NeedsPill>}
       </header>
       <div className="ev-body">
         {event.startsAt && (
           <div className="ev-row">
             <NavIcon name="clock" size={22} />
-            <div>
+            <div className="ev-row-text">
               <p className="ev-row-main">
                 <LocalTime iso={event.startsAt} style="time" />
                 {event.endsAt && (
@@ -401,10 +402,12 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
                   </>
                 )}
               </p>
-              {/* A div, not a p: Add to calendar is a details element, which may not sit inside a paragraph. */}
               <div className="ev-row-sub">
                 <LocalTime iso={event.startsAt} style="longDate" />
-                {" · "}
+              </div>
+            </div>
+            {/* A div, not a p: Add to calendar is a details element, which may not sit inside a paragraph. */}
+            <div className="ev-row-action">
                 <AddToCalendar
                   event={{
                     uid: `team-${teamId}-${event.id}@stall10.app`,
@@ -415,19 +418,18 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
                     description: event.notes,
                   }}
                 />
-              </div>
             </div>
           </div>
         )}
         {event.location && (
           <div className="ev-row">
             <NavIcon name="place" size={22} />
-            <div>
+            <div className="ev-row-text">
               <p className="ev-row-main event-place">{event.location}</p>
-              {/* A div, not a p: the Directions menu is a details element, which may not sit inside a paragraph (hydration error). */}
-              <div className="ev-row-sub">
-                <Directions to={event.location} />
-              </div>
+            </div>
+            {/* A div, not a p: the Directions menu is a details element, which may not sit inside a paragraph (hydration error). */}
+            <div className="ev-row-action">
+              <Directions to={event.location} />
             </div>
           </div>
         )}
@@ -445,25 +447,15 @@ export function EventDetail({ event, onEdit }: { event: Doc<TeamEventDoc>; onEdi
       {member && (
         <>
           <div className={`rsvp-ask${unanswered ? " needs" : ""}`}>
-            <p className="rsvp-ask-title">
-              Are you in?
-              {unanswered && <NeedsPill>Needs RSVP</NeedsPill>}
-            </p>
-          <div className="segmented rsvp-buttons" role="group" aria-label="Your answer">
-            {rsvpLabels.map(([status, label, tLabel]) => (
-              <button
-                key={status}
-                type="button"
-                className={mine === status ? "on" : ""}
-                aria-pressed={mine === status}
-                disabled={busy}
-                onClick={() => void send("/rsvp", "PUT", { status: mine === status ? null : status })}
-              >
-                <span>{tournament ? tLabel : label}</span>
-                <small className="rsvp-count">{Object.values(event.rsvps ?? {}).filter((x) => x === status).length}</small>
-              </button>
-            ))}
-          </div>
+            <p className="rsvp-ask-title">Are you in?</p>
+            <RsvpChoice
+              large
+              value={mine}
+              disabled={busy}
+              onChange={(status) => void send("/rsvp", "PUT", { status: mine === status ? null : status })}
+              labels={tournament ? Object.fromEntries(rsvpLabels.map(([s, , t]) => [s, t])) : undefined}
+              counts={Object.fromEntries(rsvpLabels.map(([s]) => [s, Object.values(event.rsvps ?? {}).filter((x) => x === s).length]))}
+            />
           {/* A note goes with an answer, and goes when it's taken back. */}
           {mine && (
             <RsvpNoteField

@@ -192,7 +192,6 @@
 .messages .message.mine .message-text {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-radius: 14px 4px 14px 14px; text-align: left;
 }
-.messages .message.mine .message-actions { grid-column: 1; justify-content: flex-end; }
 .messages .message-reactions span { background: var(--card); border: 1px solid var(--line); }
 .messages .message-reactions .mine { color: var(--accent-ink); border-color: var(--accent); }
 .messages .chat-input-row textarea { border-radius: var(--radius-control); background: var(--field); border-color: transparent; }

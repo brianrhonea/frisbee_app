@@ -11,8 +11,11 @@
 // teams through `/v1/public/search` with their token and read tournaments
 // live, as the app's ExploreViewModel does.
 import {
+  divisionLabel,
   type EventsPage,
+  feeLabel,
   hostedType,
+  hostedTypeLabels,
   isLiveGame,
   orderedRankingKeys,
   parseRankingKey,
@@ -431,6 +434,7 @@ function TeamEventRow({ e }: { e: PublicTeamEvent }) {
       href={`/teams/${encodeURIComponent(e.teamId)}/schedule?event=${encodeURIComponent(e.id)}`}
       startsAt={e.startsAt}
       title={e.title || "Event"}
+      quietDate
       meta={
         <>
           <LocalTime iso={e.startsAt} style="dateTime" />
@@ -441,6 +445,33 @@ function TeamEventRow({ e }: { e: PublicTeamEvent }) {
       <Link className="explore-event-team" href={`/teams/${encodeURIComponent(e.teamId)}`}>
         {e.teamName}
       </Link>
+    </EventCard>
+  );
+}
+
+/** A live event as the shared card (date tile, title, dates and place, host and kind, a Live pill). */
+export function LiveEventCard({ t }: { t: CardTournament }) {
+  const type = hostedType(t);
+  const fee = t.bidFee;
+  const detail = [
+    type !== "tournament" ? hostedTypeLabels[type] : null,
+    t.hostName,
+    t.divisions?.length ? t.divisions.map(divisionLabel).join(", ") : null,
+    t.visibility === "inviteOnly" ? "Invite only" : null,
+    fee ? `${feeLabel(fee)} ${t.entryType === "players" ? "to play" : "bid"}` : null,
+  ].filter(Boolean);
+  return (
+    <EventCard
+      quietDate
+      href={tournamentHref(t.id)}
+      startsAt={t.startsOn}
+      title={t.name || "Tournament"}
+      meta={[datesLabel(t.startsOn, t.endsOn), t.location].filter(Boolean).join(" · ")}
+      detail={detail.length > 0 ? detail.join(" · ") : undefined}
+    >
+      <StatusPill tone="live" icon="dot">
+        Live
+      </StatusPill>
     </EventCard>
   );
 }
@@ -510,7 +541,7 @@ function LiveNow({ list, initial }: { list: CardTournament[] | undefined; initia
           const rows = games.get(t.id) ?? [];
           return (
             <div key={t.id} className="explore-live-event">
-              <TournamentCard t={t} />
+              <LiveEventCard t={t} />
               {rows.length > 0 && (
                 <ul className="explore-live-games">
                   {rows.slice(0, liveShown).map((g) => (

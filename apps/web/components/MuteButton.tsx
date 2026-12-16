@@ -4,10 +4,11 @@ import { useState } from "react";
 import { callApi } from "@/lib/client";
 import { useLiveDoc } from "@/lib/live";
 import { useAuth } from "./AuthProvider";
+import { NavIcon } from "./NavIcons";
 
 type Target = { teamId: string; roomId: string } | { conversationId: string };
 
-/** Mutes or unmutes notifications from one team chat room or conversation. */
+/** Mutes or unmutes notifications from one team chat room or conversation: a bell, or a slashed bell on a tint while muted. */
 export function MuteButton({ target }: { target: Target }) {
   const { user } = useAuth();
   const prefs = useLiveDoc<{ mutedRooms?: string[] }>(user ? `users/${user.uid}/settings/notifications` : null);
@@ -27,9 +28,18 @@ export function MuteButton({ target }: { target: Target }) {
       setBusy(false);
     }
   }
+  const label = muted ? "Unmute notifications" : "Mute notifications";
   return (
-    <button type="button" className="text-btn" disabled={busy} aria-pressed={muted} onClick={() => void toggle()}>
-      {muted ? "Unmute" : "Mute"}
+    <button
+      type="button"
+      className={`mute-btn${muted ? " on" : ""}`}
+      disabled={busy}
+      aria-pressed={muted}
+      aria-label={label}
+      title={muted ? "Muted. Unmute notifications" : label}
+      onClick={() => void toggle()}
+    >
+      <NavIcon name={muted ? "bellOff" : "bellLine"} size={22} />
     </button>
   );
 }

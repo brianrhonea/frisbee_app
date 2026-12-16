@@ -333,3 +333,28 @@ small > .not-eligible-reason { font-size: inherit; }
 /* A team's entry still missing its roster or fee, on the host's Teams tab. */
 .entry-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .hosted-seed-confirm { margin-top: 12px; }
+
+/* Tournament rows share the EventCard's shape (board 6): 16 px radius and padding, a 56x60 tile, 14 px muted lines, a spots bar, the status on the right. */
+.row-card.t-card { align-items: flex-start; gap: 16px; padding: 16px; border-radius: 16px; }
+.row-card.t-card > .t-date {
+  display: grid; place-items: center; align-content: center; gap: 2px; flex: none; width: 56px; min-height: 60px; padding: 0; line-height: 1; text-align: center;
+  border-radius: 12px; background: var(--field); color: var(--ink);
+}
+.row-card.t-card > .t-date small { font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: inherit; }
+.row-card.t-card > .t-date b { font-family: var(--font-score); font-weight: 800; overflow: visible; }
+.row-card.t-card > .t-date.t-date-open { background: var(--accent-soft); color: var(--accent-ink); }
+.row-card.t-card > .t-date b { font-size: 1.75rem; line-height: 1; }
+.row-card.t-card > .t-card-body { flex: 1 1 0; gap: 4px; }
+.row-card.t-card b { font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+.row-card.t-card small { font-size: 0.875rem; color: var(--muted); }
+.row-card.t-card > .ui-pill { margin-left: auto; align-self: flex-start; }
+.t-verified { display: inline-flex; color: var(--accent); flex: none; }
+.spots-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.spots-row .spots-lines { display: grid; gap: 1px; }
+.spots-bar { flex: 1 1 0; max-width: 160px; height: 6px; border-radius: 3px; background: var(--field); overflow: hidden; }
+.spots-bar-fill { display: block; height: 100%; background: var(--accent); }
+.row-card.t-card small.spots-left { font-size: 0.8125rem; }
+@media (max-width: 560px) {
+  .row-card.t-card { flex-wrap: wrap; }
+  .row-card.t-card > .ui-pill { margin-left: 72px; }
+}

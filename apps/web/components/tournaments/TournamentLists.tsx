@@ -27,7 +27,6 @@ import { useAuth } from "@/components/AuthProvider";
 import { type Doc, useLiveQuery } from "@/lib/live";
 import "./tournaments.css";
 import { useTournamentSpots } from "./useTournamentSpots";
-import { VerifiedBadge } from "./HostLink";
 import { formatDate, startOfToday } from "@/lib/dates";
 import { dayKey, localeFor, useRenderZone } from "@/lib/renderZone";
 import { StatusPill } from "../ui/StatusPill";
@@ -94,9 +93,9 @@ export function StatusBadge({ status }: { status: HostedStatus }) {
 }
 
 /** The first day as a date tile (month over the day number), in [zone]. */
-function DateTile({ iso, zone }: { iso: string | null | undefined; zone?: string }) {
+function DateTile({ iso, zone, open = false }: { iso: string | null | undefined; zone?: string; open?: boolean }) {
   return (
-    <span className="event-date" aria-hidden="true">
+    <span className={`t-date${open ? " t-date-open" : ""}`} aria-hidden="true">
       {iso ? (
         <>
           <small>{dayFmt(iso, { month: "short" }, zone)}</small>
@@ -105,6 +104,40 @@ function DateTile({ iso, zone }: { iso: string | null | undefined; zone?: string
       ) : (
         <b>–</b>
       )}
+    </span>
+  );
+}
+
+/** The official-host mark as a check icon; its words stay for assistive tech and as the tooltip. */
+function VerifiedIcon() {
+  return (
+    <span className="t-verified" title="Hosted by Hylite">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 2.5l2.6 2 3.3-.2.9 3.2 2.7 1.9-1.1 3.1 1.1 3.1-2.7 1.9-.9 3.2-3.3-.2-2.6 2-2.6-2-3.3.2-.9-3.2-2.7-1.9 1.1-3.1-1.1-3.1 2.7-1.9.9-3.2 3.3.2z" />
+        <path d="M8.5 12.2l2.3 2.3 4.7-4.9" />
+      </svg>
+      <span className="sr-only">Hylite verified</span>
+    </span>
+  );
+}
+
+/** How full registration is: a slim bar of the spots taken, beside SpotsLeft's own words (which carry the meaning). */
+function SpotsBar({ spots }: { spots: TournamentSpots }) {
+  const taken = Math.max(0, Math.min(spots.cap, spots.cap - spots.left));
+  return (
+    <span className="spots-row">
+      <span
+        className="spots-bar"
+        role="progressbar"
+        aria-label="Spots taken"
+        aria-valuemin={0}
+        aria-valuemax={spots.cap}
+        aria-valuenow={taken}
+        aria-valuetext={`${taken} of ${spots.cap} spots taken`}
+      >
+        <span className="spots-bar-fill" style={{ width: `${spots.cap > 0 ? (taken / spots.cap) * 100 : 0}%` }} />
+      </span>
+      <SpotsLeft spots={spots} />
     </span>
   );
 }
@@ -125,16 +158,16 @@ export function TournamentCard({ t, showHost = true }: { t: CardTournament; show
     fee ? `${feeLabel(fee)} ${t.entryType === "players" ? "to play" : "bid"}` : null,
   ].filter(Boolean);
   return (
-    <Link href={tournamentHref(t.id)} className="row-card">
-      <DateTile iso={t.startsOn} zone={zone} />
-      <span>
+    <Link href={tournamentHref(t.id)} className="row-card t-card">
+      <DateTile iso={t.startsOn} zone={zone} open={t.status === "registration"} />
+      <span className="t-card-body">
         <b>
           {t.name || "Tournament"}
-          {t.hostOfficial ? <VerifiedBadge /> : null}
+          {t.hostOfficial ? <VerifiedIcon /> : null}
         </b>
         <small>{[datesLabel(t.startsOn, t.endsOn, zone), t.location].filter(Boolean).join(" · ")}</small>
         {meta.length > 0 && <small>{meta.join(" · ")}</small>}
-        {spots && t.status === "registration" && <SpotsLeft spots={spots} />}
+        {spots && t.status === "registration" && <SpotsBar spots={spots} />}
       </span>
       <StatusBadge status={shownHostedStatus(t, now)} />
     </Link>
