@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { cleanUpTeamComment, cleanUpTeamPost } from "../../src/follows/functions";
 import { cooldownRecordMs } from "../../src/notifications/deliver";
-import { reactionPushCooldownMs } from "../../src/notifications/model";
+import { reactionPushCooldownMs, reactorPushCooldownMs } from "../../src/notifications/model";
 import { notifyCommentReaction, notifyPostReaction, notifyTeamCommentReaction, notifyTeamPostReaction } from "../../src/notifications/triggers";
 import { createMissing, recount, retryAborted } from "../../scripts/backfill-reactions";
 
@@ -115,6 +115,7 @@ describe("push cooldown: react, take back, react again is one push", () => {
       await k.notify(sam, react(sam, "fire"), undefined);
       expect((await entry(author, k.entryId)).exists).toBe(false);
       await cd.ref.update({ at: Timestamp.fromMillis(Date.now() - reactionPushCooldownMs - 1000) });
+      await db.doc(`users/${author}/reactionPushes/reactor__${sam}`).update({ at: Timestamp.fromMillis(Date.now() - reactorPushCooldownMs - 1000) });
       await db.doc(k.reactionPath(sam)).set(react(sam, "love"));
       await k.notify(sam, undefined, react(sam, "love"));
       expect(sent - start).toBe(3);
@@ -136,6 +137,42 @@ describe("push cooldown: react, take back, react again is one push", () => {
     await notifyPostReaction(db, messaging, { postId: `${run}_qp`, uid: `${run}_sam`, after: react(`${run}_sam`) });
     expect((await entry(author, `likes_${run}_qp`)).exists).toBe(false);
     expect((await db.doc(`users/${author}/reactionPushes/likes_${run}_qp__${run}_sam`).get()).exists).toBe(false);
+  });
+});
+
+describe("HF1 L3: one reactor, one recipient, many items", () => {
+  it("pushes once across items inside the window; the feed still lists every item; another reactor and another recipient push; after the window it pushes again", async () => {
+    const author = `${run}_l3author`;
+    const other = `${run}_l3other`;
+    const sam = `${run}_l3sam`;
+    const ann = `${run}_l3ann`;
+    await db.doc(`profiles/${sam}`).set({ name: "Sam" });
+    await db.doc(`profiles/${ann}`).set({ name: "Ann" });
+    await withDevice(author);
+    await withDevice(other);
+    for (const n of ["a", "b", "c"]) await db.doc(`posts/${run}_l3${n}`).set({ authorId: author, body: `Post ${n}` });
+    await db.doc(`posts/${run}_l3o`).set({ authorId: other, body: "Other" });
+    const reactOn = async (postId: string, uid: string) => {
+      await db.doc(`posts/${postId}/reactions/${uid}`).set(react(uid, "fire"));
+      await notifyPostReaction(db, messaging, { postId, uid, after: react(uid, "fire") });
+    };
+    const start = sent;
+    await reactOn(`${run}_l3a`, sam);
+    await reactOn(`${run}_l3b`, sam);
+    await reactOn(`${run}_l3c`, sam);
+    expect(sent - start).toBe(1);
+    for (const n of ["a", "b", "c"]) expect((await entry(author, `likes_${run}_l3${n}`)).exists).toBe(true);
+    // Someone else is their own push; so is the same reactor on another recipient's post.
+    await db.doc(`posts/${run}_l3e`).set({ authorId: author, body: "Post e" });
+    await reactOn(`${run}_l3e`, ann);
+    expect(sent - start).toBe(2);
+    await reactOn(`${run}_l3o`, sam);
+    expect(sent - start).toBe(3);
+    // After the window the same pair pushes again (on a post not reacted to before).
+    await db.doc(`users/${author}/reactionPushes/reactor__${sam}`).update({ at: Timestamp.fromMillis(Date.now() - reactorPushCooldownMs - 1000) });
+    await db.doc(`posts/${run}_l3d`).set({ authorId: author, body: "Post d" });
+    await reactOn(`${run}_l3d`, sam);
+    expect(sent - start).toBe(4);
   });
 });
 

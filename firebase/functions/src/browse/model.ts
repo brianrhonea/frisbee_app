@@ -88,10 +88,10 @@ export function summarizeReactions(stored: unknown): { counts: Record<string, nu
   return { counts, total, top };
 }
 
-/** A post's reactions: its `reactionCounts`, or before the backfill its `likedBy` as likes. */
+/** A post's reactions: its `reactionCounts`, or none. */
 function postReactions(data: Data) {
   if (data.reactionCounts && typeof data.reactionCounts === "object") return summarizeReactions(data.reactionCounts);
-  return summarizeReactions({ like: listLength(data.likedBy) });
+  return summarizeReactions({});
 }
 
 /**

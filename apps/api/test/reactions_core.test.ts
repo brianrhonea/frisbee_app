@@ -15,22 +15,20 @@ describe("storedType", () => {
 
 describe("countsOf", () => {
   it("uses reactionCounts, cleaned", () => {
-    expect(countsOf({ reactionCounts: { like: 2, fire: -1, nope: 3 }, likedBy: ["a"] }, true)).toEqual({ like: 2 });
-    expect(countsOf({ reactionCounts: {}, likedBy: ["a"] }, true)).toEqual({});
+    expect(countsOf({ reactionCounts: { like: 2, fire: -1, nope: 3 }, likedBy: ["a"] })).toEqual({ like: 2 });
+    expect(countsOf({ reactionCounts: {}, likedBy: ["a"] })).toEqual({});
   });
-  it("reads likedBy as likes only where it's kept and reactionCounts is missing", () => {
-    expect(countsOf({ likedBy: ["a", "b"] }, true)).toEqual({ like: 2 });
-    expect(countsOf({ likedBy: ["a", "b"] }, false)).toEqual({});
-    expect(countsOf({}, true)).toEqual({});
+  it("never reads likedBy (retired): no reactionCounts means none", () => {
+    expect(countsOf({ likedBy: ["a", "b"] })).toEqual({});
+    expect(countsOf({})).toEqual({});
   });
 });
 
 describe("currentReaction", () => {
-  it("is the document's type, else a like in likedBy where it's kept", () => {
-    expect(currentReaction({ type: "wow" }, { likedBy: ["me"] }, "me", true)).toBe("wow");
-    expect(currentReaction(null, { likedBy: ["me"] }, "me", true)).toBe("like");
-    expect(currentReaction(null, { likedBy: ["me"] }, "me", false)).toBeNull();
-    expect(currentReaction(null, { likedBy: ["x"] }, "me", true)).toBeNull();
+  it("is the document's type, and null without one (likedBy is not consulted)", () => {
+    expect(currentReaction({ type: "wow" })).toBe("wow");
+    expect(currentReaction(null)).toBeNull();
+    expect(currentReaction({ type: "angry" })).toBeNull();
   });
 });
 

@@ -26,7 +26,8 @@ let s: ReturnType<typeof setup>;
 beforeEach(() => {
   s = setup();
   s.users.records.set("me", { name: "Mia Member", email: "mia@x.test", photoUrl: "https://img/m.jpg" });
-  s.store.put("posts/orig", { kind: "text", authorId: "pat", authorName: "Pat Public", body: "Hello", likedBy: ["x"], repostedBy: [] });
+  s.store.put("posts/orig", { kind: "text", authorId: "pat", authorName: "Pat Public", body: "Hello", likedBy: ["x"], reactionCounts: { like: 1 }, reactionCount: 1, repostedBy: [] });
+  s.store.put("posts/orig/reactions/x", { uid: "x", type: "like" });
   s.store.put("posts/mine", { kind: "text", authorId: "me", authorName: "Mia Member", body: "Mine" });
   // Someone else's repost of orig.
   s.store.put("posts/r_orig_sam", {
@@ -42,23 +43,24 @@ describe("likes", () => {
     let res = await s.call("PUT", "/v1/posts/orig/like");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ liked: true, likeCount: 2 });
-    expect(s.store.doc("posts/orig")!.likedBy).toEqual(["x", "me"]);
+    expect(s.store.doc("posts/orig/reactions/me")).toMatchObject({ type: "like" });
+    expect(s.store.doc("posts/orig")!.likedBy).toEqual(["x"]); // retired: untouched
     res = await s.call("DELETE", "/v1/posts/orig/like");
     expect(res.json()).toEqual({ liked: false, likeCount: 1 });
-    expect(s.store.doc("posts/orig")!.likedBy).toEqual(["x"]);
+    expect(s.store.doc("posts/orig/reactions/me")).toBeUndefined();
   });
 
   it("is idempotent: liking twice lists them once", async () => {
     await s.call("PUT", "/v1/posts/orig/like");
     const res = await s.call("PUT", "/v1/posts/orig/like");
     expect(res.json()).toEqual({ liked: true, likeCount: 2 });
-    expect(s.store.doc("posts/orig")!.likedBy).toEqual(["x", "me"]);
+    expect(s.store.doc("posts/orig")).toMatchObject({ reactionCount: 2 });
   });
 
   it("liking a repost likes its original", async () => {
     await s.call("PUT", "/v1/posts/r_orig_sam/like");
-    expect(s.store.doc("posts/orig")!.likedBy).toEqual(["x", "me"]);
-    expect(s.store.doc("posts/r_orig_sam")!.likedBy).toBeUndefined();
+    expect(s.store.doc("posts/orig/reactions/me")).toMatchObject({ type: "like" });
+    expect(s.store.doc("posts/r_orig_sam/reactions/me")).toBeUndefined();
   });
 
   it("lets people like their own post (the rule does)", async () => {
@@ -66,7 +68,7 @@ describe("likes", () => {
   });
 
   it("stops at the rule's cap", async () => {
-    s.store.put("posts/busy", { authorId: "pat", likedBy: Array.from({ length: postReactionMax }, (_, i) => `u${i}`) });
+    s.store.put("posts/busy", { authorId: "pat", reactionCounts: { like: postReactionMax }, reactionCount: postReactionMax });
     expect((await s.call("PUT", "/v1/posts/busy/like")).statusCode).toBe(412);
   });
 
@@ -108,10 +110,10 @@ describe("reposts", () => {
     s.store.put("posts/secret", { kind: "text", authorId: "pat", body: "Followers only", private: true, likedBy: [], repostedBy: [] });
     const like = await s.call("PUT", "/v1/posts/secret/like");
     expect(like.statusCode).toBe(403);
-    expect(s.store.doc("posts/secret")!.likedBy).toEqual([]);
+    expect(s.store.doc("posts/secret/reactions/me")).toBeUndefined();
     s.store.put("users/me/follows/user_pat", { key: "user_pat" });
     expect((await s.call("PUT", "/v1/posts/secret/like")).statusCode).toBe(200);
-    expect(s.store.doc("posts/secret")!.likedBy).toEqual(["me"]);
+    expect(s.store.doc("posts/secret/reactions/me")).toMatchObject({ type: "like" });
     // Never reposted, even by a follower: it would reach their followers.
     const r = await s.call("PUT", "/v1/posts/secret/repost", { note: "" });
     expect(r.statusCode).toBe(412);

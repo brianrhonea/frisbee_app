@@ -99,11 +99,9 @@ describe("deleteAccountFully", () => {
     // Their request to follow someone else's private profile.
     expect(await exists(`profiles/${other}/followRequests/${gone}`)).toBe(false);
 
-    // Likes and reposts come off the posts (the counts are the lists' lengths).
+    // Reposts come off the posts (likedBy is retired and no longer touched here).
     const p1 = (await db.doc("posts/delP1").get()).data()!;
-    expect(p1.likedBy).toEqual(["x"]);
     expect(p1.repostedBy).toEqual([]);
-    expect((await db.doc("posts/delP2").get()).data()!.likedBy).toEqual(["x"]);
 
     // The team lost them everywhere, orgMembers included.
     const team = (await db.doc("teams/delTeam").get()).data()!;

@@ -71,7 +71,7 @@ describe("posts", () => {
 
   it("count likes and reposts instead of naming who", () => {
     const view = postView(post);
-    expect(view.likeCount).toBe(2);
+    expect(view.likeCount).toBe(0);
     expect(view.repostCount).toBe(1);
     expect(view).not.toHaveProperty("likedBy");
     expect(view).not.toHaveProperty("repostedBy");
@@ -85,8 +85,9 @@ describe("posts", () => {
     expect(view).not.toHaveProperty("reactionCount");
   });
 
-  it("read likedBy as likes until the post has reactionCounts (before the backfill)", () => {
-    expect(postView(post).reactions).toEqual({ counts: { like: 2 }, total: 2, top: ["like"] });
+  it("ignore likedBy (retired): no reactionCounts means no reactions", () => {
+    expect(postView(post).reactions).toEqual({ counts: {}, total: 0, top: [] });
+    expect(postView(post).likeCount).toBe(0);
     expect(postView({ ...post, reactionCounts: {} }).reactions).toEqual({ counts: {}, total: 0, top: [] });
     expect(postView({ ...post, reactionCounts: {} }).likeCount).toBe(0);
     expect(postView({ body: "x" }).likeCount).toBe(0);

@@ -310,7 +310,16 @@ export interface Notice {
    * doesn't buzz the author each time. The feed entry itself is always written.
    */
   pushCooldown?: { key: string; ms: number };
+  /**
+   * The same kind of cooldown across items (HF1 L3): at most one reaction push per reactor and recipient in [ms],
+   * whatever the item, so one person reacting to many of someone's posts buzzes them once, not once per post.
+   * Kept beside [pushCooldown] in `users/{uid}/reactionPushes/{key}`; feed entries are still all written.
+   */
+  reactorCooldown?: { key: string; ms: number };
 }
+
+/** How long one person's reactions to any of one recipient's items stay quiet after one pushed (HF1 L3: one push per reactor and recipient per window). */
+export const reactorPushCooldownMs = 10 * 60 * 1000;
 
 /** How long one person's reaction to one item stays quiet after it pushed (reactions contract section 8b). */
 export const reactionPushCooldownMs = 10 * 60 * 1000;
@@ -1012,6 +1021,7 @@ export function reactionNotice(a: { postId: string; post: Data; reactorId: strin
     // An un-react that raced the trigger: their reaction document is gone.
     check: { path: `posts/${a.postId}/reactions/${a.reactorId}` },
     pushCooldown: { key: `likes_${a.postId}__${a.reactorId}`, ms: reactionPushCooldownMs },
+    reactorCooldown: { key: `reactor__${a.reactorId}`, ms: reactorPushCooldownMs },
     text: (_, count) => ({ title: reactedTitle(name, count, emoji, "post"), body: preview }),
   };
 }
@@ -1081,6 +1091,7 @@ export function commentReactionNotice(a: {
     item: { key: a.reactorId, name, body: clip(text, 120), ...(emoji && { emoji }) },
     check: { path: `posts/${a.postId}/comments/${a.commentId}/reactions/${a.reactorId}` },
     pushCooldown: { key: `commentLikes_${a.postId}_${a.commentId}__${a.reactorId}`, ms: reactionPushCooldownMs },
+    reactorCooldown: { key: `reactor__${a.reactorId}`, ms: reactorPushCooldownMs },
     text: (_, count) => ({ title: reactedTitle(name, count, emoji, "comment"), body: clip(text, 120) }),
   };
 }
@@ -1101,6 +1112,7 @@ export function teamPostReactionNotice(a: { teamId: string; postId: string; post
     item: { key: a.reactorId, name, body: preview, ...(emoji && { emoji }) },
     check: { path: `teams/${a.teamId}/posts/${a.postId}/reactions/${a.reactorId}` },
     pushCooldown: { key: `teamPostReactions_${a.teamId}_${a.postId}__${a.reactorId}`, ms: reactionPushCooldownMs },
+    reactorCooldown: { key: `reactor__${a.reactorId}`, ms: reactorPushCooldownMs },
     text: (_, count) => ({ title: reactedTitle(name, count, emoji, "post"), body: preview }),
   };
 }
@@ -1126,6 +1138,7 @@ export function teamCommentReactionNotice(a: {
     item: { key: a.reactorId, name, body: text, ...(emoji && { emoji }) },
     check: { path: `teams/${a.teamId}/posts/${a.postId}/comments/${a.commentId}/reactions/${a.reactorId}` },
     pushCooldown: { key: `teamPostCommentReactions_${a.teamId}_${a.postId}_${a.commentId}__${a.reactorId}`, ms: reactionPushCooldownMs },
+    reactorCooldown: { key: `reactor__${a.reactorId}`, ms: reactorPushCooldownMs },
     text: (_, count) => ({ title: reactedTitle(name, count, emoji, "comment"), body: text }),
   };
 }

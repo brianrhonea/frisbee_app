@@ -226,7 +226,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.me) {
     const suggested =
       deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now, blockLookup) : undefined;
-    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined, suggested);
+    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now, blockLookup), deps.writeLimits !== false ? writes : undefined, suggested);
   }
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];
