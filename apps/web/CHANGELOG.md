@@ -6,7 +6,7 @@ here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
 ## 0.99.4 — 2026-12-16
 
-FMT1 follow-up: hosts are warned before re-publishing. When a division's games are already published, the Regenerate confirm (hosted tournaments) and the Publish a new schedule confirm (group tournaments) now also say, for pool play with a placement bracket of 6 teams in 1 pool, 10 in 2 or 16 in 4, that the division will switch to the new format for N teams, with a one-line description. The scores-lost wording and the destructive confirm are unchanged; other divisions see no new sentence. App counterpart: the same wording in the Flutter app.
+FMT1 follow-up: hosts are warned before re-publishing. When a division's games are already published, the Regenerate confirm (hosted tournaments) and the Publish a new schedule confirm (group tournaments) now also say, for pool play with a placement bracket of 6 teams in 1 pool, 10 in 2 or 16 in 4, that the division will switch to the new format for N teams, with a one-line description, but only when the published games differ in shape (game count and stages/rounds) from what the engine generates now, so a division already on the new format is not told it will switch. The scores-lost wording and the destructive confirm are unchanged; other divisions see no new sentence. App counterpart: the same wording in the Flutter app.
 
 ## 0.99.3 — 2026-12-16
 

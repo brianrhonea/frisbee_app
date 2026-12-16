@@ -15,7 +15,7 @@ import {
   groupTournamentLimits,
   tournamentFollowKey,
 } from "@stall10/shared";
-import { limit, where } from "firebase/firestore";
+import { limit, orderBy, where } from "firebase/firestore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -299,6 +299,7 @@ function Editor({
     settings,
     teams: teams.map((t) => ({ id: t.id, name: t.name, captainId: t.captainId, playerIds: t.playerIds, playerNames: t.playerNames })),
   });
+  const publishedGames = useLiveQuery<{ stage: string; round?: number | null }>(published && id ? `teams/${teamId}/groupTournaments/${id}/games` : null, [orderBy("order")], "games");
   const schedule = () => groupEngine.scheduleFor(teams.map((t) => t.id), settings);
 
   function previewSchedule() {
@@ -380,7 +381,14 @@ function Editor({
   async function publish() {
     if (!user || problem || working.current) return;
     working.current = true;
-    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: confirmMessage("This replaces every game, including scores already entered.", newFormatNote(settings.format, teams.length, settings.poolCount)), confirmLabel: "Replace schedule", destructive: true }))) {
+    let fresh: GroupSchedulePlan | null = null;
+    try {
+      fresh = schedule();
+    } catch {
+      // The real error is reported below, after the confirm.
+    }
+    const note = fresh ? newFormatNote(settings.format, teams.length, settings.poolCount, publishedGames.data ?? [], fresh.games) : "";
+    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: confirmMessage("This replaces every game, including scores already entered.", note), confirmLabel: "Replace schedule", destructive: true }))) {
       working.current = false;
       return;
     }

@@ -11,21 +11,34 @@ vi.mock("@/components/tournaments/useTournament", async () => {
   return { ...actual, useAction: () => ({ busy: false, error: null, run }) };
 });
 
+import { engineSettings, scheduleFor } from "@stall10/shared";
 import { ScheduleTab } from "@/components/tournaments/TournamentGames";
 import { confirmMessage, newFormatNote } from "@/lib/formatChange";
 
-function state(teams: number, poolCount: number, published: boolean, played = false, format = "poolsPlacement") {
+type Shape = "old" | "new" | "none";
+const rawSettings = (format: string, poolCount: number) => ({ format, poolCount, startsAt: "2027-01-02T09:00:00.000Z", fields: 2 });
+/** Published games: what the engine generates now ("new"), or an earlier, different shape ("old"). */
+function gamesOf(teams: number, poolCount: number, shape: Shape, played: boolean, format = "poolsPlacement") {
+  if (shape === "none") return [];
+  const seeds = Array.from({ length: teams }, (_, i) => `t${i + 1}`);
+  const fresh = scheduleFor(seeds, engineSettings(rawSettings(format, poolCount))).games;
+  const games = shape === "new" ? fresh : fresh.filter((g) => g.stage === "pool").slice(0, 3);
+  return games.map((g, i) => ({ ...g, status: played && i === 0 ? "done" : "scheduled" }));
+}
+
+function state(teams: number, poolCount: number, published: boolean, played = false, format = "poolsPlacement", shape: Shape = "old") {
   const seeds = Array.from({ length: teams }, (_, i) => `t${i + 1}`);
   return {
     id: "ev1",
     manager: true,
     t: { kind: "tournament", entryType: "teams" },
-    division: { id: "d1", division: "mixed", level: "club", name: "Mixed", seeds, teams: [], placements: [], settings: { format, poolCount, startsAt: "2027-01-02T09:00:00.000Z", fields: 2 } },
+    division: { id: "d1", division: "mixed", level: "club", name: "Mixed", seeds, teams: [], placements: [], settings: rawSettings(format, poolCount) },
     divisions: [],
-    games: played ? [{ id: "g1", status: "done", order: 0 }] : [],
+    games: published ? gamesOf(teams, poolCount, shape, played, format) : [],
     published,
     myUpcoming: [],
     teamName: (id: string) => id,
+    captainOf: new Set<string>(),
     liveOf: () => null,
     canKeepLive: () => false,
   } as never;
@@ -56,6 +69,13 @@ describe("republish warning", () => {
     const c = await confirmText(state(10, 2, true, true));
     expect(c.message).toContain("Scores already entered are lost");
     expect(c.message).toContain("for 10 teams: two pools of 5 and four crossovers; pool winners enter at the semifinals.");
+  });
+
+  it("16 teams in 4 pools already published in the new shape get no new-format sentence", async () => {
+    const c = await confirmText(state(16, 4, true, false, "poolsPlacement", "new"));
+    expect(c.message).not.toContain("new format");
+    expect(c.message).toBe("Every game is regenerated from the current seeds.");
+    expect(c.destructive).toBe(true);
   });
 
   it("8 teams in 2 pools does not mention a new format", async () => {
