@@ -8,8 +8,8 @@
 .device-settings { display: grid; gap: 10px; margin-top: 12px; }
 .device-pick { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
 .device-pick select {
-  height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--field); color: var(--ink); font: inherit; font-weight: 400; width: 100%; min-width: 0;
+  height: 40px; padding: 0 36px 0 10px; border-radius: 10px; border: 1px solid var(--line);
+  background-color: var(--field); color: var(--ink); font: inherit; font-weight: 400; width: 100%; min-width: 0;
 }
 .device-volume { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .device-volume input { flex: 1; min-width: 0; }

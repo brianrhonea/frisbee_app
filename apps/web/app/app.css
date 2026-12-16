@@ -106,7 +106,7 @@
 .stats-table th:first-child, .stats-table td:first-child { text-align: left; }
 .stats-table th { color: var(--muted); font-weight: 600; }
 .stats-table .stats-total td { font-weight: 700; border-bottom: 0; }
-.stats-team-filter select { max-width: 12rem; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; font-size: 0.88rem; }
+.stats-team-filter select { max-width: 12rem; padding: 6px 32px 6px 10px; border-radius: 8px; border: 1px solid var(--line); background-color: var(--field); color: var(--ink); font: inherit; font-size: 0.88rem; }
 .table-scroll { overflow-x: auto; }
 
 /* Search */
@@ -775,9 +775,10 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 .segmented button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15), inset 0 0 0 2px var(--accent); }
 .search-input, .settings-form input, .settings-form textarea, .settings-form select, .composer-link-row input {
   padding: 9px var(--space-md); border-radius: 10px; border: 1px solid var(--line);
-  background: var(--field); color: var(--ink); font: inherit;
+  background-color: var(--field); color: var(--ink); font: inherit;
 }
 .settings-form input, .settings-form select { height: 44px; padding-block: 0; width: 100%; }
+.settings-form select { padding-right: 40px; }
 .settings-form input[type="checkbox"], .settings-form input[type="radio"] { height: auto; width: auto; }
 .search-input:focus, .settings-form input:focus, .settings-form textarea:focus, .settings-form select:focus, .composer-link-row input:focus {
   outline: 2px solid var(--accent); outline-offset: 1px;
@@ -1259,8 +1260,9 @@ a.play-card:hover { border-color: var(--accent); }
 .workout-row label { display: grid; gap: var(--space-xs); font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 .workout-fields input, .workout-fields select {
   padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line);
-  background: var(--field); color: var(--ink); font: inherit; min-width: 0; width: 100%; box-sizing: border-box;
+  background-color: var(--field); color: var(--ink); font: inherit; min-width: 0; width: 100%; box-sizing: border-box;
 }
+.workout-fields select { padding-right: 32px; }
 .workout-distance { display: flex; gap: 6px; }
 .workout-distance select { width: auto; }
 .workout-exercises { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -1662,7 +1664,7 @@ dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
 .invite-qr-code { width: 220px; height: 220px; padding: 10px; background: #ffffff; border-radius: var(--radius-control); border: 1px solid var(--line); }
 .invite-qr-code svg { display: block; width: 100%; height: 100%; }
 .invite-ttl { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 0.9rem; }
-.invite-ttl select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; }
+.invite-ttl select { padding: 6px 32px 6px 10px; border-radius: 8px; border: 1px solid var(--line); background-color: var(--field); color: var(--ink); font: inherit; }
 .invite-code-card {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
   padding: var(--space-md) 14px; border-radius: var(--radius-control); background: var(--accent-soft);
@@ -1712,7 +1714,7 @@ dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
   font-size: 0.8rem; font-weight: 700;
 }
 .audience-chip select {
-  border: 0; background: transparent; color: inherit; font: inherit; padding: 3px var(--space-xs); border-radius: var(--radius-pill); cursor: pointer;
+  border: 0; background-color: transparent; color: inherit; font: inherit; padding: 3px 28px 3px var(--space-xs); border-radius: var(--radius-pill); cursor: pointer;
   max-width: 220px;
 }
 .audience-chip select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

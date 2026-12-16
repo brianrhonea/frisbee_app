@@ -4,6 +4,10 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.5 — 2026-12-16
+
+QA fix: dropdowns keep their arrow. The native-control baseline (0.99.1) draws the select chevron as a background image, and scoped rules that set the `background` shorthand on a select (settings and event forms, settings pages, create pages, the stats team filter, invite expiry, workout fields, audience chips, meeting device pickers and group-tournament chips) wiped it, so those dropdowns showed no arrow. They now set `background-color` only and leave room on the right for the arrow. A new unit test (`selectChevronCss.test.ts`) fails if any scoped select rule uses the `background` shorthand again. Website only: the app's dropdowns are unaffected.
+
 ## 0.99.4 — 2026-12-16
 
 FMT1 follow-up: hosts are warned before re-publishing. When a division's games are already published, the Regenerate confirm (hosted tournaments) and the Publish a new schedule confirm (group tournaments) now also say, for pool play with a placement bracket of 6 teams in 1 pool, 10 in 2 or 16 in 4, that the division will switch to the new format for N teams, with a one-line description, but only when the published games differ in shape (game count and stages/rounds) from what the engine generates now, so a division already on the new format is not told it will switch. The scores-lost wording and the destructive confirm are unchanged; other divisions see no new sentence. App counterpart: the same wording in the Flutter app.

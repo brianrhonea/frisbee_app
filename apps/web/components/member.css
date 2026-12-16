@@ -268,7 +268,7 @@
 .settings .switch-row b { font-weight: 700; }
 .settings .switch-row small { font-size: 0.82rem; }
 .settings .settings-form input:not([type="checkbox"]):not([type="radio"]), .settings .settings-form select, .settings .settings-form textarea {
-  border-radius: var(--radius-control); background: var(--card); border-color: var(--line-2);
+  border-radius: var(--radius-control); background-color: var(--card); border-color: var(--line-2);
 }
 .settings .settings-form input:focus, .settings .settings-form select:focus, .settings .settings-form textarea:focus {
   outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent);
@@ -317,7 +317,7 @@
 .create-kind b { font-weight: 800; }
 .create-kind small { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
 .create-page .settings-form input, .create-page .settings-form select, .create-page .settings-form textarea {
-  border-radius: var(--radius-control); background: var(--card); border-color: var(--line-2);
+  border-radius: var(--radius-control); background-color: var(--card); border-color: var(--line-2);
 }
 @media (max-width: 640px) { .create-kinds { grid-template-columns: 1fr; } }
 
