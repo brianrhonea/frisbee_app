@@ -7,6 +7,10 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.67.1 - 2026-12-16
+
+FMT1: the shared tournament engine builds new formats (6 teams in one pool, 10 in two with four crossovers, 16 in four with crossovers and a game for every place). The API's group tournament publish uses it for new schedules; hosted tournaments publish what the browser generates. No endpoint, schema or response shape changes; games already stored are never changed.
+
 ## 0.67.0 - 2026-12-15
 
 HF1 security fixes (reactions and home feed review). No response shapes change.

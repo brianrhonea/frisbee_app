@@ -327,9 +327,10 @@ describe("placement brackets", () => {
     });
   }
 
-  it("a 6-team bracket starts with crossovers and labels places", () => {
-    const games = plan(6, "poolsPlacement", { poolCount: 1 }).games.filter((g) => g.stage !== "pool");
-    expect(games.filter((g) => g.stage === "crossover")).toHaveLength(2);
+  // (6 teams in one pool now play a pool and a bracket of four: FMT1, tournament_formats_fmt1.test.ts; 7 teams show the crossover round.)
+  it("a 7-team bracket starts with crossovers and labels places", () => {
+    const games = plan(7, "poolsPlacement", { poolCount: 1 }).games.filter((g) => g.stage !== "pool");
+    expect(games.filter((g) => g.stage === "crossover")).toHaveLength(3);
     const labels = new Set(games.map((g) => g.label));
     for (const l of ["Crossover", "Semifinal", "Final", "3rd place", "5th place"]) expect(labels).toContain(l);
     expect(games.find((g) => g.label === "Final")!.place).toBe(1);

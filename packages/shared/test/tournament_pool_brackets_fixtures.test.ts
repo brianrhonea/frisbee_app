@@ -79,9 +79,11 @@ describe("first-round pairings after pool play", () => {
   it("fixes the cases from the bug report", () => {
     const first = (n: number, pools: number) => bracket(n, "poolsPlacement", pools).firstRound;
     expect(first(8, 2)).toEqual(["A1 v B4", "B2 v A3", "B1 v A4", "A2 v B3"]);
-    expect(first(10, 2)).toEqual(["B4 v A5", "A4 v B5"]);
+    // 10 and 16 teams in 2 and 4 pools changed with FMT1 (owner decision 2026-12-15; the old pairings were
+    // 10: B4 v A5, A4 v B5 and 16: a full 16-team bracket): four crossovers; for 16 also the 4th places' games.
+    expect(first(10, 2)).toEqual(["A2 v B3", "A3 v B2", "A4 v B5", "A5 v B4"]);
     expect(first(12, 4)).toEqual(["C2 v B3", "B2 v C3", "D2 v A3", "A2 v D3"]);
-    expect(new Set(first(16, 4))).toEqual(new Set(["B1 v C4", "C2 v B3", "C1 v B4", "A1 v D4", "D2 v A3", "D1 v A4", "A2 v D3", "B2 v C3"]));
+    expect(first(16, 4)).toEqual(["A2 v D3", "B2 v C3", "C2 v B3", "D2 v A3", "A4 v D4", "B4 v C4"]);
   });
 
   it("keeps the pairings 12 teams in 3 pools had", () => {
