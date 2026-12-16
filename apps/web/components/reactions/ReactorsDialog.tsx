@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { footerTimeoutMs } from "@/lib/footerTimeout";
+import { offlineRetryText, useOnline } from "@/lib/online";
 import { Dialog } from "../Dialog";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
@@ -33,6 +34,7 @@ const blank: Column = { reactors: [], next: null, loading: false, error: null, a
  */
 export function ReactorsDialog({ path, summary, onClose }: { path: string; summary: ReactionSummary; onClose: () => void }) {
   const { user } = useAuth();
+  const online = useOnline();
   const [tab, setTab] = useState<Tab>("all");
   const [columns, setColumns] = useState<Partial<Record<Tab, Column>>>({});
   const columnsRef = useRef(columns);
@@ -73,8 +75,8 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
   return (
     <Dialog label="Who reacted" onClose={onClose} className="card reactors-dialog" dismissOnBackdrop>
       <div className="reactors-head">
-        <h2 className="card-title">Reactions</h2>
-        <Button size="small" onClick={onClose} aria-label="Close who reacted">
+        <h2 className="card-title">Who reacted</h2>
+        <Button onClick={onClose} aria-label="Close who reacted">
           Close
         </Button>
       </div>
@@ -84,7 +86,12 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
         value={tab}
         onChange={(t) => setTab(t as Tab)}
         items={[
-          { id: "all", label: `All ${summary.total}` },
+          { id: "all", label: (
+            <>
+              <span aria-hidden="true">All {summary.total}</span>
+              <span className="sr-only">All reactions, {summary.total}</span>
+            </>
+          ) },
           ...types.map((t) => ({
             id: t,
             label: (
@@ -116,12 +123,12 @@ export function ReactorsDialog({ path, summary, onClose }: { path: string; summa
         )}
         {col.loading && col.reactors.length === 0 && <LoadingState label="Loading…" />}
         {col.error && (
-          <ErrorState onRetry={() => void load(tab, col.reactors.length > 0 ? col.next : null)}>{col.error}</ErrorState>
+          <ErrorState onRetry={() => void load(tab, col.reactors.length > 0 ? col.next : null)}>{online ? col.error : offlineRetryText}</ErrorState>
         )}
         {col.asked && !col.loading && !col.error && col.reactors.length === 0 && <EmptyState quiet>No reactions yet.</EmptyState>}
         {col.next && !col.error && (
           <div className="pager">
-            <Button size="small" loading={col.loading} onClick={() => void load(tab, col.next)}>
+            <Button loading={col.loading} onClick={() => void load(tab, col.next)}>
               Show more
             </Button>
           </div>

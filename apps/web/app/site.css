@@ -9,6 +9,9 @@
   --field: #E4E4E7;
   --line: #D4D4D8;
   --line-2: #71717A;
+  /* Outline grade (WCAG 1.4.11, 3:1 on the card): the reaction picker and a comment's pill. --line stays the decorative divider.
+     Derived from --line-2, so it is not a new fixture colour: 85% --line-2 + 15% white = #86868E, about 3.6:1 on #FFFFFF and 3.3:1 on #F4F4F5. */
+  --line-strong: color-mix(in srgb, var(--line-2) 85%, var(--card));
   --ink: #18181B;
   --ink-soft: #3F3F46;
   --muted: #52525B;
@@ -83,6 +86,10 @@
   --text-body-size: 16px;
   --text-section-size: 20px;
   --text-heading3-size: 24px;
+  --text-heading2-size: 28px;
+  /* The smallest touch target (the website mirrors the app: 48, owner 2026-12-15), and the post emoji. */
+  --target-min: 48px;
+  --emoji-size: 24px;
   /* Spacing */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -110,6 +117,7 @@
     --card: #18181B;
     --field: #27272A;
     --line: #3F3F46;
+    --line-strong: var(--line-2); /* #71717A: 3.67:1 on #18181B, 3.08:1 on #27272A */
     --line-2: #71717A;
     --ink: #FAFAFA;
     --ink-soft: #D4D4D8;
@@ -170,6 +178,7 @@
   --field: #27272A;
   --line: #3F3F46;
   --line-2: #71717A;
+  --line-strong: var(--line-2); /* #71717A: 3.67:1 on #18181B, 3.08:1 on #27272A */
   --ink: #FAFAFA;
   --ink-soft: #D4D4D8;
   --muted: #A1A1AA;

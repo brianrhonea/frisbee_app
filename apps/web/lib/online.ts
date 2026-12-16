@@ -72,6 +72,9 @@ export function onOnlineChange(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** What an error line says while offline (the app says the same). */
+export const offlineRetryText = "You're offline. Check your connection and try again.";
+
 /** Whether Hylite can be reached, kept up to date. */
 export function useOnline(): boolean {
   return useSyncExternalStore(onOnlineChange, isOnline, () => true);

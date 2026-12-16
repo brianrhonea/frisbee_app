@@ -38,16 +38,20 @@ export function TeamHistory({ uid, isMe }: { uid: string; isMe: boolean }) {
     if (!user) return;
     let live = true;
     setState({ status: "loading" });
-    callApi<unknown>(user, `/v1/players/${encodeURIComponent(uid)}/team-history`).then(
-      (raw) => {
-        if (!live) return;
-        const parsed = teamHistorySchema.safeParse(raw);
-        setState(parsed.success ? { status: "loaded", teams: parsed.data.teams } : { status: "error", text: "The server sent something unexpected. Try again." });
-      },
-      (e) => live && setState({ status: "error", text: problem(e, "Check your connection and try again.") }),
-    );
+    // Deferred one tick: under next dev's Strict Mode the card mounts, unmounts and mounts again, and the discarded mount must send nothing (the status limiter answered the second request with 429).
+    const timer = setTimeout(() => {
+      callApi<unknown>(user, `/v1/players/${encodeURIComponent(uid)}/team-history`).then(
+        (raw) => {
+          if (!live) return;
+          const parsed = teamHistorySchema.safeParse(raw);
+          setState(parsed.success ? { status: "loaded", teams: parsed.data.teams } : { status: "error", text: "The server sent something unexpected. Try again." });
+        },
+        (e) => live && setState({ status: "error", text: problem(e, "Check your connection and try again.") }),
+      );
+    }, 0);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
     // The user object changes with token refreshes; the person is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps

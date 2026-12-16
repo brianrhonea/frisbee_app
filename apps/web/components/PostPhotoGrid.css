@@ -13,6 +13,6 @@
 .post-photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .post-photo-open .image-missing { display: block; width: 100%; height: 100%; }
 .post-photo-retry {
-  position: absolute; inset: 0; width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; inset: 0; width: 100%; min-height: var(--target-min); display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--space-xs); border: 0; background: var(--photo-placeholder); color: var(--ink); font: inherit; cursor: pointer;
 }

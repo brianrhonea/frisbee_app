@@ -4,7 +4,7 @@ import type { User } from "firebase/auth";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { callApi } from "@/lib/client";
 import { footerTimeoutMs } from "@/lib/footerTimeout";
-import { likesAsReactions, summaryKey } from "@/lib/reactions";
+import { summaryKey } from "@/lib/reactions";
 import { ReactionButton } from "./ReactionButton";
 import { ReactionSummary } from "./ReactionSummary";
 import { useReaction } from "./useReaction";
@@ -12,8 +12,8 @@ import { useReaction } from "./useReaction";
 /**
  * The caller's reactions on the comments of one post (`…/comments/reactions/mine`,
  * only the comments they reacted to), read once for the whole thread. [mine]
- * is null until it answers; [failed] when it could not (an API older than
- * reactions: the comments' `likedBy` stands in for it).
+ * is null until it answers; [failed] when it could not (the comment then shows
+ * no reaction of mine; the totals still come from the comment itself).
  */
 export function useMyCommentReactions(user: User | null | undefined, path: string): { mine: MyCommentReactions | null; failed: boolean } {
   const [state, setState] = useState<{ mine: MyCommentReactions | null; failed: boolean }>({ mine: null, failed: false });
@@ -37,14 +37,13 @@ export function useMyCommentReactions(user: User | null | undefined, path: strin
 /**
  * A comment's reaction button and totals, for a comment of a player post or a
  * team post. [commentPath] is the comment's API path; the totals are the
- * comment's own live `reactionCounts` (its `likedBy` before reactions).
+ * comment's own live `reactionCounts`.
  */
 export function CommentReactions({
   user,
   commentPath,
   commentId,
   reactionCounts,
-  likedBy,
   mine,
   mineFailed,
   onError,
@@ -54,14 +53,13 @@ export function CommentReactions({
   commentPath: string;
   commentId: string;
   reactionCounts?: unknown;
-  likedBy?: string[];
   mine: MyCommentReactions | null;
   mineFailed: boolean;
   onError?: (message: string | null) => void;
   /** Lays the two parts out: [like] goes in the "2h · Like · Reply" line, [pill] on the bubble's bottom corner. */
   children: (parts: { like: ReactNode; pill: ReactNode }) => ReactNode;
 }) {
-  const live = useMemo(() => (reactionCounts ? summarizeReactions(reactionCounts) : likesAsReactions(likedBy?.length)), [reactionCounts, likedBy]);
+  const live = useMemo(() => summarizeReactions(reactionCounts), [reactionCounts]);
   const react = useReaction(
     (next) => callApi<ReactionResult>(user, `${commentPath}/reaction`, next ? { method: "PUT", body: { type: next }, timeoutMs: footerTimeoutMs, keepalive: true } : { method: "DELETE", timeoutMs: footerTimeoutMs, keepalive: true }),
     live,
@@ -71,7 +69,7 @@ export function CommentReactions({
 
   useEffect(() => {
     if (!ready) return;
-    load({ myReaction: mine ? (mine[commentId] ?? null) : likedBy?.includes(user.uid) ? "like" : null, reactions: live });
+    load({ myReaction: mine ? (mine[commentId] ?? null) : null, reactions: live });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the thread's answer is in; later totals come through syncLive.
   }, [ready, mine, load]);
 

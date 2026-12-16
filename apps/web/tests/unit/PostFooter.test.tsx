@@ -94,7 +94,7 @@ describe("PostFooter counts line", () => {
     expect(screen.getByRole("dialog", { name: "Who reacted" })).toBeInTheDocument();
   });
 
-  it("the counts targets carry the classes that give them a 44 px height (reactions.css; measured in the world spec)", () => {
+  it("the counts targets carry the classes that give them a 48 px height (reactions.css; measured in the world spec)", () => {
     render(<PostFooter summary={some({ like: 2 })} listPath="/v1/posts/p1" commentCount={1} onComment={() => {}} like={like()} />);
     expect(screen.getByRole("button", { name: /See who reacted/ })).toHaveClass("reaction-summary-button");
     expect(screen.getByRole("button", { name: "1 comment" })).toHaveClass("post-count-link");
@@ -117,12 +117,12 @@ describe("PostFooter action row", () => {
       />,
     );
     const row = document.querySelector(".post-footer-row")!;
-    expect(Array.from(row.querySelectorAll("button")).map((b) => b.textContent?.trim())).toEqual(["Like", "Comment", "Repost", "Send"]);
+    expect(Array.from(row.querySelectorAll("button:not(.reaction-more)")).map((b) => b.textContent?.trim())).toEqual(["Like", "Comment", "Repost", "Send"]);
   });
 
   it("team post for a non-member: Like alone", () => {
     render(<PostFooter summary={none} like={like()} />);
-    expect(document.querySelectorAll(".post-footer-row button")).toHaveLength(1);
+    expect(document.querySelectorAll(".post-footer-row button:not(.reaction-more)")).toHaveLength(1);
   });
 
   it("reacted: the emoji and the reaction's name, in its tone, and aria-pressed", () => {
