@@ -7,6 +7,36 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.67.3 - 2026-12-16
+
+FX4 follow-up (QA): the test-only switch `HYLITE_E2E_DISABLE_STATUS_LIMIT=1` now also lifts the daily cap (200 a day per account) on `GET /v1/me/personal/status`, which a full website world e2e run exhausted because it signs in as one account. As before, the switch works only when `FIRESTORE_EMULATOR_HOST` is set and is ignored anywhere else; the 10-a-minute cap on status checks always applies. No change for real deployments. Tests: `status_limit_switch.test.ts` (daily cap on by default, lifted only with the switch and the emulator, per-minute cap kept).
+
+## 0.67.2 - 2026-12-16
+
+HF1 independent security review fixes. No response shapes change.
+
+- A youth team's or a league-drafted (`league_`) team's event can no longer be shared into a post (412), and every post read (`/v1/public/feed`, `/v1/public/posts/:id`, `/v1/public/players/:uid`, `/v1/feed`, `/v1/players/:uid`, `/v1/posts/:id`, `/v1/me/home`) drops a shared event, also inside a repost's original, when its team is private, page-off, hidden, youth, drafted, deleting or missing, unless the viewer is a member of that team.
+- `GET /v1/feed`, `GET /v1/players/:uid` and `GET /v1/posts/:id` now leave out posts blocked either way with the caller (and reposts of them); a blocked post answers 404 "This post was deleted.".
+- Who-reacted lists parse a comment path by position, so ids named "comments" or "posts" can't skip the block check.
+
+## 0.67.1 - 2026-12-16
+
+FMT1: the shared tournament engine builds new formats (6 teams in one pool, 10 in two with four crossovers, 16 in four with crossovers and a game for every place). The API's group tournament publish uses it for new schedules; hosted tournaments publish what the browser generates. No endpoint, schema or response shape changes; games already stored are never changed.
+
+## 0.67.0 - 2026-12-15
+
+HF1 security fixes (reactions and home feed review). No response shapes change.
+
+- `likedBy` is retired (M2): the API no longer writes or reads it on player posts and comments, in reactions, post and comment state, suggestions, the visitor feeds and the data export. Counts come from `reactionCounts`/`reactionCount` and "did I react" from the `reactions/{uid}` document. The old `/like` routes still answer, as a 👍 reaction. The data export's `likedPosts` is now derived from the member's 👍 reaction documents on player posts. A one-off script removes the old field (`firebase/functions/scripts/remove-liked-by.ts`, dev only).
+- `GET /v1/me/suggested` (M1): a player post that shares a team's event gets the same host checks as that team's posts (youth, private, page-off, hidden, deleting, drafted league, no listing); only members of the team still get it.
+- Who-reacted lists (L1): blocked either way with the item's author (or, on a comment, its post's author), the caller gets the same 404 as for a deleted item.
+- `GET /v1/me/home` (L2): posts by someone who blocked the caller or whom the caller blocked, and reposts of them, are left out of the feed.
+- New test-only switch `HYLITE_E2E_DISABLE_STATUS_LIMIT=1` (FX4) turns off the per-account status limit, honoured only with `FIRESTORE_EMULATOR_HOST` set (see the README).
+
+## 0.66.2 - 2026-12-15
+
+- Events hosted by Hylite's official organization no longer charge payers Hylite's service fee (owner decision 2026-12-15). `GET …/pay`, Checkout and the payment sheet charge the fee plus Stripe's card fee only: `feeCents` 0, `feeLabel` "0%", `processingCents` the card fee. Decided from the host team's `official` flag on the server; every other host is unchanged. New shared exports `noPlatformFee` and `officialFeeLabel`; no shape changes.
+
 ## 0.66.1 - 2026-12-11
 
 - `GET /v1/teams/posts/state` carries `canListReactors` per post: the same rule as `GET …/reactions` (members always; strangers not on youth, private-host or drafted-league teams), from one shared helper.

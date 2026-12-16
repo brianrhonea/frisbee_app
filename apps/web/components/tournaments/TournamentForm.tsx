@@ -837,10 +837,10 @@ export function TournamentForm({ hostId, tournamentId, type }: { hostId?: string
                   </label>
                 )}
               </div>
-              <FeeBreakdownNote user={user} amountCents={centsOf(f.feeAmount)} currency={f.currency} />
-              {players && f.teamEntry && <FeeBreakdownNote user={user} amountCents={centsOf(f.teamFeeAmount)} currency={f.currency} />}
+              <FeeBreakdownNote user={user} amountCents={centsOf(f.feeAmount)} currency={f.currency} official={host.data?.official === true} />
+              {players && f.teamEntry && <FeeBreakdownNote user={user} amountCents={centsOf(f.teamFeeAmount)} currency={f.currency} official={host.data?.official === true} />}
               {/* Whether the host can take payments online, with setup right here. */}
-              {user && hostKey && <PayoutsCard user={user} teamId={hostKey} amountCents={centsOf(f.feeAmount) ?? undefined} />}
+              {user && hostKey && <PayoutsCard user={user} teamId={hostKey} amountCents={centsOf(f.feeAmount) ?? undefined} official={host.data?.official === true} />}
               {/* With online payments on, these are the other ways (a school's check or PO). */}
               <label>
                 {paymentFees?.available ? "Other ways to pay" : "How to pay"}

@@ -4,6 +4,68 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.6 — 2026-12-16
+
+QA follow-up: checkboxes and radio buttons in settings and event forms (for example "Allow multiple") and in the Discord import picker are 24 px, like everywhere else, instead of the 13 px browser default: two scoped rules set their size back to auto. Toggle switches are unchanged (42 × 24). `selectChevronCss.test.ts` now also fails if a scoped rule sizes a checkbox or radio back to auto.
+
+## 0.99.5 — 2026-12-16
+
+QA fix: dropdowns keep their arrow. The native-control baseline (0.99.1) draws the select chevron as a background image, and scoped rules that set the `background` shorthand on a select (settings and event forms, settings pages, create pages, the stats team filter, invite expiry, workout fields, audience chips, meeting device pickers and group-tournament chips) wiped it, so those dropdowns showed no arrow. They now set `background-color` only and leave room on the right for the arrow. A new unit test (`selectChevronCss.test.ts`) fails if any scoped select rule uses the `background` shorthand again. Website only: the app's dropdowns are unaffected.
+
+## 0.99.4 — 2026-12-16
+
+FMT1 follow-up: hosts are warned before re-publishing. When a division's games are already published, the Regenerate confirm (hosted tournaments) and the Publish a new schedule confirm (group tournaments) now also say, for pool play with a placement bracket of 6 teams in 1 pool, 10 in 2 or 16 in 4, that the division will switch to the new format for N teams, with a one-line description, but only when the published games differ in shape (game count and stages/rounds) from what the engine generates now, so a division already on the new format is not told it will switch. The scores-lost wording and the destructive confirm are unchanged; other divisions see no new sentence. App counterpart: the same wording in the Flutter app.
+
+## 0.99.3 — 2026-12-16
+
+FMT1: tournament formats in the shared engine (web counterpart of app 0.0.114; no web code changed). New schedules for pool play with a placement bracket: 6 teams play one pool of 6 and then semifinals, a final, a 3rd place game and 5th v 6th; 10 teams play two pools of 5 with four crossovers (A2 v B3, A3 v B2, A4 v B5, A5 v B4) and only A1 and B1 wait; 16 teams play four pools of 4, then crossovers for the quarterfinals and a game for every place. 8 and 12 teams are unchanged. Games already generated are never changed; only a new Generate or Publish uses the new formats.
+
+## 0.99.2 — 2026-12-15
+
+Chat mute icon, message action bar and one event card (owner-approved mock-up boards 2 and 3).
+
+- Mute is an icon button (48 px, bell, or a slashed bell on the accent tint while muted) in team rooms and direct messages, with `aria-pressed`, an "Unmute notifications" name and a tooltip. The room list's muted marker and the room menu use the same icons; menu items stay text.
+- Reply, React, Pin, Report and Delete are a floating toolbar (`role="toolbar"`, "Message actions") of 40 px icon buttons, Delete in the error colour behind a divider. It shows on a message's hover or keyboard focus (opacity, so Tab still reaches it); on touch screens it shows on the tapped message. Delete still asks first; who sees Delete, Pin and Report is unchanged. "Pinned" is a pill, not an emoji.
+- A shared event in chat, Explore's Live now events and a video's linked event are the shared `EventCard`: date tile (grey, tinted while it needs an answer), title, grey detail lines and a status pill. The chat card's answer is a Going / Maybe / Can't go segmented control (`role="group"`, "Your answer"); picking your saved answer still takes it back.
+- Board 6: tournament list rows (`TournamentCard`) take the EventCard shape (16 px radius and padding, 56x60 tile tinted while registration is open, 14 px muted lines, the verified mark as an icon that keeps its words for screen readers, a slim `role="progressbar"` spots bar beside the unchanged "N spots left" text, status pill on the right). The schedule's event detail has Needs RSVP in its header, time and place as divided rows with Add to calendar and Directions as small buttons (still the same menus), and "Are you in?" on a band with the shared Going / Maybe / Can't go control with counts.
+
+## 0.99.1 — 2026-12-15
+
+Native form controls (owner report: some fields looked like plain HTML).
+
+- `app/site.css` has a baseline for text-like inputs, dates and times, selects and text areas (token background, border, focus ring, 48 px height, token placeholder), a token-coloured select chevron, token-coloured 24 px checkboxes and radios, a styled file-picker button, and disabled and invalid states. Every selector is `:where`, so each existing scoped style (settings form, auth card, text fields, composer) still wins and nothing already styled changes.
+- Unclassed buttons get only a `font`, `color` and `cursor` reset. An audit found every unclassed button already styled by its parent, and every classed control has a rule, so none needed a class.
+- Test: `tests/unit/nativeControlsCss.test.ts`.
+
+## 0.99.0 — 2026-12-15
+
+HF1 design review fixes (S3, S5 to S10, N3, N7, FX4 R1, M2).
+
+- Touch targets are 48 px, as the app (owner decision, 2026-12-15): footer actions, picker choices, counts, "...more", the post menu, the team name link, reactor rows, the sign-up link under a post. New token `--target-min`. The repost note and the reactors dialog use the normal-size button (the old small button was 36 px). Other `.btn-small` uses are unchanged.
+- Team post: the headline comes before the photo in reading order; the look is the same. Visitors and non-members no longer see a comment count on a team post.
+- Offline: the reactors dialog and Home's feed errors say "You're offline. Check your connection and try again."
+- New border token `--line-strong` (outline grade, 3:1) for the reaction picker and a comment's reaction pill; `--line` is unchanged. New tokens `--emoji-size` and `--text-heading2-size`; the reaction, post-card and team-post styles use type and space tokens (card padding is `--space-card`, 16 px, was 14).
+- "More reactions": a button that is invisible until focused opens the picker (touch screen readers); arrows, hover and long press are unchanged.
+- Reactors dialog: the heading says "Who reacted"; the All tab is named "All reactions, N".
+- Team history card: the request is deferred one tick, so a Strict Mode double mount (next dev) no longer sends two requests (429).
+- Comments no longer read the retired `likedBy` field; totals and "my reaction" come from `reactionCounts` and the mine route.
+- Tests: HF1WebDesign (new), ReactionButton, ReactorsDialog, TeamPostReactions, PostCards, CommentReactions, PostFooter and others updated.
+
+## 0.98.2 — 2026-12-15
+
+Pay sheet refund line on official events matches the app (PAY3).
+
+- When Hylite's part is $0 the pay sheet says "A refund returns the fee. The card processing fee isn't refunded." Other hosts are unchanged.
+- Tests: PaymentsOfficialFee.
+
+## 0.98.1 — 2026-12-15
+
+No Hylite fee wording on official events (PAY3; API 0.66.2 charges none there).
+
+- Pay sheet: when Hylite's part is $0 it says "Includes $1.80 card processing fee." (on a $50 fee) instead of "Includes $X in service and processing fees." Other hosts are unchanged.
+- Host fee preview and payout card (display only, from the hosting team's official flag; the server sets the real amount): on an official team's event the preview shows no Hylite line, "Paid online, they pay $51.80: $50, plus about $1.80 for Stripe's card fee.", and the payout card says "Payers only pay Stripe's card fee."
+- Tests: PaymentsOfficialFee.
+
 ## 0.98.0 — 2026-12-12
 
 Hold and drag to react on touch screens; comments open in a sheet on Home; a click on a post card opens the post.

@@ -23,3 +23,15 @@ Owner asked to compare our engine with published ultimate tournament formats. So
 | Byes | Top seeds, only when the bracket isn't full | Pool winners wait while others cross over, chosen by the format |
 | Tiebreakers | Wins, head-to-head, point difference, points scored | Head-to-head, then point difference and points among tied teams, then common opponents, restarting within subgroups |
 | Two tiers | Placement format plays every place | Championship and second brackets |
+
+## Owner decisions (2026-12-15)
+
+- **Pool tiebreakers:** keep today's order: wins, then head-to-head among the tied teams, then overall point difference, then points scored, then seed order. The "games among tied teams first" order above was shown with an example and not chosen. No "unresolved tie" note (ties are practically unheard of).
+- **Team counts (new tournaments only; running and seeded events never change):**
+  - 6 teams: one pool of 6 (round robin) instead of going straight to a bracket.
+  - 8 teams: unchanged (2 pools of 4, no byes).
+  - 10 teams: 2 pools of 5 with four crossovers (A2 v B3, A3 v B2, A4 v B5, A5 v B4); only pool winners wait.
+  - 12 teams: 3 pools of 4 (unchanged).
+  - 16 teams (the most common size): 4 pools of 4, then crossovers: pool winners get a bye to the quarterfinals, 2nd and 3rd places play crossovers for the other four quarterfinal places, then placement games for every place. No double elimination after pools, no two-tier bracket for now.
+- **Dev data:** before release, a read-only check lists dev divisions whose displayed order or seeding would change; already-seeded bracket slots are never overwritten.
+- **Follow-up decisions (2026-12-16):** the 10-team shape as built is approved (A1 and B1 enter at the semifinals after two quarterfinals between crossover winners). 'Pools then single elimination' stays as it is (10 teams: six byes, two crossovers). Hosts are warned before re-publishing a division whose games are already published: publishing again replaces its schedule, clears any scores, and moves 6-, 10- and 16-team pool-play divisions to the new format.

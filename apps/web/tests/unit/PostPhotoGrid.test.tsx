@@ -73,7 +73,7 @@ describe("PostPhotoGrid layouts", () => {
     expect(onOpen).toHaveBeenCalledWith(1, ["https://example.test/0.jpg", "https://example.test/1.jpg", "https://example.test/2.jpg"]);
   });
 
-  it("a photo that fails shows 'Tap to retry' (a 44 px button), and retry loads it again", () => {
+  it("a photo that fails shows 'Tap to retry' (a 48 px button), and retry loads it again", () => {
     render(<PostPhotoGrid images={photos(2)} author="Jamie" onOpen={() => {}} />);
     const first = screen.getByRole("button", { name: "Photo 1 of 2 from Jamie's post" });
     fireEvent.error(first.querySelector("img")!);

@@ -897,6 +897,7 @@ class _HostedTournamentFormScreenState
                         FeeBreakdownNote(
                           amountCents: vm.feeCents,
                           currency: vm.currency,
+                          official: vm.host?.official ?? false,
                         ),
                         if (vm.teamEntry) ...[
                           const SizedBox(height: 12),
@@ -922,6 +923,7 @@ class _HostedTournamentFormScreenState
                           FeeBreakdownNote(
                             amountCents: vm.teamFeeCents,
                             currency: vm.currency,
+                            official: vm.host?.official ?? false,
                           ),
                         ],
                         const SizedBox(height: 12),
@@ -1000,6 +1002,7 @@ class _HostedTournamentFormScreenState
                         PayoutsCard(
                           teamId: vm.host!.id,
                           amountCents: vm.feeCents,
+                          official: vm.host!.official,
                         ),
                       ],
                     ],

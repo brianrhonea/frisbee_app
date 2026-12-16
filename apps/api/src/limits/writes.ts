@@ -79,16 +79,32 @@ export function countFailedWrite(limiter: MemoryRateLimiter, uid: string): boole
 }
 
 /**
+ * Test-only switch (website world e2e runs): turns off the per-account status limit (`POST /v1/posts`, 10/min and 200/day)
+ * and the daily cap on status checks (`GET /v1/me/personal/status`, 200/day; its 10/min cap stays).
+ */
+export const statusLimitSwitch = "HYLITE_E2E_DISABLE_STATUS_LIMIT";
+const statusRoute = "POST /v1/posts";
+
+/**
+ * Whether the status limit is off: only with the switch set to "1" AND the Firestore emulator in use
+ * (FIRESTORE_EMULATOR_HOST). Anywhere else the switch is ignored. The any-write count (120 a minute) still applies.
+ */
+export function statusLimitDisabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env[statusLimitSwitch] === "1" && Boolean(env.FIRESTORE_EMULATOR_HOST?.trim());
+}
+
+/**
  * Counts each signed-in caller's writes in memory (per instance, so the
  * real ceiling is the limit times the instances), after the auth hook has
  * read the caller. Visitors' writes fail their own sign-in check.
  */
-export function registerWriteLimits(app: FastifyInstance, limiter: MemoryRateLimiter) {
+export function registerWriteLimits(app: FastifyInstance, limiter: MemoryRateLimiter, env: Record<string, string | undefined> = process.env) {
+  const noStatusLimit = statusLimitDisabled(env);
   app.addHook("preHandler", async (req) => {
     if (reads.has(req.method) || !req.caller) return;
     const uid = req.caller.uid;
     const route = `${req.method} ${req.routeOptions.url ?? ""}`;
-    const limits = routeWriteLimits[route] ?? [];
+    const limits = noStatusLimit && route === statusRoute ? [] : (routeWriteLimits[route] ?? []);
     const ok = (ownBucket.has(route) || limiter.admit(`any:${uid}`, anyWriteLimit)) && limits.every((limit, i) => limiter.admit(`${route}#${i}:${uid}`, limit));
     if (!ok) throw tooFast();
   });

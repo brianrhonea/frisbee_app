@@ -47,11 +47,9 @@ void main() {
   test('the old like route still counts a like as a 👍 (alias)', () async {
     posts.posts.add(by('p1', 'sam'));
     await posts.setLiked('p1', testUser.uid, true);
-    expect(current('p1').likedBy, [testUser.uid]);
     expect(current('p1').reactions.counts, {ReactionType.like: 1});
     expect(current('p1').likeCount, 1);
     await posts.setLiked('p1', testUser.uid, false);
-    expect(current('p1').likedBy, isEmpty);
     expect(current('p1').reactions.total, 0);
   });
 

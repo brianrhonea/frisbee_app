@@ -475,6 +475,104 @@ function placement(b: Builder, entrants: Entrant[]) {
   }
 }
 
+/** A bracket: its slots in match order, the best place it decides and the round it starts in. */
+type Bracket = { slots: Array<Entrant | null>; place: number; start: number };
+
+/**
+ * Plays several brackets side by side, round by round (a game is always
+ * listed after the games it waits for): each bracket's losers go on to a
+ * bracket for the places below, as in placement(), so every team ends with
+ * one final place. Brackets start in their own round: a crossover bracket
+ * waits for the games that feed it.
+ */
+function playBrackets(b: Builder, brackets: Bracket[]) {
+  let pending = brackets;
+  for (let round = 1; pending.length > 0; round++) {
+    const active = pending.filter((w) => w.start <= round);
+    const next: Bracket[] = [];
+    for (const { slots, place } of active) {
+      if (slots.length < 2) continue;
+      const matches = slots.length / 2;
+      const name = roundName(matches, round);
+      const label =
+        place === 1
+          ? name
+          : matches === 1
+            ? `${ordinal(place)} place`
+            : `${ordinal(place)}–${ordinal(place + slots.length - 1)} ${name.toLowerCase()}`;
+      const stage: GameStage = place === 1 ? "winners" : "placement";
+      const results: Match[] = [];
+      for (let i = 0; i < matches; i++) {
+        results.push(b.match({ stage, round, label, a: slots[2 * i], c: slots[2 * i + 1], place: matches === 1 ? place : null }));
+      }
+      if (matches === 1) continue;
+      next.push({ slots: results.map((r) => r.winner), place, start: round + 1 });
+      next.push({ slots: results.map((r) => r.loser), place: place + matches, start: round + 1 });
+    }
+    pending = [...pending.filter((w) => w.start > round), ...next];
+  }
+}
+
+const poolRank = (pool: string, rank: number): Entrant => source({ type: "pool", pool, rank });
+
+/**
+ * Pool placement formats (FMT1) for the field sizes that have one: 6 teams
+ * in one pool, 10 in two, 16 in four. Anything else is false and plays the
+ * generic placement().
+ */
+function poolsPlacementFormat(b: Builder, teams: string[], count: number): boolean {
+  if (teams.length === 6 && count === 1) {
+    // One pool of 6; the top four play semifinals, a final and a 3rd place
+    // game; 5th plays 6th.
+    pools(b, teams, 1);
+    playBrackets(b, [
+      { slots: [poolRank("A", 1), poolRank("A", 4), poolRank("A", 2), poolRank("A", 3)], place: 1, start: 1 },
+      { slots: [poolRank("A", 5), poolRank("A", 6)], place: 5, start: 1 },
+    ]);
+    return true;
+  }
+  if (teams.length === 10 && count === 2) {
+    // Two pools of 5. Four crossovers; only the pool winners wait, then
+    // enter at the semifinals; the crossover losers play for 7th to 10th.
+    pools(b, teams, 2);
+    const cross = (a: Entrant, c: Entrant) => b.match({ stage: "crossover", round: 1, label: "Crossover", a, c });
+    const x = [
+      cross(poolRank("A", 2), poolRank("B", 3)),
+      cross(poolRank("A", 3), poolRank("B", 2)),
+      cross(poolRank("A", 4), poolRank("B", 5)),
+      cross(poolRank("A", 5), poolRank("B", 4)),
+    ];
+    const [w1, w2, w3, w4] = x.map((m) => m.winner);
+    const [l1, l2, l3, l4] = x.map((m) => m.loser);
+    playBrackets(b, [
+      // An 8-slot bracket: A1 and B1 are byes (seeds 1 and 2).
+      { slots: [poolRank("A", 1), null, w2, w3, poolRank("B", 1), null, w1, w4], place: 1, start: 2 },
+      { slots: [l1, l4, l2, l3], place: 7, start: 2 },
+    ]);
+    return true;
+  }
+  if (teams.length === 16 && count === 4) {
+    // Four pools of 4. Pool winners wait; 2nd v 3rd of another pool cross
+    // over for the other four quarterfinal places; every team then plays on
+    // for its place (4th places and crossover losers included).
+    pools(b, teams, 4);
+    const cross = (a: Entrant, c: Entrant) => b.match({ stage: "crossover", round: 1, label: "Crossover", a, c });
+    const ad = cross(poolRank("A", 2), poolRank("D", 3));
+    const bc = cross(poolRank("B", 2), poolRank("C", 3));
+    const cb = cross(poolRank("C", 2), poolRank("B", 3));
+    const da = cross(poolRank("D", 2), poolRank("A", 3));
+    // Each pool winner meets a crossover winner from two other pools: A1 v
+    // the B2 v C3 winner, D1 v C2 v B3, B1 v A2 v D3, C1 v D2 v A3.
+    playBrackets(b, [
+      { slots: [poolRank("A", 1), bc.winner, poolRank("D", 1), cb.winner, poolRank("B", 1), ad.winner, poolRank("C", 1), da.winner], place: 1, start: 2 },
+      { slots: [ad.loser, bc.loser, cb.loser, da.loser], place: 9, start: 2 },
+      { slots: [poolRank("A", 4), poolRank("D", 4), poolRank("B", 4), poolRank("C", 4)], place: 13, start: 1 },
+    ]);
+    return true;
+  }
+  return false;
+}
+
 function doubleElim(b: Builder, entrants: Entrant[]) {
   let winners = firstRound(entrants);
   const droppedByRound: Array<Array<Entrant | null>> = [];
@@ -603,6 +701,7 @@ export function scheduleFor(teams: string[], s: EngineSettings): SchedulePlan {
       break;
     case "poolsPlacement": {
       const count = clampPools(s.poolCount);
+      if (poolsPlacementFormat(b, teams, count)) break;
       placement(b, count === 1 ? teams.map(team) : crossSeed(pools(b, teams, count)));
       break;
     }

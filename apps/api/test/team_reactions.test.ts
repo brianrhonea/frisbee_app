@@ -267,7 +267,7 @@ describe("GET …/comments/reactions/mine", () => {
     expect((await s.call("GET", "/v1/teams/t1/posts/none/comments/reactions/mine")).statusCode).toBe(404);
   });
 
-  it("player post: my reaction, a legacy like counts as like, others' and unreacted left out; a private post is a 404", async () => {
+  it("player post: my reaction (a stale likedBy is ignored), others' and unreacted left out; a private post is a 404", async () => {
     s.store.put("posts/pp", { authorId: "pat", body: "b", private: false });
     s.store.put("posts/pp/comments/a", { authorId: "pat", body: "1" });
     s.store.put("posts/pp/comments/b", { authorId: "pat", body: "2", likedBy: ["me"] });
@@ -275,7 +275,7 @@ describe("GET …/comments/reactions/mine", () => {
     s.store.put("posts/pp/comments/d", { authorId: "pat", body: "4" });
     await s.call("PUT", "/v1/posts/pp/comments/a/reaction", { type: "fire" });
     await s.call("PUT", "/v1/posts/pp/comments/c/reaction", { type: "fire" }, "sam");
-    expect((await s.call("GET", "/v1/posts/pp/comments/reactions/mine")).json()).toEqual({ a: "fire", b: "like" });
+    expect((await s.call("GET", "/v1/posts/pp/comments/reactions/mine")).json()).toEqual({ a: "fire" });
     s.store.put("posts/hush", { authorId: "pat", body: "b", private: true });
     expect((await s.call("GET", "/v1/posts/hush/comments/reactions/mine", undefined, "out")).statusCode).toBe(404);
     expect((await s.call("GET", "/v1/posts/none/comments/reactions/mine")).statusCode).toBe(404);
@@ -329,6 +329,34 @@ describe("who reacted: GET …/reactions", () => {
     expect(fire.reactors.map((r: { type: string }) => r.type)).toEqual(["fire", "fire"]);
     expect(JSON.stringify(fire)).not.toContain("evil.test");
     expect(JSON.stringify(fire)).not.toContain("@");
+  });
+
+  it("HF1 L1: blocked either way with the item's author, the list is the same 404 as a deleted item (team post, team comment, player post, player comment)", async () => {
+    s.store.put("posts/pp", { authorId: "pat", body: "b", private: false });
+    s.store.put("posts/pp/comments/pc", { authorId: "sam", body: "c" });
+    s.store.put("teams/t1", { ...doc("teams/t1")!, memberIds: ["me", "pat", "out", "bob"], members: { me: "player", pat: "owner", out: "player", bob: "player" } });
+    for (const u of ["bob"]) s.store.put(`profiles/${u}`, { name: u });
+    seed("teams/t1/posts/tp", 2);
+    seed("teams/t1/posts/tp/comments/c1", 2);
+    seed("posts/pp", 2);
+    seed("posts/pp/comments/pc", 2);
+    const urls = [url(P), url(`${P}/comments/c1`), "/v1/posts/pp/reactions", "/v1/posts/pp/comments/pc/reactions"];
+    // Not blocked: the lists open.
+    for (const u of urls) expect((await s.call("GET", u, undefined, "out")).statusCode, u).toBe(200);
+    // The caller blocked the author (the record is "mine"), and the author blocked the caller (stored under the caller too).
+    s.store.put("users/me/blocks/pat", { mine: true, blockedAt: new Date(now) });
+    s.store.put("users/bob/blocks/pat", { mine: false, blockedAt: new Date(now) });
+    for (const uid of ["me", "bob"]) {
+      for (const u of urls) {
+        const res = await s.call("GET", u, undefined, uid);
+        expect(res.statusCode, `${uid} ${u}`).toBe(404);
+        expect(JSON.stringify(res.json())).not.toContain("reactors");
+      }
+    }
+    // A comment's list is also closed when only the comment's author is blocked (sam wrote the player comment).
+    s.store.put("users/zed/blocks/sam", { mine: true, blockedAt: new Date(now) });
+    expect((await s.call("GET", "/v1/posts/pp/comments/pc/reactions", undefined, "zed")).statusCode).toBe(404);
+    expect((await s.call("GET", "/v1/posts/pp/reactions", undefined, "zed")).statusCode).toBe(200);
   });
 
   it("leaves out blocked (either way), deleted and age-hidden people", async () => {

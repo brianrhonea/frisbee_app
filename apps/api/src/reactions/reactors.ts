@@ -4,7 +4,7 @@
 import { type Reactor, type ReactorPage, type ReactionType, reactorPageQuerySchema, reactorPageSize } from "@stall10/shared";
 import type { AdultVisibility } from "../account/adult_visibility.js";
 import type { Caller } from "../auth.js";
-import { fromZod } from "../errors.js";
+import { ApiError, fromZod } from "../errors.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 import { BlockLookup } from "../moderation/block_lookup.js";
 import type { DocStore } from "../store.js";
@@ -29,6 +29,18 @@ export interface ReactorQueries {
   page(parentPath: string, type: ReactionType | undefined, after: ReactionCursor | null, limit: number): Promise<ReactionRow[]>;
 }
 
+/**
+ * The post path of a comment path, by position (ids may be any text, even "comments" or "posts"):
+ * `posts/{p}/comments/{c}` gives `posts/{p}`, `teams/{t}/posts/{p}/comments/{c}` gives `teams/{t}/posts/{p}`;
+ * null for anything else (a post, a team post).
+ */
+export function commentPostPath(path: string): string | null {
+  const segs = path.split("/");
+  if (segs[0] === "posts" && segs.length === 4 && segs[2] === "comments") return segs.slice(0, 2).join("/");
+  if (segs[0] === "teams" && segs.length === 6 && segs[2] === "posts" && segs[4] === "comments") return segs.slice(0, 4).join("/");
+  return null;
+}
+
 export class ReactorService {
   constructor(
     private readonly store: DocStore,
@@ -38,6 +50,18 @@ export class ReactorService {
     private readonly blocks: BlockLookup = new BlockLookup(store),
   ) {}
 
+  private async refuseIfBlocked(uid: string, parentPath: string): Promise<void> {
+    // The item, and for a comment its post.
+    const paths = [parentPath];
+    const postPath = commentPostPath(parentPath);
+    if (postPath) paths.push(postPath);
+    const docs = await this.store.getAll(paths, ["authorId"]);
+    const authors = docs.flatMap((d) => (typeof d?.authorId === "string" && d.authorId ? [d.authorId] : []));
+    if (authors.length > 0 && (await this.blocks.among(uid, authors)).size > 0) {
+      throw new ApiError("not_found", postPath ? "This comment was deleted." : "This post was deleted.");
+    }
+  }
+
   /**
    * One page of [parentPath]'s reactors, newest first. People blocked either way
    * with the caller, deleted accounts and age-hidden ones are left out of a page,
@@ -45,6 +69,9 @@ export class ReactorService {
    * unfiltered page was full.
    */
   async page(caller: Caller, parentPath: string, rawQuery: unknown): Promise<ReactorPage> {
+    // Blocked either way with the author of the item (or, on a comment, of its post): the same 404 as an item
+    // the caller can't see, so a block doesn't reveal who reacted to that person's content.
+    await this.refuseIfBlocked(caller.uid, parentPath);
     const parsed = reactorPageQuerySchema.safeParse(rawQuery ?? {});
     if (!parsed.success) throw fromZod(parsed.error);
     // A marker is bound to this list, filter and caller (P3-1).

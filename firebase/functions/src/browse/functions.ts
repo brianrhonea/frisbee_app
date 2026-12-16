@@ -18,6 +18,7 @@ import { projectBuckets } from "../media/photo_url";
 import { enforceAppCheck } from "../options";
 import { adults } from "./adults";
 import { hiddenAmong, removeListingIfBecameHidden } from "./hidden";
+import { withoutEvents } from "./no_events";
 import {
   clientIp,
   configureImageBuckets,
@@ -93,7 +94,7 @@ async function publicPosts(docs: { id: string; data: () => DocumentData }[]) {
   const [people, hidden] = await Promise.all([profiles(ids), adults.hidden(ids)]);
   return docs
     .filter((d) => postAuthors(d.data()).every((id) => !isPrivateProfile(people.get(id)) && !hidden.has(id)))
-    .map((d) => ({ id: d.id, data: plain(postView(d.data())) }));
+    .map((d) => ({ id: d.id, data: plain(withoutEvents(postView(d.data()))) }));
 }
 
 function page(query: Query, before: number | null): Query {

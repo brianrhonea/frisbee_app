@@ -71,13 +71,13 @@ export class TeamReactionService {
         // Without one the checks below run as for a reaction, so a stranger gets the same 404 and no totals.
         const post = await tx.get(path);
         if (!post) throw noPost();
-        return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "post" });
+        return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, noun: "post" });
       }
       const [team, post] = await Promise.all([tx.get(p.team(teamId)), tx.get(path)]);
       if (!team || !post || !canSeeTeamPost(team, post, caller.uid)) throw noPost();
       // A score post has no author.
       await refuseBlocked(tx, caller.uid, post.authorId);
-      return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "post" });
+      return reactTx(tx, { parentPath: path, parent: post, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, noun: "post" });
     });
   }
 
@@ -92,14 +92,14 @@ export class TeamReactionService {
         // Taking back a reaction you have is allowed even after leaving the team (S3, narrowed by the owner); without one, the checks below run.
         const [comment, post] = await Promise.all([tx.get(path), tx.get(p.post(teamId, postId))]);
         if (!comment || !post) throw noComment(); // as the player-post comment route: an orphaned comment is a 404
-        return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "comment" });
+        return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, noun: "comment" });
       }
       const [team, post, comment] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.post(teamId, postId)), tx.get(path)]);
       if (!team || !isMember(team, caller.uid)) throw noComment();
       if (!post || !comment) throw noComment();
       await refuseBlocked(tx, caller.uid, comment.authorId);
       await refuseBlocked(tx, caller.uid, post.authorId);
-      return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, keepLikedBy: false, noun: "comment" });
+      return reactTx(tx, { parentPath: path, parent: comment, reactionPath: `${path}/reactions/${caller.uid}`, uid: caller.uid, to, noun: "comment" });
     });
   }
 
@@ -156,8 +156,8 @@ export class TeamReactionService {
         const [t, post, mine] = await Promise.all([team(teamId), this.store.get(p.post(teamId, postId)), this.store.get(`${p.post(teamId, postId)}/reactions/${caller.uid}`)]);
         if (!t || !post || !canSeeTeamPost(t, post, caller.uid)) return null;
         const state: TeamPostState = {
-          myReaction: currentReaction(mine, post, caller.uid, false),
-          reactions: summarizeReactions(countsOf(post, false)),
+          myReaction: currentReaction(mine),
+          reactions: summarizeReactions(countsOf(post)),
           canListReactors: await mayListReactors(teamId, t, caller.uid, () => listing(teamId)),
         };
         return [teamPostRef(teamId, postId), state] as const;
@@ -177,7 +177,7 @@ export class TeamReactionService {
     const mine = await this.store.getAll(comments.map((c) => `${base}/comments/${c.id}/reactions/${caller.uid}`), ["type"]);
     const out: MyCommentReactions = {};
     comments.forEach((c, i) => {
-      const type = currentReaction(mine[i] ?? null, c.data, caller.uid, false);
+      const type = currentReaction(mine[i] ?? null);
       if (type) out[c.id] = type;
     });
     return out;

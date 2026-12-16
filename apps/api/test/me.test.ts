@@ -3,7 +3,7 @@ import { buildApp } from "../src/app.js";
 import type { Data, Doc } from "../src/browse/repository.js";
 import type { MeRepository } from "../src/me/repository.js";
 import { seesEvent } from "../src/me/service.js";
-import { FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
+import { FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 const now = Date.parse("2026-11-11T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -56,7 +56,9 @@ class FakeMe implements MeRepository {
 
 function setup() {
   const repo = new FakeMe();
+  const store = new FakeStore(() => now);
   const app = buildApp({
+    store,
     verifier: new FakeVerifier(),
     users: new FakeUsers(),
     teams: new FakeTeamRepository(),
@@ -65,7 +67,7 @@ function setup() {
   });
   const get = (url: string, uid?: string) =>
     app.inject({ method: "GET", url, headers: uid ? { authorization: `Bearer token:${uid}:Pat Lee` } : {} });
-  return { repo, get };
+  return { repo, store, get };
 }
 
 const team = (id: string, data: Data): Doc => ({ id, data: { name: id, kind: "team", ...data } });
@@ -82,6 +84,31 @@ describe("GET /v1/me/home", () => {
 
   it("needs a signed-in caller", async () => {
     expect((await t.get("/v1/me/home")).statusCode).toBe(401);
+  });
+
+  it("HF1 L2: leaves out posts by someone who blocked the caller or whom the caller blocked, and reposts of them", async () => {
+    t.repo.follows.set("me", ["f1", "f2", "f3"]);
+    t.repo.people.set("x", { name: "X" });
+    const mk = (id: string, authorId: string, extra: Data = {}): Doc => ({ id, data: { authorId, body: id, createdAt: iso(now - 1000), ...extra } });
+    t.repo.posts = [
+      mk("ok", "f1"),
+      mk("blocked-by-me", "f2"),
+      mk("blocked-me", "f3"),
+      mk("mine", "me"),
+      mk("repost-of-blocked", "f1", { kind: "repost", repostOf: { postId: "o", authorId: "f2", authorName: "F2" } }),
+    ];
+    t.store.put("users/me/blocks/f2", { mine: true, blockedAt: new Date(now) });
+    t.store.put("users/me/blocks/f3", { mine: false, blockedAt: new Date(now) });
+    const ids = async () => ((await t.get("/v1/me/home", "me")).json().feed.posts as Array<{ id: string }>).map((p) => p.id).sort();
+    expect(await ids()).toEqual(["mine", "ok"]);
+    // Without any block everything is there (the filter is the block, nothing else).
+    t.store.docs.delete("users/me/blocks/f2");
+    t.store.docs.delete("users/me/blocks/f3");
+    const fresh = setup();
+    fresh.repo.follows.set("me", ["f1", "f2", "f3"]);
+    fresh.repo.posts = t.repo.posts;
+    const all = ((await fresh.get("/v1/me/home", "me")).json().feed.posts as Array<{ id: string }>).map((p) => p.id).sort();
+    expect(all).toEqual(["blocked-by-me", "blocked-me", "mine", "ok", "repost-of-blocked"]);
   });
 
   it("a new web account: no profile yet, so it asks for a username and names them from the token", async () => {
@@ -160,7 +187,7 @@ describe("GET /v1/me/home", () => {
     t.repo.follows.set("me", ["f1"]);
     t.repo.posts = Array.from({ length: 25 }, (_, i) => ({
       id: `p${i}`,
-      data: { authorId: i % 2 ? "f1" : "me", body: "hi", likedBy: ["z"], createdAt: iso(now - (i + 1) * 1000), images: [{ path: "users/f1/posts/p/u/a.jpg" }] },
+      data: { authorId: i % 2 ? "f1" : "me", body: "hi", likedBy: ["z"], reactionCounts: { like: 1 }, reactionCount: 1, createdAt: iso(now - (i + 1) * 1000), images: [{ path: "users/f1/posts/p/u/a.jpg" }] },
     }));
     const first = (await t.get("/v1/me/home", "me")).json().feed;
     expect(first.posts).toHaveLength(20);
@@ -178,7 +205,7 @@ describe("GET /v1/me/home", () => {
     t.repo.people.set("x", { name: "X" });
     t.repo.posts = [
       { id: "r_o1_f1", data: { authorId: "f1", kind: "repost", body: "see", createdAt: iso(now - 1000), repostOf: { postId: "o1", authorId: "x", authorName: "X" } } },
-      { id: "o1", data: { authorId: "x", body: "original", likedBy: ["a", "b"], createdAt: iso(now - 5000) } },
+      { id: "o1", data: { authorId: "x", body: "original", likedBy: ["a", "b"], reactionCounts: { like: 2 }, reactionCount: 2, createdAt: iso(now - 5000) } },
     ];
     const [repost] = (await t.get("/v1/me/home", "me")).json().feed.posts;
     expect(repost.id).toBe("r_o1_f1");

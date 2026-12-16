@@ -44,13 +44,15 @@ export async function open(page: Page, path: string, theme: Theme = "light") {
 }
 
 // The API limits "who am I" checks to 10 a minute per account (personal/routes.ts statusLimits), and
-// every full page load of a member page makes one. Signed-in tests therefore space page loads
+// every full page load of a member page makes one in a production build, TWO under `next dev` (React Strict
+// Mode mounts PersonalGate twice, and each mount asks). The world run uses `next dev`, so five loads a minute
+// is the most that stays inside the limit: 13 s apart. Signed-in tests therefore space page loads
 // out (run them with --workers=1) instead of loosening a production limit.
 // (The status call also has a cap of 200 a day per account, so a run that loads many pages as one person
 // should use another seeded person for part of them: n8-routes.world.spec.ts signs Ben in for that.)
 // The time of the last load is kept in a file, so a worker that Playwright restarts after a failure does not start a burst.
 const loadStamp = "review/web/.auth/last-member-load.txt";
-const loadGapMs = 7000;
+const loadGapMs = Number(process.env.E2E_LOAD_GAP_MS) || 13_000;
 
 /**
  * Opens a member page in [theme]. Signed-in pages hold live Firestore connections, so the

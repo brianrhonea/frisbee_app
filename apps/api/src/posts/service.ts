@@ -119,15 +119,14 @@ export class PostService {
         reactionPath: `${p.post(t.id)}/reactions/${caller.uid}`,
         uid: caller.uid,
         to,
-        keepLikedBy: true,
         noun: "post",
       });
     });
   }
 
-  /** The caller has a reaction document on [t], or a legacy like in its likedBy. */
+  /** The caller has a reaction document on [t]. */
   private async hasReaction(tx: Reader, uid: string, t: Target): Promise<boolean> {
-    return Boolean(await tx.get(`${p.post(t.id)}/reactions/${uid}`)) || people(t.data.likedBy).includes(uid);
+    return Boolean(await tx.get(`${p.post(t.id)}/reactions/${uid}`));
   }
 
   /**
@@ -158,7 +157,7 @@ export class PostService {
     const mine = await this.store.getAll(comments.map((c) => `${parent}/comments/${c.id}/reactions/${caller.uid}`), ["type"]);
     const out: MyCommentReactions = {};
     comments.forEach((c, i) => {
-      const type = currentReaction(mine[i] ?? null, c.data, caller.uid, true);
+      const type = currentReaction(mine[i] ?? null);
       if (type) out[c.id] = type;
     });
     return out;
@@ -276,8 +275,8 @@ export class PostService {
       if (!entry) continue;
       const [id, t, mine] = entry;
       const reposted = people(t.data.repostedBy);
-      const myReaction = currentReaction(mine, t.data, caller.uid, true);
-      const reactions = summarizeReactions(countsOf(t.data, true));
+      const myReaction = currentReaction(mine);
+      const reactions = summarizeReactions(countsOf(t.data));
       out[id] = {
         myReaction,
         reactions,

@@ -12,7 +12,8 @@ import 'post_comment_repository.dart';
 import '../../../domain/models/word_filter.dart';
 
 /// Replies, edits and likes live on the comment documents themselves
-/// (`parentId`, `editedAt`, `likedBy`); firestore.rules checks each.
+/// (`parentId`, `editedAt`); firestore.rules checks each. Likes go through
+/// the API and count in `reactionCounts`.
 class PostCommentRepositoryFirebase implements PostCommentRepository {
   PostCommentRepositoryFirebase({
     FirebaseFirestore? firestore,

@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/team.dart';
@@ -131,36 +132,73 @@ class GetStartedCard extends StatelessWidget {
           for (final (step, isDone) in steps)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    isDone ? Icons.check_circle : Icons.radio_button_unchecked,
-                    size: 22,
-                    color: isDone ? c.positive : c.muted,
-                    semanticLabel: isDone ? 'Done' : null,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      step.label,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: isDone ? FontWeight.w500 : FontWeight.w600,
-                        color: isDone ? c.muted : c.ink,
-                        decoration: isDone ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                  ),
-                  if (!isDone)
-                    TextButton(
-                      onPressed: () => onStep(step),
-                      child: Text(_action(step)),
-                    ),
-                ],
+              child: _StepRow(
+                label: step.label,
+                action: _action(step),
+                done: isDone,
+                onTap: () => onStep(step),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// One "Get started" step: a check, its label and, until it is done, its
+/// action. At large text sizes the action drops under the label instead of
+/// squeezing it.
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.label,
+    required this.action,
+    required this.done,
+    required this.onTap,
+  });
+
+  final String label;
+  final String action;
+  final bool done;
+  final VoidCallback onTap;
+
+  /// Text scale above which the action goes under the label.
+  static const stackAt = 1.3;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > stackAt;
+    final button = TextButton(onPressed: onTap, child: Text(action));
+    final text = Text(
+      label,
+      style: TextStyle(
+        fontSize: 13.5,
+        fontWeight: done ? FontWeight.w500 : FontWeight.w600,
+        color: done ? c.muted : c.ink,
+        decoration: done ? TextDecoration.lineThrough : null,
+      ),
+    );
+    return Row(
+      children: [
+        Icon(
+          done ? Icons.check_circle : Icons.radio_button_unchecked,
+          size: 22,
+          color: done ? c.positive : c.muted,
+          semanticLabel: done ? 'Done' : null,
+        ),
+        const SizedBox(width: 10),
+        if (stacked)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [text, if (!done) button],
+            ),
+          )
+        else ...[
+          Expanded(child: text),
+          if (!done) button,
+        ],
+      ],
     );
   }
 }
@@ -246,7 +284,9 @@ class NeedsYouCard extends StatelessWidget {
           card(items.single)
         else
           SizedBox(
-            height: 82,
+            // 82 at normal text; grows with the text size so the cards
+            // don't clip at 200%.
+            height: 82 * max(1.0, MediaQuery.textScalerOf(context).scale(1)),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,

@@ -39,7 +39,7 @@ function HeroPhoto({ first, rest, total, author, headline, children }: { first: 
   return (
     <>
       <div className="team-hero" data-testid="team-hero">
-        <PostPhotoGrid images={[first]} author={author} labelTotal={total} className="team-hero-grid" onSourcesChange={onHero} onOpen={() => setOpen(0)} />
+        {/* The headline comes first in the DOM (reading order: headline, then photos); CSS lays it over the photo's bottom. */}
         <div className="team-hero-caption">
           {/* A fade, then a solid scrim behind the text (as the app); the headline is cut to 4 lines by CSS, the text stays whole. */}
           <div className="team-hero-fade" aria-hidden="true" />
@@ -48,6 +48,7 @@ function HeroPhoto({ first, rest, total, author, headline, children }: { first: 
             {headline && <h3 className="team-headline">{headline}</h3>}
           </div>
         </div>
+        <PostPhotoGrid images={[first]} author={author} labelTotal={total} className="team-hero-grid" onSourcesChange={onHero} onOpen={() => setOpen(0)} />
       </div>
       {children}
       {rest.length > 0 && (

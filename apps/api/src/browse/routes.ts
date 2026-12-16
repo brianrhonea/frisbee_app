@@ -59,9 +59,9 @@ export function browseRoutes(app: FastifyInstance, browse: BrowseService, opts: 
 
   // Members page through the community feed (visitors get one page above).
   app.get<Q>("/v1/feed", async (req, reply) => {
-    requireCaller(req);
+    const caller = requireCaller(req);
     const before = req.query.before === undefined ? undefined : Number(req.query.before);
-    return reply.header("cache-control", "private, no-store").send(await browse.feedPage(before));
+    return reply.header("cache-control", "private, no-store").send(await browse.feedPage(before, caller));
   });
 
   app.get<Q>("/v1/public/posts/:id", { config }, async (req, reply) => {

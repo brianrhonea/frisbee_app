@@ -11,7 +11,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 let env: RulesTestEnvironment;
@@ -158,5 +158,23 @@ describe("suspended accounts", () => {
       await assertFails(setDoc(doc(db(uid), "users", ME, "reactionPushes", "x"), { at: new Date() }));
     }
     await assertFails(deleteDoc(doc(db(ME), "users", ME, "reactionPushes", `likes_p1__${THEM}`)));
+  });
+
+  // HF1 L8 (and L3's cross-item `reactor__{uid}` record): list, collection-group, create, update, delete and
+  // signed-out access are all refused, for the owner, the reactor and a stranger. The record's `expireAt` is for a
+  // Firestore TTL policy on `reactionPushes.expireAt` (collection group), a manual console step, not a rule.
+  it("reactionPushes: no list, collection-group read, create, update or delete by anyone, signed out included", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", ME, "reactionPushes", `reactor__${THEM}`), { at: new Date(), expireAt: new Date(Date.now() + 86_400_000) });
+    });
+    const anon = env.unauthenticatedContext().firestore();
+    for (const fs of [db(ME), db(THEM), db(FRIEND), anon]) {
+      await assertFails(getDoc(doc(fs, "users", ME, "reactionPushes", `reactor__${THEM}`)));
+      await assertFails(getDocs(collection(fs, "users", ME, "reactionPushes")));
+      await assertFails(getDocs(collectionGroup(fs, "reactionPushes")));
+      await assertFails(setDoc(doc(fs, "users", ME, "reactionPushes", `reactor__${FRIEND}`), { at: new Date(), expireAt: new Date() }));
+      await assertFails(updateDoc(doc(fs, "users", ME, "reactionPushes", `reactor__${THEM}`), { at: new Date() }));
+      await assertFails(deleteDoc(doc(fs, "users", ME, "reactionPushes", `reactor__${THEM}`)));
+    }
   });
 });

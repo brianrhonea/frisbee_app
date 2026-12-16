@@ -70,7 +70,8 @@ export function TeamPostReactions({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for live's content.
   }, [key, syncLive]);
 
-  const commentCount = post.commentCount ?? 0;
+  // Comments are for members (as the app): without a way to open them there is no count either.
+  const commentCount = onComment ? (post.commentCount ?? 0) : 0;
   if (!user || status === "unavailable") {
     return <PostFooter summary={react.summary} commentCount={commentCount} onComment={onComment} commentsOpen={commentsOpen} commentsDialog={commentsDialog} />;
   }

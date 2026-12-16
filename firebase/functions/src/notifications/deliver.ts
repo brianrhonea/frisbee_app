@@ -60,6 +60,9 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
     // A reaction's push cooldown, apart from the entry so retracting the entry doesn't reset it.
     const cooldownRef = notice.pushCooldown ? user.collection("reactionPushes").doc(notice.pushCooldown.key) : undefined;
     const cooldown = cooldownRef ? await tx.get(cooldownRef) : undefined;
+    // The same reactor across this recipient's items (reactorCooldown).
+    const reactorRef = notice.reactorCooldown ? user.collection("reactionPushes").doc(notice.reactorCooldown.key) : undefined;
+    const reactorSeen = reactorRef ? await tx.get(reactorRef) : undefined;
     // An undo that raced this trigger: the like, comment or request is gone.
     if (notice.check) {
       const source = await tx.get(db.doc(notice.check.path));
@@ -90,6 +93,8 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
     // Reacted, took it back and reacted again soon after the last push: the feed updates, the phone stays quiet.
     const quiet = notice.pushCooldown && cooldown?.exists ? millis(cooldown.get("at")) : undefined;
     if (push && notice.pushCooldown && quiet !== undefined && Date.now() - quiet < notice.pushCooldown.ms) push = false;
+    const reactorQuiet = notice.reactorCooldown && reactorSeen?.exists ? millis(reactorSeen.get("at")) : undefined;
+    if (push && notice.reactorCooldown && reactorQuiet !== undefined && Date.now() - reactorQuiet < notice.reactorCooldown.ms) push = false;
     // Previews go out before the word filter's backstop has run: mask them,
     // and send nothing for text with a blocked word (it's being deleted).
     const title = filterText(text.title);
@@ -109,7 +114,9 @@ async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notic
       ...(notice.itemKind && { itemKind: notice.itemKind, items }),
       ...(notice.extra ?? {}),
     });
-    if (push && cooldownRef) tx.set(cooldownRef, { at: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + cooldownRecordMs) });
+    for (const ref of [cooldownRef, reactorRef]) {
+      if (push && ref) tx.set(ref, { at: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(Date.now() + cooldownRecordMs) });
+    }
     return { text, push };
   });
   if (!written) return;

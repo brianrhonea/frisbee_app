@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/data/repositories/chat/chat_repository.dart';
@@ -217,7 +218,7 @@ void main() {
         body:
             'Huge layout D in the semis today. This team is going places. '
             'Thanks everyone who came out to cheer!',
-        likedBy: const ['sam', 'coach'],
+        reactions: summarizeReactions({'like': 2}),
         commentCount: 3,
         createdAt: at(0, 8),
       ),

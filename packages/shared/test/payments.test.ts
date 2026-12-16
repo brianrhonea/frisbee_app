@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chargeCoveringFees, defaultPlatformFee, feeBreakdown, onlineCharge, platformFeeLabel, stripeCardFeeEstimate } from "../src/index.js";
+import { noPlatformFee, officialFeeLabel, onlinePaymentProblem, chargeCoveringFees, defaultPlatformFee, feeBreakdown, onlineCharge, platformFeeLabel, stripeCardFeeEstimate } from "../src/index.js";
 
 describe("feeBreakdown: where a fee paid online goes", () => {
   it("splits $100 into Hylite's $3, Stripe's $3.20 and the rest", () => {
@@ -48,5 +48,34 @@ describe("onlineCharge: the payer pays the fees, the host gets the whole fee", (
 
   it("nothing for a free event", () => {
     expect(onlineCharge({ amountCents: 0 }, defaultPlatformFee)).toEqual({ chargeCents: 0, processingCents: 0, platformCents: 0 });
+  });
+});
+
+describe("official hosts: no Hylite service fee, Stripe's card fee still covered", () => {
+  it("noPlatformFee is zero", () => {
+    expect(noPlatformFee).toEqual({ percentBps: 0, fixedCents: 0 });
+    expect(officialFeeLabel).toBe("0%");
+  });
+
+  it("$50 is charged $51.80: the card fee only", () => {
+    expect(onlineCharge({ amountCents: 5_000 }, noPlatformFee)).toEqual({ chargeCents: 5_180, processingCents: 180, platformCents: 0 });
+  });
+
+  it("the card fee on the charge never leaves Hylite short of the listed fee", () => {
+    for (const amount of [50, 1_000, 5_000, 12_345, 40_000, 99_999]) {
+      const c = onlineCharge({ amountCents: amount }, noPlatformFee);
+      expect(c.platformCents).toBe(0);
+      expect(c.processingCents).toBe(c.chargeCents - amount);
+      const card = Math.round((c.chargeCents * stripeCardFeeEstimate.percentBps) / 10_000) + stripeCardFeeEstimate.fixedCents;
+      expect(c.chargeCents - card).toBeGreaterThanOrEqual(amount);
+      expect(c.chargeCents - 1 - Math.round(((c.chargeCents - 1) * 290) / 10_000) - 30).toBeLessThan(amount);
+      // Cheaper than the same fee with the 3% added.
+      expect(c.chargeCents).toBeLessThan(onlineCharge({ amountCents: amount }, defaultPlatformFee).chargeCents);
+    }
+  });
+
+  it("a zero fee never makes a payable amount too small", () => {
+    expect(onlinePaymentProblem(50, "USD", noPlatformFee)).toBeNull();
+    expect(onlinePaymentProblem(49, "USD", noPlatformFee)).not.toBeNull();
   });
 });

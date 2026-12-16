@@ -10,6 +10,30 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.115
+
+- **Re-publishing a schedule:** when you regenerate a division's schedule, the confirmation now says if the division will switch to the new format for 6, 10 or 16 teams, in addition to warning that scores already entered are lost.
+
+## 0.0.114
+
+- **Tournament formats:** new tournaments with 6, 10 or 16 teams get the standard formats. 6 teams play one pool, then semifinals, a final, a 3rd place game and a 5th v 6th game. 10 teams play two pools of 5, then four crossover games; only the two pool winners wait, then the top eight play on and every team plays for a final place. 16 teams play four pools of 4, then crossovers for the quarterfinals and games for every place from 1st to 16th. 8 and 12 teams are the same as before, and tournaments already created don't change.
+
+## 0.0.113
+
+- **Team posts:** the text under a team post's big photo now lines up on the left, like the website.
+- **Reading size:** post text is a bit larger (16) and easier to read.
+- **Home feed errors:** when posts can't load you now see a clear message with a Try again button. If your phone is offline it says "You're offline. Check your connection and try again." The same message shows if the list of who reacted can't load while offline.
+- **Reactions:** the reaction bar and the small reaction pill on comments have a clearer outline.
+- **Large text:** the "Needs you" cards on Home no longer clip at very large text sizes.
+
+## 0.0.112
+
+- **Fees on Hylite's own events:** when Hylite hosts the event, paying online shows only the card processing fee (for example $1.80 on a $50 fee). There is no Hylite service fee.
+
+## 0.0.111
+
+- **Large text:** on Home at big text sizes, "Posting to" and the "Get started" steps now wrap instead of running off the edge of the screen.
+
 ## 0.0.110
 
 - **Reactions:** press and hold Like, slide your finger to the reaction you want and let go. The one under your finger grows. Let go anywhere else after sliding and nothing changes; let go without sliding and the bar stays open so you can tap one. A quick tap still gives a 👍.

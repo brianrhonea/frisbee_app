@@ -399,6 +399,8 @@ class FakeUserPostRepository implements UserPostRepository {
     return Result.ok(post.id);
   }
 
+  final _likers = <String, Set<String>>{};
+
   void _setList(
     String postId,
     String uid,
@@ -415,7 +417,6 @@ class FakeUserPostRepository implements UserPostRepository {
 
   static UserPost _with(
     UserPost p, {
-    List<String>? likedBy,
     List<String>? repostedBy,
     int? commentCount,
     ReactionSummary? reactions,
@@ -430,7 +431,6 @@ class FakeUserPostRepository implements UserPostRepository {
     workout: p.workout,
     event: p.event,
     repostOf: p.repostOf,
-    likedBy: likedBy ?? p.likedBy,
     repostedBy: repostedBy ?? p.repostedBy,
     commentCount: commentCount ?? p.commentCount,
     tournamentKey: p.tournamentKey,
@@ -443,12 +443,15 @@ class FakeUserPostRepository implements UserPostRepository {
   @override
   Future<Result<void>> setLiked(String postId, String uid, bool liked) async {
     if (_find(postId) == null) return Result.error(Exception('No post'));
-    _setList(
-      postId,
-      uid,
-      liked,
-      (p, u) => _with(p, likedBy: u),
-      (p) => p.likedBy,
+    // The API counts a like as a 👍 in `reactionCounts`.
+    final likers = _likers.putIfAbsent(postId, () => <String>{});
+    liked ? likers.add(uid) : likers.remove(uid);
+    final i = posts.indexWhere((p) => p.id == postId);
+    posts[i] = _with(
+      posts[i],
+      reactions: likers.isEmpty
+          ? ReactionSummary.empty
+          : summarizeReactions({ReactionType.like.wire: likers.length}),
     );
     _changes.add(null);
     return const Result.ok(null);
@@ -581,6 +584,10 @@ class FakePostCommentRepository implements PostCommentRepository {
     return Result.ok(id);
   }
 
+  /// Each `setCommentLiked` call: the comment's id and `liked`.
+  final likedCalls = <(String, bool)>[];
+  final _commentLikers = <String, Set<String>>{};
+
   void _update(PostComment comment, PostComment Function(PostComment) f) {
     final i = comments.indexWhere(
       (c) => c.postId == comment.postId && c.id == comment.id,
@@ -604,10 +611,15 @@ class FakePostCommentRepository implements PostCommentRepository {
     String uid, {
     required bool liked,
   }) async {
+    likedCalls.add((comment.id, liked));
+    final likers = _commentLikers.putIfAbsent(comment.id, () => <String>{});
+    liked ? likers.add(uid) : likers.remove(uid);
     _update(
       comment,
       (c) => c.copyWith(
-        likedBy: [...c.likedBy.where((u) => u != uid), if (liked) uid],
+        reactions: likers.isEmpty
+            ? ReactionSummary.empty
+            : summarizeReactions({ReactionType.like.wire: likers.length}),
       ),
     );
     return const Result.ok(null);

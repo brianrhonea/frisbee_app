@@ -21,7 +21,6 @@ class PostComment {
     this.editedAt,
     this.parentId,
     this.replyToName,
-    this.likedBy = const [],
     ReactionSummary? reactions,
   }) : _reactions = reactions;
 
@@ -46,28 +45,19 @@ class PostComment {
   /// Who a reply answers, when that's another reply's author.
   final String? replyToName;
 
-  /// Everyone who liked it (the old likes; reactions are [reactions]).
-  final List<String> likedBy;
-
   final ReactionSummary? _reactions;
 
-  /// What people reacted (`reactionCounts`). A comment from before
-  /// reactions has its [likedBy] as 👍.
-  ReactionSummary get reactions =>
-      _reactions ??
-      (likedBy.isEmpty
-          ? ReactionSummary.empty
-          : summarizeReactions({ReactionType.like.wire: likedBy.length}));
+  /// What people reacted (`reactionCounts`); none until there is a count.
+  ReactionSummary get reactions => _reactions ?? ReactionSummary.empty;
 
   bool get isReply => parentId != null;
   bool get edited => editedAt != null;
-  int get likeCount => likedBy.length;
-  bool likedByUser(String uid) => likedBy.contains(uid);
+  int get likeCount => reactions.total;
 
   PostComment copyWith({
     String? body,
     DateTime? editedAt,
-    List<String>? likedBy,
+    ReactionSummary? reactions,
   }) => PostComment(
     id: id,
     postId: postId,
@@ -79,8 +69,7 @@ class PostComment {
     editedAt: editedAt ?? this.editedAt,
     parentId: parentId,
     replyToName: replyToName,
-    likedBy: likedBy ?? this.likedBy,
-    reactions: _reactions,
+    reactions: reactions ?? _reactions,
   );
 
   factory PostComment.fromMap(
@@ -98,7 +87,6 @@ class PostComment {
     editedAt: parseDate(map['editedAt']),
     parentId: map['parentId'] as String?,
     replyToName: map['replyToName'] as String?,
-    likedBy: [for (final u in (map['likedBy'] as List?) ?? const []) '$u'],
     reactions: map.containsKey('reactionCounts')
         ? summarizeReactions(map['reactionCounts'])
         : null,

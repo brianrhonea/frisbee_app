@@ -109,7 +109,9 @@ const post = (id: string, authorId: string, extra: Data = {}): Doc => ({
     authorId,
     authorName: authorId,
     body: `post ${id}`,
-    likedBy: ["a", "b"],
+    likedBy: ["a", "b"], // retired: ignored
+    reactionCounts: { like: 2 },
+    reactionCount: 2,
     repostedBy: ["c"],
     createdAt: iso(now - Number(id.replace(/\D/g, "") || 0) * 1000),
     ...extra,

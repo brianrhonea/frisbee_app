@@ -2650,10 +2650,23 @@ service cloud.firestore {
       }
       // A post may share an event from a team's schedule (so the team's
       // members see it) only if the author runs that schedule.
+      // Its events can be shared only by a team that shows them publicly
+      // (as the API's sharedEvent): not a youth team, a private group, a
+      // team whose public page is off, the hidden official organization or a
+      // league's drafted team (league_...). Those events, with their
+      // location, stay with the team's members.
       function sharesOwnTeamEvent(p) {
         let e = p.get('event', null);
         return e == null || e.get('teamId', null) == null
-          || can(get(teamPath(e.teamId)).data, 'manageEvents');
+          || (can(get(teamPath(e.teamId)).data, 'manageEvents')
+              && eventsMaySpread(e.teamId, get(teamPath(e.teamId)).data));
+      }
+      function eventsMaySpread(teamId, t) {
+        return !teamId.matches('league_.*')
+          && !hiddenTeam(t)
+          && !isPrivateGroup(t)
+          && t.get('publicPage', true) != false
+          && !(t.get('kind', 'team') == 'team' && t.get('level', '') == 'youth');
       }
       // A repost (RepostOf in user_post.dart) points at someone else's
       // original post and adds only a note. Its id is r_{original}_{uid}, one
@@ -2789,8 +2802,9 @@ service cloud.firestore {
                 && sharesOwnTeamEvent(request.resource.data)));
       // Anyone reposts it (reposts of reposts go to the original, so a
       // repost's own repostedBy never changes). Reactions are the API's
-      // (reactions/{uid}, reactionCounts, reactionCount, and likedBy kept
-      // in step for older apps): no client writes any of them.
+      // (reactions/{uid}, reactionCounts, reactionCount): no client writes
+      // any of them, and no client writes `likedBy` (retired: the API no
+      // longer writes it either).
       allow update: if accountOk()
         && canSeePost(resource.data)
         && !blockedWith(resource.data.authorId)
@@ -2851,7 +2865,7 @@ service cloud.firestore {
           && request.resource.data.body.size() > 0
           && request.resource.data.editedAt == request.time;
         // Reactions on it are the API's (reactions/{uid}, reactionCounts,
-        // reactionCount, likedBy): no client writes them.
+        // reactionCount): no client writes them, nor the retired likedBy.
         allow delete: if accountOk()
           && (resource.data.authorId == uid() || post().authorId == uid());
       }

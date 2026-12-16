@@ -121,3 +121,11 @@ pnpm test:api:emulator                 # API against the Firestore/Auth emulator
 cd firebase/functions && npm test      # functions logic (notifications, browse, api, ...)
 cd firebase/functions && npm run test:rules     # Firestore security rules (needs Java for the emulator)
 ```
+
+### API test-only switch: `HYLITE_E2E_DISABLE_STATUS_LIMIT`
+
+The API limits each account to 10 statuses (`POST /v1/posts`) a minute and 200 a day, in memory. A full website world e2e
+run posts from a few accounts and hits 429. Setting `HYLITE_E2E_DISABLE_STATUS_LIMIT=1` turns off only that per-account
+status limit, and only when `FIRESTORE_EMULATOR_HOST` is also set (the API running against the emulators). Without the
+emulator host the variable is ignored, so setting it by mistake in a deployed service changes nothing. Every other limit
+(the 120-writes-a-minute count, comments, reactions, ...) stays on. Test: `apps/api/test/status_limit_switch.test.ts`.

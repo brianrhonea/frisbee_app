@@ -18,7 +18,6 @@ import {
   sharedEventPreview,
 } from "@stall10/shared";
 import { limit, orderBy } from "firebase/firestore";
-import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, callApi } from "@/lib/client";
 import { postWithId } from "@/lib/createOnce";
@@ -30,6 +29,7 @@ import { useAuth } from "../AuthProvider";
 import { Dialog } from "../Dialog";
 import { LocalTime } from "../LocalTime";
 import { needsRsvp, NeedsPill, RsvpPill } from "../RsvpPill";
+import { EventCard } from "../ui/EventCard";
 import { EmptyState, Loading } from "../StatusViews";
 import { DateTile } from "./DateTile";
 import type { TeamViewer } from "./TeamContext";
@@ -216,12 +216,6 @@ export function ReplacePinDialog({ pins, actions }: { pins: Array<Doc<ExtrasMess
   );
 }
 
-const answers: Array<[string, string]> = [
-  ["going", "Going"],
-  ["maybe", "Maybe"],
-  ["notGoing", "Can't go"],
-];
-
 /**
  * A shared event as a card: date tile, title, time and place, the
  * member's answer and the Going count, and Going / Maybe / Can't go
@@ -257,43 +251,27 @@ export function ChatEventCard({ teamId, eventId, uid }: { teamId: string; eventI
     }
   }
   return (
-    <div className="chat-event-card">
-      <Link className="chat-event-head" href={`/teams/${teamId}/schedule?event=${encodeURIComponent(eventId)}`}>
-        <DateTile startsAt={e.startsAt} />
-        <span className="chat-event-info">
-          <b>
-            <span className="type-dot" aria-hidden="true" />
-            {e.title || "Event"}
-          </b>
-          <small>
+    <>
+      <EventCard
+        className="chat-event-embed"
+        quietDate
+        href={`/teams/${teamId}/schedule?event=${encodeURIComponent(eventId)}`}
+        startsAt={e.startsAt}
+        title={e.title || "Event"}
+        meta={
+          <>
             <LocalTime iso={e.startsAt} style="dateTime" />
             {e.location ? ` · ${e.location}` : ""}
-          </small>
-          <small>
-            {count("going")} going{count("maybe") > 0 ? ` · ${count("maybe")} maybe` : ""}
-          </small>
-        </span>
-        {mine && <RsvpPill answer={mine} type={e.type} />}
-      </Link>
-      {!over && (
-        <div className="chat-event-actions">
-          {needs && <NeedsPill>RSVP needed</NeedsPill>}
-          {answers.map(([status, label]) => (
-            <button
-              key={status}
-              type="button"
-              disabled={busy}
-              aria-pressed={mine === status}
-              className={`btn btn-small${needs && status === "going" ? " btn-amber" : mine === status ? " chosen" : ""}`}
-              onClick={() => void answer(status)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+          </>
+        }
+        detail={`${count("going")} going${count("maybe") > 0 ? ` · ${count("maybe")} maybe` : ""}`}
+        answer={mine}
+        type={e.type}
+        needsRsvp={needs}
+        rsvp={over ? undefined : { value: mine, onChange: (status) => void answer(status), disabled: busy }}
+      />
       {error && <ErrorNote>{error}</ErrorNote>}
-    </div>
+    </>
   );
 }
 

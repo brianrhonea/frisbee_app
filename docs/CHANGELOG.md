@@ -13,6 +13,11 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.115 | 2026-12-16 | `fix/fmt1-republish-warning-app`            |                     |
+| 0.0.114 | 2026-12-16 | `feature/fmt1-formats`                      |                     |
+| 0.0.113 | 2026-12-15 | `fix/hf1-app-design`                        |                     |
+| 0.0.112 | 2026-12-15 | `fix/pay3-app-wording`                      |                     |
+| 0.0.111 | 2026-12-14 | `fix/fx3-home-header-text-scale`            |                     |
 | 0.0.110 | 2026-12-12 | `feature/reactions-drag-comments-app`       |                     |
 | 0.0.109 | 2026-12-12 | `feature/ui-pages-repost`                   |                     |
 | 0.0.108 | 2026-12-11 | `feature/home-feed-reactions`               |                     |
@@ -123,6 +128,56 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.115 — FMT1 re-publish warning
+
+Branch `fix/fmt1-republish-warning-app`. The host's "Regenerate the schedule?" confirm (hosted tournament, Schedule tab)
+now adds "This division will switch to the new format for N teams: ..." when a fresh generation would differ in shape
+from the published games (6, 10 and 16 team pool play). The group tournament editor's "Publish a new schedule?" confirm
+adds the same sentence for those formats. Wording from `lib/domain/tournament_engine/format_switch.dart`. Web counterpart
+in parallel (same wording). Tests: `test/ui/tournaments/republish_warning_test.dart`. `update_gate_test` goldens
+regenerated for the version text.
+
+## 0.0.114 — FMT1 tournament formats (engine)
+
+Branch `feature/fmt1-formats` (owner decisions 2026-12-15, `docs/specifications/tournament-formats-research.md`).
+Shared tournament engine only (`generator.dart`, mirrored in `packages/shared/src/tournament_engine.ts`);
+no schema, rules or UI change. Pool play with a placement bracket now has formats for three field sizes:
+6 teams (one pool of 6, then semifinals, final, 3rd place and 5th v 6th), 10 teams (two pools of 5,
+four crossovers, only A1 and B1 wait, 8-slot bracket, crossover losers play 7th to 10th) and 16 teams
+(four pools of 4, pool winners wait, four crossovers for the other quarterfinal places, a game for every
+place 1 to 16). 8 and 12 teams and every other team count are byte-identical to before (pinned in
+`fixtures/tournament_engine/format_baseline.json`); generated or seeded events never change. Web counterpart: web 0.99.3 (shared engine). Tests:
+`test/domain/tournament_formats_fmt1_test.dart`, `packages/shared/test/tournament_formats_fmt1.test.ts`.
+
+## 0.0.113 — HF1 design fixes (app)
+
+Branch `fix/hf1-app-design` (owner approved 2026-12-15). App only; no web, API, rules or data change.
+Team-post hero text left-aligned (S1); post bodies 16 sp via `AppText.body` (S2); card padding and
+emoji sizes from tokens (`AppSpace.postCard`, `AppEmoji`; S3); Home "Couldn't load posts." is the
+shared `ErrorState` with a live region (S4); feed and reactors-sheet errors say "You're offline.
+Check your connection and try again." when offline (S7); new `AppColors.borderStrong` (light
+#86868E, dark #71717A, 3:1 outline) on the reaction picker and comment pill (S9; needs a
+`tokens.json` entry for token parity); Needs you list grows with text size (N11); the retired
+`likedBy` is no longer read anywhere (M2: counts come from `reactionCounts`, "mine" from the
+reactions controller). Website counterpart: parallel web HF1 lane. Tests:
+`test/ui/hf1_app_design_test.dart`, `test/ui/home_feed_error_test.dart`.
+
+## 0.0.112 — No Hylite fee wording on official hosts' events (app)
+
+Branch `fix/pay3-app-wording` (PAY3, owner approved 2026-12-15; API 0.66.2 already merged). App only.
+When the event's host is Hylite's own official organization, the pay sheet says "Includes $1.80 card
+processing fee." (feeCents 0), the refund note says only the card processing fee isn't refunded, and
+the host form, payout card and team settings show only Stripe's card fee (display only, from the
+host team's `official`; the server enforces). Other hosts unchanged. Website counterpart: parallel
+web lane, same sentence. Tests: `test/ui/payments_test.dart`.
+
+## 0.0.111 — Home at large text sizes (app)
+
+Branch `fix/fx3-home-header-text-scale` (FX3, P2 accessibility). App only; no web, API, rules or data
+change. "Posting to ..." in the Home composer is a Wrap, and the "Get started" steps put their action
+under the label above 130% text, so nothing overflows at 320, 360 and 430 wide up to 300% text. Text
+is never clamped. Tests: `test/ui/home_header_text_scale_test.dart`.
 
 ## 0.0.110 — Hold and slide to react; Home comments in a sheet (app)
 

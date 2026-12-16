@@ -42,8 +42,9 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     expect(res.json()).toEqual({ reaction: "fire", counts: { fire: 1 }, total: 1, top: ["fire"] });
     expect(reactionDoc("orig")).toMatchObject({ uid: "me", type: "fire" });
     expect(reactionDoc("orig")!.createdAt).toEqual(new Date(now));
-    // S2 (contract 8b): likedBy holds only the 👍 reactors, so a 🔥 is not in it.
-    expect(post()).toMatchObject({ reactionCounts: { fire: 1 }, reactionCount: 1, likedBy: [] });
+    // likedBy is retired: never written.
+    expect(post()).not.toHaveProperty("likedBy");
+    expect(post()).toMatchObject({ reactionCounts: { fire: 1 }, reactionCount: 1 });
   });
 
   it("changes the type without counting the person twice, and keeps createdAt", async () => {
@@ -52,29 +53,19 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     const res = await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" });
     expect(res.json()).toEqual({ reaction: "love", counts: { love: 1 }, total: 1, top: ["love"] });
     expect(reactionDoc("orig")).toMatchObject({ type: "love", createdAt: new Date(now - 1000) });
-    expect(post()).toMatchObject({ reactionCounts: { love: 1 }, reactionCount: 1, likedBy: [] });
+    expect(post()).toMatchObject({ reactionCounts: { love: 1 }, reactionCount: 1 });
   });
 
-  it("keeps likedBy to the 👍 reactors through every kind of type switch (S2)", async () => {
-    const liked = () => post().likedBy;
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" });
-    expect(liked()).toEqual(["me"]);
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" }); // 👍 to another: out
-    expect(liked()).toEqual([]);
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "fire" }); // another to another: still out
-    expect(liked()).toEqual([]);
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }); // another to 👍: in
-    expect(liked()).toEqual(["me"]);
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }); // again: once
-    expect(liked()).toEqual(["me"]);
-    await s.call("DELETE", "/v1/posts/orig/reaction"); // removed: out
-    expect(liked()).toEqual([]);
-    // Someone else's 👍 is never touched by my switches.
+  it("never writes likedBy (retired), through every kind of type switch, and the old like route reads the total", async () => {
+    for (const type of ["like", "love", "fire", "like", "like"]) {
+      await s.call("PUT", "/v1/posts/orig/reaction", { type });
+      expect(post()).not.toHaveProperty("likedBy");
+    }
+    await s.call("DELETE", "/v1/posts/orig/reaction");
+    expect(post()).not.toHaveProperty("likedBy");
     await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" }, "a");
     await s.call("PUT", "/v1/posts/orig/reaction", { type: "wow" });
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "like" });
-    expect(liked()).toEqual(["a", "me"]);
-    // The old like route reads the 👍 count.
+    expect(post()).not.toHaveProperty("likedBy");
     expect((await s.call("DELETE", "/v1/posts/orig/like", undefined, "a")).json()).toEqual({ liked: false, likeCount: 1 });
   });
 
@@ -89,7 +80,7 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     expect(gone.statusCode).toBe(200);
     expect(gone.json()).toEqual({ reaction: null, counts: {}, total: 0, top: [] });
     expect(reactionDoc("orig")).toBeUndefined();
-    expect(post()).toMatchObject({ reactionCounts: {}, reactionCount: 0, likedBy: [] });
+    expect(post()).toMatchObject({ reactionCounts: {}, reactionCount: 0 });
   });
 
   it("counts several people by type, in picker order for ties", async () => {
@@ -98,7 +89,7 @@ describe("PUT and DELETE /v1/posts/:id/reaction", () => {
     }
     const res = await s.call("PUT", "/v1/posts/orig/reaction", { type: "love" });
     expect(res.json()).toEqual({ reaction: "love", counts: { like: 1, love: 1, fire: 2, wow: 1 }, total: 5, top: ["fire", "like", "love"] });
-    expect(post().likedBy).toEqual(["c"]);
+    expect(post()).not.toHaveProperty("likedBy");
   });
 
   it("accepts every reaction type", async () => {
@@ -176,17 +167,13 @@ describe("who may react", () => {
     expect(s.store.doc("posts/secret/reactions/me")).toBeUndefined();
   });
 
-  it("a legacy like (in likedBy, no document) can be taken back after a block; a stranger without one can't (S3 narrowed)", async () => {
+  it("a likedBy entry (retired) is not a reaction: a blocked caller with no document is refused and likedBy is left alone", async () => {
     s.store.put("posts/old", { kind: "text", authorId: "pat", likedBy: ["me", "y"], private: false });
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
-    expect((await s.call("DELETE", "/v1/posts/old/like")).json()).toEqual({ liked: false, likeCount: 1 });
-    expect(post("old").likedBy).toEqual(["y"]);
-    // Not in likedBy and no document: blocked, so refused.
     expect((await s.call("DELETE", "/v1/posts/old/like")).statusCode).toBe(403);
     expect((await s.call("DELETE", "/v1/posts/old/reaction")).statusCode).toBe(403);
-    // The same on a comment.
+    expect(post("old").likedBy).toEqual(["me", "y"]);
     s.store.put("posts/old/comments/c", { body: "x", authorId: "sam", likedBy: ["me"] });
-    expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(200);
     expect((await s.call("DELETE", "/v1/posts/old/comments/c/like")).statusCode).toBe(403);
   });
 
@@ -224,13 +211,13 @@ describe("who may react", () => {
     expect(reactionDoc("orig")).toBeUndefined();
     // They reacted before the block; taking it back is always allowed (S3, contract 8b).
     s.store.put("posts/orig/reactions/me", { uid: "me", type: "like", createdAt: new Date(now), updatedAt: new Date(now) });
-    s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1 });
     expect((await s.call("DELETE", "/v1/posts/orig/reaction")).statusCode).toBe(200);
     expect(reactionDoc("orig")).toBeUndefined();
-    expect(post()).toMatchObject({ reactionCount: 0, likedBy: [] });
+    expect(post()).toMatchObject({ reactionCount: 0 });
     // The author blocked them: the record is stored on both sides. The old route takes it back too.
     s.store.put("posts/orig/reactions/me", { uid: "me", type: "like", createdAt: new Date(now), updatedAt: new Date(now) });
-    s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    s.store.put("posts/orig", { ...post(), reactionCounts: { like: 1 }, reactionCount: 1 });
     expect((await s.call("DELETE", "/v1/posts/orig/like")).statusCode).toBe(200);
     expect(reactionDoc("orig")).toBeUndefined();
     // Reacting stays refused.
@@ -267,15 +254,16 @@ describe("who may react", () => {
 });
 
 describe("the old like routes (aliases)", () => {
-  it("PUT likes and DELETE takes back, with LikeResult, keeping likedBy and counts in step", async () => {
+  it("PUT likes and DELETE takes back, with LikeResult, counts in step, no likedBy", async () => {
     let res = await s.call("PUT", "/v1/posts/orig/like");
     expect(res.json()).toEqual({ liked: true, likeCount: 1 });
     expect(reactionDoc("orig")).toMatchObject({ type: "like" });
-    expect(post()).toMatchObject({ likedBy: ["me"], reactionCounts: { like: 1 }, reactionCount: 1 });
+    expect(post()).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1 });
+    expect(post()).not.toHaveProperty("likedBy");
     res = await s.call("DELETE", "/v1/posts/orig/like");
     expect(res.json()).toEqual({ liked: false, likeCount: 0 });
     expect(reactionDoc("orig")).toBeUndefined();
-    expect(post().likedBy).toEqual([]);
+    expect(post()).not.toHaveProperty("likedBy");
   });
 
   it("PUT replaces another reaction with a like; DELETE removes whatever the caller had", async () => {
@@ -293,30 +281,16 @@ describe("the old like routes (aliases)", () => {
     expect((await s.call("PUT", "/v1/posts/orig/like")).json()).toEqual({ liked: true, likeCount: 3 });
   });
 
-  it("works on posts that only have likedBy (before the backfill), counting those likes as likes", async () => {
+  it("ignores likedBy (retired): a post with only likedBy starts from zero and likedBy is left alone", async () => {
     s.store.put("posts/old", { kind: "text", authorId: "pat", likedBy: ["x", "y"], repostedBy: [] });
-    expect((await s.call("PUT", "/v1/posts/old/like")).json()).toEqual({ liked: true, likeCount: 3 });
-    expect(post("old")).toMatchObject({ likedBy: ["x", "y", "me"], reactionCounts: { like: 3 }, reactionCount: 3 });
-    // A legacy liker who changes to fire isn't counted twice.
-    s.store.put("posts/old2", { kind: "text", authorId: "pat", likedBy: ["me", "y"] });
-    const res = await s.call("PUT", "/v1/posts/old2/reaction", { type: "fire" });
-    expect(res.json()).toEqual({ reaction: "fire", counts: { like: 1, fire: 1 }, total: 2, top: ["like", "fire"] });
-    // S2: fire isn't a 👍, so the uid leaves likedBy.
-    expect(post("old2").likedBy).toEqual(["y"]);
-    // The new document is marked `backfill: true`, so the notification trigger sees no news: the author
-    // was told about the like already (review 2026-12-10, "type switch from an old like").
-    expect(s.store.doc("posts/old2/reactions/me")).toMatchObject({ type: "fire", backfill: true });
-    // A brand-new reaction is not marked.
-    await s.call("PUT", "/v1/posts/orig/reaction", { type: "fire" });
-    expect(reactionDoc("orig")!.backfill).toBeUndefined();
-    // A legacy liker taking their like back, with no document to delete.
+    expect((await s.call("PUT", "/v1/posts/old/like")).json()).toEqual({ liked: true, likeCount: 1 });
+    expect(post("old")).toMatchObject({ likedBy: ["x", "y"], reactionCounts: { like: 1 }, reactionCount: 1 });
+    // A brand-new reaction is never marked as a backfill.
+    expect(s.store.doc("posts/old/reactions/me")!.backfill).toBeUndefined();
+    // Someone in likedBy with no document has no reaction: taking it back changes nothing.
     s.store.put("posts/old3", { kind: "text", authorId: "pat", likedBy: ["me", "y"] });
-    expect((await s.call("DELETE", "/v1/posts/old3/like")).json()).toEqual({ liked: false, likeCount: 1 });
-    expect(post("old3").likedBy).toEqual(["y"]);
-    // Liking again when already in likedBy writes nothing.
-    s.store.put("posts/old4", { kind: "text", authorId: "pat", likedBy: ["me"] });
-    expect((await s.call("PUT", "/v1/posts/old4/like")).json()).toEqual({ liked: true, likeCount: 1 });
-    expect(post("old4").reactionCounts).toBeUndefined();
+    expect((await s.call("DELETE", "/v1/posts/old3/like")).json()).toEqual({ liked: false, likeCount: 0 });
+    expect(post("old3").likedBy).toEqual(["me", "y"]);
   });
 });
 
@@ -342,10 +316,10 @@ describe("GET /v1/posts/state", () => {
     });
   });
 
-  it("reads a legacy like as myReaction like", async () => {
+  it("ignores likedBy (retired): no document means no reaction, and no count", async () => {
     s.store.put("posts/old", { authorId: "pat", likedBy: ["me", "y"] });
     const res = await s.call("GET", "/v1/posts/state?ids=old");
-    expect(res.json().old).toMatchObject({ myReaction: "like", liked: true, likeCount: 2, reactions: { total: 2, counts: { like: 2 } } });
+    expect(res.json().old).toMatchObject({ myReaction: null, liked: false, likeCount: 0, reactions: { total: 0, counts: {} } });
   });
 
   it("leaves out a private post the caller can't see (it used to give its counts)", async () => {
@@ -369,16 +343,15 @@ describe("comments on a player's post", () => {
   });
   const url = "/v1/posts/orig/comments/c1";
 
-  it("reacts, changes, and takes back, with the totals on the comment and likedBy in step", async () => {
+  it("reacts, changes, and takes back, with the totals on the comment, no likedBy", async () => {
     let res = await s.call("PUT", `${url}/reaction`, { type: "clap" });
     expect(res.json()).toEqual({ reaction: "clap", counts: { clap: 1 }, total: 1, top: ["clap"] });
     expect(s.store.doc("posts/orig/comments/c1/reactions/me")).toMatchObject({ uid: "me", type: "clap" });
-    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCounts: { clap: 1 }, reactionCount: 1, likedBy: [] });
+    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCounts: { clap: 1 }, reactionCount: 1 });
     res = await s.call("PUT", `${url}/reaction`, { type: "like" });
     expect(res.json().counts).toEqual({ like: 1 });
-    expect(s.store.doc("posts/orig/comments/c1")!.likedBy).toEqual(["me"]);
     await s.call("PUT", `${url}/reaction`, { type: "wow" });
-    expect(s.store.doc("posts/orig/comments/c1")!.likedBy).toEqual([]);
+    expect(s.store.doc("posts/orig/comments/c1")).not.toHaveProperty("likedBy");
     await s.call("PUT", `${url}/reaction`, { type: "like" });
     // The same twice: nothing changes.
     const before = structuredClone(s.store.doc("posts/orig/comments/c1"));
@@ -387,7 +360,7 @@ describe("comments on a player's post", () => {
     res = await s.call("DELETE", `${url}/reaction`);
     expect(res.json()).toEqual({ reaction: null, counts: {}, total: 0, top: [] });
     expect(s.store.doc("posts/orig/comments/c1/reactions/me")).toBeUndefined();
-    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCount: 0, likedBy: [] });
+    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCount: 0 });
   });
 
   it("validates the body and the ids, and needs a caller and an existing comment", async () => {
@@ -424,15 +397,15 @@ describe("comments on a player's post", () => {
     s.store.put("users/me/blocks/sam", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${url}/reaction`, { type: "like" })).statusCode).toBe(403);
     s.store.put("posts/orig/comments/c1/reactions/me", react);
-    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1 });
     expect((await s.call("DELETE", `${url}/reaction`)).statusCode).toBe(200);
     expect(mine()).toBeUndefined();
-    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCount: 0, likedBy: [] });
+    expect(s.store.doc("posts/orig/comments/c1")).toMatchObject({ reactionCount: 0 });
     s.store.docs.delete("users/me/blocks/sam");
     s.store.put("users/me/blocks/pat", { blockedAt: new Date(now) });
     expect((await s.call("PUT", `${url}/reaction`, { type: "like" })).statusCode).toBe(403);
     s.store.put("posts/orig/comments/c1/reactions/me", react);
-    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["me"] });
+    s.store.put("posts/orig/comments/c1", { ...s.store.doc("posts/orig/comments/c1")!, reactionCounts: { like: 1 }, reactionCount: 1 });
     expect((await s.call("DELETE", `${url}/like`)).statusCode).toBe(200);
     expect(mine()).toBeUndefined();
   });
@@ -448,16 +421,16 @@ describe("comments on a player's post", () => {
     expect(gate.json().error.code).toBe("account_incomplete");
   });
 
-  it("the like aliases still work, replace another type, and count legacy likes", async () => {
+  it("the like aliases still work and replace another type; a likedBy entry is ignored", async () => {
     s.store.put("posts/orig/comments/old", { body: "x", authorId: "sam", likedBy: ["pat"] });
     let res = await s.call("PUT", "/v1/posts/orig/comments/old/like");
-    expect(res.json()).toEqual({ liked: true, likeCount: 2 });
+    expect(res.json()).toEqual({ liked: true, likeCount: 1 });
     res = await s.call("PUT", "/v1/posts/orig/comments/old/like");
-    expect(res.json()).toEqual({ liked: true, likeCount: 2 });
+    expect(res.json()).toEqual({ liked: true, likeCount: 1 });
     await s.call("PUT", "/v1/posts/orig/comments/old/reaction", { type: "fire" });
-    expect((await s.call("PUT", "/v1/posts/orig/comments/old/like")).json()).toEqual({ liked: true, likeCount: 2 });
+    expect((await s.call("PUT", "/v1/posts/orig/comments/old/like")).json()).toEqual({ liked: true, likeCount: 1 });
     res = await s.call("DELETE", "/v1/posts/orig/comments/old/like");
-    expect(res.json()).toEqual({ liked: false, likeCount: 1 });
+    expect(res.json()).toEqual({ liked: false, likeCount: 0 });
     expect(s.store.doc("posts/orig/comments/old")!.likedBy).toEqual(["pat"]);
   });
 

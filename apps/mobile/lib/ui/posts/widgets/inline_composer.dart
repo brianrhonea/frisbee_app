@@ -183,20 +183,21 @@ class _InlineComposerState extends State<InlineComposer> {
                             style: AppText.label,
                           ),
                           const SizedBox(height: 2),
-                          Row(
+                          // A Wrap, so "Posting to" and the audience reflow
+                          // onto two lines at large text sizes.
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 'Posting to ',
                                 style: AppText.caption.copyWith(color: c.muted),
                               ),
                               if (vm.audiences.isNotEmpty)
-                                Flexible(
-                                  child: _AudienceChip(
-                                    teams: vm.audiences,
-                                    selected: team,
-                                    enabled: !vm.post.running,
-                                    onPick: vm.pickAudience,
-                                  ),
+                                _AudienceChip(
+                                  teams: vm.audiences,
+                                  selected: team,
+                                  enabled: !vm.post.running,
+                                  onPick: vm.pickAudience,
                                 )
                               else
                                 Text(

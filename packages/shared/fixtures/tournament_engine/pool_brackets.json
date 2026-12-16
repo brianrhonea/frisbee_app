@@ -1472,13 +1472,11 @@
       "teams": 6,
       "pools": 1,
       "firstRound": [
-        "t4 v t5",
-        "t3 v t6"
+        "A1 v A4",
+        "A2 v A3",
+        "A5 v A6"
       ],
-      "byes": [
-        "t1",
-        "t2"
-      ]
+      "byes": []
     },
     {
       "format": "poolsPlacement",
@@ -1683,16 +1681,14 @@
       "teams": 10,
       "pools": 2,
       "firstRound": [
-        "B4 v A5",
-        "A4 v B5"
+        "A2 v B3",
+        "A3 v B2",
+        "A4 v B5",
+        "A5 v B4"
       ],
       "byes": [
-        "B2",
-        "A3",
         "A1",
-        "B1",
-        "A2",
-        "B3"
+        "B1"
       ]
     },
     {
@@ -2122,16 +2118,19 @@
       "teams": 16,
       "pools": 4,
       "firstRound": [
-        "B1 v C4",
-        "C2 v B3",
-        "C1 v B4",
-        "A1 v D4",
-        "D2 v A3",
-        "D1 v A4",
         "A2 v D3",
-        "B2 v C3"
+        "B2 v C3",
+        "C2 v B3",
+        "D2 v A3",
+        "A4 v D4",
+        "B4 v C4"
       ],
-      "byes": []
+      "byes": [
+        "A1",
+        "D1",
+        "B1",
+        "C1"
+      ]
     },
     {
       "format": "poolsPlacement",

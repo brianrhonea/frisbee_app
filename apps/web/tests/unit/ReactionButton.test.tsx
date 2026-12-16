@@ -50,11 +50,36 @@ describe("ReactionButton click and labels", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("names what is reacted to, and has no separate ▾ button", () => {
+  it("names what is reacted to, and has no visible ▾ button (only the focus-only More reactions)", () => {
     render(<ReactionButton value={null} subject="comment" onChange={() => {}} />);
     expect(main("Like")).toHaveAttribute("title", "Like this comment. Hold for more reactions");
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(screen.queryByText("▾")).toBeNull();
+  });
+
+  // S10: touch screen readers have no arrow keys and no long press: a button, invisible until focused, opens the picker.
+  it("More reactions is a focusable menu button that opens the picker with focus inside it", () => {
+    render(<ReactionButton value="fire" onChange={() => {}} />);
+    const more = screen.getByRole("button", { name: "More reactions" });
+    expect(more).toHaveClass("reaction-more");
+    expect(more).toHaveAttribute("aria-haspopup", "menu");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(more);
+    expect(screen.getByRole("menu", { name: "Choose a reaction" })).toBeInTheDocument();
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    // Focus went to the current reaction (Fire), as with the arrow keys.
+    expect(screen.getByRole("menuitemradio", { name: /^Fire/ })).toHaveFocus();
+  });
+
+  it("More reactions picks like any choice, and is disabled with the button", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<ReactionButton value={null} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "More reactions" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Love" }));
+    expect(onChange).toHaveBeenCalledWith("love");
+    rerender(<ReactionButton value={null} disabled onChange={onChange} />);
+    expect(screen.getByRole("button", { name: "More reactions" })).toBeDisabled();
   });
 
   it("is a menu button with a hint for screen readers", () => {

@@ -179,9 +179,14 @@ class PayoutsCard extends StatelessWidget {
     required this.teamId,
     this.amountCents,
     this.open,
+    this.official = false,
   });
 
   final String teamId;
+
+  /// The host is Hylite's own organization: no Hylite service fee (display
+  /// only; the server enforces it).
+  final bool official;
 
   /// The event's fee, for the "payers pay..." line ($100 without one).
   final int? amountCents;
@@ -209,6 +214,13 @@ class PayoutsCard extends StatelessWidget {
     );
   }
 
+  /// What payers pay on top of the fee: Hylite's fee and Stripe's card fee,
+  /// or only the card fee for an official host (no Hylite fee; mirrors the
+  /// website).
+  String _payersLine(PayoutAccount a) => official || a.feeLabel == '0%'
+      ? "Payers only pay Stripe's card fee."
+      : "Payers also pay Hylite's ${a.feeLabel} and Stripe's card fee.";
+
   Widget _payouts(BuildContext context, PayoutsViewModel vm) {
     final a = vm.account;
     if (!a.available) return const SizedBox.shrink();
@@ -218,8 +230,8 @@ class PayoutsCard extends StatelessWidget {
         'Take payments online',
         'Let teams and players pay their fees in Hylite instead of '
             'collecting them yourself. Hylite takes the payments and '
-            'sends you the whole fee a few days after each event: payers also '
-            "pay Hylite's ${a.feeLabel} and Stripe's card fee. Add your "
+            'sends you the whole fee a few days after each event. '
+            '${_payersLine(a)} Add your '
             "bank details here; you don't need a Stripe account.",
         'Set up payouts',
       ),
@@ -234,8 +246,7 @@ class PayoutsCard extends StatelessWidget {
         'Teams and players pay their fees in Hylite, and Hylite sends '
             'you the whole fee a few days after each event. $payoutReviewNote '
             'Refund a team from '
-            "the event's Teams tab. Payers also pay Hylite's "
-            "${a.feeLabel} and Stripe's card fee.",
+            "the event's Teams tab. ${_payersLine(a)}",
         null,
       ),
     };
@@ -270,6 +281,7 @@ class PayoutsCard extends StatelessWidget {
               amountCents: amountCents ?? 10000,
               currency: 'USD',
               compact: true,
+              official: official,
             ),
             if (!e.isEmpty) ...[
               const SizedBox(height: 12),
@@ -514,13 +526,13 @@ class PayOnlineButton extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     [
-                      if (o.processingCents > 0)
-                        'Includes ${centsLabel(o.processingCents)} in '
-                            'service and processing fees.',
+                      if (o.processingCents > 0) payIncludesNote(o),
                       'Secure checkout by Stripe. It shows as paid here once '
                           'Stripe confirms it.',
                       payoutTimingNote,
-                      refundPolicyNote,
+                      o.feeCents == 0
+                          ? refundPolicyNoteNoServiceFee
+                          : refundPolicyNote,
                     ].join(' '),
                     style: small,
                   ),
@@ -535,16 +547,27 @@ class PayOnlineButton extends StatelessWidget {
   }
 }
 
+/// The pay sheet's note on the fees in the charge: only the card fee when
+/// Hylite takes none (an official host's event), e.g. "Includes $1.80 card
+/// processing fee." Mirrors the website.
+String payIncludesNote(PayOptions o) => o.feeCents == 0
+    ? 'Includes ${centsLabel(o.processingCents)} card processing fee.'
+    : 'Includes ${centsLabel(o.processingCents)} in service and processing '
+          'fees.';
+
 /// What payers pay online for [amountCents], which reaches the host in
 /// full: the host form's note under the price, and (with [compact]) the
 /// payout card's example. Mirrors feeNote in
 /// apps/web/components/payments/Payments.tsx.
 String? feeNote(
-  PaymentFees fees,
+  PaymentFees baseFees,
   int amountCents,
   String currency, {
   bool compact = false,
+  bool official = false,
 }) {
+  // An official host's events carry no Hylite service fee (card fee only).
+  final fees = official ? baseFees.withoutPlatformFee() : baseFees;
   if (!fees.available || amountCents <= 0) return null;
   final charge = fees.chargeCoveringFees(amountCents);
   final problem = fees.problem(charge, currency);
@@ -558,6 +581,11 @@ String? feeNote(
   final stripe = centsLabel(
     charge - amountCents - fees.platformOn(amountCents),
   );
+  if (official) {
+    return 'Paid online, they pay ${centsLabel(charge)}: $amount, plus about '
+        "$stripe for Stripe's card fee. You get the whole $amount. Paid your "
+        'own way, they pay $amount.';
+  }
   return 'Paid online, they pay ${centsLabel(charge)}: $amount, plus '
       "$ours for Hylite (${fees.platform.label}) and about $stripe for "
       "Stripe's card fee. You get the whole $amount. Paid your own way, "
@@ -572,11 +600,15 @@ class FeeBreakdownNote extends StatelessWidget {
     required this.amountCents,
     required this.currency,
     this.compact = false,
+    this.official = false,
   });
 
   final int? amountCents;
   final String currency;
   final bool compact;
+
+  /// The host is Hylite's own organization: show no Hylite fee.
+  final bool official;
 
   @override
   Widget build(BuildContext context) {
@@ -588,7 +620,13 @@ class FeeBreakdownNote extends StatelessWidget {
       builder: (context, vm) => ListenableBuilder(
         listenable: vm,
         builder: (context, _) {
-          final note = feeNote(vm.fees, amount, currency, compact: compact);
+          final note = feeNote(
+            vm.fees,
+            amount,
+            currency,
+            compact: compact,
+            official: official,
+          );
           if (note == null) return const SizedBox.shrink();
           final theme = Theme.of(context);
           return Padding(

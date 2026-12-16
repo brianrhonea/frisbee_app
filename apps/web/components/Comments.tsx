@@ -28,9 +28,8 @@ interface Comment {
   editedAt?: string;
   parentId?: string;
   replyToName?: string;
-  /** Reactions by type (the API's writes); `likedBy` is what older builds kept. */
+  /** Reactions by type (the API's writes). */
   reactionCounts?: unknown;
-  likedBy?: string[];
 }
 
 /**
@@ -227,7 +226,6 @@ function CommentRow({
           commentPath={path}
           commentId={c.id}
           reactionCounts={c.reactionCounts}
-          likedBy={c.likedBy}
           mine={myReactions.mine}
           mineFailed={myReactions.failed}
           onError={setError}

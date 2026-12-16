@@ -134,7 +134,8 @@ class _TournamentEditorScreenState extends State<TournamentEditorScreen> {
           title: 'Publish a new schedule?',
           message:
               'This replaces every game, including scores already '
-              'entered.',
+              'entered.'
+              '${vm.formatSwitchNote == null ? '' : ' ${vm.formatSwitchNote}'}',
           confirmLabel: 'Replace schedule',
           destructive: true,
         )) {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../data/repositories/reaction/reaction_backend.dart';
+import '../../../data/services/connectivity_service.dart';
 import '../../../domain/models/reactions.dart';
 import '../../posts/view_models/reactors_viewmodel.dart';
 import '../themes/theme.dart';
@@ -16,7 +18,11 @@ Future<void> showReactorsSheet(
   required ReactionTarget target,
   required ReactionSummary summary,
   required void Function(String uid) onOpenProfile,
+  bool Function()? isOffline,
 }) async {
+  final connectivity = context.read<ConnectivityService?>();
+  final offline =
+      isOffline ?? () => connectivity != null && !connectivity.online;
   final vm = ReactorsViewModel(
     backend: backend,
     target: target,
@@ -32,6 +38,8 @@ Future<void> showReactorsSheet(
       useSafeArea: true,
       builder: (sheet) => ReactorsSheet(
         viewModel: vm,
+        isOffline: offline,
+        connectivity: connectivity,
         onOpenProfile: (uid) {
           chosen = uid;
           Navigator.of(sheet).pop();
@@ -56,10 +64,19 @@ class ReactorsSheet extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.onOpenProfile,
+    this.isOffline,
+    this.connectivity,
   });
 
   final ReactorsViewModel viewModel;
   final void Function(String uid) onOpenProfile;
+
+  /// Changes when the device goes offline or back, so an error already on
+  /// screen follows it.
+  final Listenable? connectivity;
+
+  /// Whether the device is offline now (read when a load has failed).
+  final bool Function()? isOffline;
 
   @override
   State<ReactorsSheet> createState() => _ReactorsSheetState();
@@ -147,6 +164,8 @@ class _ReactorsSheetState extends State<ReactorsSheet>
                       viewModel: vm,
                       type: k,
                       onOpenProfile: widget.onOpenProfile,
+                      isOffline: widget.isOffline,
+                      connectivity: widget.connectivity,
                     ),
                 ],
               ),
@@ -163,17 +182,21 @@ class _ReactorList extends StatelessWidget {
     required this.viewModel,
     required this.type,
     required this.onOpenProfile,
+    this.isOffline,
+    this.connectivity,
   });
 
+  final Listenable? connectivity;
   final ReactorsViewModel viewModel;
   final ReactionType? type;
   final void Function(String uid) onOpenProfile;
+  final bool Function()? isOffline;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: Listenable.merge([viewModel, ?connectivity]),
       builder: (context, _) {
         final tab = viewModel.tab(type);
         if (tab.people.isEmpty) {
@@ -184,9 +207,14 @@ class _ReactorList extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      "Couldn't load. ${errorMessage(tab.error)}",
-                      textAlign: TextAlign.center,
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        isOffline?.call() ?? false
+                            ? offlineMessage
+                            : "Couldn't load. ${errorMessage(tab.error)}",
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                     TextButton(
                       onPressed: () => viewModel.retry(type),

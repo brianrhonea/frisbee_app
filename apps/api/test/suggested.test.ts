@@ -268,6 +268,33 @@ describe("exclusions (each one)", () => {
     expect(await s.ids()).toEqual(["post-open"]);
   });
 
+  it("HF1 M1: a player post sharing an event of a youth, private, page-off, hidden, deleting, drafted-league or missing team is never suggested to non-members", async () => {
+    s.team("youth", { level: "youth" });
+    s.team("private", { kind: "community", requiresApproval: true });
+    s.team("off", { publicPage: false });
+    s.team("hidden", { official: true, hidden: true });
+    s.team("open");
+    s.team("league_x1");
+    s.store.put("teams/deleting", { kind: "team", level: "club", deletingAt: new Date(now) });
+    s.store.put("teamDirectory/deleting", { name: "D", kind: "team", level: "club" });
+    s.store.put("teams/nolisting", { kind: "team", level: "club" });
+    const ev = (teamId: string) => ({ event: { eventId: "e1", title: "Practice", type: "practice", startsAt: new Date(now), location: "123 Field Rd", teamId, teamName: teamId } });
+    for (const t of ["youth", "private", "off", "hidden", "open", "league_x1", "deleting", "nolisting", "missing"]) s.post(`ev-${t}`, "pat", ev(t));
+    // An ordinary post, and one sharing a personal event (no team), are unaffected.
+    s.post("plain", "sam");
+    s.post("personal", "ana", { event: { eventId: "e2", title: "Pickup", type: "other", startsAt: new Date(now) } });
+    expect((await s.ids()).sort()).toEqual(["ev-open", "personal", "plain"]);
+  });
+
+  it("HF1 M1: members of the host team still get the shared event post; people who only follow it do not", async () => {
+    s.team("youth", { level: "youth" });
+    s.team("private", { kind: "community", requiresApproval: true });
+    for (const t of ["youth", "private"]) s.post(`ev-${t}`, "pat", { event: { eventId: "e1", title: "Practice", type: "practice", startsAt: new Date(now), location: "Field", teamId: t, teamName: t } });
+    s.queries.member = ["youth"];
+    s.queries.follow.teams = ["private"];
+    expect(await s.ids()).toEqual(["ev-youth"]);
+  });
+
   it("score posts and reposts", async () => {
     s.post("score", "pat", { kind: "score" });
     s.post("repost", "pat", { kind: "repost", repostOf: { postId: "x", authorId: "sam" } });
@@ -280,7 +307,7 @@ describe("exclusions (each one)", () => {
 
   it("posts with no engagement", async () => {
     s.post("none", "pat", { reactionCount: 0, commentCount: 0 });
-    s.post("liked-only-in-likedBy", "sam", { reactionCount: undefined, likedBy: ["q"], commentCount: 0 });
+    s.post("only-in-likedBy", "sam", { reactionCount: undefined, likedBy: ["q"], commentCount: 0 });
     s.post("comments", "ana", { reactionCount: 0, commentCount: 1 });
     s.post("reposted", "zed", { reactionCount: 0, commentCount: 0, repostedBy: ["q"] });
     s.team("t1");
@@ -288,10 +315,11 @@ describe("exclusions (each one)", () => {
     const got = await s.ids();
     expect(got).not.toContain("none");
     expect(got).not.toContain("tnone");
-    expect(got.sort()).toEqual(["comments", "liked-only-in-likedBy", "reposted"]);
+    // likedBy is retired: it is not engagement.
+    expect(got.sort()).toEqual(["comments", "reposted"]);
   });
 
-  it("posts the caller has already reacted to (a reaction document, or an old like)", async () => {
+  it("posts the caller has already reacted to (a reaction document; a stale likedBy is ignored)", async () => {
     s.post("reacted", "pat");
     s.store.put("posts/reacted/reactions/me", { uid: "me", type: "fire" });
     s.post("liked", "sam", { likedBy: ["me", "q"] });
@@ -300,10 +328,10 @@ describe("exclusions (each one)", () => {
     s.teamPost("t1", "treacted", "pat");
     s.store.put("teams/t1/posts/treacted/reactions/me", { uid: "me", type: "like" });
     s.teamPost("t1", "tnot", "pat");
-    expect((await s.ids()).sort()).toEqual(["not-yet", "tnot"]);
+    expect((await s.ids()).sort()).toEqual(["liked", "not-yet", "tnot"]);
     // Someone else's reaction doesn't exclude it.
     s.store.put("posts/not-yet/reactions/sam", { uid: "sam", type: "like" });
-    expect((await s.ids()).sort()).toEqual(["not-yet", "tnot"]);
+    expect((await s.ids()).sort()).toEqual(["liked", "not-yet", "tnot"]);
   });
 
   it("a deleted team post author's account, and a post whose author is missing from a team post", async () => {

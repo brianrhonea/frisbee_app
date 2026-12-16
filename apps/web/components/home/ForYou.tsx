@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import { TeamPostCard } from "@/components/team/TeamPostCard";
 import { ErrorState, LoadingState } from "@/components/ui/States";
+import { offlineRetryText, useOnline } from "@/lib/online";
 import { memberViewer } from "../team/TeamContext";
 import { useMyTeams } from "../useMyTeams";
 import { StartOrJoinButton } from "./StartOrJoin";
@@ -83,6 +84,7 @@ export function ForYouFeed({
   /** The member hasn't picked a username yet (Home shows that step above). */
   needsUsername: boolean;
 }) {
+  const online = useOnline();
   const teams = useMyTeams(uid);
   const feed = useForYou(uid, teams.data ?? (teams.error ? [] : undefined), users);
 
@@ -106,7 +108,7 @@ export function ForYouFeed({
     );
   }
   if (!feed.loaded || users.busy) return loading;
-  if (users.error) return <ErrorState onRetry={() => void users.loadMore()}>Couldn&apos;t load posts.</ErrorState>;
+  if (users.error) return <ErrorState onRetry={() => void users.loadMore()}>{online ? "Couldn't load posts." : offlineRetryText}</ErrorState>;
   const steps = onboardingSteps({ needsUsername, onTeam: (teams.data ?? []).length > 0, followsAnything: feed.followsAnything });
   const note = steps.some((s) => !s.done) ? (
     <GetStarted steps={steps} />

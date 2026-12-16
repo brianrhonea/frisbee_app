@@ -45,7 +45,9 @@ beforeAll(async () => {
     authorName: "Pat Public",
     body: "Public hello",
     images: [{ path: "users/pub/posts/pubPost/u1/a.jpg", name: "a.jpg", contentType: "image/jpeg", size: 10 }],
-    likedBy: ["x"],
+    likedBy: ["x"], // retired: ignored
+    reactionCounts: { like: 1 },
+    reactionCount: 1,
     createdAt: ts(-60_000),
   });
   batch.set(db.doc("posts/privPost"), { authorId: "priv", authorName: "Sam", body: "Private hello", createdAt: ts(-30_000) });

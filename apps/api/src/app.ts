@@ -226,12 +226,12 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.me) {
     const suggested =
       deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now, blockLookup) : undefined;
-    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now), deps.writeLimits !== false ? writes : undefined, suggested);
+    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now, blockLookup), deps.writeLimits !== false ? writes : undefined, suggested);
   }
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];
     const roster = deps.store ? new RosterService(deps.store, buckets, adults) : undefined;
-    browseRoutes(app, new BrowseService(deps.browse.repo, deps.browse.imageUrl, deps.now, buckets, adults), { ...deps.browse, roster });
+    browseRoutes(app, new BrowseService(deps.browse.repo, deps.browse.imageUrl, deps.now, buckets, adults, blockLookup), { ...deps.browse, roster });
   }
   if (deps.browse && deps.publicTournaments) {
     publicTournamentRoutes(app, new PublicTournamentService(deps.publicTournaments, deps.now), deps.browse);

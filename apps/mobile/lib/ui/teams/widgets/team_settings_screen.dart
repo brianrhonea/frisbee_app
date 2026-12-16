@@ -145,7 +145,10 @@ class _TeamSettingsScreenState extends State<TeamSettingsScreen> {
                   ),
                 if (vm.canSeePayments) ...[
                   const SizedBox(height: 16),
-                  PayoutsCard(teamId: vm.teamId),
+                  PayoutsCard(
+                    teamId: vm.teamId,
+                    official: vm.team?.official ?? false,
+                  ),
                 ],
                 SettingsGroup(
                   title: 'Sections',

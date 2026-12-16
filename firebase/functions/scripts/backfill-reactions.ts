@@ -3,8 +3,14 @@
 // comment on one that has `likedBy`, writes a reaction document per liker,
 // `{post}/reactions/{uid}` = { uid, type: "like", createdAt, updatedAt,
 // backfill: true }, then sets the totals on the parent (`reactionCounts`,
-// `reactionCount`). `likedBy` itself stays (the API keeps it in step while
-// older app builds are in use).
+// `reactionCount`).
+//
+// - A ONE-OFF THAT HF1 (retiring `likedBy`) MADE UNSAFE TO RE-RUN. Since HF1 the API no longer writes
+//   `likedBy`, so what is left in it is stale: it still names people who took their like back and, with
+//   account deletion, people whose accounts are gone. A re-run would turn those into live reactions again.
+//   --apply therefore needs --allow-after-hf1 (to be passed only if you know `likedBy` is still current),
+//   and a person with no `profiles/{uid}` (a deleted account) never gets a reaction document. A dry run
+//   always works. To clear likedBy after HF1, use scripts/remove-liked-by.ts --even-if-not-backfilled.
 //
 // - Safe to rerun: a reaction document that already exists is kept (a person
 //   who changed their reaction since keeps the new one), and the totals are
@@ -104,9 +110,24 @@ export function dateOf(v: unknown): Date | null {
 
 export interface Summary {
   parents: number;
+  /** Likers left out because their account no longer exists (no profile). */
+  skippedDeleted: number;
   changed: number;
   reactionsCreated: number;
   written: number;
+}
+
+/** [uids] that have a `profiles/{uid}` (a deleted account has none), read in batches. */
+export async function withProfiles(db: Firestore, uids: string[]): Promise<Set<string>> {
+  const live = new Set<string>();
+  for (let i = 0; i < uids.length; i += 300) {
+    const slice = uids.slice(i, i + 300);
+    const snaps = await db.getAll(...slice.map((u) => db.doc(`profiles/${u}`)), { fieldMask: [] });
+    snaps.forEach((s, j) => {
+      if (s.exists) live.add(slice[j]!);
+    });
+  }
+  return live;
 }
 
 async function existingReactions(parent: DocumentReference): Promise<Map<string, string>> {
@@ -126,7 +147,13 @@ async function backfillParent(
   summary.parents++;
   if (!Array.isArray(data.likedBy) || data.likedBy.length === 0) return;
   const existing = await existingReactions(parent);
-  const plan = planParent({ likedBy: data.likedBy, existing, storedCounts: data.reactionCounts, storedTotal: data.reactionCount });
+  // Someone with no reaction document and no profile is a deleted account: never brought back.
+  const missing = likers(data.likedBy).filter((u) => !existing.has(u));
+  const live = missing.length > 0 ? await withProfiles(db, missing) : new Set<string>();
+  const gone = missing.filter((u) => !live.has(u));
+  summary.skippedDeleted += gone.length;
+  const likedBy = likers(data.likedBy).filter((u) => !gone.includes(u));
+  const plan = planParent({ likedBy, existing, storedCounts: data.reactionCounts, storedTotal: data.reactionCount });
   if (plan.current) return;
   summary.changed++;
   summary.reactionsCreated += plan.toCreate.length;
@@ -207,7 +234,7 @@ export async function recount(db: Firestore, parent: DocumentReference): Promise
 }
 
 export async function runBackfill(db: Firestore, apply: boolean, log: (m: string) => void = console.log, now: Date = new Date()): Promise<Summary> {
-  const summary: Summary = { parents: 0, changed: 0, reactionsCreated: 0, written: 0 };
+  const summary: Summary = { parents: 0, skippedDeleted: 0, changed: 0, reactionsCreated: 0, written: 0 };
   const pageSize = 300;
   let after: string | undefined;
   for (;;) {
@@ -223,9 +250,15 @@ export async function runBackfill(db: Firestore, apply: boolean, log: (m: string
     after = page.docs[page.docs.length - 1]!.id;
     if (page.size < pageSize) break;
   }
+  if (summary.skippedDeleted > 0) log(`${summary.skippedDeleted} likes of deleted accounts (no profile) were left out.`);
   log(`${summary.parents} posts and comments looked at, ${summary.changed} ${apply ? "backfilled" : "to backfill"}, ${summary.reactionsCreated} reactions ${apply ? "created" : "to create"}.`);
   if (!apply) log("Dry run: nothing written. Rerun with --apply.");
   return summary;
+}
+
+/** Whether --apply may run: only with --allow-after-hf1 (likedBy is stale since HF1, so a re-run could revive likes). */
+export function applyAllowed(args: string[]): boolean {
+  return !args.includes("--apply") || args.includes("--allow-after-hf1");
 }
 
 /** The project id after --project, or undefined. */
@@ -250,6 +283,15 @@ async function main() {
     console.error(String(e instanceof Error ? e.message : e));
     process.exit(2);
   }
+  if (!applyAllowed(args)) {
+    console.error(
+      "Refusing --apply: since HF1 the API no longer keeps likedBy in step, so it holds likes people took back and people whose accounts are gone,\n" +
+        "and this backfill would make them live reactions again. Pass --allow-after-hf1 only if you are sure likedBy is still current.\n" +
+        "To clear likedBy instead, use scripts/remove-liked-by.ts --even-if-not-backfilled.",
+    );
+    process.exit(2);
+  }
+  console.warn("WARNING: after HF1 likedBy is stale; do not re-run this backfill. Use scripts/remove-liked-by.ts --even-if-not-backfilled to clear it.");
   initializeApp({ projectId: project });
   await runBackfill(getFirestore(), args.includes("--apply"));
 }

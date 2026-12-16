@@ -47,7 +47,7 @@ class ReactionPicker extends StatelessWidget {
           key: const Key('reaction-picker'),
           color: c.card,
           elevation: 6,
-          shape: StadiumBorder(side: BorderSide(color: c.border)),
+          shape: StadiumBorder(side: BorderSide(color: c.borderStrong)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
             child: Row(
@@ -102,7 +102,7 @@ class ReactionPicker extends StatelessWidget {
                                   child: Text(
                                     type.emoji,
                                     style: const TextStyle(
-                                      fontSize: 26,
+                                      fontSize: AppEmoji.picker,
                                       height: 1,
                                     ),
                                   ),

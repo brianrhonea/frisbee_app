@@ -74,7 +74,10 @@ describe("ReactorsDialog", () => {
   it("has an All tab and a tab for each type that has people, with counts", async () => {
     open();
     const tabs = within(screen.getByRole("tablist", { name: "Reactions" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 5", "👍 3 Like", "🔥 2 Fire"]);
+    expect(tabs.map((t) => t.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 5All reactions, 5", "👍 3 Like", "🔥 2 Fire"]);
+    // N7: the All tab is named like the app's ("All reactions, 5"); the heading matches the dialog's name.
+    expect(screen.getByRole("tab", { name: "All reactions, 5" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Who reacted" })).toBeInTheDocument();
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(calls).toHaveLength(1));
   });
