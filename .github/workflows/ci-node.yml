@@ -60,7 +60,8 @@ jobs:
           java-version: 21
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stall10/shared build
-      - run: npm install -g firebase-tools
+      # Pinned like ci-firebase.yml: newer firebase-tools needs Java 25.
+      - run: npm install -g firebase-tools@15.8.0
       - run: pnpm test:api:emulator
 
   # The Cloud Run image (apps/api/Dockerfile) builds and serves.
