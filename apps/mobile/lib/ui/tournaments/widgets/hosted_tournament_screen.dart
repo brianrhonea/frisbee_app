@@ -2489,7 +2489,6 @@ class _PublishCard extends StatelessWidget {
     final d = vm.division!;
     final (:plan, :problem) = vm.preview();
     final c = AppColors.of(context);
-    final played = vm.games.any((g) => g.status != GameStatus.scheduled);
     final days = plan?.days ?? const <ScheduleDay>[];
     final pools =
         d.settings.format.hasPools &&
@@ -2501,12 +2500,9 @@ class _PublishCard extends StatelessWidget {
           !await confirmDialog(
             context,
             title: 'Regenerate the schedule?',
-            message: played
-                ? 'Scores already entered are lost: every game is '
-                      'regenerated from the current seeds.'
-                : 'Every game is regenerated from the current seeds.',
+            message: vm.regenerateMessage,
             confirmLabel: 'Regenerate',
-            destructive: played,
+            destructive: vm.regenerateLosesScores,
           )) {
         return;
       }

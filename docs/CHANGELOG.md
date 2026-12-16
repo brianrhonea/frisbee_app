@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.115 | 2026-12-16 | `fix/fmt1-republish-warning-app`            |                     |
 | 0.0.114 | 2026-12-16 | `feature/fmt1-formats`                      |                     |
 | 0.0.113 | 2026-12-15 | `fix/hf1-app-design`                        |                     |
 | 0.0.112 | 2026-12-15 | `fix/pay3-app-wording`                      |                     |
@@ -127,6 +128,15 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.115 — FMT1 re-publish warning
+
+Branch `fix/fmt1-republish-warning-app`. The host's "Regenerate the schedule?" confirm (hosted tournament, Schedule tab)
+now adds "This division will switch to the new format for N teams: ..." when a fresh generation would differ in shape
+from the published games (6, 10 and 16 team pool play). The group tournament editor's "Publish a new schedule?" confirm
+adds the same sentence for those formats. Wording from `lib/domain/tournament_engine/format_switch.dart`. Web counterpart
+in parallel (same wording). Tests: `test/ui/tournaments/republish_warning_test.dart`. `update_gate_test` goldens
+regenerated for the version text.
 
 ## 0.0.114 — FMT1 tournament formats (engine)
 

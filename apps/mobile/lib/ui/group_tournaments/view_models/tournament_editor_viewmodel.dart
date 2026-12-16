@@ -15,6 +15,7 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_event.dart';
 import '../../../domain/models/team_post.dart';
+import '../../../domain/tournament_engine/format_switch.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/team_builder.dart';
 import '../../../utils/command.dart';
@@ -121,6 +122,11 @@ class TournamentEditorViewModel extends ChangeNotifier {
 
   /// A schedule was published before; publishing again replaces it.
   bool get wasPublished => _published;
+
+  /// FMT1: the sentence for the re-publish confirm when this tournament's
+  /// pool-play format has a new shape for its team count, else null.
+  String? get formatSwitchNote =>
+      formatSwitchSentence(_settings, _teamList.length);
 
   SchedulePlan? get plan => _plan;
   Object? get planError => _planError;
