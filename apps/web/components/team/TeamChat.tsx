@@ -15,6 +15,8 @@ import { LocalTime } from "../LocalTime";
 import { ChatAttachment, type ChatFile } from "../ChatAttachment";
 import { loadAtTop, OlderMessages } from "../OlderMessages";
 import { ChatComposer, MessageActions } from "../ChatComposer";
+import { MessageActionButton, useSelectedMessage } from "../MessageActionButton";
+import { NavIcon } from "../NavIcons";
 import { PendingMessages } from "../PendingMessages";
 import { type Doc, useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
@@ -179,8 +181,8 @@ export function TeamChat() {
                         {inVoice > 0 && <small className="chat-in-voice">{inVoice} in voice</small>}
                       </span>
                       {muted && (
-                        <span className="chat-room-muted" title="Muted" aria-label="Muted">
-                          🔕
+                        <span className="chat-room-muted" title="Muted" role="img" aria-label="Muted">
+                          <NavIcon name="bellOff" size={16} />
                         </span>
                       )}
                       {unread && <span className="notice-dot" aria-label="Unread" />}
@@ -199,6 +201,7 @@ export function TeamChat() {
                     {menuFor === r.id && (
                       <div className="chat-room-menu" role="menu">
                         <button type="button" role="menuitem" disabled={muting} onClick={() => void toggleMute(r.id, muted)}>
+                          <NavIcon name={muted ? "bellLine" : "bellOff"} size={18} />
                           {muted ? "Unmute notifications" : "Mute notifications"}
                         </button>
                       </div>
@@ -277,6 +280,7 @@ function Thread({
   const [replyTo, setReplyTo] = useState<Doc<Message> | null>(null);
   // The message whose reaction bubble is open (double-click, as the app's double-tap).
   const [reacting, setReacting] = useState<string | null>(null);
+  const { selected, selectRow } = useSelectedMessage();
   const [sharing, setSharing] = useState(false);
   const [polling, setPolling] = useState(false);
   const names = viewer.state === "member" ? (viewer.team.memberNames ?? {}) : {};
@@ -324,7 +328,7 @@ function Thread({
                     setView("pins");
                   }}
                 >
-                  📌 Pinned messages{(pins.data?.length ?? 0) > 0 ? ` · ${pins.data!.length}` : ""}
+                  <NavIcon name="pin" size={18} /> Pinned messages{(pins.data?.length ?? 0) > 0 ? ` · ${pins.data!.length}` : ""}
                 </button>
               </span>
             )}
@@ -364,7 +368,8 @@ function Thread({
               <div
                 key={m.id}
                 data-mid={m.id}
-                className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${jump.lit === m.id ? " jumped" : ""}`}
+                className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${jump.lit === m.id ? " jumped" : ""}${selected === m.id ? " selected" : ""}`}
+                onClick={(e) => selectRow(e, m.id)}
                 onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
                 {grouped && (
                   <span className="message-time">
@@ -376,7 +381,7 @@ function Thread({
                   {!grouped && (
                     <p className="message-meta">
                       <b>{m.authorName || "Member"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                      {pinned.has(m.id) && <span className="message-pinned">📌 Pinned</span>}
+                      {pinned.has(m.id) && <span className="message-pinned">Pinned</span>}
                     </p>
                   )}
                   {m.replyTo && (
@@ -427,14 +432,17 @@ function Thread({
                     m.createdAt && (canPin || m.authorId !== me) ? (
                       <>
                         {canPin && (
-                          <button type="button" className="text-btn" onClick={() => void (pinned.has(m.id) ? pinActions.unpin(m.id) : pinActions.pin(m.id))}>
-                            {pinned.has(m.id) ? "Unpin" : "Pin"}
-                          </button>
+                          <MessageActionButton
+                            icon="pin"
+                            label={pinned.has(m.id) ? "Unpin" : "Pin"}
+                            onClick={() => void (pinned.has(m.id) ? pinActions.unpin(m.id) : pinActions.pin(m.id))}
+                          />
                         )}
                         {m.authorId !== me && (
                           <ReportButton
                             target={{ kind: "teamMessage", teamId, roomId, messageId: m.id }}
                             authorName={m.authorName || "this player"}
+                            icon
                           />
                         )}
                       </>

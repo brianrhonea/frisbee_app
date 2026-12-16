@@ -12,6 +12,7 @@ import { chatFileProblem, isVideoFile, newId, removeUpload, uploadPhoto, videoUp
 import { useAuth } from "./AuthProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
+import { MessageActionButton } from "./MessageActionButton";
 
 type Pending = { key: string; name: string; size: number; uploadId?: string; error?: string };
 
@@ -363,15 +364,35 @@ export function MessageActions({
   }
 
   return (
-    <div className="message-actions">
-      {onReply && (
-        <button type="button" className="text-btn" onClick={onReply} aria-label="Reply">
-          Reply
-        </button>
-      )}
-      <button type="button" className="text-btn" data-reaction-toggle aria-expanded={picking} onClick={() => setPicking(!picking)} aria-label="React">
-        {mine ?? "☺"}
-      </button>
+    <>
+      <div className="message-actions" role="toolbar" aria-label="Message actions">
+        {onReply && (
+          <MessageActionButton icon="reply" label="Reply" onClick={onReply} />
+        )}
+        <MessageActionButton
+          icon="smile"
+          label="React"
+          data-reaction-toggle
+          aria-expanded={picking}
+          onClick={() => setPicking(!picking)}
+        >
+          {mine ? <span className="message-action-emoji">{mine}</span> : undefined}
+        </MessageActionButton>
+        {extra}
+        {canDelete && (
+          <>
+            <span className="message-actions-divider" aria-hidden="true" />
+            <MessageActionButton
+              icon="trash"
+              label="Delete"
+              danger
+              onClick={async () => {
+                if ((await askConfirm({ message: "Delete this message?", confirmLabel: "Delete", destructive: true }))) void call(path, "DELETE");
+              }}
+            />
+          </>
+        )}
+      </div>
       {picking && (
         <ReactionBubble
           mine={mine}
@@ -382,20 +403,8 @@ export function MessageActions({
           }}
         />
       )}
-      {extra}
-      {canDelete && (
-        <button
-          type="button"
-          className="text-btn danger"
-          onClick={async () => {
-            if ((await askConfirm({ message: "Delete this message?", confirmLabel: "Delete", destructive: true }))) void call(path, "DELETE");
-          }}
-        >
-          Delete
-        </button>
-      )}
-      {error && <span className="form-error">{error}</span>}
-    </div>
+      {error && <span className="form-error message-action-error">{error}</span>}
+    </>
   );
 }
 

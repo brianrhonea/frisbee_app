@@ -1473,10 +1473,26 @@ button.poll-option.on { border-color: var(--accent); }
 .chat-files { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; display: grid; gap: 2px; }
 .chat-files .failed { color: var(--danger); }
 .message { position: relative; }
+/* The message action bar: a floating toolbar of icon buttons over the message's top edge. It is
+   there for the keyboard (opacity, not display:none, so Tab reaches it and focus reveals it), shows on
+   hover, and on touch screens only for the tapped message (.selected). */
 .message-actions {
-  grid-column: 2; display: none; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 0.8rem;
+  position: absolute; right: 8px; top: -20px; z-index: 5; display: flex; gap: 2px; align-items: center; padding: 4px;
+  min-height: 48px; box-sizing: border-box; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px;
+  box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast, 120ms) var(--ease, ease);
 }
-.message:hover .message-actions, .message:focus-within .message-actions { display: flex; }
+.message:hover .message-actions, .message:focus-within .message-actions { opacity: 1; pointer-events: auto; }
+.message-action {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0;
+  border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; cursor: pointer;
+}
+.message-action:hover { background: var(--field); color: var(--ink); }
+.message-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.message-action.danger { color: var(--error); }
+.message-action.danger:hover { background: var(--error-soft); }
+.message-action-emoji { font-size: 1.15rem; line-height: 1; }
+.message-actions-divider { width: 1px; align-self: stretch; margin: 6px 2px; background: var(--line); }
+.message-action-error { grid-column: 2; }
 .message-reactions .mine { color: var(--accent); font-weight: 600; }
 /* Reaction bubble over the message: quick tapbacks, + for every emoji. */
 .reaction-bubble {
@@ -1497,7 +1513,20 @@ button.poll-option.on { border-color: var(--accent); }
 .reaction-all h4 { margin: 6px var(--space-xs) 2px; font-size: var(--text-caption-size); color: var(--muted); font-weight: 700; }
 .reaction-grid { display: grid; grid-template-columns: repeat(auto-fill, 38px); gap: 2px; }
 .reaction-grid button { font-size: var(--text-section-size); }
-@media (hover: none) { .message-actions { display: flex; } }
+/* Touch: no hover, so the bar belongs to the tapped message, not to every one. */
+@media (hover: none) {
+  .message.selected .message-actions { opacity: 1; pointer-events: auto; }
+  .message.selected { background: var(--field); border-radius: 12px; }
+}
+.mute-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--ink-2); cursor: pointer; flex: none;
+}
+.mute-btn:hover:not(:disabled) { background: var(--field); color: var(--ink); }
+.mute-btn.on { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.mute-btn:disabled { opacity: 0.5; cursor: default; }
+.mute-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-room-menu button, .thread-menu button { display: flex; align-items: center; gap: var(--space-sm); }
 
 /* Messages (web 0.11.0). */
 .messages-tools { display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-bottom: 10px; }
@@ -1921,7 +1950,7 @@ small.fee-note {
    touch screens. */
 .chat-room-item { position: relative; }
 .chat-room-item > a.chat-room { padding-right: 34px; }
-.chat-room-muted { margin-left: auto; font-size: 0.8rem; opacity: 0.7; }
+.chat-room-muted { margin-left: auto; display: inline-flex; color: var(--accent-ink); }
 .chat-room-more {
   position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
   width: 28px; height: 28px; border: 0; border-radius: 8px; background: none;

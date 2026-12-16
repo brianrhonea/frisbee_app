@@ -136,6 +136,19 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .ui-event-selected { background: var(--accent-soft); border-color: var(--accent); }
 .ui-event-cancelled .ui-event-title { text-decoration: line-through; color: var(--muted); }
 
+/* Chat, Explore and video links: a grey date tile (accent only while the event needs an answer) and the 3-way RSVP. */
+.ui-event-quiet .ui-date.date-tile { width: 56px; height: 60px; background: var(--field); color: var(--ink); }
+.ui-event-quiet .ui-date.date-tile b { font-size: 1.75rem; }
+.ui-event-quiet.ui-event-needs .ui-date.date-tile { background: var(--accent-soft); color: var(--accent-ink); }
+.ui-rsvp { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; min-height: 48px; box-sizing: border-box; background: var(--field); border-radius: 12px; }
+.ui-rsvp button {
+  min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ui-rsvp button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--card); color: var(--ink); }
+.ui-rsvp button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--accent); }
+.ui-rsvp button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-rsvp button:disabled { opacity: 0.6; cursor: default; }
+
 /* --- CoverHeader ------------------------------------------------------------ */
 .ui-cover { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 /* 3:1 at any width, at most 220px tall (wider pages show a centred, shorter strip of the photo: object-fit cover). */

@@ -1,7 +1,6 @@
 "use client";
 import { splitVideoComments, type VideoCommentDoc, videoCommentLimits, videoNoteTime, formatVideoTime } from "@stall10/shared";
 import { limit, orderBy, Timestamp, where } from "firebase/firestore";
-import Link from "next/link";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../AuthProvider";
 import { LocalTime } from "../../LocalTime";
@@ -10,6 +9,7 @@ import { postWithId } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { DateTile } from "../DateTile";
+import { EventCard } from "../../ui/EventCard";
 import { useTeamHub } from "../TeamContext";
 import { type TeamEventDoc, typeLabels } from "../TeamSchedule";
 import { videosApi } from "./model";
@@ -92,15 +92,18 @@ export function VideoEventTag({ videoId, eventId }: { videoId: string; eventId?:
     <div className="video-event">
       {eventId ? (
         event ? (
-          <Link href={eventHref(teamId, event.id)} className="video-event-link">
-            <DateTile startsAt={event.startsAt} />
-            <span>
-              <span className="muted small">
+          <EventCard
+            className="video-event-card"
+            quietDate
+            href={eventHref(teamId, event.id)}
+            startsAt={event.startsAt}
+            title={event.title || eventLine(event)}
+            meta={
+              <>
                 {eventLine(event)} · <LocalTime iso={event.startsAt} style="date" />
-              </span>
-              <b>{event.title || eventLine(event)}</b>
-            </span>
-          </Link>
+              </>
+            }
+          />
         ) : (
           <p className="muted small">{tagged.data === undefined && !tagged.error ? "Loading…" : "Tagged event not available"}</p>
         )

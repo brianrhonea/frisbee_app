@@ -32,22 +32,80 @@ export interface EventCardProps {
   scroll?: boolean;
   /** The date tile: "badge" (weekday or month over the day, the default) or "calendar" (month, day and weekday: the team schedule's). */
   dateStyle?: "badge" | "calendar";
+  /** A second grey line (who is going, the host). */
+  detail?: ReactNode;
+  /** The event's kind: a tournament's "going" reads "Attending". */
+  type?: string;
+  /** The date tile in grey, tinted only while the event needs an answer (chat, Explore and video links). */
+  quietDate?: boolean;
+  /** Your answer as a three-way control under the card (Going, Maybe, Can't go); leave out for no RSVP here. */
+  rsvp?: EventRsvp;
+  /** Layout hook from the caller (a width), never a colour. */
+  className?: string;
   /** Extra pills or actions after the details. */
   children?: ReactNode;
 }
 
-export function EventCard({ startsAt, title, meta, answer, needsRsvp = false, cancelled = false, recurring = false, href, selected = false, scroll, dateStyle = "badge", children }: EventCardProps) {
+/** The answers, in the order the schedule offers them. */
+export const rsvpAnswers: ReadonlyArray<readonly [string, string]> = [
+  ["going", "Going"],
+  ["maybe", "Maybe"],
+  ["notGoing", "Can't go"],
+];
+
+export interface EventRsvp {
+  /** The saved answer: "going", "maybe", "notGoing" or none. */
+  value?: string;
+  /** Told the answer picked; the owner decides what picking the saved one again means. */
+  onChange: (status: string) => void;
+  disabled?: boolean;
+}
+
+/** Going / Maybe / Can't go as one segmented control: 44 px buttons in a 48 px track, each pressed or not. */
+export function RsvpChoice({ value, onChange, disabled }: EventRsvp) {
+  return (
+    <div className="ui-rsvp" role="group" aria-label="Your answer">
+      {rsvpAnswers.map(([status, label]) => (
+        <button key={status} type="button" disabled={disabled} aria-pressed={value === status} onClick={() => onChange(status)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function EventCard({
+  startsAt,
+  title,
+  meta,
+  detail,
+  answer,
+  type,
+  needsRsvp = false,
+  cancelled = false,
+  recurring = false,
+  href,
+  selected = false,
+  scroll,
+  dateStyle = "badge",
+  quietDate = false,
+  rsvp,
+  className,
+  children,
+}: EventCardProps) {
   const body = (
     <>
       {dateStyle === "calendar" ? <CalendarBlock startsAt={startsAt} size="small" /> : <DateBadge startsAt={startsAt} />}
       <span className="ui-event-body">
         <b className="ui-event-title">{title}</b>
         {meta ? <small className="ui-event-meta">{meta}</small> : null}
+        {detail ? <small className="ui-event-meta">{detail}</small> : null}
       </span>
     </>
   );
   return (
-    <article className={`ui-event${cancelled ? " ui-event-cancelled" : ""}${selected ? " ui-event-selected" : ""}`} data-cancelled={cancelled || undefined}>
+    <article
+      className={`ui-event${cancelled ? " ui-event-cancelled" : ""}${selected ? " ui-event-selected" : ""}${quietDate ? " ui-event-quiet" : ""}${quietDate && needsRsvp ? " ui-event-needs" : ""}${className ? ` ${className}` : ""}`} data-cancelled={cancelled || undefined}>
       {href ? (
         <Link className="ui-event-main" href={href} scroll={scroll} aria-current={selected ? "true" : undefined}>
           {body}
@@ -61,11 +119,12 @@ export function EventCard({ startsAt, title, meta, answer, needsRsvp = false, ca
             Cancelled
           </StatusPill>
         ) : (
-          <RsvpPill answer={answer} needs={needsRsvp} />
+          <RsvpPill answer={answer} type={type} needs={needsRsvp} />
         )}
         {recurring ? <StatusPill tone="neutral">Repeats</StatusPill> : null}
         {children}
       </span>
+      {rsvp ? <RsvpChoice {...rsvp} /> : null}
     </article>
   );
 }

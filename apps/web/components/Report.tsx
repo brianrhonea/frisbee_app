@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { callApi, problem } from "@/lib/client";
+import { MessageActionButton } from "./MessageActionButton";
 import { blockPerson, loadBlocks } from "@/lib/moderation";
 import { useAuth } from "./AuthProvider";
 import { Dialog } from "./Dialog";
@@ -136,20 +137,27 @@ export function ReportButton({
   authorName,
   className = "text-btn",
   label = "Report",
+  icon = false,
   onDone,
 }: {
   target: ReportTarget;
   authorName: string;
   className?: string;
   label?: string;
+  /** A flag icon in a message action button instead of the text (the chat's action bar). */
+  icon?: boolean;
   onDone?: (blocked: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>
-        {label}
-      </button>
+      {icon ? (
+        <MessageActionButton icon="flag" label={label} onClick={() => setOpen(true)} />
+      ) : (
+        <button type="button" className={className} onClick={() => setOpen(true)}>
+          {label}
+        </button>
+      )}
       {open && <ReportDialog target={target} authorName={authorName} onClose={() => setOpen(false)} onDone={onDone} />}
     </>
   );
