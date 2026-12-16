@@ -7,6 +7,7 @@
 // "Older posts" button takes over.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/ui/States";
+import { offlineRetryText, useOnline } from "@/lib/online";
 
 /** Pages in a row that showed nothing new before handing over to the button. */
 const maxEmptyPages = 3;
@@ -71,6 +72,7 @@ export function useInfiniteFeed({ hasMore, busy, error, count, loadMore }: Infin
  */
 export function FeedPager(feed: InfiniteFeed & { errorText?: string }) {
   const { sentinel, auto, more } = useInfiniteFeed(feed);
+  const online = useOnline();
   return (
     <nav className="pager feed-pager" aria-label="Older posts">
       <span ref={sentinel} className="feed-sentinel" aria-hidden="true" />
@@ -85,7 +87,7 @@ export function FeedPager(feed: InfiniteFeed & { errorText?: string }) {
           {feed.busy ? "Loading…" : "Older posts"}
         </button>
       )}
-      {feed.error && <ErrorState onRetry={more}>{feed.errorText ?? "Couldn't load more posts."}</ErrorState>}
+      {feed.error && <ErrorState onRetry={more}>{online ? (feed.errorText ?? "Couldn't load more posts.") : offlineRetryText}</ErrorState>}
     </nav>
   );
 }

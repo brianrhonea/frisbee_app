@@ -20,10 +20,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  *    Right: "4 comments · 2 reposts", each hidden at zero; comments opens
  *    the comments, as the Comment button does.
  * 2. A `--line` divider.
- * 3. Equal-width action buttons: Like (when [like] is given), Comment (when
+ * 3. Content-sized action buttons, spread across the row: Like (when [like] is given), Comment (when
  *    [onComment] is), then [actions] (Repost, Send). Words drop to icons
  *    when the card is narrow or the text large; every button keeps its name
- *    for screen readers. Targets are at least 44 px.
+ *    for screen readers. Targets are at least 48 px.
  */
 export function PostFooter({
   summary,

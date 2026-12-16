@@ -184,10 +184,10 @@ export function PostActions({
                 onChange={(e) => setNote(e.target.value)}
               />
               <div className="repost-buttons">
-                <button className="btn btn-small" type="button" onClick={() => setComposing(false)}>
+                <button className="btn" type="button" onClick={() => setComposing(false)}>
                   Cancel
                 </button>
-                <button className="btn btn-primary btn-small" type="submit" disabled={!ready}>
+                <button className="btn btn-primary" type="submit" disabled={!ready}>
                   {busy ? "Reposting…" : "Repost"}
                 </button>
               </div>

@@ -23,7 +23,7 @@ dialog.dialog > .comments-sheet { overflow: visible; max-height: none; }
 .comments-in-sheet .comments-composer .comment-box { margin: 0; }
 .comments-replying {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
-  margin: 0 0 var(--space-xs); padding: 0 var(--space-sm); min-height: 44px; border-radius: var(--radius-control);
+  margin: 0 0 var(--space-xs); padding: 0 var(--space-sm); min-height: var(--target-min); border-radius: var(--radius-control);
   background: var(--accent-soft); color: var(--accent-ink); font-size: var(--text-secondary-size);
 }
 .comments-replying { min-height: 48px; }

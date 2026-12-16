@@ -126,6 +126,15 @@ describe("player card: the floating card", () => {
 });
 
 describe("team card", () => {
+  // S5: reading order is the headline, then the photo (CSS lays the headline over the photo's foot).
+  it("the hero headline comes before its photo in the DOM", () => {
+    render(<TeamPostCard post={team({ title: "Practice moves", images: photos(2) })} teamName="Gulls" />);
+    const headline = screen.getByRole("heading", { name: "Practice moves" });
+    const photo = screen.getByRole("button", { name: "Photo 1 of 2 from Coach's post" });
+    expect(headline.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(readCss("../../components/team/team-post.css")).toMatch(/\.team-hero-caption\s*\{[^}]*position:\s*absolute;\s*z-index:\s*1/);
+  });
+
   it("shows the hero only when the post has a photo", () => {
     const none = render(<TeamPostCard post={team({ title: "Practice moves" })} teamName="Gulls" />);
     expect(screen.queryByTestId("team-hero")).toBeNull();
@@ -203,7 +212,7 @@ describe("team card", () => {
     expect(screen.getAllByText("Gulls")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Gulls" })).toHaveAttribute("href", "/teams/g1");
     const css = readCss("../../components/team/team-post.css");
-    expect(css).toMatch(/\.team-post-name-link\s*\{[^}]*min-height:\s*44px/);
+    expect(css).toMatch(/\.team-post-name-link\s*\{[^}]*min-height:\s*var\(--target-min\)/);
     expect(css).toMatch(/\.team-post-name-link:focus-visible/);
   });
 
@@ -223,7 +232,7 @@ describe("team card", () => {
     expect(css).toMatch(/color:\s*var\(--on-media\)/);
     // The lightest fade behind any text is 0.72 black: white-ish text on 28% grey is above 4.5:1.
     // A fixed-height fade, then a solid 0.8 black scrim behind the text (as the app), and the headline cut at 4 lines.
-    expect(css).toMatch(/\.team-hero-fade\s*\{[^}]*height:\s*48px/);
+    expect(css).toMatch(/\.team-hero-fade\s*\{[^}]*height:\s*var\(--space-xxxl\)/);
     expect(css).toMatch(/\.team-hero-text\s*\{[^}]*background:\s*rgb\(var\(--team-hero-scrim\) \/ 0\.8\)/);
     expect(css).toMatch(/-webkit-line-clamp:\s*4/);
     expect(css).toMatch(/background:\s*var\(--card-raised\)/);

@@ -48,7 +48,8 @@ describe("Comments reactions", () => {
     render(<Comments postId="p1" />);
     await waitFor(() => expect(within(row("Second")).getByRole("button", { name: "Like" })).toBeEnabled());
     expect(screen.getAllByRole("button", { name: "Like" })).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /More reactions/ })).toBeNull();
+    // S10: each comment has its own "More reactions" button for touch screen readers (invisible until focused).
+    expect(screen.getAllByRole("button", { name: "More reactions" })).toHaveLength(2);
   });
 
   it("the meta line reads 'time · Like · Reply', Like becomes the reaction's name once reacted, and the pill sits on the bubble", async () => {
@@ -56,7 +57,7 @@ describe("Comments reactions", () => {
     const first = within(row("First"));
     await waitFor(() => expect(first.getByRole("button", { name: "Reaction: Fire" })).toBeEnabled());
     const meta = row("First").querySelector(".comment-meta") as HTMLElement;
-    const names = Array.from(meta.querySelectorAll("button")).map((b) => b.textContent);
+    const names = Array.from(meta.querySelectorAll("button:not(.reaction-more)")).map((b) => b.textContent);
     expect(names.slice(0, 2)).toEqual(["Fire", "Reply"]);
     expect(meta.querySelectorAll(".comment-dot")).toHaveLength(2);
     expect(first.getByRole("button", { name: "Reaction: Fire" })).toHaveClass("reaction-tone-fire");

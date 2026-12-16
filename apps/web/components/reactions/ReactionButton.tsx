@@ -20,7 +20,8 @@ export const dragSlack = 8;
  * - A click gives 👍, or removes the reaction you have.
  * - The picker (`role="menu"`) opens on hovering 400 ms, on a long press, and
  *   with Arrow-down or Arrow-up on the button. There is no separate ▾
- *   button: a visually hidden hint tells screen readers about the arrows.
+ *   button: a visually hidden hint tells screen readers about the arrows, and a
+ *   "More reactions" button, invisible until focused, opens it for touch screen readers.
  *   Enter and Space on the button are a click, as for any button.
  * - Reacted, the button shows the emoji and the reaction's name in its tone
  *   (`reaction-tone-<type>`, reactions.css). [compact] is the text-only Like
@@ -271,6 +272,21 @@ export function ReactionButton({
       <span id={hintId} className="sr-only">
         Press down arrow for more reactions
       </span>
+      {/* The way to the picker without arrows or a long press (touch screen readers): invisible until it has focus. */}
+      <button
+        type="button"
+        className="reaction-more"
+        aria-haspopup="menu"
+        aria-expanded={open !== null}
+        aria-controls={open ? menuId : undefined}
+        disabled={disabled}
+        onClick={() => {
+          clear(hover);
+          setOpen({ focus: true });
+        }}
+      >
+        More reactions
+      </button>
       {open && <ReactionPicker id={menuId} current={value} focusFirst={open.focus} hot={hot} onPick={pick} onClose={close} />}
     </span>
   );

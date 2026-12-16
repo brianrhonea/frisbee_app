@@ -4,6 +4,20 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.0 — 2026-12-15
+
+HF1 design review fixes (S3, S5 to S10, N3, N7, FX4 R1, M2).
+
+- Touch targets are 48 px, as the app (owner decision, 2026-12-15): footer actions, picker choices, counts, "...more", the post menu, the team name link, reactor rows, the sign-up link under a post. New token `--target-min`. The repost note and the reactors dialog use the normal-size button (the old small button was 36 px). Other `.btn-small` uses are unchanged.
+- Team post: the headline comes before the photo in reading order; the look is the same. Visitors and non-members no longer see a comment count on a team post.
+- Offline: the reactors dialog and Home's feed errors say "You're offline. Check your connection and try again."
+- New border token `--line-strong` (outline grade, 3:1) for the reaction picker and a comment's reaction pill; `--line` is unchanged. New tokens `--emoji-size` and `--text-heading2-size`; the reaction, post-card and team-post styles use type and space tokens (card padding is `--space-card`, 16 px, was 14).
+- "More reactions": a button that is invisible until focused opens the picker (touch screen readers); arrows, hover and long press are unchanged.
+- Reactors dialog: the heading says "Who reacted"; the All tab is named "All reactions, N".
+- Team history card: the request is deferred one tick, so a Strict Mode double mount (next dev) no longer sends two requests (429).
+- Comments no longer read the retired `likedBy` field; totals and "my reaction" come from `reactionCounts` and the mine route.
+- Tests: HF1WebDesign (new), ReactionButton, ReactorsDialog, TeamPostReactions, PostCards, CommentReactions, PostFooter and others updated.
+
 ## 0.98.2 — 2026-12-15
 
 Pay sheet refund line on official events matches the app (PAY3).

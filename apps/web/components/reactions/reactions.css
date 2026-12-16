@@ -1,4 +1,4 @@
-/* Reactions: the post footer, the button with its picker, the summary and the "who reacted" list. Tokens only. */
+/* Reactions: the post footer, the button with its picker, the summary and the "who reacted" list. Tokens only; every target is at least --target-min (48 px, as the app). */
 
 /* The reaction controls are held, not selected: no iOS callout, no text selection, no double-tap zoom. */
 .reaction-wrap, .reaction-wrap button, .reaction-menu, .reaction-choice, .reaction-pill {
@@ -20,15 +20,15 @@
 .post-footer .post-action.reaction-main.on.reaction-tone-haha, .comment-meta .reaction-text.on.reaction-tone-haha,
 .post-footer .post-action.reaction-main.on.reaction-tone-wow, .comment-meta .reaction-text.on.reaction-tone-wow { color: var(--disc-ink); }
 
-/* The post footer: counts line, divider, equal-width action row. */
+/* The post footer: counts line, divider, action row (content-sized buttons, spread across the row). */
 .post-footer { margin-top: var(--space-md); }
 .post-counts {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap;
-  color: var(--muted); font-size: 0.82rem; min-height: 44px;
+  color: var(--muted); font-size: var(--text-secondary-size); min-height: var(--target-min);
 }
 .post-counts-more { display: inline-flex; align-items: center; gap: 0; }
 .post-count-link {
-  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: 44px; padding: 0 var(--space-xs);
+  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; min-height: var(--target-min); padding: 0 var(--space-xs);
   border-radius: var(--radius-control);
 }
 /* --field is also the dark card surface (--card-raised): hover needs a step that differs in both themes. */
@@ -38,7 +38,7 @@
 .post-footer-row { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; padding-top: var(--space-xs); }
 /* Each button is as wide as its icon and word; the row spreads them. The footer turns every word off together when they do not fit (never one label squeezed). */
 .post-footer-row > .post-action, .post-footer-row > .reaction-wrap { flex: none; }
-.post-footer-row .post-action { gap: var(--space-xs); padding-inline: 0; white-space: nowrap; font-size: 0.85rem; }
+.post-footer-row .post-action { gap: var(--space-xs); padding-inline: 0; white-space: nowrap; font-size: var(--text-secondary-size); }
 .post-footer-row .post-action-label { white-space: nowrap; }
 .like-label { display: inline-grid; }
 /* Repost's slot: always in the row, so Send never moves. A hidden copy of the widest Repost button ("Reposted") keeps the width; the real button sits over it only when it can be used. */
@@ -49,27 +49,28 @@
 .like-label > * { grid-area: 1 / 1; }
 .like-label .label-sizer { visibility: hidden; height: 0; overflow: hidden; }
 .like-label .label-sizer::after { content: attr(data-label); }
-.post-footer .post-action { min-height: 44px; min-width: 44px; justify-content: center; }
+.post-footer .post-action { min-height: var(--target-min); min-width: var(--target-min); justify-content: center; }
 /* Every action's icon is the same size and never shrinks. */
 .post-footer-row .post-action svg { flex: none; width: 20px; height: 20px; }
 .post-footer .reaction-wrap { display: flex; }
 .post-footer .reaction-wrap .post-action { flex: none; }
-.post-footer .post-join { display: inline-block; margin: var(--space-xs) var(--space-sm); font-size: 0.9rem; }
+/* The sign-up prompt is a full 48 px target (not a text-height link). */
+.post-footer .post-join { display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-sm); margin: 0; font-size: var(--text-secondary-size); }
 .post-footer .post-error { margin: var(--space-xs) 0 0; }
-.post-footer .post-retry .text-btn { min-height: 44px; }
+.post-footer .post-retry .text-btn { min-height: var(--target-min); }
 
 /* Above the button (below it with no room above); the padding under it keeps the pointer inside while it crosses the gap. */
 .reaction-menu {
-  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; flex-wrap: nowrap; width: max-content; max-width: calc(100vw - 16px); gap: 2px;
-  margin: 0 0 var(--space-xs); padding: calc(var(--space-xs) + 2px);
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
+  position: absolute; bottom: 100%; left: 0; z-index: 20; display: flex; flex-wrap: nowrap; width: max-content; max-width: calc(100vw - var(--space-lg)); gap: 0;
+  margin: 0 0 var(--space-xs); padding: var(--space-xs);
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); box-shadow: var(--shadow);
 }
 .reaction-menu.below { bottom: auto; top: 100%; margin: var(--space-xs) 0 0; }
 .reaction-menu::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-sm); }
 .reaction-menu.below::after { top: auto; bottom: 100%; }
 .reaction-choice {
-  border: 0; background: transparent; cursor: pointer; font-size: 1.5rem; line-height: 1; padding: 0;
-  width: 2.75rem; height: 2.75rem; min-width: 44px; min-height: 44px; border-radius: var(--radius-pill);
+  border: 0; background: transparent; cursor: pointer; font-size: var(--emoji-size); line-height: 1; padding: 0;
+  width: var(--target-min); height: var(--target-min); min-width: var(--target-min); min-height: var(--target-min); border-radius: var(--radius-pill);
   transition: transform var(--dur-fast, 120ms) var(--ease, ease);
 }
 .reaction-choice:hover, .reaction-choice:focus-visible { background: var(--field); transform: scale(1.15); }
@@ -82,12 +83,12 @@
   .reaction-choice:hover, .reaction-choice:focus-visible, .reaction-choice.hot { transform: none; }
 }
 
-.reaction-summary { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.82rem; }
+.reaction-summary { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--muted); font-size: var(--text-secondary-size); }
 .reaction-faces { display: inline-flex; }
 /* The emoji overlap as a small stack. */
-.reaction-faces > span + span { margin-left: -4px; }
+.reaction-faces > span + span { margin-left: calc(-1 * var(--space-xs)); }
 .reaction-faces > span { display: inline-block; line-height: 1; }
-.reaction-summary-button { border: 0; background: none; padding: 0 var(--space-xs); min-height: 44px; font: inherit; font-size: 0.82rem; color: var(--muted); cursor: pointer; border-radius: var(--radius-control); }
+.reaction-summary-button { border: 0; background: none; padding: 0 var(--space-xs); min-height: var(--target-min); font: inherit; font-size: var(--text-secondary-size); color: var(--muted); cursor: pointer; border-radius: var(--radius-control); }
 .reaction-summary-button:hover { color: var(--ink); background: var(--accent-soft); }
 .reaction-summary-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -96,15 +97,15 @@
 .comment-bubble-wrap:has(.reaction-pill) { margin-bottom: var(--space-sm); }
 .reaction-pill {
   position: absolute; right: calc(-1 * var(--space-sm)); bottom: calc(-1 * var(--space-sm));
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow);
-  padding: 1px var(--space-sm); font-size: 0.75rem; gap: 3px; min-height: 0;
+  background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); box-shadow: var(--shadow);
+  padding: 0 var(--space-sm); font-size: var(--text-caption-size); gap: var(--space-xs); min-height: 0;
 }
 .reaction-pill.reaction-summary-button { min-height: 0; }
-.reaction-pill.reaction-summary-button::before { content: ""; position: absolute; inset: -24px -8px -4px; }
+.reaction-pill.reaction-summary-button::before { content: ""; position: absolute; inset: calc(-1 * var(--space-xl)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-sm)); }
 
-/* A comment's Like: text in the "2h · Like · Reply" line, with a 44 px target that does not move its neighbours. */
+/* A comment's Like: text in the "2h · Like · Reply" line, with a 48 px target that does not move its neighbours. */
 .comment-meta .reaction-wrap { display: inline-flex; }
-.comment-meta .reaction-text { display: inline-flex; align-items: center; min-height: 48px; padding: 0 6px; margin: -17px -6px; font-weight: 700; }
+.comment-meta .reaction-text { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-sm); margin: -17px calc(-1 * var(--space-sm)); font-weight: 700; }
 .comment-meta .reaction-text:disabled { cursor: default; opacity: 0.6; }
 .comment-meta .comment-dot { color: var(--muted); }
 
@@ -112,8 +113,18 @@
 .reactors-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .reactors-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
 .reactors-list li { display: flex; align-items: center; gap: var(--space-md); }
-.reactors-person { display: flex; align-items: center; gap: var(--space-md); flex: 1; min-width: 0; padding: var(--space-xs); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; font-weight: 600; }
+.reactors-person { display: flex; align-items: center; gap: var(--space-md); flex: 1; min-width: 0; min-height: var(--target-min); padding: var(--space-xs); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; font-weight: 600; }
 .reactors-person:hover { background: var(--field); }
 .reactors-person span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reactors-type { font-size: 1.25rem; }
+.reactors-type { font-size: var(--text-section-size); }
 dialog.dialog:has(.reactors-dialog) { width: min(100% - 32px, 26rem); }
+
+/* "More reactions": the way to the picker for touch screen readers and anyone who cannot hold. Invisible until it has focus, then a 48 px chip under the button. */
+.reaction-more:not(:focus) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; padding: 0; margin: -1px;
+}
+.reaction-more:focus {
+  position: absolute; top: 100%; left: 0; z-index: 21; min-height: var(--target-min); padding: 0 var(--space-md); white-space: nowrap;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+  font: inherit; font-size: var(--text-secondary-size); font-weight: 700; cursor: pointer;
+}

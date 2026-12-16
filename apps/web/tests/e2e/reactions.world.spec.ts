@@ -35,17 +35,17 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   await expect(like).toHaveAttribute("aria-pressed", "false");
   await expect(like).toBeEnabled();
 
-  // No separate ▾ button: the Like button is a menu button, and hovering it for 400 ms opens the picker.
-  await expect(card.getByRole("button", { name: /More reactions/ })).toHaveCount(0);
+  // No visible ▾ button: the Like button is a menu button, hovering it for 400 ms opens the picker, and a "More reactions" button (invisible until focused) is the way in for touch screen readers.
+  await expect(card.getByRole("button", { name: "More reactions" })).toHaveCount(1);
   await expect(like).toHaveAttribute("aria-haspopup", "menu");
   await like.hover();
   const menu = page.getByRole("menu", { name: "Choose a reaction" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitemradio")).toHaveCount(6);
-  // Choices are at least 44 px, and the whole picker sits inside the window (at 320 px too), on either side of the button.
+  // Choices are at least 48 px, and the whole picker sits inside the window (at 320 px too), on either side of the button.
   for (const b of await menu.getByRole("menuitemradio").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) {
-    expect(b.width).toBeGreaterThanOrEqual(44);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(48);
+    expect(b.height).toBeGreaterThanOrEqual(48);
   }
   const pbox = (await menu.boundingBox())!;
   const vw = page.viewportSize()!.width;
@@ -62,10 +62,10 @@ test("Reactions: pick one from the menu on Home, it persists on the post's page,
   // The counts line says "You and 1 other" (Ben and me) and opens who reacted.
   await expect(card.getByRole("button", { name: /2 reactions/ })).toContainText("You and 1 other");
   // The action row (contract 8a, owner 2026-12-10: content-sized buttons spread evenly, replacing equal widths): each at
-  // least 44 px tall, none overlapping the next, and the gaps between neighbours equal.
+  // least 48 px tall, none overlapping the next, and the gaps between neighbours equal.
   const boxes = await card.locator(".post-footer-row > *").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
   expect(boxes.length).toBeGreaterThanOrEqual(2);
-  for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
+  for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(48);
   const gaps = boxes.slice(1).map((b, i) => b.x - (boxes[i]!.x + boxes[i]!.width));
   for (const g of gaps) {
     expect(g).toBeGreaterThanOrEqual(0);

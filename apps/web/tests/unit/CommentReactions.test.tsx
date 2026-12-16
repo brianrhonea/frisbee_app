@@ -94,16 +94,12 @@ describe("CommentReactions", () => {
     expect(screen.getByRole("button", { name: /1 reaction \(Like 1\)/ })).toBeInTheDocument();
   });
 
-  it("an older API (no mine, no reactionCounts): likedBy gives my like and the count", async () => {
-    render(<Row mine={null} mineFailed likedBy={["me", "x"]} />);
-    expect(await screen.findByRole("button", { name: "Reaction: Like" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /2 reactions \(Like 2\)/ })).toBeInTheDocument();
-  });
-
-  it("an older API where I did not like it", async () => {
-    render(<Row mine={null} mineFailed likedBy={["x"]} />);
+  it("the thread's answer failing shows no reaction of mine and no count, and never reads a `likedBy` field", async () => {
+    // M2: the API retired `likedBy`; a stray field on the comment is ignored.
+    render(<Row mine={null} mineFailed {...({ likedBy: ["me", "x"] } as object)} />);
     await waitFor(() => expect(like()).toBeEnabled());
     expect(like()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("button", { name: /reactions? \(/ })).toBeNull();
   });
 
   it("new totals from the live comment replace ours", async () => {
@@ -129,7 +125,7 @@ describe("useMyCommentReactions", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("a failure is reported as failed (the caller falls back to likedBy)", async () => {
+  it("a failure is reported as failed (the comment shows no reaction of mine)", async () => {
     respond = () => Promise.reject(new ApiError("Not found", 404));
     render(<Probe p="/v1/posts/p1/comments/reactions/mine" />);
     expect(await screen.findByText("failed")).toBeInTheDocument();

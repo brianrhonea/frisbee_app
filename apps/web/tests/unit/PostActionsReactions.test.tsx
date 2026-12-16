@@ -182,7 +182,7 @@ describe("PostActions footer", () => {
     stateFor = () => Promise.resolve({ ...baseState, myReaction: "like", reactions: summary({ like: 1 }), repostCount: 2 } as PostState);
     render(<PostActions post={post({ commentCount: 3, repostCount: 2 })} onComment={() => {}} />);
     await screen.findByRole("button", { name: "Reaction: Like" });
-    const names = Array.from(document.querySelectorAll(".post-footer-row button")).map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+    const names = Array.from(document.querySelectorAll(".post-footer-row button:not(.reaction-more)")).map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
     expect(names).toEqual(["Reaction: Like", "Comment", "Repost"]); // Send is the mocked ShareButton (null)
     expect(document.querySelector(".post-counts-reactions")).toHaveTextContent("You");
     expect(document.querySelector(".post-counts-more")).toHaveTextContent("3 comments · 2 reposts");

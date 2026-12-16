@@ -178,6 +178,20 @@ describe("TeamPostCard reactions", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /3 reactions/ })).toBeInTheDocument());
   });
 
+  // S6: comments are for members, so a viewer who cannot open them sees no count either (as the app).
+  it("a non-member (no way to open comments) sees no comment count", async () => {
+    card({ commentCount: 5 });
+    await waitFor(() => expect(like()).toBeEnabled());
+    expect(screen.queryByText(/comments?$/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /comment/i })).toBeNull();
+  });
+
+  it("a visitor (signed out) sees no comment count either", () => {
+    user = null;
+    card({ commentCount: 5 });
+    expect(screen.queryByText(/5 comments/)).toBeNull();
+  });
+
   it("sits beside the comments toggle for members", async () => {
     card({ commentCount: 2 }, { comments: () => <div>thread</div> });
     await waitFor(() => expect(like()).toBeEnabled());
