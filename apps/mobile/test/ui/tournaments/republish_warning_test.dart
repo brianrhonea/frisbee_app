@@ -5,8 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/group_tournament.dart';
 import 'package:frisbee_app/domain/tournament_engine/format_switch.dart';
 import 'package:frisbee_app/domain/tournament_engine/generator.dart';
+import 'package:frisbee_app/domain/models/app_user.dart';
+import 'package:frisbee_app/domain/models/team.dart';
+import 'package:frisbee_app/ui/group_tournaments/view_models/tournament_editor_viewmodel.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournament_viewmodel.dart';
 
+import '../../testing/fakes.dart';
+import '../../testing/group_tournament_fakes.dart';
 import 'dashboard/page_kit.dart';
 
 const _lost =
@@ -180,6 +185,78 @@ void main() {
       await tester.pumpAndSettle();
       expect(kit.repo.log, contains('publish w'));
       expect(kit.repo.games['${PageKit.id}/w']!.length, _games(16, 4).length);
+    });
+  });
+
+  group('the group tournament editor', () {
+    final ids = [for (var i = 0; i < 16; i++) 't$i'];
+    GroupTournament tournament(TournamentStatus status) => GroupTournament(
+      id: 'tt1',
+      name: 'Fall Hat',
+      settings: _settings(4),
+      status: status,
+      teams: [
+        for (final id in ids)
+          TournamentTeam(id: id, name: id, playerIds: const []),
+      ],
+    );
+
+    Future<TournamentEditorViewModel> editor(
+      TournamentStatus status,
+      List<GroupGame>? games,
+    ) async {
+      final repo = FakeGroupTournamentRepository();
+      repo.tournaments['g1'] = [tournament(status)];
+      if (games != null) repo.games['tt1'] = games;
+      final teams = FakeTeamRepository();
+      teams.teams['g1'] = Team(
+        id: 'g1',
+        name: 'Group',
+        division: Division.open,
+        level: CompetitionLevel.club,
+        ownerId: 'owner',
+        members: {'owner': TeamRole.owner},
+        memberNames: {'owner': 'Owner'},
+      );
+      final vm = TournamentEditorViewModel(
+        groupId: 'g1',
+        tournamentId: 'tt1',
+        teamRepository: teams,
+        eventRepository: FakeEventRepository(),
+        tournamentRepository: repo,
+        authRepository: FakeAuthRepository(
+          user: const AppUser(uid: 'owner', email: 'o@x.com', displayName: 'o'),
+        ),
+        clock: () => DateTime(2026, 11, 1),
+      );
+      await pumpEventQueue();
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    test('published 16/4 in the old shape: the sentence', () async {
+      final vm = await editor(TournamentStatus.scheduled, _games(8, 2));
+      expect(vm.wasPublished, isTrue);
+      expect(vm.formatSwitchNote, _sixteen);
+    });
+
+    test('published 16/4 on the new engine: no sentence', () async {
+      final vm = await editor(TournamentStatus.scheduled, _games(16, 4));
+      expect(vm.formatSwitchNote, isNull);
+    });
+
+    test(
+      'published but games unreadable or empty: format alone decides',
+      () async {
+        final vm = await editor(TournamentStatus.scheduled, null);
+        expect(vm.formatSwitchNote, _sixteen);
+      },
+    );
+
+    test('unpublished: games are not read, the screen never asks', () async {
+      final vm = await editor(TournamentStatus.setup, _games(16, 4));
+      expect(vm.wasPublished, isFalse);
+      expect(vm.formatSwitchNote, isNull);
     });
   });
 }
