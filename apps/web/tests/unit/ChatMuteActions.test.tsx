@@ -110,16 +110,63 @@ describe("MessageActions toolbar", () => {
     expect(names()).toEqual(["Reply", "React", "Pin", "Delete"]);
   });
 
-  it("keeps every button in the tab order so the keyboard reaches the hidden bar", () => {
+  it("is one Tab stop (roving tabindex) that is never hidden or display:none", () => {
     render(<MessageActions path="/v1/m/1" mine={null} canDelete onReply={() => undefined} />);
-    for (const b of bar().querySelectorAll("button")) {
-      expect(b.getAttribute("tabindex")).not.toBe("-1");
+    const buttons = [...bar().querySelectorAll("button")];
+    expect(buttons.map((b) => b.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
+    for (const b of buttons) {
       expect(b.hasAttribute("hidden")).toBe(false);
-      expect((b as HTMLElement).style.display).not.toBe("none");
-      expect((b as HTMLElement).style.visibility).not.toBe("hidden");
-      (b as HTMLElement).focus();
-      expect(document.activeElement).toBe(b);
+      expect(b.style.display).not.toBe("none");
+      expect(b.style.visibility).not.toBe("hidden");
     }
+  });
+
+  // No user-event here: the Tab order is the document's buttons whose tabindex is not -1.
+  const tabStops = () => Array.from(document.querySelectorAll<HTMLElement>("button")).filter((b) => b.getAttribute("tabindex") !== "-1");
+  const key = (k: string) => fireEvent.keyDown(document.activeElement as HTMLElement, { key: k });
+
+  it("Tab enters the bar once and leaves on the next Tab", () => {
+    render(
+      <>
+        <button type="button">before</button>
+        <MessageActions path="/v1/m/1" mine={null} canDelete onReply={() => undefined} />
+        <button type="button">after</button>
+      </>,
+    );
+    expect(tabStops().map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["before", "Reply", "after"]);
+  });
+
+  it("arrows, Home and End move focus inside the bar, and the last-focused button is the tab stop", () => {
+    render(<MessageActions path="/v1/m/1" mine={null} canDelete onReply={() => undefined} />);
+    const btn = (n: string) => screen.getByRole("button", { name: n });
+    btn("Reply").focus();
+    key("ArrowRight");
+    expect(document.activeElement).toBe(btn("React"));
+    key("End");
+    expect(document.activeElement).toBe(btn("Delete"));
+    key("ArrowRight");
+    expect(document.activeElement).toBe(btn("Reply"));
+    key("ArrowLeft");
+    expect(document.activeElement).toBe(btn("Delete"));
+    key("Home");
+    expect(document.activeElement).toBe(btn("Reply"));
+    key("ArrowRight");
+    expect(tabStops()).toEqual([btn("React")]);
+    expect(btn("Reply")).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("Delete reached by keyboard still asks first", async () => {
+    confirmYes = false;
+    render(<MessageActions path="/v1/m/1" mine={null} canDelete />);
+    screen.getByRole("button", { name: "React" }).focus();
+    key("End");
+    fireEvent.click(document.activeElement as HTMLElement);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callApi).not.toHaveBeenCalled();
+    confirmYes = true;
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(callApi).toHaveBeenCalled());
   });
 
   it("calls Reply", () => {
@@ -220,6 +267,11 @@ describe("action bar styles", () => {
     expect(base).not.toContain("display: none");
     expect(base).toContain("var(--line-strong)");
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.message\.selected \.message-actions \{ opacity: 1/);
+    // The list's top padding covers the bar's 20px overhang so the first message's bar is not clipped.
+    const body = css.match(/\.thread-body \{[^}]*padding: (\d+)px/);
+    expect(body).not.toBeNull();
+    expect(Number(body![1])).toBeGreaterThanOrEqual(20);
+    expect(css).toMatch(/\.message-actions \{[^}]*top: -20px/);
     // Not shown on every message on touch screens.
     expect(css).not.toMatch(/@media \(hover: none\) \{ \.message-actions/);
   });

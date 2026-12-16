@@ -12,7 +12,7 @@ import { chatFileProblem, isVideoFile, newId, removeUpload, uploadPhoto, videoUp
 import { useAuth } from "./AuthProvider";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
-import { MessageActionButton } from "./MessageActionButton";
+import { MessageActionButton, useRovingToolbar } from "./MessageActionButton";
 
 type Pending = { key: string; name: string; size: number; uploadId?: string; error?: string };
 
@@ -351,6 +351,7 @@ export function MessageActions({
   const picking = pickingProp ?? pickingOwn;
   const setPicking = (open: boolean) => (onPickingChange ? onPickingChange(open) : setPickingOwn(open));
   const [error, setError] = useState<string | null>(null);
+  const roving = useRovingToolbar();
 
   async function call(url: string, method: "PUT" | "DELETE", body?: unknown) {
     if (!user) return;
@@ -365,7 +366,7 @@ export function MessageActions({
 
   return (
     <>
-      <div className="message-actions" role="toolbar" aria-label="Message actions">
+      <div className="message-actions" role="toolbar" aria-label="Message actions" ref={roving.ref} onKeyDown={roving.onKeyDown} onFocus={roving.onFocus}>
         {onReply && (
           <MessageActionButton icon="reply" label="Reply" onClick={onReply} />
         )}
