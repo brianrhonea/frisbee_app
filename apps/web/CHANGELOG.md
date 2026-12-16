@@ -4,6 +4,14 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.1 — 2026-12-15
+
+Native form controls (owner report: some fields looked like plain HTML).
+
+- `app/site.css` has a baseline for text-like inputs, dates and times, selects and text areas (token background, border, focus ring, 48 px height, token placeholder), a token-coloured select chevron, token-coloured 24 px checkboxes and radios, a styled file-picker button, and disabled and invalid states. Every selector is `:where`, so each existing scoped style (settings form, auth card, text fields, composer) still wins and nothing already styled changes.
+- Unclassed buttons get only a `font`, `color` and `cursor` reset. An audit found every unclassed button already styled by its parent, and every classed control has a rule, so none needed a class.
+- Test: `tests/unit/nativeControlsCss.test.ts`.
+
 ## 0.99.0 — 2026-12-15
 
 HF1 design review fixes (S3, S5 to S10, N3, N7, FX4 R1, M2).
