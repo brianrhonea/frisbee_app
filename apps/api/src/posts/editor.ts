@@ -345,7 +345,7 @@ export class PostEditor {
       if (!post) throw noPost();
       // Taking your own reaction back is allowed once you have one (S3, narrowed by the owner); without
       // one the checks run as for a reaction, so a stranger learns nothing from a DELETE.
-      const has = to === null && (Boolean(await tx.get(`${path}/reactions/${caller.uid}`)) || people(c.likedBy).includes(caller.uid));
+      const has = to === null && (Boolean(await tx.get(`${path}/reactions/${caller.uid}`)));
       if (!has) {
         try {
           await checkSeesPost(tx, caller.uid, post);
@@ -362,7 +362,6 @@ export class PostEditor {
         reactionPath: `${path}/reactions/${caller.uid}`,
         uid: caller.uid,
         to,
-        keepLikedBy: true,
         noun: "comment",
       });
     });

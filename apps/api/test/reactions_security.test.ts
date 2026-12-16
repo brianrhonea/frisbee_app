@@ -311,12 +311,13 @@ describe("suggestions fail closed on age", () => {
     }
   });
 
-  it("still leaves out what the member reacted to with 🔥 (the reaction document), and what they 👍'd in likedBy", async () => {
+  it("still leaves out what the member reacted to with 🔥 (the reaction document), and ignores a stale likedBy", async () => {
     s.post("p-fire", "pat");
     s.post("p-liked", "pat");
     s.store.put("posts/p-fire/reactions/me", { uid: "me", type: "fire" });
     s.queries.posts.find((d) => d.id === "p-liked")!.data.likedBy = ["me"];
-    expect(await ids()).toEqual(["p-adult"]);
+    // likedBy is retired: a stale entry doesn't hide the post.
+    expect(await ids()).toEqual(["p-adult", "p-liked"]);
   });
 });
 

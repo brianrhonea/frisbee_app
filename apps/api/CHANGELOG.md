@@ -7,6 +7,16 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.67.0 - 2026-12-15
+
+HF1 security fixes (reactions and home feed review). No response shapes change.
+
+- `likedBy` is retired (M2): the API no longer writes or reads it on player posts and comments, in reactions, post and comment state, suggestions, the visitor feeds and the data export. Counts come from `reactionCounts`/`reactionCount` and "did I react" from the `reactions/{uid}` document. The old `/like` routes still answer, as a 👍 reaction. The data export's `likedPosts` is now derived from the member's 👍 reaction documents on player posts. A one-off script removes the old field (`firebase/functions/scripts/remove-liked-by.ts`, dev only).
+- `GET /v1/me/suggested` (M1): a player post that shares a team's event gets the same host checks as that team's posts (youth, private, page-off, hidden, deleting, drafted league, no listing); only members of the team still get it.
+- Who-reacted lists (L1): blocked either way with the item's author (or, on a comment, its post's author), the caller gets the same 404 as for a deleted item.
+- `GET /v1/me/home` (L2): posts by someone who blocked the caller or whom the caller blocked, and reposts of them, are left out of the feed.
+- New test-only switch `HYLITE_E2E_DISABLE_STATUS_LIMIT=1` (FX4) turns off the per-account status limit, honoured only with `FIRESTORE_EMULATOR_HOST` set (see the README).
+
 ## 0.66.2 - 2026-12-15
 
 - Events hosted by Hylite's official organization no longer charge payers Hylite's service fee (owner decision 2026-12-15). `GET …/pay`, Checkout and the payment sheet charge the fee plus Stripe's card fee only: `feeCents` 0, `feeLabel` "0%", `processingCents` the card fee. Decided from the host team's `official` flag on the server; every other host is unchanged. New shared exports `noPlatformFee` and `officialFeeLabel`; no shape changes.

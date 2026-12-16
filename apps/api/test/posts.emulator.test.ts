@@ -71,7 +71,8 @@ afterAll(async () => {
 describe("posts on Firestore", () => {
   it("likes and unlikes", async () => {
     expect((await call("PUT", "/v1/posts/po-orig/like")).json()).toEqual({ liked: true, likeCount: 1 });
-    expect((await db.doc("posts/po-orig").get()).get("likedBy")).toEqual(["po-user"]);
+    expect((await db.doc("posts/po-orig/reactions/po-user").get()).get("type")).toBe("like");
+    expect((await db.doc("posts/po-orig").get()).get("likedBy")).toEqual([]); // retired: untouched
     expect((await call("DELETE", "/v1/posts/po-orig/like")).json()).toEqual({ liked: false, likeCount: 0 });
   });
 

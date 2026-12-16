@@ -77,9 +77,6 @@ class FakeExportRepository implements ExportRepository {
   async reportsBy(uid: string, limit: number) {
     return this.where((d, s) => s.length === 2 && s[0] === "reports" && d.data.reporterId === uid, limit);
   }
-  async likedPosts(uid: string, limit: number) {
-    return this.where((d, s) => s.length === 2 && s[0] === "posts" && ((d.data.likedBy as string[]) ?? []).includes(uid), limit).map((d) => ({ ...d, data: {} }));
-  }
   async reactionsOf(uid: string, limit: number) {
     return this.where((d, s) => s[s.length - 2] === "reactions" && d.data.uid === uid, limit);
   }
@@ -224,6 +221,8 @@ describe("GET /v1/me/export", () => {
   it("has what they own beyond content: liked posts, follow requests both ways, sign-ups, calendars, invites and usernames (#27)", async () => {
     const at = new Date(now - 3600_000);
     s.store.put("posts/lp1", { authorId: "you", body: "Liked it", likedBy: ["me", "you"] });
+    s.store.put("posts/lp1/reactions/me", { uid: "me", type: "like", createdAt: new Date(0) });
+    s.store.put("posts/lp2/reactions/me", { uid: "me", type: "fire", createdAt: new Date(0) });
     s.store.put("posts/lp2", { authorId: "you", body: "Not liked", likedBy: ["you"] });
     s.store.put("profiles/you", { name: "Yan", private: true });
     s.store.put("profiles/you/followRequests/me", { name: "Mia", username: "mia", createdAt: at });

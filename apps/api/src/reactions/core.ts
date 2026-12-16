@@ -5,15 +5,10 @@
 // API writes both in one transaction; firestore.rules lets no client
 // read or write either.
 //
-// Player posts and their comments also keep `likedBy` in step while older app
-// builds are in use: it holds only the 👍 (like) reactors (owner decision S1/S2,
-// contract section 8b), so old builds show the 👍 count and their Like button
-// reflects "has liked". Until the
-// backfill has run, an item may have `likedBy` and no `reactionCounts`; the
-// likes in it count as "like" reactions without a document.
+// `likedBy` is retired (HF1 M2): nothing here reads or writes it. The old
+// like routes (PUT|DELETE .../like) still answer, as a "like" reaction.
 import {
   applyReaction,
-  defaultReaction,
   isReactionType,
   postReactionMax,
   type ReactionCounts,
@@ -33,22 +28,15 @@ export function storedType(doc: Data | null | undefined): ReactionType | null {
   return isReactionType(t) ? t : null;
 }
 
-/**
- * The totals of [parent]: its `reactionCounts`, or, before the backfill,
- * its `likedBy` as "like" reactions (only for items that keep likedBy).
- */
-export function countsOf(parent: Data, keepLikedBy: boolean): ReactionCounts {
+/** The totals of [parent]: its `reactionCounts` (none stored: no reactions). */
+export function countsOf(parent: Data): ReactionCounts {
   const stored = parent.reactionCounts;
-  if (stored && typeof stored === "object") return summarizeReactions(stored).counts;
-  const likes = keepLikedBy ? people(parent.likedBy).length : 0;
-  return likes > 0 ? { like: likes } : {};
+  return stored && typeof stored === "object" ? summarizeReactions(stored).counts : {};
 }
 
-/** The caller's reaction on an item: their document's type, else (legacy) a like in likedBy. */
-export function currentReaction(reaction: Data | null, parent: Data, uid: string, keepLikedBy: boolean): ReactionType | null {
-  const type = storedType(reaction);
-  if (type) return type;
-  return keepLikedBy && people(parent.likedBy).includes(uid) ? "like" : null;
+/** The caller's reaction on an item: their document's type. */
+export function currentReaction(reaction: Data | null): ReactionType | null {
+  return storedType(reaction);
 }
 
 export interface ReactArgs {
@@ -60,8 +48,6 @@ export interface ReactArgs {
   uid: string;
   /** The reaction to end up with, or null to take theirs back. */
   to: ReactionType | null;
-  /** Keep `likedBy` in step (player posts and their comments). */
-  keepLikedBy: boolean;
   /** "post" or "comment", for the cap's message. */
   noun: string;
 }
@@ -74,8 +60,8 @@ export interface ReactArgs {
  */
 export async function reactTx(tx: Tx, a: ReactArgs): Promise<ReactionResult> {
   const doc = await tx.get(a.reactionPath);
-  const from = currentReaction(doc, a.parent, a.uid, a.keepLikedBy);
-  const before = countsOf(a.parent, a.keepLikedBy);
+  const from = currentReaction(doc);
+  const before = countsOf(a.parent);
   const summaryBefore = summarizeReactions(before);
   if (from === a.to) return { reaction: from, ...summaryBefore };
   if (from === null && summaryBefore.total >= postReactionMax) {
@@ -84,20 +70,10 @@ export async function reactTx(tx: Tx, a: ReactArgs): Promise<ReactionResult> {
   const counts = applyReaction(before, from, a.to);
   const summary = summarizeReactions(counts);
   const patch: Data = { reactionCounts: summary.counts, reactionCount: summary.total };
-  if (a.keepLikedBy) {
-    const liked = people(a.parent.likedBy);
-    const without = liked.filter((u) => u !== a.uid);
-    // Only 👍 reactors are in likedBy: changing to another type takes the uid out, changing to 👍 puts it in.
-    patch.likedBy = a.to === defaultReaction ? [...without, a.uid] : without;
-  }
   if (a.to) {
     if (doc) tx.merge(a.reactionPath, { uid: a.uid, type: a.to, updatedAt: serverTime });
     else {
-      // A like from before the backfill (in likedBy, with no document) that changes type:
-      // the author was told about it already, so the new document is marked as a backfilled
-      // one and the notification trigger treats it as no news (reactionChange).
-      const legacy = from !== null;
-      tx.set(a.reactionPath, { uid: a.uid, type: a.to, createdAt: serverTime, updatedAt: serverTime, ...(legacy ? { backfill: true } : {}) });
+      tx.set(a.reactionPath, { uid: a.uid, type: a.to, createdAt: serverTime, updatedAt: serverTime });
     }
   } else {
     tx.delete(a.reactionPath);

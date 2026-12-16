@@ -270,13 +270,15 @@ describe("comments", () => {
   });
 
   it("likes and unlikes as the caller only", async () => {
-    s.store.put("posts/p/comments/c", { body: "x", authorId: "sam", likedBy: ["pat"] });
+    s.store.put("posts/p/comments/c", { body: "x", authorId: "sam", likedBy: ["pat"], reactionCounts: { like: 1 }, reactionCount: 1 });
+    s.store.put("posts/p/comments/c/reactions/pat", { uid: "pat", type: "like" });
     let res = await s.call("PUT", "/v1/posts/p/comments/c/like");
     expect(res.json()).toEqual({ liked: true, likeCount: 2 });
     res = await s.call("PUT", "/v1/posts/p/comments/c/like");
     expect(res.json()).toEqual({ liked: true, likeCount: 2 });
     res = await s.call("DELETE", "/v1/posts/p/comments/c/like");
     expect(res.json()).toEqual({ liked: false, likeCount: 1 });
+    // likedBy is retired: left exactly as it was.
     expect(s.store.doc("posts/p/comments/c")!.likedBy).toEqual(["pat"]);
   });
 });

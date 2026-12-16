@@ -311,8 +311,7 @@ export class ExportService {
       this.repo.ownCollection(`users/${uid}/blocks`, L.blocks),
       this.repo.reportsBy(uid, L.reports),
     ]);
-    const [likes, reactionDocs, sentRequests, receivedRequests, signupDocs, calendarDocs, invites, names] = await Promise.all([
-      this.repo.likedPosts(uid, L.likedPosts),
+    const [reactionDocs, sentRequests, receivedRequests, signupDocs, calendarDocs, invites, names] = await Promise.all([
       this.repo.reactionsOf(uid, reactionsLimit),
       this.repo.followRequestsSent(uid, L.followRequests),
       this.repo.ownCollection(`profiles/${uid}/followRequests`, L.followRequests),
@@ -364,7 +363,14 @@ export class ExportService {
         L.reports,
       ),
       // Never `ageRefusals`: it only holds a sealed refused birth date, and is left out on purpose.
-      likedPosts: section(likes.map((d) => ({ postId: d.id })), L.likedPosts),
+      // Derived from their 👍 reaction documents on player posts (`posts/{id}/reactions/{uid}`): `likedBy` is retired.
+      likedPosts: section(
+        reactionDocs.flatMap((d) => {
+          const m = /^posts\/([^/]+)\/reactions\/[^/]+$/.exec(d.path);
+          return m && d.data.type === "like" ? [{ postId: m[1]! }] : [];
+        }),
+        L.likedPosts,
+      ),
       // Their reactions on posts, team posts and comments: where (the item's path), which, when. Not the item's content.
       reactions: section(
         reactionDocs.flatMap((d) => (d.path.includes("/reactions/") ? [{ path: d.path, type: str(d.data.type) ?? "", createdAt: isoOf(d.data.createdAt) ?? null }] : [])),

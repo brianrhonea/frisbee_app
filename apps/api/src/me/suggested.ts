@@ -63,11 +63,18 @@ const ms = (v: unknown): number | null => {
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 const listLength = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
-/** Everyone who reacted to a post: its `reactionCount`, else its by-type totals, else (before the backfill) its likedBy. */
+/** Everyone who reacted to a post: its `reactionCount`, else its by-type totals. */
 function reactionCountOf(d: Data): number {
   if (typeof d.reactionCount === "number") return count(d.reactionCount);
   if (d.reactionCounts && typeof d.reactionCounts === "object") return summarizeReactions(d.reactionCounts).total;
-  return listLength(d.likedBy);
+  return 0;
+}
+
+/** The team of the event a player post shares, if it shares one of a team's. */
+function sharedEventTeam(d: Data): string | undefined {
+  const e = d.event;
+  const t = e && typeof e === "object" ? (e as Data).teamId : undefined;
+  return typeof t === "string" && t ? t : undefined;
 }
 
 interface Candidate {
@@ -148,7 +155,7 @@ export class SuggestedService {
     // The rest, in rank order a chunk at a time, until there are enough.
     const items: SuggestedItem[] = [];
     for (let i = 0; i < ranked.length && items.length < suggestedMax; i += chunkSize) {
-      const kept = await this.passing(uid, ranked.slice(i, i + chunkSize), now);
+      const kept = await this.passing(uid, ranked.slice(i, i + chunkSize), now, new Set(memberTeams));
       for (const c of kept) {
         if (items.length < suggestedMax) items.push(c);
       }
@@ -157,9 +164,11 @@ export class SuggestedService {
   }
 
   /** [chunk] without what the author, the team or the member's own reactions rule out, as items, in order. */
-  private async passing(uid: string, chunk: Candidate[], now: number): Promise<SuggestedItem[]> {
+  private async passing(uid: string, chunk: Candidate[], now: number, memberOf: Set<string>): Promise<SuggestedItem[]> {
     const authors = [...new Set(chunk.flatMap((c) => (typeof c.doc.data.authorId === "string" && c.doc.data.authorId ? [c.doc.data.authorId] : [])))];
-    const teamIds = [...new Set(chunk.flatMap((c) => (c.teamId ? [c.teamId] : [])))];
+    // A team post's team, and the team of an event a player post shares (it carries the event's location).
+    const hostOf = (c: Candidate): string | undefined => (c.kind === "team" ? c.teamId : sharedEventTeam(c.doc.data));
+    const teamIds = [...new Set(chunk.flatMap((c) => hostOf(c) ?? []))];
     const reactionPath = (c: Candidate) => (c.kind === "team" ? `${p.team(c.teamId!)}/posts/${c.doc.id}/reactions/${uid}` : `posts/${c.doc.id}/reactions/${uid}`);
     const [profiles, limits, listings, teams, reacted] = await Promise.all([
       this.store.getAll(authors.map(p.profile)),
@@ -181,7 +190,7 @@ export class SuggestedService {
     const out: SuggestedItem[] = [];
     chunk.forEach((c, i) => {
       const d = c.doc.data;
-      if (reacted[i] || (Array.isArray(d.likedBy) && d.likedBy.includes(uid))) return;
+      if (reacted[i]) return;
       const author = typeof d.authorId === "string" ? d.authorId : "";
       if (author) {
         if (blocked.has(author) || unconfirmed.has(author)) return;
@@ -192,6 +201,14 @@ export class SuggestedService {
         if (lim?.mutedUntil instanceof Date && lim.mutedUntil.getTime() > now) return;
       }
       if (c.kind === "user") {
+        // A shared team event is held to the same host checks as a team's own posts (youth, private, drafted league).
+        const eventTeam = sharedEventTeam(d);
+        // Members of that team already see its events, so the checks are for everyone else.
+        if (eventTeam && !memberOf.has(eventTeam)) {
+          const eh = host.get(eventTeam);
+          if (!eh?.listing || !eh.team || eh.team.deletingAt) return;
+          if (isPrivateHost(eh.listing, eh.team) || isYouthHost(eh.listing, eh.team) || isDraftedLeagueTeam(eventTeam)) return;
+        }
         out.push({ kind: "user", post: this.userPost(c.doc) });
         return;
       }

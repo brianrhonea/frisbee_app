@@ -2789,8 +2789,9 @@ service cloud.firestore {
                 && sharesOwnTeamEvent(request.resource.data)));
       // Anyone reposts it (reposts of reposts go to the original, so a
       // repost's own repostedBy never changes). Reactions are the API's
-      // (reactions/{uid}, reactionCounts, reactionCount, and likedBy kept
-      // in step for older apps): no client writes any of them.
+      // (reactions/{uid}, reactionCounts, reactionCount): no client writes
+      // any of them, and no client writes `likedBy` (retired: the API no
+      // longer writes it either).
       allow update: if accountOk()
         && canSeePost(resource.data)
         && !blockedWith(resource.data.authorId)
@@ -2851,7 +2852,7 @@ service cloud.firestore {
           && request.resource.data.body.size() > 0
           && request.resource.data.editedAt == request.time;
         // Reactions on it are the API's (reactions/{uid}, reactionCounts,
-        // reactionCount, likedBy): no client writes them.
+        // reactionCount): no client writes them, nor the retired likedBy.
         allow delete: if accountOk()
           && (resource.data.authorId == uid() || post().authorId == uid());
       }
