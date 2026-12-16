@@ -27,6 +27,10 @@ bool isSignInCancelled(Object? error) {
   };
 }
 
+/// What a failed load says when the device can't reach the network (the
+/// website uses the same words).
+const offlineMessage = "You're offline. Check your connection and try again.";
+
 /// User-facing text for an error [Result] or exception.
 String errorMessage(Object? error) {
   final e = error is Error ? error.error : error;

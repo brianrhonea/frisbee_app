@@ -89,7 +89,7 @@ void main() {
       final p = UserPost.fromMap('p1', {
         'kind': 'text',
         'body': 'Hi',
-        'likedBy': ['a', 'b'],
+        'reactionCounts': {'like': 2},
         'repostedBy': ['c'],
       });
       expect(p.likeCount, 2);

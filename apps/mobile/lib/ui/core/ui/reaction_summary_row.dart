@@ -59,7 +59,7 @@ class ReactionSummaryRow extends StatelessWidget {
             widthFactor: i == top.length - 1 ? 1 : 0.65,
             child: Text(
               top[i].emoji,
-              style: const TextStyle(fontSize: 15, height: 1.2),
+              style: TextStyle(fontSize: AppText.body.fontSize, height: 1.2),
             ),
           ),
         const SizedBox(width: AppSpace.xs),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/post_comment.dart';
+import '../../../domain/models/reactions.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
@@ -146,7 +147,11 @@ class PostCommentsHandler {
   CommentTile tile(PostComment c) => CommentTile(
     comment: c,
     reactions: vm.actions.reactions,
-    liked: c.likedByUser(vm.uid),
+    liked:
+        vm.actions.reactions.myReaction(
+          ReactionTarget.comment(c.postId, c.id),
+        ) !=
+        null,
     onLike: vm.uid.isEmpty ? null : () => vm.toggleCommentLike.execute(c),
     onReply: () => reply(c),
     onEdit: vm.canEditComment(c) ? () => edit(c) : null,

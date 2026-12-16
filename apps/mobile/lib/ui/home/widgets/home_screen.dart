@@ -34,6 +34,7 @@ import 'home_cards.dart';
 import '../../posts/widgets/inline_composer.dart';
 import '../../posts/widgets/post_composer.dart';
 import '../../core/ui/skeleton.dart';
+import '../../core/ui/status_views.dart';
 
 /// The home feed: one list of the user's own posts, their teams' and
 /// communities', and those of who and what they follow, newest first, under
@@ -359,9 +360,18 @@ class _HomeScreenState extends State<HomeScreen> {
         PlacedSuggested(:final item) => SuggestedPost(child: _feedCard(item)),
       },
     if (vm.postsError)
-      _FeedNote(
-        text: "Couldn't load posts.",
-        action: ('Try again', vm.refreshFeed),
+      // The shared error state: announced as it appears; says so when
+      // the device is offline.
+      // Follows the connection while it shows.
+      ListenableBuilder(
+        listenable: vm.connectivity ?? vm,
+        builder: (context, _) => ErrorState(
+          key: const Key('feed-error'),
+          title: "Couldn't load posts.",
+          error: vm.offline ? offlineMessage : null,
+          onRetry: vm.refreshFeed,
+          retryLabel: 'Try again',
+        ),
       )
     else if (vm.hasMorePosts)
       Center(
@@ -520,41 +530,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // Feed -----------------------------------------------------------------------
 
-/// A line under a feed: where it ends, or that a page failed, with
-/// [action] (a label and what it does) beside it.
-class _FeedNote extends StatelessWidget {
-  const _FeedNote({required this.text, this.action});
-
-  final String text;
-  final (String, VoidCallback)? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            action == null ? Icons.check_circle_outline : Icons.error_outline,
-            size: 15,
-            color: c.muted,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(text, style: TextStyle(fontSize: 12, color: c.muted)),
-          ),
-          if (action case (final label, final onTap)) ...[
-            const SizedBox(width: 6),
-            TextButton(onPressed: onTap, child: Text(label)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _CaughtUp extends StatelessWidget {
   const _CaughtUp({required this.empty, required this.followsAnything});
 
@@ -565,12 +540,12 @@ class _CaughtUp extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.check_circle_outline, size: 15, color: c.muted),
-          const SizedBox(width: 6),
+          Icon(Icons.check_circle_outline, size: 16, color: c.muted),
+          const SizedBox(width: AppSpace.sm),
           Flexible(
             child: Text(switch ((empty, followsAnything)) {
               (true, false) =>
@@ -578,7 +553,7 @@ class _CaughtUp extends StatelessWidget {
                     'see their news here.',
               (true, true) => 'No posts yet. News you follow shows up here.',
               _ => "You're all caught up.",
-            }, style: TextStyle(fontSize: 12, color: c.muted)),
+            }, style: AppText.caption.copyWith(color: c.muted)),
           ),
         ],
       ),

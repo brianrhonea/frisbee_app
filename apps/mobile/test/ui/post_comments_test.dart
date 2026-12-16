@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/direct_message.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
+import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/ui/posts/view_models/post_detail_viewmodel.dart';
 import 'package:frisbee_app/ui/posts/view_models/send_post_viewmodel.dart';
@@ -160,13 +161,18 @@ void main() {
     final vm = open('p1');
     addTearDown(vm.dispose);
     await pumpEventQueue();
+    final target = ReactionTarget.comment('p1', vm.comments!.single.id);
+    final calls = posts.reactions.setCalls;
+    // Only the view model's command, twice: a 👍, then taken back.
     await vm.toggleCommentLike.execute(vm.comments!.single);
     await pumpEventQueue();
-    expect(vm.comments!.single.likedByUser(testUser.uid), isTrue);
-    expect(vm.comments!.single.likeCount, 1);
+    expect(vm.actions.reactions.myReaction(target), ReactionType.like);
+    expect(calls.last.$2, ReactionType.like);
     await vm.toggleCommentLike.execute(vm.comments!.single);
     await pumpEventQueue();
-    expect(vm.comments!.single.likeCount, 0);
+    expect(vm.actions.reactions.myReaction(target), isNull);
+    expect(calls.last.$2, isNull);
+    expect(calls, hasLength(2));
   });
 
   test('sends a post to recent people and anyone found, once each', () async {

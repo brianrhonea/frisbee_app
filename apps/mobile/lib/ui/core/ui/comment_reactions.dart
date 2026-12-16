@@ -162,7 +162,7 @@ class CommentReactionPill extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: c.card,
-                border: Border.all(color: c.border),
+                border: Border.all(color: c.borderStrong),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
               child: Padding(
@@ -175,7 +175,10 @@ class CommentReactionPill extends StatelessWidget {
                   children: [
                     Text(
                       summary.top.first.emoji,
-                      style: const TextStyle(fontSize: 13, height: 1.2),
+                      style: const TextStyle(
+                        fontSize: AppEmoji.pill,
+                        height: 1.2,
+                      ),
                     ),
                     const SizedBox(width: AppSpace.xs),
                     Text(

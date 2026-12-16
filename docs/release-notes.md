@@ -10,6 +10,14 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.113
+
+- **Team posts:** the text under a team post's big photo now lines up on the left, like the website.
+- **Reading size:** post text is a bit larger (16) and easier to read.
+- **Home feed errors:** when posts can't load you now see a clear message with a Try again button. If your phone is offline it says "You're offline. Check your connection and try again." The same message shows if the list of who reacted can't load while offline.
+- **Reactions:** the reaction bar and the small reaction pill on comments have a clearer outline.
+- **Large text:** the "Needs you" cards on Home no longer clip at very large text sizes.
+
 ## 0.0.112
 
 - **Fees on Hylite's own events:** when Hylite hosts the event, paying online shows only the card processing fee (for example $1.80 on a $50 fee). There is no Hylite service fee.

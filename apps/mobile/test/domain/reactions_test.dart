@@ -225,18 +225,17 @@ void main() {
       final p = UserPost.fromMap('p1', {
         'reactionCounts': {'like': 1, 'fire': 2},
         'reactionCount': 3,
-        'likedBy': ['a', 'b', 'c', 'd'],
       });
       expect(p.reactions.counts, {ReactionType.like: 1, ReactionType.fire: 2});
       expect(p.likeCount, 3);
     });
 
-    test('an older post has only likedBy: they count as 👍', () {
+    test('a retired likedBy is ignored (counts come from reactionCounts)', () {
       final p = UserPost.fromMap('p1', {
         'likedBy': ['a', 'b'],
       });
-      expect(p.reactions.counts, {ReactionType.like: 2});
-      expect(p.likeCount, 2);
+      expect(p.reactions.total, 0);
+      expect(p.likeCount, 0);
       expect(p.hasReactionCounts, isFalse);
     });
 
