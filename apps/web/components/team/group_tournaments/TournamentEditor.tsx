@@ -1,4 +1,5 @@
 "use client";
+import { confirmMessage, newFormatNote } from "@/lib/formatChange";
 import {
   type GroupPlayer,
   type GroupSchedulePlan,
@@ -379,7 +380,7 @@ function Editor({
   async function publish() {
     if (!user || problem || working.current) return;
     working.current = true;
-    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: "This replaces every game, including scores already entered.", confirmLabel: "Replace schedule", destructive: true }))) {
+    if (published && !(await askConfirm({ title: "Publish a new schedule?", message: confirmMessage("This replaces every game, including scores already entered.", newFormatNote(settings.format, teams.length, settings.poolCount)), confirmLabel: "Replace schedule", destructive: true }))) {
       working.current = false;
       return;
     }

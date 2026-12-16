@@ -4,6 +4,10 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.4 — 2026-12-16
+
+FMT1 follow-up: hosts are warned before re-publishing. When a division's games are already published, the Regenerate confirm (hosted tournaments) and the Publish a new schedule confirm (group tournaments) now also say, for pool play with a placement bracket of 6 teams in 1 pool, 10 in 2 or 16 in 4, that the division will switch to the new format for N teams, with a one-line description. The scores-lost wording and the destructive confirm are unchanged; other divisions see no new sentence. App counterpart: the same wording in the Flutter app.
+
 ## 0.99.3 — 2026-12-16
 
 FMT1: tournament formats in the shared engine (web counterpart of app 0.0.114; no web code changed). New schedules for pool play with a placement bracket: 6 teams play one pool of 6 and then semifinals, a final, a 3rd place game and 5th v 6th; 10 teams play two pools of 5 with four crossovers (A2 v B3, A3 v B2, A4 v B5, A5 v B4) and only A1 and B1 wait; 16 teams play four pools of 4, then crossovers for the quarterfinals and a game for every place. 8 and 12 teams are unchanged. Games already generated are never changed; only a new Generate or Publish uses the new formats.

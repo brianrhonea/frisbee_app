@@ -3,6 +3,7 @@
 // tabs, by division: publishing the schedule, the games with score
 // reporting and confirming for captains and final scores for the host,
 // pool standings, the bracket and final places.
+import { confirmMessage, newFormatNote } from "@/lib/formatChange";
 import {
   awaitingSeeds,
   bracketSeeds,
@@ -423,7 +424,7 @@ function PublishCard({ s }: { s: TournamentState }) {
   const played = s.games.some((g) => g.status !== "scheduled");
   async function publish() {
     if (!plan || !d) return;
-    if (s.published && !(await askConfirm({ title: "Regenerate the schedule?", message: played ? "Scores already entered are lost: every game is regenerated from the current seeds." : "Every game is regenerated from the current seeds.", confirmLabel: "Regenerate", destructive: true }))) return;
+    if (s.published && !(await askConfirm({ title: "Regenerate the schedule?", message: confirmMessage(played ? "Scores already entered are lost: every game is regenerated from the current seeds." : "Every game is regenerated from the current seeds.", t?.kind === "league" ? "" : newFormatNote(d.settings.format, d.seeds.length, d.settings.poolCount)), confirmLabel: "Regenerate", destructive: true }))) return;
     await run(`${divisionPath(s.id, d.id)}/schedule`, "PUT", {
       games: plan.games.map((g) => ({
         id: g.id,
