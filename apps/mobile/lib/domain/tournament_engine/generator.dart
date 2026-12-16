@@ -76,6 +76,7 @@ SchedulePlan scheduleFor(List<String> teams, TournamentSettings s) {
       _doubleElim(b, [for (final t in teams) _Entrant.team(t)]);
     case TournamentFormat.poolsPlacement:
       final count = s.poolCount.clamp(1, teams.length ~/ 2);
+      if (_poolsPlacementFormat(b, teams, count)) break;
       _placement(
         b,
         count == 1
@@ -351,6 +352,174 @@ void _placement(_Builder b, List<_Entrant> entrants) {
     level = next;
     round++;
   }
+}
+
+/// A bracket for [_playBrackets]: its slots in match order, the best place
+/// it decides and the round it starts in.
+typedef _Bracket = ({List<_Entrant?> slots, int place, int start});
+
+/// Plays several brackets side by side, round by round (a game is always
+/// listed after the games it waits for): each bracket's losers go on to a
+/// bracket for the places below, as in [_placement], so every team ends
+/// with one final place. A bracket starts in its own round: a crossover
+/// bracket waits for the games that feed it.
+void _playBrackets(_Builder b, List<_Bracket> brackets) {
+  var pending = brackets;
+  for (var round = 1; pending.isNotEmpty; round++) {
+    final active = [
+      for (final w in pending)
+        if (w.start <= round) w,
+    ];
+    final next = <_Bracket>[];
+    for (final (:slots, :place, start: _) in active) {
+      if (slots.length < 2) continue;
+      final matches = slots.length ~/ 2;
+      final name = _roundName(matches, round);
+      final label = place == 1
+          ? name
+          : matches == 1
+          ? '${ordinal(place)} place'
+          : '${ordinal(place)}–${ordinal(place + slots.length - 1)} '
+                '${name.toLowerCase()}';
+      final stage = place == 1 ? GameStage.winners : GameStage.placement;
+      final results = [
+        for (var i = 0; i < matches; i++)
+          b.match(
+            stage: stage,
+            round: round,
+            label: label,
+            a: slots[2 * i],
+            c: slots[2 * i + 1],
+            place: matches == 1 ? place : null,
+          ),
+      ];
+      if (matches == 1) continue;
+      next
+        ..add((
+          slots: [for (final r in results) r.winner],
+          place: place,
+          start: round + 1,
+        ))
+        ..add((
+          slots: [for (final r in results) r.loser],
+          place: place + matches,
+          start: round + 1,
+        ));
+    }
+    pending = [
+      for (final w in pending)
+        if (w.start > round) w,
+      ...next,
+    ];
+  }
+}
+
+_Entrant _poolRank(String pool, int rank) =>
+    _Entrant.source(PoolRank(pool, rank));
+
+/// Pool placement formats (FMT1) for the field sizes that have one: 6
+/// teams in one pool, 10 in two, 16 in four. Anything else returns false
+/// and plays the generic [_placement].
+bool _poolsPlacementFormat(_Builder b, List<String> teams, int count) {
+  _Match cross(_Entrant a, _Entrant c) => b.match(
+    stage: GameStage.crossover,
+    round: 1,
+    label: 'Crossover',
+    a: a,
+    c: c,
+  );
+  if (teams.length == 6 && count == 1) {
+    // One pool of 6; the top four play semifinals, a final and a 3rd place
+    // game; 5th plays 6th.
+    _pools(b, teams, 1);
+    _playBrackets(b, [
+      (
+        slots: [
+          _poolRank('A', 1),
+          _poolRank('A', 4),
+          _poolRank('A', 2),
+          _poolRank('A', 3),
+        ],
+        place: 1,
+        start: 1,
+      ),
+      (slots: [_poolRank('A', 5), _poolRank('A', 6)], place: 5, start: 1),
+    ]);
+    return true;
+  }
+  if (teams.length == 10 && count == 2) {
+    // Two pools of 5. Four crossovers; only the pool winners wait, then
+    // enter at the semifinals; the crossover losers play for 7th to 10th.
+    _pools(b, teams, 2);
+    final x = [
+      cross(_poolRank('A', 2), _poolRank('B', 3)),
+      cross(_poolRank('A', 3), _poolRank('B', 2)),
+      cross(_poolRank('A', 4), _poolRank('B', 5)),
+      cross(_poolRank('A', 5), _poolRank('B', 4)),
+    ];
+    final w = [for (final m in x) m.winner];
+    final l = [for (final m in x) m.loser];
+    _playBrackets(b, [
+      // An 8-slot bracket: A1 and B1 are byes (seeds 1 and 2).
+      (
+        slots: [
+          _poolRank('A', 1),
+          null,
+          w[1],
+          w[2],
+          _poolRank('B', 1),
+          null,
+          w[0],
+          w[3],
+        ],
+        place: 1,
+        start: 2,
+      ),
+      (slots: [l[0], l[3], l[1], l[2]], place: 7, start: 2),
+    ]);
+    return true;
+  }
+  if (teams.length == 16 && count == 4) {
+    // Four pools of 4. Pool winners wait; 2nd v 3rd of another pool cross
+    // over for the other four quarterfinal places; every team then plays
+    // on for its place (4th places and crossover losers included).
+    _pools(b, teams, 4);
+    final ad = cross(_poolRank('A', 2), _poolRank('D', 3));
+    final bc = cross(_poolRank('B', 2), _poolRank('C', 3));
+    final cb = cross(_poolRank('C', 2), _poolRank('B', 3));
+    final da = cross(_poolRank('D', 2), _poolRank('A', 3));
+    // Each pool winner meets a crossover winner from two other pools: A1 v
+    // the B2 v C3 winner, D1 v C2 v B3, B1 v A2 v D3, C1 v D2 v A3.
+    _playBrackets(b, [
+      (
+        slots: [
+          _poolRank('A', 1),
+          bc.winner,
+          _poolRank('D', 1),
+          cb.winner,
+          _poolRank('B', 1),
+          ad.winner,
+          _poolRank('C', 1),
+          da.winner,
+        ],
+        place: 1,
+        start: 2,
+      ),
+      (slots: [ad.loser, bc.loser, cb.loser, da.loser], place: 9, start: 2),
+      (
+        slots: [
+          _poolRank('A', 4),
+          _poolRank('D', 4),
+          _poolRank('B', 4),
+          _poolRank('C', 4),
+        ],
+        place: 13,
+        start: 1,
+      ),
+    ]);
+    return true;
+  }
+  return false;
 }
 
 /// Double elimination: a winners' bracket, a losers' bracket fed by its

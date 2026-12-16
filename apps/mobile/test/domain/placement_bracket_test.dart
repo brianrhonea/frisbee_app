@@ -94,8 +94,10 @@ void main() {
     });
   }
 
-  test('a 6-team bracket starts with crossovers and labels places', () {
-    final seeds = [for (var i = 1; i <= 6; i++) 't$i'];
+  // 6 teams in one pool now play the pool and a bracket of four (FMT1, see
+  // tournament_formats_fmt1_test.dart); 7 teams show the crossover round.
+  test('a 7-team bracket starts with crossovers and labels places', () {
+    final seeds = [for (var i = 1; i <= 7; i++) 't$i'];
     final games = scheduleFor(
       seeds,
       TournamentSettings(
@@ -105,7 +107,7 @@ void main() {
       ),
     ).games.where((g) => g.stage != GameStage.pool).toList();
     // A single pool feeds the bracket directly by pool finish.
-    expect(games.where((g) => g.stage == GameStage.crossover), hasLength(2));
+    expect(games.where((g) => g.stage == GameStage.crossover), hasLength(3));
     final labels = games.map((g) => g.label).toSet();
     expect(
       labels,

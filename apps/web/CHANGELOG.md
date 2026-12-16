@@ -4,6 +4,10 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.3 — 2026-12-16
+
+FMT1: tournament formats in the shared engine (web counterpart of app 0.0.114; no web code changed). New schedules for pool play with a placement bracket: 6 teams play one pool of 6 and then semifinals, a final, a 3rd place game and 5th v 6th; 10 teams play two pools of 5 with four crossovers (A2 v B3, A3 v B2, A4 v B5, A5 v B4) and only A1 and B1 wait; 16 teams play four pools of 4, then crossovers for the quarterfinals and a game for every place. 8 and 12 teams are unchanged. Games already generated are never changed; only a new Generate or Publish uses the new formats.
+
 ## 0.99.1 — 2026-12-15
 
 Native form controls (owner report: some fields looked like plain HTML).

@@ -140,18 +140,18 @@ void main() {
                 as List)
             .cast<String>();
     expect(first(8, 2), ['A1 v B4', 'B2 v A3', 'B1 v A4', 'A2 v B3']);
-    expect(first(10, 2), ['B4 v A5', 'A4 v B5']);
+    // 10 and 16 teams in 2 and 4 pools changed with FMT1 (owner decision
+    // 2026-12-15; before: 10 gave B4 v A5, A4 v B5 and 16 a full bracket).
+    expect(first(10, 2), ['A2 v B3', 'A3 v B2', 'A4 v B5', 'A5 v B4']);
     expect(first(12, 4), ['C2 v B3', 'B2 v C3', 'D2 v A3', 'A2 v D3']);
-    expect(first(16, 4).toSet(), {
-      'B1 v C4',
-      'C2 v B3',
-      'C1 v B4',
-      'A1 v D4',
-      'D2 v A3',
-      'D1 v A4',
+    expect(first(16, 4), [
       'A2 v D3',
       'B2 v C3',
-    });
+      'C2 v B3',
+      'D2 v A3',
+      'A4 v D4',
+      'B4 v C4',
+    ]);
   });
 
   test('12 teams in 3 pools keeps the pairings it had', () {

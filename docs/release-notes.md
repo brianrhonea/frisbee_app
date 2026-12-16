@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.114
+
+- **Tournament formats:** new tournaments with 6, 10 or 16 teams get the standard formats. 6 teams play one pool, then semifinals, a final, a 3rd place game and a 5th v 6th game. 10 teams play two pools of 5, then four crossover games; only the two pool winners wait, then the top eight play on and every team plays for a final place. 16 teams play four pools of 4, then crossovers for the quarterfinals and games for every place from 1st to 16th. 8 and 12 teams are the same as before, and tournaments already created don't change.
+
 ## 0.0.113
 
 - **Team posts:** the text under a team post's big photo now lines up on the left, like the website.

@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.114 | 2026-12-16 | `feature/fmt1-formats`                      |                     |
 | 0.0.113 | 2026-12-15 | `fix/hf1-app-design`                        |                     |
 | 0.0.112 | 2026-12-15 | `fix/pay3-app-wording`                      |                     |
 | 0.0.111 | 2026-12-14 | `fix/fx3-home-header-text-scale`            |                     |
@@ -126,6 +127,18 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.114 — FMT1 tournament formats (engine)
+
+Branch `feature/fmt1-formats` (owner decisions 2026-12-15, `docs/specifications/tournament-formats-research.md`).
+Shared tournament engine only (`generator.dart`, mirrored in `packages/shared/src/tournament_engine.ts`);
+no schema, rules or UI change. Pool play with a placement bracket now has formats for three field sizes:
+6 teams (one pool of 6, then semifinals, final, 3rd place and 5th v 6th), 10 teams (two pools of 5,
+four crossovers, only A1 and B1 wait, 8-slot bracket, crossover losers play 7th to 10th) and 16 teams
+(four pools of 4, pool winners wait, four crossovers for the other quarterfinal places, a game for every
+place 1 to 16). 8 and 12 teams and every other team count are byte-identical to before (pinned in
+`fixtures/tournament_engine/format_baseline.json`); generated or seeded events never change. Web counterpart: web 0.99.3 (shared engine). Tests:
+`test/domain/tournament_formats_fmt1_test.dart`, `packages/shared/test/tournament_formats_fmt1.test.ts`.
 
 ## 0.0.113 — HF1 design fixes (app)
 
