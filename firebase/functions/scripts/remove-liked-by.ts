@@ -5,9 +5,10 @@
 //
 // - Dry run by default: reads only and prints what it would change. Writes happen only with --apply.
 // - Refuses any project but the dev project (frisbee-app-brianrhonea-dev) or a Firestore emulator.
-// - Safe order: run scripts/backfill-reactions.ts first. An item whose likedBy still lists a person with no
-//   reaction document would lose that like for good, so it is SKIPPED and reported (re-run the backfill, then this).
-//   --even-if-not-backfilled removes it anyway.
+// - An item whose likedBy still lists a person with no reaction document is SKIPPED and reported. Once HF1 is
+//   live those entries are stale (the API stopped writing likedBy: they are likes people took back, or accounts
+//   that were deleted), so do NOT re-run scripts/backfill-reactions.ts, which would bring them back as reactions:
+//   clear them with --even-if-not-backfilled.
 // - Safe to rerun: an item without `likedBy` is left alone.
 //
 // Emulator (start one with `firebase emulators:start --only firestore`):
@@ -57,7 +58,7 @@ export async function runRemoveLikedBy(
     summary.withField++;
     if (!opts.evenIfNotBackfilled && !(await backfilled(db, ref, likers(data.likedBy)))) {
       summary.skipped++;
-      log(`skipped ${ref.path}: a person in likedBy has no reaction document (run backfill-reactions first)`);
+      log(`skipped ${ref.path}: a person in likedBy has no reaction document (stale since HF1: clear with --even-if-not-backfilled, do not re-run the backfill)`);
       return;
     }
     summary.removed++;
@@ -83,6 +84,12 @@ export async function runRemoveLikedBy(
   log(
     `${summary.looked} posts and comments looked at, ${summary.withField} with likedBy, ${summary.removed} ${opts.apply ? "cleaned" : "to clean"}, ${summary.skipped} skipped (not backfilled).`,
   );
+  if (summary.skipped > 0) {
+    log(
+      `${summary.skipped} items were skipped because a person in their likedBy has no reaction document. Once HF1 is live those entries are stale ` +
+        "(likes taken back, deleted accounts), so rerun with --even-if-not-backfilled to clear them; do not re-run scripts/backfill-reactions.ts, which would revive them.",
+    );
+  }
   if (!opts.apply) log("Dry run: nothing written. Rerun with --apply.");
   return summary;
 }

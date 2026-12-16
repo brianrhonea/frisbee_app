@@ -6,6 +6,7 @@ import type { Data, Doc } from "../browse/repository.js";
 import { nextCursor, originalsOf, withOriginal } from "../browse/reposts.js";
 import { seesEvent as seesTeamEvent } from "../hub/access.js";
 import { isMember, kindOf, mapOf, roleIn } from "../teams/access.js";
+import { redactHiddenEvents } from "../browse/event_hosts.js";
 import type { BlockLookup } from "../moderation/block_lookup.js";
 import type { MeRepository } from "./repository.js";
 
@@ -196,9 +197,11 @@ export class MeService {
       const view = postView(d.data);
       return { ...view, id: d.id, images: this.images(view.images) } as PublicPost;
     };
-    return docs
+    const views = docs
       .filter((d) => postAuthors(d.data).every(sees))
       .map((d) => withOriginal(show(d), d, originals, (o) => (postAuthors(o.data).every(sees) ? show(o) : null) as PublicPost));
+    // A shared team event stays with that team's members unless the team is public (browse/event_hosts.ts).
+    return redactHiddenEvents(views, this.repo.eventHosts?.bind(this.repo), viewer);
   }
 
   /** A player's page for a signed-in member (`GET /v1/players/:uid`). Never cached. */
@@ -216,11 +219,15 @@ export class MeService {
     const teamIds = Array.isArray(data.teams) ? (data.teams as Data[]).map((t) => t?.id).filter((id): id is string => typeof id === "string" && validId(id)) : [];
     const hiddenTeams = (await this.repo.hiddenTeams?.(teamIds)) ?? new Set<string>();
     const view = profileView({ ...data, ...(hidden ?? {}), private: false }, hiddenTeams);
-    const docs = await this.repo.postsBy([uid], parseBefore(before), feedPageSize);
+    const allDocs = await this.repo.postsBy([uid], parseBefore(before), feedPageSize);
+    // Their posts (and their reposts of someone) are left out when either has blocked the other, or the original's author
+    // has (the paging cursor still follows the unfiltered page).
+    const blocked = this.blocks ? await this.blocks.among(caller.uid, [...new Set(allDocs.flatMap((d) => postAuthors(d.data)))]) : new Set<string>();
+    const docs = blocked.size ? allDocs.filter((d) => !postAuthors(d.data).some((a) => blocked.has(a))) : allDocs;
     return {
       profile: { ...view, id: uid, private: isPrivate } as PublicProfile,
       posts: await this.visiblePosts(caller.uid, docs, follows),
-      next: nextCursor(docs, feedPageSize),
+      next: nextCursor(allDocs, feedPageSize),
       locked: false,
     };
   }
@@ -228,7 +235,9 @@ export class MeService {
   /** One post for a signed-in member (`GET /v1/posts/:id`), if they may see it. Never cached. */
   async onePost(caller: Caller, id: unknown): Promise<PublicPost> {
     if (!validId(id)) throw new ApiError("not_found", "No such post.");
-    const d = await this.repo.post(id);
+    let d = await this.repo.post(id);
+    // A post by someone who blocked the caller or whom they blocked (or a repost of one) answers as a deleted post.
+    if (d && this.blocks && (await this.blocks.among(caller.uid, postAuthors(d.data))).size > 0) d = null;
     const [shown] = d ? await this.visiblePosts(caller.uid, [d]) : [];
     if (!shown) throw new ApiError("not_found", d ? "Only people they approve see this post." : "This post was deleted.");
     return shown;

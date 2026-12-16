@@ -7,6 +7,14 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.67.2 - 2026-12-16
+
+HF1 independent security review fixes. No response shapes change.
+
+- A youth team's or a league-drafted (`league_`) team's event can no longer be shared into a post (412), and every post read (`/v1/public/feed`, `/v1/public/posts/:id`, `/v1/public/players/:uid`, `/v1/feed`, `/v1/players/:uid`, `/v1/posts/:id`, `/v1/me/home`) drops a shared event, also inside a repost's original, when its team is private, page-off, hidden, youth, drafted, deleting or missing, unless the viewer is a member of that team.
+- `GET /v1/feed`, `GET /v1/players/:uid` and `GET /v1/posts/:id` now leave out posts blocked either way with the caller (and reposts of them); a blocked post answers 404 "This post was deleted.".
+- Who-reacted lists parse a comment path by position, so ids named "comments" or "posts" can't skip the block check.
+
 ## 0.67.1 - 2026-12-16
 
 FMT1: the shared tournament engine builds new formats (6 teams in one pool, 10 in two with four crossovers, 16 in four with crossovers and a game for every place). The API's group tournament publish uses it for new schedules; hosted tournaments publish what the browser generates. No endpoint, schema or response shape changes; games already stored are never changed.

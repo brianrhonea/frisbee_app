@@ -231,7 +231,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];
     const roster = deps.store ? new RosterService(deps.store, buckets, adults) : undefined;
-    browseRoutes(app, new BrowseService(deps.browse.repo, deps.browse.imageUrl, deps.now, buckets, adults), { ...deps.browse, roster });
+    browseRoutes(app, new BrowseService(deps.browse.repo, deps.browse.imageUrl, deps.now, buckets, adults, blockLookup), { ...deps.browse, roster });
   }
   if (deps.browse && deps.publicTournaments) {
     publicTournamentRoutes(app, new PublicTournamentService(deps.publicTournaments, deps.now), deps.browse);

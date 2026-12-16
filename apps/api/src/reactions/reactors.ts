@@ -29,6 +29,18 @@ export interface ReactorQueries {
   page(parentPath: string, type: ReactionType | undefined, after: ReactionCursor | null, limit: number): Promise<ReactionRow[]>;
 }
 
+/**
+ * The post path of a comment path, by position (ids may be any text, even "comments" or "posts"):
+ * `posts/{p}/comments/{c}` gives `posts/{p}`, `teams/{t}/posts/{p}/comments/{c}` gives `teams/{t}/posts/{p}`;
+ * null for anything else (a post, a team post).
+ */
+export function commentPostPath(path: string): string | null {
+  const segs = path.split("/");
+  if (segs[0] === "posts" && segs.length === 4 && segs[2] === "comments") return segs.slice(0, 2).join("/");
+  if (segs[0] === "teams" && segs.length === 6 && segs[2] === "posts" && segs[4] === "comments") return segs.slice(0, 4).join("/");
+  return null;
+}
+
 export class ReactorService {
   constructor(
     private readonly store: DocStore,
@@ -39,15 +51,14 @@ export class ReactorService {
   ) {}
 
   private async refuseIfBlocked(uid: string, parentPath: string): Promise<void> {
-    const segs = parentPath.split("/");
-    // The item, and for a comment its post: `posts/{id}[/comments/{c}]` or `teams/{t}/posts/{p}[/comments/{c}]`.
+    // The item, and for a comment its post.
     const paths = [parentPath];
-    const at = segs.lastIndexOf("comments");
-    if (at > 0) paths.push(segs.slice(0, at).join("/"));
+    const postPath = commentPostPath(parentPath);
+    if (postPath) paths.push(postPath);
     const docs = await this.store.getAll(paths, ["authorId"]);
     const authors = docs.flatMap((d) => (typeof d?.authorId === "string" && d.authorId ? [d.authorId] : []));
     if (authors.length > 0 && (await this.blocks.among(uid, authors)).size > 0) {
-      throw new ApiError("not_found", at > 0 ? "This comment was deleted." : "This post was deleted.");
+      throw new ApiError("not_found", postPath ? "This comment was deleted." : "This post was deleted.");
     }
   }
 

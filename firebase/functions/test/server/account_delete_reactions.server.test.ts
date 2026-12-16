@@ -24,7 +24,7 @@ describe("removeReactionsOf", () => {
     const x = `${run}_x`;
     const post = `${run}_post`;
     const team = `${run}_team`;
-    // A player post: gone reacted fire, x like. (A stale likedBy is ignored: it is retired.)
+    // A player post: gone reacted fire, x like. (Its stale likedBy loses the deleted person: HF1 follow-up F2.)
     await db.doc(`posts/${post}`).set({
       authorId: "pat", reactionCounts: { fire: 1, like: 1 }, reactionCount: 2, likedBy: [gone, x],
     });
@@ -43,13 +43,18 @@ describe("removeReactionsOf", () => {
     // The item is gone but its reaction document is not (cleanup races): still deleted.
     await db.doc(`posts/${run}_orphan/reactions/${gone}`).set(reaction(gone, "like"));
 
+    // A stale likedBy on a post with no reaction document for them (a like taken back after HF1): the list
+    // loses them, the totals are not touched.
+    await db.doc(`posts/${run}_stale`).set({ authorId: "pat", reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [gone, x] });
+    await db.doc(`posts/${run}_stale/reactions/${x}`).set(reaction(x, "like"));
+
     await removeReactionsOf(db, gone);
 
     const get = async (path: string) => (await db.doc(path).get()).data();
     expect((await db.doc(`posts/${post}/reactions/${gone}`).get()).exists).toBe(false);
     expect((await db.doc(`posts/${post}/reactions/${x}`).get()).exists).toBe(true);
-    expect(await get(`posts/${post}`)).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [gone, x] });
-    expect(await get(`posts/${post}/comments/c1`)).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [gone, x] });
+    expect(await get(`posts/${post}`)).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [x] });
+    expect(await get(`posts/${post}/comments/c1`)).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [x] });
     expect((await db.doc(`posts/${post}/comments/c1/reactions/${gone}`).get()).exists).toBe(false);
     const teamPost = await get(`teams/${team}/posts/tp1`);
     expect(teamPost).toMatchObject({ reactionCounts: {}, reactionCount: 0 });
@@ -58,6 +63,7 @@ describe("removeReactionsOf", () => {
     expect((await db.doc(`teams/${team}/posts/tp1/comments/c9/reactions/${gone}`).get()).exists).toBe(false);
     expect((await db.doc(`teams/${team}/posts/tp1/comments/c9/reactions/${x}`).get()).exists).toBe(true);
     expect((await db.doc(`posts/${run}_orphan/reactions/${gone}`).get()).exists).toBe(false);
+    expect(await get(`posts/${run}_stale`)).toMatchObject({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: [x] });
 
     // A second run changes nothing.
     await removeReactionsOf(db, gone);
