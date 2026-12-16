@@ -40,7 +40,7 @@
 - **Cap:** `postReactionMax` (20,000) people per item. Going past it returns 412, as the cap on likes does today. Changing your type is still allowed at the cap.
 
 **Transition: `likedBy`**
-- While old app builds are in use, the API keeps `likedBy` on player posts and comments in step: it's everyone who reacted, whatever the type. Old builds then show the right count, and their Like button reflects "has reacted".
+- **Retired 2026-12-16 (HF1 M2, API 0.67.0).** The API, functions, app (0.0.113) and website (0.99.0) no longer read or write `likedBy`. `/like` routes still answer, as a 👍 reaction, and the data export's `likedPosts` is derived from the member's 👍 reaction documents. Leftover `likedBy` fields are deleted by `firebase/functions/scripts/remove-liked-by.ts` (dry run by default; `--apply`; dev or emulator only), which skips any item whose `likedBy` has a uid with no reaction document. Before retirement the API kept `likedBy` in step for old builds; the notes below describe that transition.
 - **Removed in a follow-up issue** once the owner retires builds older than reactions. **[A]** Whether old builds are still on TestFlight on Jan 4 is the owner's call.
 - **Repost documents** (`r_{orig}_{uid}`): reacting to a repost reacts to its original, as liking does today.
 
@@ -198,7 +198,7 @@
   - Screen readers get `customSemanticsActions`, one per reaction plus "Remove reaction". The label is, for example, "Reaction: Fire. Double tap to remove."
   - Tapping the summary opens `ReactorsSheet`: an "All" tab, then one tab per type that has reactions, paged.
 - **Used in:** `_PostFooter` (`post_widgets.dart:487`), `TeamPostCard` (`team_post_widgets.dart`), and the comment rows on post detail and team-post comments.
-- **`PostActions`** keeps reposts. Its like code moves to the controller. `UserPost` and `TeamPost` gain `reactions` (read from `reactionCounts`). `likedBy` is used only when `reactionCounts` is missing, before the backfill.
+- **`PostActions`** keeps reposts. Its like code moves to the controller. `UserPost` and `TeamPost` gain `reactions` (read from `reactionCounts`). Since app 0.0.113 `likedBy` is not read at all; a missing `reactionCounts` means no reactions.
 - **Fixtures** (Dart is the reference): `test/shared_fixtures/post_reactions_fixtures_test.dart` and `home_feed_fixtures_test.dart` write `packages/shared/fixtures/post_reactions/*.json` and `home_feed/interleave.json`. Lane A adds the TypeScript fixture tests at integration.
 
 ## 8. Website (Next.js): lane C
