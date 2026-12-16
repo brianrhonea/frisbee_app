@@ -15,6 +15,7 @@ import '../../../domain/models/group_tournament.dart';
 import '../../../domain/models/team.dart';
 import '../../../domain/models/team_event.dart';
 import '../../../domain/models/team_post.dart';
+import '../../../domain/tournament_engine/format_switch.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/team_builder.dart';
 import '../../../utils/command.dart';
@@ -122,6 +123,31 @@ class TournamentEditorViewModel extends ChangeNotifier {
   /// A schedule was published before; publishing again replaces it.
   bool get wasPublished => _published;
 
+  /// FMT1: the sentence for the re-publish confirm when this tournament's
+  /// pool-play format has a new shape for its team count, else null.
+  String? get formatSwitchNote {
+    if (!_published) return null;
+    final published = _publishedGames;
+    List<GroupGame>? fresh;
+    try {
+      fresh = scheduleFor([for (final t in _teamList) t.id], _settings).games;
+    } on ScheduleException {
+      fresh = null;
+    }
+    // Without the published games (unread or none) the format alone decides.
+    final compare = published != null && published.isNotEmpty && fresh != null;
+    return formatSwitchSentence(
+      _settings,
+      _teamList.length,
+      published: compare ? published : null,
+      fresh: compare ? fresh : null,
+    );
+  }
+
+  /// The games last published, read when the editor loads (null if the
+  /// tournament isn't published or they couldn't be read).
+  List<GroupGame>? _publishedGames;
+
   SchedulePlan? get plan => _plan;
   Object? get planError => _planError;
 
@@ -159,7 +185,14 @@ class TournamentEditorViewModel extends ChangeNotifier {
         _settings = t.settings;
         _teamList = t.teams;
         _published = t.status != TournamentStatus.setup;
-        if (_published) _publishedTeams = _teamIds;
+        if (_published) {
+          _publishedTeams = _teamIds;
+          try {
+            _publishedGames = await _tournaments.watchGames(groupId, id).first;
+          } on Object {
+            _publishedGames = null;
+          }
+        }
       } else {
         _teamList = blankTeams(defaultTeams);
         if (_initialEventId case final e?) setEvent(e);
@@ -589,6 +622,7 @@ class TournamentEditorViewModel extends ChangeNotifier {
       if (published case Error(:final error)) return Result.error(error);
       _published = true;
       _publishedTeams = _teamIds;
+      _publishedGames = plan.games;
       _plan = plan;
       notifyListeners();
     }

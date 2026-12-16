@@ -20,6 +20,7 @@ import '../../../domain/models/team.dart';
 import '../../../domain/models/team_post.dart';
 import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_dashboard.dart';
+import '../../../domain/tournament_engine/format_switch.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/progress.dart';
 import '../../../domain/tournament_engine/standings.dart';
@@ -1263,6 +1264,33 @@ class HostedTournamentViewModel extends ChangeNotifier {
   /// Seeds lock once the division's schedule is published; republishing
   /// regenerates every game.
   bool get isPublished => _games.isNotEmpty;
+
+  /// Message for the "Regenerate the schedule?" confirm: what is lost, and
+  /// (FMT1) that the division moves to the new format when a fresh
+  /// generation would differ in shape from the published games.
+  String get regenerateMessage {
+    final played = _games.any((g) => g.status != GameStatus.scheduled);
+    final base = played
+        ? 'Scores already entered are lost: every game is regenerated from '
+              'the current seeds.'
+        : 'Every game is regenerated from the current seeds.';
+    final d = division;
+    final plan = preview().plan;
+    final note = d == null || plan == null
+        ? null
+        : formatSwitchSentence(
+            d.settings.copyWith(format: formatOf(d)),
+            d.seeds.length,
+            published: _games,
+            fresh: plan.games,
+          );
+    return note == null ? base : '$base $note';
+  }
+
+  /// Whether regenerating would clear entered scores (the confirm is
+  /// destructive).
+  bool get regenerateLosesScores =>
+      _games.any((g) => g.status != GameStatus.scheduled);
 
   Future<Result<void>> _saveSeeds(List<String> seeds) async {
     final t = _tournament;
