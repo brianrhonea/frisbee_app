@@ -4,7 +4,10 @@
 // so one collection-group query (`reactions where uid == X`, with the
 // single-field index override in firestore.indexes.json) finds them all, comments
 // included. Each is deleted and its item's totals fall by one, in a transaction.
-// `likedBy` is retired (HF1 M2): nothing here reads or writes it.
+// `likedBy` is retired (HF1 M2): the API no longer writes it, but stale copies remain on player posts and
+// their comments until scripts/remove-liked-by.ts clears them. A deleted account's uid is taken out of every
+// one it is in (HF1 follow-up F2), so a stale list never keeps a deleted person's id. Only the list changes:
+// the totals follow the reaction documents alone.
 
 import { FieldValue, type DocumentReference, type Firestore } from "firebase-admin/firestore";
 
@@ -30,9 +33,10 @@ function cleanCounts(stored: unknown): Counts {
 
 /**
  * The fields of an item to write once [uid]'s reaction of [type] goes
- * (pure). Totals only change when the item has `reactionCounts`.
+ * (pure). Totals only change when the item has `reactionCounts`; `likedBy` (player posts and their comments only,
+ * [keepsLikedBy]) loses [uid] if it is there.
  */
-export function withoutReaction(item: Record<string, unknown>, type: unknown): Record<string, unknown> | null {
+export function withoutReaction(item: Record<string, unknown>, type: unknown, uid: string, keepsLikedBy: boolean): Record<string, unknown> | null {
   const patch: Record<string, unknown> = {};
   if (item.reactionCounts && typeof item.reactionCounts === "object") {
     const counts = cleanCounts(item.reactionCounts);
@@ -44,8 +48,14 @@ export function withoutReaction(item: Record<string, unknown>, type: unknown): R
     patch.reactionCounts = counts;
     patch.reactionCount = Object.values(counts).reduce((a, b) => a + b, 0);
   }
+  if (keepsLikedBy && Array.isArray(item.likedBy) && item.likedBy.includes(uid)) {
+    patch.likedBy = item.likedBy.filter((u) => u !== uid);
+  }
   return Object.keys(patch).length > 0 ? patch : null;
 }
+
+/** Player posts and their comments live under `posts/` and may still carry a stale likedBy. */
+const keepsLikedBy = (itemPath: string) => itemPath.startsWith("posts/");
 
 /** Whether the reaction is gone now: deleted here, or already gone. False for a document that isn't [uid]'s. */
 async function removeOne(db: Firestore, reaction: DocumentReference, uid: string): Promise<boolean> {
@@ -55,7 +65,7 @@ async function removeOne(db: Firestore, reaction: DocumentReference, uid: string
     if (!snap.exists) return true;
     // Someone else's reaction document can't be reached by this query, but check anyway.
     if (snap.get("uid") !== uid) return false;
-    const patch = parent?.exists ? withoutReaction(parent.data() ?? {}, snap.get("type")) : null;
+    const patch = parent?.exists ? withoutReaction(parent.data() ?? {}, snap.get("type"), uid, keepsLikedBy(item!.path)) : null;
     tx.delete(reaction);
     if (patch && item) tx.update(item, patch);
     return true;
@@ -84,6 +94,16 @@ export async function removeReactionsOf(db: Firestore, uid: string): Promise<voi
     const removed = await inBatches(snap.docs, (d) => removeOne(db, d.ref, uid));
     // The query would find the same documents again: stop with an error (the deletion is retried) instead of spinning.
     if (removed === 0) throw new Error(`Removing a deleted account's reactions made no progress (${snap.size} found in round ${round}).`);
+  }
+  // Stale likedBy entries of posts with no reaction document to find them by (a like taken back after HF1 stays
+  // in the list): only the list is changed, never the totals, which the reaction documents above already settled.
+  // (A comment's stale list would need a collection-group array-contains index; the remove-liked-by script clears those.)
+  for (let round = 0; round < 1000; round++) {
+    const snap = await db.collection("posts").where("likedBy", "array-contains", uid).select().limit(roundSize).get();
+    if (snap.empty) break;
+    const writer = db.bulkWriter();
+    for (const d of snap.docs) void writer.update(d.ref, "likedBy", FieldValue.arrayRemove(uid));
+    await writer.close();
   }
   for (let round = 0; round < 1000; round++) {
     const snap = await db.collection("posts").where("repostedBy", "array-contains", uid).select().limit(roundSize).get();

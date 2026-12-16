@@ -13,7 +13,10 @@ import type {
 } from "@stall10/shared";
 import { arrangeTeamFeed, isHiddenTeam, publicPageOn, searchWords } from "@stall10/shared";
 import type { AdultVisibility } from "../account/adult_visibility.js";
+import type { Caller } from "../auth.js";
 import { ApiError } from "../errors.js";
+import type { BlockLookup } from "../moderation/block_lookup.js";
+import { redactHiddenEvents } from "./event_hosts.js";
 import { searchKey } from "../limits/model.js";
 import {
   eventView,
@@ -76,6 +79,8 @@ export class BrowseService {
     private readonly buckets: readonly string[] = [],
     /** D-1317: accounts without `ageOk` are left out when enforcing (account/adult_visibility.ts). */
     private readonly adults?: AdultVisibility,
+    /** Who the member has a block with, either way: left out of the member's feed (moderation/block_lookup.ts). */
+    private readonly blocks?: BlockLookup,
   ) {
     this.eventsCache = new TtlCache(eventsCacheMs, 1, now);
   }
@@ -145,13 +150,15 @@ export class BrowseService {
    * aren't private. A repost carries its original as it is now, or null
    * once that's deleted.
    */
-  private async publicPosts(docs: Doc[]): Promise<PublicPost[]> {
+  private async publicPosts(docs: Doc[], viewer?: string): Promise<PublicPost[]> {
     const authors = docs.flatMap((d) => postAuthors(d.data));
     const people = await this.repo.profiles(authors);
     const hidden = await this.hiddenAdults(authors, people);
     const shown = docs.filter((d) => postAuthors(d.data).every((id) => !isPrivateProfile(people.get(id)) && !hidden.has(id)));
     const originals = await originalsOf(shown, (id) => this.repo.post(id));
-    return shown.map((d) => withOriginal(this.post(d), d, originals, (o) => this.post(o)));
+    const views = shown.map((d) => withOriginal(this.post(d), d, originals, (o) => this.post(o)));
+    // A shared team event stays with that team's members unless the team is public (event_hosts.ts).
+    return redactHiddenEvents(views, this.repo.eventHosts?.bind(this.repo), viewer);
   }
 
 
@@ -170,9 +177,13 @@ export class BrowseService {
    * The community feed for a signed-in member (`GET /v1/feed`): the same
    * posts, a page at a time, as the app's community feed reads them.
    */
-  async feedPage(before: unknown): Promise<PostPage> {
+  async feedPage(before: unknown, caller: Caller): Promise<PostPage> {
     const docs = await this.repo.posts(parseBefore(before));
-    return { posts: await this.publicPosts(docs), next: nextCursor(docs) };
+    // Posts by someone who blocked the caller or whom they blocked, and reposts of them, are left out
+    // (the paging cursor still follows the unfiltered page).
+    const blocked = this.blocks ? await this.blocks.among(caller.uid, [...new Set(docs.flatMap((d) => postAuthors(d.data)))]) : new Set<string>();
+    const shown = blocked.size ? docs.filter((d) => !postAuthors(d.data).some((a) => blocked.has(a))) : docs;
+    return { posts: await this.publicPosts(shown, caller.uid), next: nextCursor(docs) };
   }
 
   /** One post, unless its author is private. */

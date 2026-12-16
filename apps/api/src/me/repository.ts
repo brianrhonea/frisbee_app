@@ -1,6 +1,7 @@
 import { isHiddenTeam } from "@stall10/shared";
 import { type Firestore, Timestamp } from "firebase-admin/firestore";
 import { type Data, type Doc, plain } from "../browse/repository.js";
+import { type EventHost, readEventHosts } from "../browse/event_hosts.js";
 
 /** Firestore's limit on values in one `in` query. */
 const inLimit = 30;
@@ -48,6 +49,7 @@ export interface MeRepository {
    * sources: tournamentKey, or event.teamId for events shared from the
    * caller's teams), before [before] ms if given, merged.
    */
+  eventHosts?(teamIds: string[]): Promise<Map<string, EventHost>>;
   postsWhereIn?(field: "tournamentKey" | "event.teamId", values: string[], before: number | null, limit: number): Promise<Doc[]>;
 }
 
@@ -115,6 +117,10 @@ export class FirestoreMeRepository implements MeRepository {
   async followedTournaments(uid: string) {
     const snap = await this.db.collection(`users/${uid}/follows`).where("type", "==", "tournament").limit(followReadLimit).get();
     return snap.docs.map((d) => d.get("key") ?? d.id).filter((k): k is string => typeof k === "string" && k.startsWith("tournament_"));
+  }
+
+  eventHosts(teamIds: string[]) {
+    return readEventHosts(this.db, teamIds);
   }
 
   async hiddenTeams(ids: string[]) {

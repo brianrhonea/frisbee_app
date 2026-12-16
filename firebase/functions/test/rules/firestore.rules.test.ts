@@ -3712,6 +3712,47 @@ describe("user posts", () => {
     await assertSucceeds(updateDoc(ref(PLAYER), { body: "Edited", event: null, updatedAt: serverTimestamp() }));
   });
 
+  // HF1 follow-up F1: a team's events (with their location) are shared into feeds only by a team that
+  // shows them publicly, as the API's sharedEvent: not youth, a private group, page off, hidden or league_.
+  it("shares a team's event only when its host shows events publicly (youth, private, page-off, hidden, league_ refused)", async () => {
+    const sharedBy = (teamId: string) => ({
+      ...post(COACH, {
+        kind: "event",
+        body: "",
+        event: { eventId: "e1", title: "Practice", type: "practice", startsAt: new Date("2026-11-07T18:00:00Z"), location: "Field 2", teamId, teamName: "T" },
+      }),
+    });
+    const setTeam = (id: string, extra: Record<string, unknown>) =>
+      env.withSecurityRulesDisabled(async (ctx) => {
+        const base = (await getDoc(doc(ctx.firestore(), "teams", TEAM))).data()!;
+        await setDoc(doc(ctx.firestore(), "teams", id), { ...base, ...extra });
+      });
+    const create = (teamId: string, n: number) => setDoc(doc(db(COACH), "posts", `ev${n}`), sharedBy(teamId));
+    await assertSucceeds(create(TEAM, 0));
+    const refused: Array<[string, string, Record<string, unknown>]> = [
+      ["youth", "t_youth", { level: "youth" }],
+      ["private group", "t_group", { kind: "community", description: "", requiresApproval: true, location: null }],
+      ["page off", "t_off", { publicPage: false }],
+      ["hidden organization", "t_hidden", { kind: "organization", official: true, hidden: true }],
+      ["league drafted", "league_t1_d1", {}],
+    ];
+    let n = 1;
+    for (const [, id, extra] of refused) {
+      await setTeam(id, extra);
+      await assertFails(create(id, n++));
+    }
+    // A public group (no approval needed) and a team with its page on still can.
+    await setTeam("t_public_group", { kind: "community", description: "", requiresApproval: false, location: null });
+    await assertSucceeds(create("t_public_group", n++));
+    await setTeam("t_on", { publicPage: true });
+    await assertSucceeds(create("t_on", n++));
+    // Editing an event post to point at a refused host fails too, and an unrelated edit of the existing one still works.
+    await assertFails(
+      updateDoc(doc(db(COACH), "posts", "ev0"), { event: sharedBy("t_youth").event, updatedAt: serverTimestamp() }),
+    );
+    await assertSucceeds(updateDoc(doc(db(COACH), "posts", "ev0"), { body: "Edited", updatedAt: serverTimestamp() }));
+  });
+
   // Reactions replaced likes (contract section 2): the API writes reactionCounts, reactionCount,
   // likedBy (kept for older apps) and reactions/{uid}; no client does.
   it("no client writes likedBy or reaction counts on a post", async () => {

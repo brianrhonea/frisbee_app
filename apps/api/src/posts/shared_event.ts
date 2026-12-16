@@ -9,7 +9,7 @@
 // calendar API checks: the rules never let clients read its events, so the
 // copy mustn't show them to anyone else.
 import { isPrivateGroup } from "../browse/model.js";
-import { isHiddenTeam, publicPageOn, teamEventTypes } from "@stall10/shared";
+import { isHiddenTeam, isYouthTeam, leagueTeamPrefix, publicPageOn, teamEventTypes } from "@stall10/shared";
 import type { Caller } from "../auth.js";
 import { editableEventsPath } from "../calendar/service.js";
 import { ApiError } from "../errors.js";
@@ -49,6 +49,9 @@ export async function sharedEvent(
     if (!publicPageOn(team)) {
       throw new ApiError("failed_precondition", "This team's page is private, so its events stay with its members.");
     }
+    // A youth team's events (with their locations) and a league's drafted teams' (named after their players) stay with members.
+    if (isYouthTeam(team)) throw new ApiError("failed_precondition", "A youth team's events stay with its members.");
+    if (teamId.startsWith(leagueTeamPrefix)) throw new ApiError("failed_precondition", "A league team's events stay with its members.");
     teamName = clipText(team.name, 100) || null;
     event = await store.get(`teams/${teamId}/events/${eventId}`);
   } else if (ref.calendarId) {

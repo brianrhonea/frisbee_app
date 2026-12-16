@@ -5,6 +5,7 @@ import { pageSize, eventLimit } from "./model.js";
 /** Most pages of a team's posts read to fill its page past score posts. */
 const scorePostScanPages = 5;
 import { hostFields } from "./visibility.js";
+import { type EventHost, readEventHosts } from "./event_hosts.js";
 import { searchLimit } from "../limits/model.js";
 
 export type Data = Record<string, unknown>;
@@ -26,6 +27,11 @@ export interface BrowseRepository {
   listings(teamIds: string[]): Promise<Map<string, Data>>;
   /** Team docs by id, only the fields visibility.ts checks (hostFields); missing ones left out. */
   teams(teamIds: string[]): Promise<Map<string, Data>>;
+  /**
+   * Teams and listings of [teamIds] for the shared-event checks (event_hosts.ts): the host fields,
+   * deletingAt and memberIds. Optional: without it every shared team event is left out of posts.
+   */
+  eventHosts?(teamIds: string[]): Promise<Map<string, EventHost>>;
   /** The newest public posts and the pinned public ones (F24), each once. */
   publicTeamPosts(teamId: string): Promise<Doc[]>;
   upcomingTeamEvents(teamId: string, now: number): Promise<Doc[]>;
@@ -93,6 +99,10 @@ export class FirestoreBrowseRepository implements BrowseRepository {
 
   teams(teamIds: string[]) {
     return this.getAll(teamIds.map((id) => `teams/${id}`), hostFields);
+  }
+
+  eventHosts(teamIds: string[]) {
+    return readEventHosts(this.db, teamIds);
   }
 
   async publicTeamPosts(teamId: string): Promise<Doc[]> {

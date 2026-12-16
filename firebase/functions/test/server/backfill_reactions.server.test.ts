@@ -6,7 +6,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it, vi } from "vitest";
 
-import { runBackfill } from "../../scripts/backfill-reactions";
+import { applyAllowed, runBackfill } from "../../scripts/backfill-reactions";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -19,6 +19,8 @@ describe("backfill-reactions", () => {
     const post = `${run}_post`;
     const quiet = `${run}_quiet`;
     const when = Timestamp.fromDate(new Date("2026-06-01T12:00:00Z"));
+    // Likers need a profile (a person with none is a deleted account and is left out).
+    for (const u of ["a", "b", "c", "d"]) await db.doc(`profiles/${u}`).set({ name: u });
     await db.doc(`posts/${post}`).set({ authorId: "pat", likedBy: ["a", "b", "c"], updatedAt: when, createdAt: when });
     await db.doc(`posts/${post}/comments/c1`).set({ authorId: "pat", body: "x", likedBy: ["a", "d"], createdAt: when });
     await db.doc(`posts/${post}/comments/c2`).set({ authorId: "pat", body: "y", createdAt: when });
@@ -55,5 +57,20 @@ describe("backfill-reactions", () => {
     const again = await runBackfill(db, true, () => {}, new Date("2026-12-10T00:00:00Z"));
     expect(again.reactionsCreated).toBe(0);
     expect((await db.doc(`posts/${post}`).get()).get("reactionCount")).toBe(3);
+  });
+  it("never makes a reaction for a deleted account (no profile), and --apply needs --allow-after-hf1", async () => {
+    const run = `rx${Date.now()}`;
+    const post = `${run}_post`;
+    await db.doc(`profiles/${run}_live`).set({ name: "L" });
+    await db.doc(`posts/${post}`).set({ authorId: "pat", likedBy: [`${run}_live`, `${run}_gone`] });
+    const lines: string[] = [];
+    const sum = await runBackfill(db, true, (m) => lines.push(m), new Date("2026-12-09T00:00:00Z"));
+    expect(sum.skippedDeleted).toBeGreaterThanOrEqual(1);
+    const ids = (await db.collection(`posts/${post}/reactions`).get()).docs.map((d) => d.id);
+    expect(ids).toEqual([`${run}_live`]);
+    expect((await db.doc(`posts/${post}`).get()).get("reactionCount")).toBe(1);
+    expect(applyAllowed(["--apply"])).toBe(false);
+    expect(applyAllowed(["--apply", "--allow-after-hf1"])).toBe(true);
+    expect(applyAllowed([])).toBe(true);
   });
 });

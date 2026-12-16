@@ -41,36 +41,40 @@ describe("removeReactionsOf", () => {
 
 describe("withoutReaction", () => {
   it("lowers the count of its type and the total, dropping a type that reaches 0", () => {
-    expect(withoutReaction({ reactionCounts: { like: 2, fire: 1 }, reactionCount: 3 }, "fire")).toEqual({
+    expect(withoutReaction({ reactionCounts: { like: 2, fire: 1 }, reactionCount: 3 }, "fire", "u", true)).toEqual({
       reactionCounts: { like: 2 },
       reactionCount: 2,
     });
-    expect(withoutReaction({ reactionCounts: { like: 2, fire: 1 }, reactionCount: 3 }, "like")).toEqual({
+    expect(withoutReaction({ reactionCounts: { like: 2, fire: 1 }, reactionCount: 3 }, "like", "u", true)).toEqual({
       reactionCounts: { like: 1, fire: 1 },
       reactionCount: 2,
     });
   });
 
   it("never goes below zero, and ignores an unknown type's count", () => {
-    expect(withoutReaction({ reactionCounts: {}, reactionCount: 0 }, "like")).toEqual({ reactionCounts: {}, reactionCount: 0 });
-    expect(withoutReaction({ reactionCounts: { like: 1 }, reactionCount: 1 }, "weird")).toEqual({
+    expect(withoutReaction({ reactionCounts: {}, reactionCount: 0 }, "like", "u", true)).toEqual({ reactionCounts: {}, reactionCount: 0 });
+    expect(withoutReaction({ reactionCounts: { like: 1 }, reactionCount: 1 }, "weird", "u", true)).toEqual({
       reactionCounts: { like: 1 },
       reactionCount: 1,
     });
   });
 
-  it("never reads or writes likedBy (retired)", () => {
-    const patch = withoutReaction({ reactionCounts: { like: 2 }, reactionCount: 2, likedBy: ["u", "x"] }, "like");
-    expect(patch).toEqual({ reactionCounts: { like: 1 }, reactionCount: 1 });
-    expect(patch).not.toHaveProperty("likedBy");
+  it("takes the person out of a stale likedBy on player posts and comments (HF1 follow-up F2), never on team posts", () => {
+    const item = { reactionCounts: { like: 2 }, reactionCount: 2, likedBy: ["u", "x"] };
+    expect(withoutReaction(item, "like", "u", true)).toEqual({ reactionCounts: { like: 1 }, reactionCount: 1, likedBy: ["x"] });
+    expect(withoutReaction(item, "like", "u", false)).toEqual({ reactionCounts: { like: 1 }, reactionCount: 1 });
+    // Not in the list: left alone.
+    expect(withoutReaction(item, "like", "y", true)).toEqual({ reactionCounts: { like: 1 }, reactionCount: 1 });
   });
 
   it("with no reactionCounts there is nothing to change", () => {
-    expect(withoutReaction({ likedBy: ["u", "x"] }, "like")).toBeNull();
-    expect(withoutReaction({}, "like")).toBeNull();
+    expect(withoutReaction({ likedBy: ["x"] }, "like", "u", true)).toBeNull();
+    expect(withoutReaction({}, "like", "u", true)).toBeNull();
+    // ...except a stale likedBy that still names the person.
+    expect(withoutReaction({ likedBy: ["u", "x"] }, "like", "u", true)).toEqual({ likedBy: ["x"] });
   });
 
   it("repairs a stored total that disagrees with the counts", () => {
-    expect(withoutReaction({ reactionCounts: { like: 3 }, reactionCount: 99 }, "like")).toEqual({ reactionCounts: { like: 2 }, reactionCount: 2 });
+    expect(withoutReaction({ reactionCounts: { like: 3 }, reactionCount: 99 }, "like", "u", true)).toEqual({ reactionCounts: { like: 2 }, reactionCount: 2 });
   });
 });
