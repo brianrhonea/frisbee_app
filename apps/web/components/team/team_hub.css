@@ -99,22 +99,28 @@
 }
 .team-hub .event-detail > p, .team-hub .event-detail > .event-cal { margin: 0; }
 .team-hub .event-detail > :not(.ev-head):not(dialog) { margin-inline: var(--space-xl); }
-.team-hub .ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: var(--space-xl); background: var(--accent-soft); border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.team-hub .ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: var(--space-xl); background: var(--card); border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.team-hub .ev-head.needs .ui-cal { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
+.team-hub .ev-head.needs .ui-cal .ui-cal-weekday { color: var(--accent-ink); }
 .team-hub .ev-head-text { display: grid; flex: 1 1 14rem; gap: var(--space-sm); min-width: 0; justify-items: start; }
-.team-hub .ev-type {
-  padding: 4px 10px; border-radius: var(--radius-pill); background: var(--card); color: var(--accent-ink);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-}
+.team-hub .ev-type { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .team-hub .event-detail h2.ev-title { margin: 0; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.team-hub .ev-body { display: grid; gap: 20px; }
-.team-hub .ev-row { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
-.team-hub .ev-row > svg { flex: none; margin-top: 2px; color: var(--accent); }
-.team-hub .ev-row > div { min-width: 0; }
+.team-hub .ev-body { display: grid; gap: 0; }
+.team-hub .ev-row { display: flex; gap: 14px; align-items: center; min-width: 0; padding: 12px 0; border-top: 1px solid var(--line); }
+.team-hub .ev-row + .ev-row { border-top: 1px solid var(--line); }
+.team-hub .ev-row:last-child { border-bottom: 1px solid var(--line); }
+.team-hub .ev-row > svg { flex: none; color: var(--accent); }
+.team-hub .ev-row-text { flex: 1 1 0; min-width: 0; }
+.team-hub .ev-row-action { flex: none; }
 .team-hub .event-detail .ev-row-main { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .team-hub .ev-row-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.team-hub .ev-row-sub .cal-menu, .team-hub .ev-row-sub .directions { display: inline-block; vertical-align: baseline; }
-/* The inline links keep their look but hit a 44px area (the negative margin gives the extra height back). */
-.team-hub .ev-row-sub summary.text-btn { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; }
+/* Add to calendar and Directions: small secondary buttons (still the details menus), 44 px to hit. */
+.team-hub .ev-row-action .cal-menu, .team-hub .ev-row-action .directions { display: inline-block; }
+.team-hub .ev-row-action summary.text-btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--line-strong);
+  border-radius: 10px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; list-style: none;
+}
+.team-hub .ev-row-action summary.text-btn:hover { background: var(--field); }
 .team-hub .ev-foot { display: flex; gap: 10px; padding-top: var(--space-lg); border-top: 1px solid var(--line); }
 .team-hub .ev-foot .post-admin { margin-left: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .team-hub .ev-foot .btn { min-height: 44px; padding: 0 18px; border-radius: var(--radius-control); font-weight: 700; }
@@ -125,16 +131,9 @@
   .team-hub .event-detail h2.ev-title { font-size: 1.5rem; }
 }
 .team-hub .event-detail a { color: var(--accent); }
-.team-hub .rsvp-ask { margin: 4px 0 0; padding: var(--space-xl) 0 0; border-top: 1px solid var(--line); }
-.team-hub .rsvp-ask.needs .rsvp-ask-title { color: var(--disc-ink); }
-.team-hub .rsvp-ask-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-weight: 700; font-size: 17px; }
-.team-hub .rsvp-ask.needs .rsvp-ask-title { color: var(--disc-ink); }
-.team-hub .rsvp-ask .rsvp-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; gap: 10px; background: none; border: 0; border-radius: 0; }
-.team-hub .rsvp-ask .rsvp-buttons button {
-  min-height: 56px; padding: 6px 8px; border-radius: var(--radius-control); background: var(--card);
-  border: 1px solid var(--line-2); color: var(--ink); font-weight: 700;
-}
-.team-hub .rsvp-ask .rsvp-buttons button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; }
+.team-hub .event-detail > .rsvp-ask { margin: 4px 0 0; padding: var(--space-lg) var(--space-xl) var(--space-xl); background: var(--bg); border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.team-hub .rsvp-ask-title { margin: 0; font-weight: 700; font-size: 17px; }
+@media (max-width: 560px) { .team-hub .event-detail > .rsvp-ask { padding-inline: var(--space-lg); } }
 .team-hub .rsvp-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; border-top: 0; padding-top: 4px; }
 .team-hub .rsvp-group { min-width: 0; }
 .team-hub .rsvp-group h3 {
@@ -265,8 +264,6 @@
 .team-hub .event-notes { margin: 0; padding: var(--space-md); border-radius: var(--radius); background: var(--field); }
 .team-hub .event-notes h3 { margin: 0; font-size: 0.82rem; font-weight: 800; color: var(--muted); }
 .team-hub .event-notes .post-body { margin-top: 4px; }
-.team-hub .rsvp-ask .rsvp-buttons button { display: grid; justify-items: center; gap: 0; line-height: 1.2; }
-.team-hub .rsvp-ask .rsvp-buttons .rsvp-count { font-size: 0.74rem; font-weight: 600; opacity: 0.8; }
 
 /* --- Play diagrams (playbook/PlayField.tsx): content colours, as the
    app's field painter: offense blue, defense navy (no red: red is only
@@ -410,7 +407,7 @@
 
 /* Fixes after the first look. */
 .team-hub .sched-split { grid-template-columns: minmax(0, 1.35fr) minmax(min(300px, 100%), 1fr); }
-.team-hub .rsvp-ask .rsvp-buttons, .team-hub .meeting-rsvp .rsvp-buttons { display: grid; width: 100%; justify-self: stretch; box-sizing: border-box; }
+.team-hub .meeting-rsvp .rsvp-buttons { display: grid; width: 100%; justify-self: stretch; box-sizing: border-box; }
 .team-hub .member-rows .member-card > .member-roles { display: flex; flex-wrap: wrap; }
 @media (max-width: 860px) {
   .team-hub .sched-split { grid-template-columns: minmax(0, 1fr); }
@@ -487,7 +484,17 @@
 .team-hub .pickup-card { display: grid; justify-content: stretch; align-items: start; gap: var(--space-md); background: var(--card); }
 .team-hub .pickup-card > .card-title { margin: 0; }
 .team-hub .pickup-card .ui-event { background: var(--field); border-color: transparent; }
-.team-hub .pickup-card .rsvp-ask { margin: 12px 0 0; }
+/* The pickup card's own answer block (CommunitySections): the buttons keep their look. */
+.team-hub .pickup-card .rsvp-ask { margin: 12px 0 0; padding: var(--space-xl) 0 0; border-top: 1px solid var(--line); }
+.team-hub .pickup-card .rsvp-ask.needs .rsvp-ask-title { color: var(--disc-ink); }
+.team-hub .pickup-card .rsvp-ask-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; font-weight: 700; font-size: 17px; }
+.team-hub .pickup-card .rsvp-ask .rsvp-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; justify-self: stretch; box-sizing: border-box; margin: 0; padding: 0; gap: 10px; background: none; border: 0; border-radius: 0; }
+.team-hub .pickup-card .rsvp-ask .rsvp-buttons button {
+  min-height: 56px; padding: 6px 8px; border-radius: var(--radius-control); background: var(--card);
+  border: 1px solid var(--line-2); color: var(--ink); font-weight: 700; display: grid; justify-items: center; gap: 0; line-height: 1.2;
+}
+.team-hub .pickup-card .rsvp-ask .rsvp-buttons button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; }
+.team-hub .pickup-card .rsvp-ask .rsvp-buttons .rsvp-count { font-size: 0.74rem; font-weight: 600; opacity: 0.8; }
 .team-hub .pickup-join { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
 .team-hub .community-rooms .room-hash { color: var(--muted); font-weight: 700; font-size: var(--text-body-size); }
 .team-hub .organizer-message { display: grid; justify-items: end; gap: 4px; }

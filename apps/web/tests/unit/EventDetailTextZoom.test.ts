@@ -9,10 +9,10 @@ describe("event detail (team_hub.css)", () => {
     expect(css).toMatch(/h2\.ev-title \{[^}]*font-size: 1\.875rem/);
     expect(css).toMatch(/h2\.ev-title \{ font-size: 1\.5rem; \}/);
   });
-  it("Add to calendar and Directions links have a 44px hit area", () => {
-    const m = css.match(/\.team-hub \.ev-row-sub summary\.text-btn \{([^}]*)\}/);
+  it("Add to calendar and Directions are small buttons with a 44px hit area (board 6)", () => {
+    const m = css.match(/\.team-hub \.ev-row-action summary\.text-btn \{([^}]*)\}/);
     expect(m).not.toBeNull();
     expect(m![1]).toMatch(/min-height: 44px/);
-    expect(m![1]).toMatch(/margin-block: -14px/);
+    expect(m![1]).toMatch(/border: 1px solid var\(--line-strong\)/);
   });
 });

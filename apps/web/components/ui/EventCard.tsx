@@ -59,15 +59,22 @@ export interface EventRsvp {
   /** Told the answer picked; the owner decides what picking the saved one again means. */
   onChange: (status: string) => void;
   disabled?: boolean;
+  /** Other words for the three answers (a tournament's "Attending"), by status. */
+  labels?: Record<string, string>;
+  /** Answers so far per status, shown after each label. */
+  counts?: Record<string, number>;
+  /** The event detail's size: 48 px buttons in a 56 px track. */
+  large?: boolean;
 }
 
 /** Going / Maybe / Can't go as one segmented control: 44 px buttons in a 48 px track, each pressed or not. */
-export function RsvpChoice({ value, onChange, disabled }: EventRsvp) {
+export function RsvpChoice({ value, onChange, disabled, labels, counts, large = false }: EventRsvp) {
   return (
-    <div className="ui-rsvp" role="group" aria-label="Your answer">
+    <div className={`ui-rsvp${large ? " ui-rsvp-large" : ""}`} role="group" aria-label="Your answer">
       {rsvpAnswers.map(([status, label]) => (
         <button key={status} type="button" disabled={disabled} aria-pressed={value === status} onClick={() => onChange(status)}>
-          {label}
+          {labels?.[status] ?? label}
+          {counts ? <span className="ui-rsvp-count"> · {counts[status] ?? 0}</span> : null}
         </button>
       ))}
     </div>
