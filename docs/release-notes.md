@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.116
+
+- **Switching team chat rooms:** picking another room from the room panel now changes the room in place and the panel slides away to show it, instead of the old room flashing while a new page slid in.
+
 ## 0.0.115
 
 - **Re-publishing a schedule:** when you regenerate a division's schedule, the confirmation now says if the division will switch to the new format for 6, 10 or 16 teams, in addition to warning that scores already entered are lost.

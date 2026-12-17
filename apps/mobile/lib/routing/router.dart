@@ -1307,6 +1307,17 @@ Widget _videoEditor(GoRouterState state, String? videoId) {
 Widget _chatRoom(GoRouterState state) {
   final teamId = state.pathParameters['teamId']!;
   final roomId = state.pathParameters['roomId']!;
+  // The frame (room list and panel) is keyed by team and the room by room,
+  // so switching rooms in place (`replace`, same page) swaps only the room.
+  return TeamChatFrame(
+    key: ValueKey('chat-frame-$teamId'),
+    teamId: teamId,
+    roomId: roomId,
+    child: _chatRoomOnly(teamId, roomId),
+  );
+}
+
+Widget _chatRoomOnly(String teamId, String roomId) {
   return ViewModelHost(
     key: ValueKey('chat-$teamId-$roomId'),
     create: (c) => ChatRoomViewModel(
