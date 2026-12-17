@@ -26,6 +26,10 @@ import '../../../routing/team_chat_links.dart';
 /// A team chat room opened as its own page. Phones show it full screen
 /// with the chat panel (the room list) behind the top-left Chats button;
 /// wide windows show the room list beside it.
+///
+/// Routed, it sits inside a [TeamChatFrame] (one per team, see the router)
+/// that owns the list and the panel, so switching rooms swaps only the room
+/// under them. On its own (tests), it brings its own frame.
 class ChatRoomScreen extends StatelessWidget {
   const ChatRoomScreen({super.key, required this.viewModel});
 
@@ -33,10 +37,48 @@ class ChatRoomScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = viewModel;
+    final room = ChatRoomView(viewModel: viewModel);
+    if (_ChatFrameScope.maybeOf(context) != null) return room;
+    return TeamChatFrame(
+      teamId: viewModel.teamId,
+      roomId: viewModel.roomId,
+      child: room,
+    );
+  }
+}
+
+/// A team's chat around the open room [child]: the room list (the panel on
+/// phones, a column on wide windows) and switching between rooms.
+///
+/// Switching rooms is in place, the way Discord and Slack do it: the room
+/// under the panel changes at once and the panel slides away to show it.
+/// The router's `replace` keeps this page (and this frame) and swaps only
+/// [child], so no page slides in over the old room and back still leaves
+/// chat. Keep this frame keyed by team, and [child] keyed by room.
+class TeamChatFrame extends StatefulWidget {
+  const TeamChatFrame({
+    super.key,
+    required this.teamId,
+    required this.roomId,
+    required this.child,
+  });
+
+  final String teamId;
+  final String roomId;
+  final Widget child;
+
+  @override
+  State<TeamChatFrame> createState() => _TeamChatFrameState();
+}
+
+class _TeamChatFrameState extends State<TeamChatFrame> {
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  @override
+  Widget build(BuildContext context) {
     return ViewModelHost(
       create: (c) => ChatListViewModel(
-        teamId: vm.teamId,
+        teamId: widget.teamId,
         teamRepository: c.read(),
         chatRepository: c.read(),
         authRepository: c.read(),
@@ -44,11 +86,10 @@ class ChatRoomScreen extends StatelessWidget {
         notificationRepository: c.read(),
       ),
       builder: (context, listVm) {
-        // Switching rooms replaces this page, so back still leaves chat.
         void open(String id) {
-          if (id != vm.roomId) {
-            context.pushReplacement(
-              inSameContext(context, Routes.chatRoom(vm.teamId, id)),
+          if (id != widget.roomId) {
+            context.replace(
+              inSameContext(context, Routes.chatRoom(widget.teamId, id)),
             );
           }
         }
@@ -66,29 +107,34 @@ class ChatRoomScreen extends StatelessWidget {
                 body: ChatSplit(
                   list: RoomList(
                     viewModel: listVm,
-                    selectedId: vm.roomId,
+                    selectedId: widget.roomId,
                     onOpen: open,
                   ),
-                  detail: ChatRoomView(viewModel: vm),
+                  detail: _ChatFrameScope(child: widget.child),
                 ),
               );
             }
-            return ChatRoomView(
-              viewModel: vm,
-              leading: const ChatListButton(),
+            return Scaffold(
+              key: _scaffold,
               drawer: ListenableBuilder(
                 listenable: listVm,
                 builder: (context, _) => ChatDrawer(
                   title: listVm.team?.name ?? 'Team',
                   list: RoomList(
                     viewModel: listVm,
-                    selectedId: vm.roomId,
+                    selectedId: widget.roomId,
                     onOpen: (id) {
-                      Navigator.pop(context); // close the panel
+                      // Swap the room under the panel first, then close the
+                      // panel over it: one motion, the old room never shows.
                       open(id);
+                      Navigator.pop(context); // close the panel
                     },
                   ),
                 ),
+              ),
+              body: _ChatFrameScope(
+                openPanel: () => _scaffold.currentState?.openDrawer(),
+                child: widget.child,
               ),
             );
           },
@@ -98,19 +144,29 @@ class ChatRoomScreen extends StatelessWidget {
   }
 }
 
-/// A room's header and messages. [leading] replaces the back button, for
-/// the phone's Chats button; [drawer] is the chat panel it opens.
+/// Marks a room as inside a [TeamChatFrame]; [openPanel] opens the frame's
+/// room panel (phones only).
+class _ChatFrameScope extends InheritedWidget {
+  const _ChatFrameScope({required super.child, this.openPanel});
+
+  final VoidCallback? openPanel;
+
+  static _ChatFrameScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ChatFrameScope>();
+
+  @override
+  bool updateShouldNotify(_ChatFrameScope old) =>
+      (old.openPanel == null) != (openPanel == null);
+}
+
+/// A room's header and messages. [leading] replaces the back button; inside
+/// a [TeamChatFrame] on phones it defaults to the Chats button that opens
+/// the frame's room panel.
 class ChatRoomView extends StatelessWidget {
-  const ChatRoomView({
-    super.key,
-    required this.viewModel,
-    this.leading,
-    this.drawer,
-  });
+  const ChatRoomView({super.key, required this.viewModel, this.leading});
 
   final ChatRoomViewModel viewModel;
   final Widget? leading;
-  final Widget? drawer;
 
   @override
   Widget build(BuildContext context) {
@@ -125,8 +181,11 @@ class ChatRoomView extends StatelessWidget {
         final team = vm.team;
         final count = team?.members.length ?? 0;
         final readable = room != null && vm.access.canRead;
+        final openPanel = _ChatFrameScope.maybeOf(context)?.openPanel;
         final bar = ChatHeaderBar(
-          leading: leading,
+          leading:
+              leading ??
+              (openPanel == null ? null : ChatListButton(onPressed: openPanel)),
           avatar: readable
               ? TeamBadge(size: 36, community: team?.isCommunity ?? false)
               : null,
@@ -249,7 +308,7 @@ class ChatRoomView extends StatelessWidget {
             child: _RoomThread(viewModel: vm, handle: room.handle),
           );
         }
-        return Scaffold(appBar: bar, drawer: drawer, body: body);
+        return Scaffold(appBar: bar, body: body);
       },
     );
   }

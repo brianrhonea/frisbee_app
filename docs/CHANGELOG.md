@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.116 | 2026-12-16 | `fix/chat-switch-in-place`                  |                     |
 | 0.0.115 | 2026-12-16 | `fix/fmt1-republish-warning-app`            |                     |
 | 0.0.114 | 2026-12-16 | `feature/fmt1-formats`                      |                     |
 | 0.0.113 | 2026-12-15 | `fix/hf1-app-design`                        |                     |
@@ -128,6 +129,18 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.116 — Team chat rooms switch in place
+
+Branch `fix/chat-switch-in-place`. Owner's phone recording (2026-12-16): picking another room from the room panel slid
+the panel away over the old room while the new room slid in from the right on top of it (both rooms on screen for about
+0.2 s). Rooms now switch in place, Discord/Slack style: the new `TeamChatFrame` (keyed by team, in
+`chat_room_screen.dart`) owns the room list, the phone panel and the wide split view; the room under it is keyed by
+room. A pick uses go_router `replace` (same page, no page transition) instead of `pushReplacement`, then closes the
+panel over the new room. Back still goes to the team's chat list, then Chats. On wide windows a pick no longer slides
+the whole page either. `ChatListButton` takes an optional `onPressed`; `ChatRoomView` lost its `drawer` parameter.
+App only (the website has no room panel). Tests: `test/routing/chat_switch_in_place_test.dart` (fails on the old code
+with both rooms mid-switch). `update_gate_test` goldens regenerated for the version text.
 
 ## 0.0.115 — FMT1 re-publish warning
 
