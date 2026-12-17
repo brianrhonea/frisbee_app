@@ -65,15 +65,18 @@ class ChatPlaceholder extends StatelessWidget {
   }
 }
 
-/// Opens the chat panel (the Scaffold's drawer) on phones.
+/// Opens the chat panel on phones: [onPressed], or else the nearest
+/// Scaffold's drawer.
 class ChatListButton extends StatelessWidget {
-  const ChatListButton({super.key});
+  const ChatListButton({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Chats',
     icon: const Icon(Icons.forum_outlined),
-    onPressed: () => Scaffold.of(context).openDrawer(),
+    onPressed: onPressed ?? () => Scaffold.of(context).openDrawer(),
   );
 }
 
