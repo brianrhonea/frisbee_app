@@ -80,6 +80,12 @@ import '../ui/explore_test.dart' show FakeRankingRepository;
 
 const _out = String.fromEnvironment('STORE_SHOTS');
 
+/// The post card whose top edge starts Home's screenshot.
+const _homeAnchor = String.fromEnvironment(
+  'STORE_HOME',
+  defaultValue: 'Sam Ortiz',
+);
+
 // ---------------------------------------------------------------- devices
 
 class _Device {
@@ -175,12 +181,12 @@ class _Shot {
 }
 
 const _shots = [
-  _Shot('01-home', 'Your ultimate community in one place'),
-  _Shot('02-schedule', 'Practices, games and RSVPs in one tap'),
+  _Shot('01-home', 'Your team, all in one place'),
+  _Shot('02-schedule', 'RSVP in one tap'),
   _Shot('03-chat', 'Chat with your whole team'),
-  _Shot('04-tournament', 'Live pools, brackets and scores'),
-  _Shot('05-profile', 'Track your stats and your season'),
-  _Shot('06-discover', 'Find pickup, leagues and tournaments'),
+  _Shot('04-tournament', 'Live pools and brackets'),
+  _Shot('05-profile', 'Track your season'),
+  _Shot('06-discover', 'Find pickup and tournaments'),
 ];
 
 // ------------------------------------------------------------------- fonts
@@ -527,13 +533,18 @@ void main() {
   DateTime d(int day, int hour, [int minute = 0]) =>
       DateTime(2027, 4, day, hour, minute);
   DateTime ago(int minutes) =>
-      DateTime(2027, 4, 7, 12).subtract(Duration(minutes: minutes));
+      DateTime.now().subtract(Duration(minutes: minutes));
 
   late GoRouter appRouter;
 
   /// Pumps the whole app (Home, shell, every screen) on fictional data at
   /// [dev]'s size. [only] shows one screen instead of the router.
-  Future<void> pumpApp(WidgetTester tester, _Device dev, {Widget? only}) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    _Device dev, {
+    Widget? only,
+    bool bigProfile = false,
+  }) async {
     await tester.runAsync(_loadFonts);
     tester.view.physicalSize = Size(dev.width * dev.dpr, dev.height * dev.dpr);
     tester.view.devicePixelRatio = dev.dpr;
@@ -646,9 +657,33 @@ void main() {
           authorId: uid,
           authorName: name,
           text: text,
-          createdAt: DateTime(2027, 4, 7, h, 5 + h),
+          createdAt: DateTime(2027, 4, 7, h + 5, 5 + h),
         );
     chat.messages['general'] = [
+      msg(
+        'c13',
+        'coach',
+        'Riley Chen',
+        'Welcome to the spring season, everyone!',
+        2,
+      ),
+      msg('c14', 'sam', 'Sam Ortiz', 'Excited to get back on the field.', 2),
+      msg(
+        'c15',
+        'ava',
+        'Ava Brooks',
+        'Are we doing the end-zone sets again?',
+        3,
+      ),
+      msg(
+        'c16',
+        'coach',
+        'Riley Chen',
+        'Yes, plus a short scrimmage after.',
+        3,
+      ),
+      msg('c17', 'dev', 'Dev Patel', 'I can bring the cones.', 4),
+      msg('c18', 'jo', 'Jo Park', 'Thanks Dev!', 4),
       msg(
         'c7',
         'jo',
@@ -771,16 +806,46 @@ void main() {
         commentCount: 2,
         createdAt: ago(95),
       ),
+      UserPost(
+        id: 'p4',
+        authorId: 'ava',
+        authorName: 'Ava Brooks',
+        body: 'Hotel booked for the kickoff tournament. Who needs a room?',
+        reactions: summarizeReactions({'like': 5}),
+        commentCount: 3,
+        createdAt: ago(230),
+      ),
+      UserPost(
+        id: 'p5',
+        authorId: 'dev',
+        authorName: 'Dev Patel',
+        body: 'New cones and pinnies are in. Thanks for the help, everyone.',
+        reactions: summarizeReactions({'like': 7}),
+        commentCount: 2,
+        createdAt: ago(380),
+      ),
     ]);
+    // The profile page counts the player's posts: 24 in all.
+    if (bigProfile) {
+      for (var i = 0; i < 23; i++) {
+        posts.posts.add(
+          UserPost(
+            id: 'pm$i',
+            authorId: mayaId,
+            authorName: 'Maya Chen',
+            body: 'Practice recap, week ${i + 1}.',
+            createdAt: ago(1500 + i * 700),
+          ),
+        );
+      }
+    }
 
     final teamPosts = FakeTeamPostRepository();
     teamPosts.posts['t1'] = [
       TeamPost(
         id: 'tp1',
-        title: 'Saturday: bring both jerseys',
-        body:
-            'Pool play starts at 9:00. Lunch is at the tent behind Field 2, '
-            'back on the line by 1:15.',
+        title: 'Bring both jerseys',
+        body: 'Pool play starts at 9:00 sharp.',
         authorId: 'coach',
         authorName: 'Riley Chen',
         createdAt: ago(130),
@@ -858,6 +923,12 @@ void main() {
     final follows = FakeFollowRepository();
     await follows.follow(me.uid, const FollowTarget.user(mayaId, 'Maya Chen'));
     await follows.follow(me.uid, const FollowTarget.user('sam', 'Sam Ortiz'));
+    await follows.follow(me.uid, const FollowTarget.user('ava', 'Ava Brooks'));
+    await follows.follow(me.uid, const FollowTarget.user('dev', 'Dev Patel'));
+    follows.counts[FollowTarget.userKey(mayaId)] = const FollowCounts(
+      followers: 186,
+      following: 142,
+    );
 
     // Tournaments Discover lists: published, upcoming, fictional hosts.
     final hosted = FakeHostedTournamentRepository();
@@ -1022,17 +1093,28 @@ void main() {
   /// The hosted tournament screen, mid-event on a spring Saturday (the
   /// view model's clock is fixed, so it reads as live).
   Future<Widget> tournamentScreen(WidgetTester tester) async {
-    final clock = d(17, 11, 10);
+    // Dated on the day the generator runs, around "now": some games are
+    // final, some in progress, the rest upcoming, and the page reads Live.
+    final real = DateTime.now();
+    final base = DateTime(
+      real.year,
+      real.month,
+      real.day,
+      real.hour,
+      real.minute - real.minute % 5,
+    );
+    DateTime at(int minutes) => base.add(Duration(minutes: minutes));
     final repo = FakeHostedTournamentRepository();
     const id = 'x1';
-    final day = DateTime(2027, 4, 17);
+    final first = at(-150);
+    final last = at(180);
     repo.tournaments[id] = HostedTournament(
       id: id,
       hostId: 'host',
       hostName: 'Riverside Ultimate Club',
       name: 'Spring Kickoff Tournament',
-      startsOn: day,
-      endsOn: day,
+      startsOn: DateTime(first.year, first.month, first.day),
+      endsOn: DateTime(last.year, last.month, last.day),
       location: 'Lakeview Fields, Riverside',
       status: HostedStatus.live,
       divisions: const [
@@ -1066,7 +1148,7 @@ void main() {
         id: 'd1',
         division: Division.mixed,
         level: CompetitionLevel.club,
-        settings: TournamentSettings(startsAt: day, fields: 3),
+        settings: TournamentSettings(startsAt: first, fields: 3),
         seeds: names.keys.toList(),
       ),
     };
@@ -1076,12 +1158,13 @@ void main() {
       String a,
       String b,
       int field,
-      int hour,
-      int minute, {
+      int minutes, {
       int? sa,
       int? sb,
+      (int, int)? running,
     }) {
       final o = order++;
+      final starts = at(minutes);
       return GroupGame(
         id: 'g$o',
         order: o,
@@ -1090,30 +1173,36 @@ void main() {
         label: pool == 'X' ? 'Crossover' : 'Pool $pool',
         poolId: pool,
         field: field,
-        startsAt: DateTime(2027, 4, 17, hour, minute),
+        startsAt: starts,
         teamA: a,
         teamB: b,
         status: sa == null ? GameStatus.scheduled : GameStatus.done,
         scoreA: sa,
         scoreB: sb,
+        live: running == null
+            ? null
+            : LiveScore(
+                scoreA: running.$1,
+                scoreB: running.$2,
+                startedAt: starts,
+                updatedAt: at(-1),
+                by: 'cap',
+              ),
       );
     }
 
     repo.games['$id/d1'] = [
-      g('A', 't1', 'hh', 1, 8, 0, sa: 13, sb: 9),
-      g('A', 'ls', 'sm', 2, 8, 0, sa: 11, sb: 13),
-      g('B', 'mp', 'cg', 3, 8, 0, sa: 13, sb: 10),
-      g('A', 't1', 'ls', 1, 9, 30, sa: 13, sb: 11),
-      g('A', 'hh', 'sm', 2, 9, 30, sa: 9, sb: 13),
-      g('B', 'mp', 'bk', 3, 9, 30, sa: 13, sb: 8),
-      g('A', 't1', 'sm', 1, 11, 0),
-      g('A', 'hh', 'ls', 2, 11, 0),
-      g('B', 'cg', 'bk', 3, 11, 0),
-      g('X', 't1', 'mp', 1, 12, 30),
-      g('X', 'sm', 'cg', 2, 12, 30),
-      g('X', 'ls', 'bk', 3, 12, 30),
-      g('X', 'hh', 'mp', 1, 14, 0),
-      g('X', 'sm', 'bk', 2, 14, 0),
+      g('A', 't1', 'ls', 1, -150, sa: 13, sb: 11),
+      g('A', 'hh', 'sm', 2, -150, sa: 9, sb: 13),
+      g('B', 'mp', 'bk', 3, -150, sa: 13, sb: 8),
+      g('A', 't1', 'sm', 1, -35, running: (7, 5)),
+      g('A', 'hh', 'ls', 2, -35, running: (4, 6)),
+      g('B', 'cg', 'bk', 3, -35, running: (8, 8)),
+      g('X', 't1', 'mp', 1, 60),
+      g('X', 'sm', 'cg', 2, 60),
+      g('X', 'ls', 'bk', 3, 60),
+      g('X', 'hh', 'mp', 1, 120),
+      g('X', 'sm', 'bk', 2, 120),
     ];
     final teams = FakeTeamRepository();
     final vm = HostedTournamentViewModel(
@@ -1122,7 +1211,7 @@ void main() {
       teamRepository: teams,
       authRepository: FakeAuthRepository(user: me),
       postRepository: FakeTeamPostRepository(),
-      now: () => clock,
+      now: DateTime.now,
     );
     addTearDown(vm.dispose);
     return HostedTournamentScreen(viewModel: vm);
@@ -1169,19 +1258,16 @@ void main() {
       await pumpApp(tester, dev);
       appRouter.go(Routes.home);
       await tester.pumpAndSettle();
-      // Scrolled to the feed (and past the greeting's date).
-      final scrollables = find.byType(Scrollable);
-      for (
-        var i = 0;
-        i < (dev == _phone ? 1 : scrollables.evaluate().length);
-        i++
-      ) {
-        await tester.drag(
-          scrollables.at(i),
-          Offset(0, dev == _phone ? -480 : -640),
-          warnIfMissed: false,
-        );
+      // Scrolled so the feed starts at the top edge of a card.
+      final anchor = find.text(
+        dev == _phone ? _homeAnchor : 'What are you working on this week?',
+      );
+      var card = find.ancestor(of: anchor, matching: find.byType(Card));
+      if (card.evaluate().isEmpty) {
+        card = find.ancestor(of: anchor, matching: find.byType(Material));
       }
+      await Scrollable.ensureVisible(tester.element(card.first), alignment: 0);
+      await tester.pumpAndSettle();
       await emit(tester, dev, 0, await grab(tester, dev));
       await route(1, Routes.event('t1', 'e1'));
       await route(2, Routes.chatRoom('t1', 'general'));
@@ -1199,7 +1285,11 @@ void main() {
       }
       await emit(tester, dev, 3, await grab(tester, dev));
 
-      await route(4, Routes.player(mayaId));
+      // Over the tabs (no tab highlighted), as when opened from a chat.
+      await pumpApp(tester, dev, bigProfile: true);
+      appRouter.go(Routes.personOver(mayaId));
+      await tester.pumpAndSettle();
+      await emit(tester, dev, 4, await grab(tester, dev));
       await route(5, Routes.explorePath);
     });
   }

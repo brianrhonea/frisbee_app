@@ -30,14 +30,15 @@ Screens, in order: `01-home`, `02-schedule` (team event with RSVPs),
 `06-discover`. Use either all `framed` (captions) or all `raw` per device set;
 App Store Connect accepts up to 10 per size.
 
-Captions (edit `_shots` in the generator): 1 "Your ultimate community in one
-place", 2 "Practices, games and RSVPs in one tap", 3 "Chat with your whole
-team", 4 "Live pools, brackets and scores", 5 "Track your stats and your
-season", 6 "Find pickup, leagues and tournaments".
+Captions (edit `_shots` in the generator): 1 "Your team, all in one place",
+2 "RSVP in one tap", 3 "Chat with your whole team", 4 "Live pools and
+brackets", 5 "Track your season", 6 "Find pickup and tournaments".
 
 ## Known limits
 
-- Dates the app computes from the real clock (Home greeting, tournament status
-  chip "Scheduled") show the day you generate them; the generator scrolls past
-  the greeting. Check the tournament chip before submitting.
-- Light theme only. iPad uses the app's wide layout (sidebar).
+- Home, the tournament (dated the day you generate it, with final, live and
+  upcoming games) and post times follow the run date; event dates stay in
+  spring 2027.
+- The profile is opened over the tabs, so no tab is highlighted.
+- Light theme only. iPad uses the app's wide layout (sidebar) where the screen
+  has one.
