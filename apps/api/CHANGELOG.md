@@ -7,6 +7,10 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.67.4 - 2026-12-25
+
+Plays take requests up to 512 KiB (`playBodyLimit` on `POST /v1/teams/:teamId/plays` and `PUT .../plays/:playId`; owner, 2026-12-25) instead of the app-wide 64 KiB, now that the whiteboard is the play editor and one play carries pen strokes and animation steps. Enough for a very heavy play (100 strokes of 100 points plus 30 steps of 7 moving players, with the website rounding points to 4 decimals, about 335 KiB); the schema's theoretical maximum is several MiB and is still refused for size. A body over the limit is answered `invalid_argument` ("too large") before validation, as for every route. No schema, rules or auth change. Tests: `playbook.test.ts` (a heavy play saved by POST and PUT; an oversized one refused on both, the stored play unchanged).
+
 ## 0.67.3 - 2026-12-16
 
 FX4 follow-up (QA): the test-only switch `HYLITE_E2E_DISABLE_STATUS_LIMIT=1` now also lifts the daily cap (200 a day per account) on `GET /v1/me/personal/status`, which a full website world e2e run exhausted because it signs in as one account. As before, the switch works only when `FIRESTORE_EMULATOR_HOST` is set and is ignored anywhere else; the 10-a-minute cap on status checks always applies. No change for real deployments. Tests: `status_limit_switch.test.ts` (daily cap on by default, lifted only with the switch and the emulator, per-minute cap kept).

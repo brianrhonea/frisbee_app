@@ -1,6 +1,7 @@
 // Plays, following the plays rule.
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
+import { playBodyLimit } from "../src/playbook/service.js";
 import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 const now = Date.UTC(2026, 10, 14, 12);
@@ -39,6 +40,37 @@ describe("plays", () => {
     expect((await call("DELETE", `/v1/teams/t1/plays/${id}`, undefined, "player")).status).toBe(403);
     expect((await call("DELETE", `/v1/teams/t1/plays/${id}`)).status).toBe(204);
     expect(store.doc(`teams/t1/plays/${id}`)).toBeUndefined();
+  });
+
+  it("take a heavily drawn, animated play (over the app-wide 64 KiB), and refuse one over the plays limit", async () => {
+    // As the website sends it: points rounded to 4 decimals.
+    const r = (v: number) => Math.round(v * 1e4) / 1e4;
+    const wiggle = (i: number, n: number) => Array.from({ length: n }, (_, k) => ({ x: r((Math.sin(i + k) + 1) / 2.0000001), y: r(k / (n + 0.3333333)) }));
+    const elements = Array.from({ length: 7 }, (_, i) => ({ id: `o${i}`, kind: "offense", position: { x: r(i / 7.3333333), y: 0.5 }, label: String(i + 1) }));
+    const heavy = {
+      ...play,
+      kind: "play",
+      elements,
+      arrows: [],
+      steps: Array.from({ length: 30 }, (_, s) => ({ id: `s${s}`, note: "Cut deep, then break", paths: Object.fromEntries(elements.map((e, i) => [e.id, wiggle(i + s, 20)])) })),
+      drawings: Array.from({ length: 100 }, (_, i) => ({ id: `d${i}`, color: "white", points: wiggle(i, 100) })),
+    };
+    const size = JSON.stringify(heavy).length;
+    expect(size).toBeGreaterThan(64 * 1024);
+    expect(size).toBeLessThan(playBodyLimit);
+    const res = await call("POST", "/v1/teams/t1/plays", heavy);
+    expect(res.status).toBe(201);
+    const id = res.json().id;
+    expect(store.doc(`teams/t1/plays/${id}`)?.drawings).toHaveLength(100);
+    expect((await call("PUT", `/v1/teams/t1/plays/${id}`, { ...heavy, name: "Heavier" })).status).toBe(204);
+    // Past the limit: refused for its size (Fastify's "too large", which the
+    // error handler sends as invalid_argument), before validation runs.
+    const tooBig = { ...heavy, notes: "x".repeat(playBodyLimit) };
+    for (const res of [await call("POST", "/v1/teams/t1/plays", tooBig), await call("PUT", `/v1/teams/t1/plays/${id}`, tooBig)]) {
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.json())).toMatch(/too large/i);
+    }
+    expect(store.doc(`teams/t1/plays/${id}`)?.name).toBe("Heavier");
   });
 
   it("refuse extra fields and bad shapes", async () => {
