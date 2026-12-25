@@ -23,6 +23,9 @@ const app = buildApp({
   store: new FirestoreDocStore(db),
   calendar: new FirestoreCalendarRepository(db),
   browse: { repo: {} as BrowseRepository, limiter: new FirestoreRateLimiter(db), imageUrl: (p) => p },
+  // A fixed clock: the subscription feed covers a month back from now, so on
+  // the real clock the November events below fell out of it after 2026-12-17.
+  now: () => Date.UTC(2026, 10, 18, 12),
 });
 const call = (method: "GET" | "POST", url: string, uid: string | null, body?: object) =>
   app.inject({ method, url, ...(body && { payload: body }), headers: uid ? { authorization: `Bearer token:${uid}` } : {} });
