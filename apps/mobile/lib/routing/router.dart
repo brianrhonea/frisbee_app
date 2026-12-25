@@ -46,9 +46,7 @@ import '../ui/settings/widgets/settings_screen.dart';
 import '../ui/shell/view_models/shell_viewmodel.dart';
 import '../ui/shell/widgets/app_shell.dart';
 import '../ui/playbook/view_models/play_editor_viewmodel.dart';
-import '../ui/playbook/view_models/whiteboard_viewmodel.dart';
 import '../ui/playbook/widgets/play_editor_screen.dart';
-import '../ui/playbook/widgets/whiteboard_screen.dart';
 import '../ui/notifications/view_models/notification_settings_viewmodel.dart';
 import '../ui/notifications/view_models/notifications_viewmodel.dart';
 import '../ui/notifications/widgets/notification_settings_screen.dart';
@@ -893,11 +891,16 @@ GoRouter router(
                       builder: (_, state) {
                         final teamId = state.pathParameters['teamId']!;
                         final playId = state.pathParameters['playId']!;
+                        // The blank field opens with the pen selected.
+                        final board =
+                            playId == 'new' &&
+                            state.uri.queryParameters['board'] == '1';
                         return ViewModelHost(
-                          key: ValueKey('play-$teamId-$playId'),
+                          key: ValueKey('play-$teamId-$playId-$board'),
                           create: (c) => PlayEditorViewModel(
                             teamId: teamId,
                             playId: playId == 'new' ? null : playId,
+                            startWithPen: board,
                             playRepository: c.read(),
                             teamRepository: c.read(),
                             authRepository: c.read(),
@@ -906,23 +909,21 @@ GoRouter router(
                         );
                       },
                     ),
+                    // Old whiteboard links: the whiteboard is now the play
+                    // editor.
                     GoRoute(
                       path: 'whiteboards/:playId',
                       parentNavigatorKey: _rootKey,
-                      builder: (_, state) {
-                        final teamId = state.pathParameters['teamId']!;
-                        final playId = state.pathParameters['playId']!;
-                        return ViewModelHost(
-                          key: ValueKey('whiteboard-$teamId-$playId'),
-                          create: (c) => WhiteboardViewModel(
-                            teamId: teamId,
-                            playId: playId == 'new' ? null : playId,
-                            playRepository: c.read(),
-                            teamRepository: c.read(),
-                            authRepository: c.read(),
-                          ),
-                          builder: (_, vm) => WhiteboardScreen(viewModel: vm),
+                      redirect: (_, state) {
+                        // The ids come decoded: encode them again so an
+                        // id holding "/" or "?" can't become another route.
+                        final teamId = Uri.encodeComponent(
+                          state.pathParameters['teamId']!,
                         );
+                        final playId = state.pathParameters['playId']!;
+                        return playId == 'new'
+                            ? Routes.blankField(teamId)
+                            : Routes.play(teamId, Uri.encodeComponent(playId));
                       },
                     ),
                     GoRoute(

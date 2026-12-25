@@ -1819,7 +1819,6 @@ dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
   .frame:has(.st-dock, .gt-bar) .fab-post { display: none; }
   /* Sticky bars at the foot sit above the tab bar. */
   .frame .voice-bar, .frame .gt-bar, .frame .st-dock { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); }
-  .frame .team-hub .wb-toast { bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom, 0px)); }
 }
 /* ==== end Home: social feed ============================================ */
 

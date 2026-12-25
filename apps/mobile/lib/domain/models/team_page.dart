@@ -8,7 +8,7 @@ import 'team.dart';
 /// `stats`, `tournaments`, `meetings`, `manage`): what's there. A count
 /// would cost a read per row. Empty for anything else.
 String teamMoreSubtitle(String row) => switch (row) {
-  'playbook' => 'Plays and whiteboards',
+  'playbook' => 'Draw and animate plays',
   'videos' => 'Game film and highlights',
   'stats' => 'Games, lines and player stats',
   'tournaments' => 'Events your team has entered',

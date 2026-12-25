@@ -80,7 +80,7 @@ Folders with bounded nesting, custom categories, tags, favorites, pinned plays, 
 
 ### Whiteboard
 
-Keep quick sketches distinct from formal animated plays. Save or convert to independent structured draft. Local whiteboards free; meeting-linked shared board and multi-user contributions later. Preserve existing drawing data and cross-platform rendering fixtures.
+Owner, 2026-12-24: the whiteboard is no longer a separate tool. It is the play editor's Pen, so a play can be sketched on and animated in one place (product-spec F31). This replaces the earlier "keep quick sketches distinct from formal animated plays" direction. Local whiteboards free; meeting-linked shared board and multi-user contributions later. Preserve existing drawing data and cross-platform rendering fixtures.
 
 ## 05  Ownership, permissions and revisions
 

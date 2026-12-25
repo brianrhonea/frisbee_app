@@ -12,7 +12,6 @@ import 'package:frisbee_app/ui/messages/widgets/direct_chat_screen.dart';
 import 'package:frisbee_app/ui/messages/widgets/inbox_screen.dart';
 import 'package:frisbee_app/ui/notifications/widgets/follow_requests_screen.dart';
 import 'package:frisbee_app/ui/playbook/widgets/play_editor_screen.dart';
-import 'package:frisbee_app/ui/playbook/widgets/whiteboard_screen.dart';
 import 'package:frisbee_app/ui/posts/widgets/post_detail_screen.dart';
 import 'package:frisbee_app/ui/profile/widgets/profile_screen.dart';
 import 'package:frisbee_app/ui/schedule/widgets/event_detail_screen.dart';
@@ -51,7 +50,7 @@ const notificationPages = <String, Type>{
   'schedule': ScheduleScreen,
   'chatRoom': ChatRoomScreen,
   'directChat': DirectChatScreen,
-  'whiteboard': WhiteboardScreen,
+  'whiteboard': PlayEditorScreen,
   'play': PlayEditorScreen,
   'video': VideoScreen,
   'calendars': CalendarsScreen,

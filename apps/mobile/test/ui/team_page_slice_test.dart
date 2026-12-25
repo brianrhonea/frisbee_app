@@ -146,7 +146,7 @@ void main() {
       final vm = homeVm();
       addTearDown(vm.dispose);
       await pumpWide(tester, TeamHomeScreen(viewModel: vm, more: true));
-      expect(find.text('Plays and whiteboards'), findsOneWidget);
+      expect(find.text('Draw and animate plays'), findsOneWidget);
       expect(find.text('Game film and highlights'), findsOneWidget);
       expect(find.text('Manage team'), findsOneWidget);
       expect(find.text('Details, sections and visibility'), findsOneWidget);

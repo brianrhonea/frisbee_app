@@ -80,6 +80,9 @@ class _PlayCanvasState extends State<PlayCanvas> {
   String? _dragging;
   List<FieldPoint> _draft = const [];
 
+  /// Whether the current eraser drag removed a pen stroke.
+  bool _erased = false;
+
   /// Where the current pan went down, and how far it has gone since.
   Offset? _panFrom;
   double _panDistance = 0;
@@ -92,8 +95,11 @@ class _PlayCanvasState extends State<PlayCanvas> {
 
   PlayEditorViewModel get vm => widget.viewModel;
 
+  bool get _pen => vm.tool == EditorTool.pen;
+
+  /// Drawing an arrow or a pen stroke (a drag that builds a path).
   bool get _drawing =>
-      vm.tool == EditorTool.cut || vm.tool == EditorTool.throw_;
+      _pen || vm.tool == EditorTool.cut || vm.tool == EditorTool.throw_;
 
   void _onTap(FieldGeometry g, Offset local) {
     final hit = g.hitTest(vm.displayed, local);
@@ -102,7 +108,7 @@ class _PlayCanvasState extends State<PlayCanvas> {
         vm.select(hit);
       case EditorTool.erase:
         if (hit != null) vm.deleteItem(hit);
-      case EditorTool.cut || EditorTool.throw_:
+      case EditorTool.cut || EditorTool.throw_ || EditorTool.pen:
         break;
       case _:
         vm.placeAt(g.toField(local));
@@ -117,7 +123,11 @@ class _PlayCanvasState extends State<PlayCanvas> {
       setState(() => _draft = [g.toField(local)]);
       return;
     }
-    if (vm.tool == EditorTool.erase) return;
+    if (vm.tool == EditorTool.erase) {
+      _erased = false;
+      _sweepErase(g, local);
+      return;
+    }
     final shown = vm.displayed;
     final hit = g.hitTest(shown, local);
     if (hit != null && shown.elements.any((e) => e.id == hit)) {
@@ -135,26 +145,43 @@ class _PlayCanvasState extends State<PlayCanvas> {
     if (_drawing && _draft.isNotEmpty) {
       final last = _draft.last;
       final dx = p.x - last.x, dy = p.y - last.y;
-      if (dx * dx + dy * dy > 0.0002) setState(() => _draft = [..._draft, p]);
+      final min = _pen ? 0.0001 : 0.0002;
+      if (dx * dx + dy * dy > min) setState(() => _draft = [..._draft, p]);
+    } else if (vm.tool == EditorTool.erase) {
+      _sweepErase(g, local);
     } else if (_dragging != null) {
       vm.moveElement(_dragging!, p);
     }
   }
 
+  /// A drag with the eraser wipes the pen strokes it crosses.
+  void _sweepErase(FieldGeometry g, Offset local) {
+    if (g.hitDrawing(vm.displayed, local) case final id?) {
+      vm.eraseStroke(id);
+      _erased = true;
+    }
+  }
+
   void _onPanEnd(FieldGeometry g) {
-    if (_drawing && _draft.isNotEmpty) vm.addArrow(_draft);
+    if (_pen) {
+      if (_draft.length > 1) vm.addStroke(_draft);
+    } else if (_drawing && _draft.isNotEmpty) {
+      vm.addArrow(_draft);
+    }
     // With the lower drag threshold, a slightly shaky tap can become a pan.
     // Treat one that didn't grab anything and barely moved as the tap.
     final from = _panFrom;
     if (!_drawing &&
         _dragging == null &&
         from != null &&
+        !_erased &&
         _panDistance < kTouchSlop) {
       _onTap(g, from);
     }
     setState(() {
       _draft = const [];
       _dragging = null;
+      _erased = false;
       _panFrom = null;
     });
   }
@@ -202,7 +229,9 @@ class _PlayCanvasState extends State<PlayCanvas> {
                       selectedId: vm.selectedId,
                       trails: vm.trails,
                       ghosts: vm.ghosts,
-                      draft: _draft,
+                      draft: _pen ? const [] : _draft,
+                      draftStroke: _pen ? _draft : const [],
+                      draftColor: vm.color,
                       draftKind: switch (vm.tool) {
                         EditorTool.cut => ArrowKind.cut,
                         EditorTool.throw_ => ArrowKind.throw_,

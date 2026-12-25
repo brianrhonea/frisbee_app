@@ -1,62 +1,51 @@
 "use client";
 import {
+  type DrawingColor,
   type FieldPoint,
+  fieldYards,
   pathIn,
-  type PlayArrow,
   type PlayCategory,
   playCategories,
   playCategoryLabels,
   type PlayDoc,
-  type PlayDrawing,
   type PlayElement,
   type PlayElementKind,
   playLimits,
-  type PlayStep,
   positionsAfter,
   positionsAt,
 } from "@stall10/shared";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { postWithId } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
+import { Dialog } from "../../Dialog";
 import { type FieldHit, PlayField } from "./PlayField";
+import { isBlank, maxHistory, nextLabel, penColors, playBody, type Snapshot, strokesFull, withStroke } from "./play_editor_state";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
+import "./playbook.css";
 
-type Tool = "select" | PlayElementKind | "cut" | "throw_" | "erase";
+type Tool = "select" | "pen" | PlayElementKind | "cut" | "throw_" | "erase";
 const tools: Array<[Tool, string, string]> = [
   ["select", "Move", "Drag pieces. In a step, dragging records where they go."],
+  ["pen", "Pen", "Draw freehand on the field. Lines stay for the whole play."],
   ["offense", "Offense", "Click the field to add an offensive player."],
   ["defense", "Defense", "Click the field to add a defender."],
   ["disc", "Disc", "Click to place the disc."],
   ["cone", "Cone", "Click to place a cone."],
   ["cut", "Cut", "Drag to draw a cut."],
   ["throw_", "Throw", "Drag to draw a throw (drawn straight)."],
-  ["erase", "Erase", "Click a piece, arrow or pen line to remove it; in a step, its movement."],
+  ["erase", "Erase", "Click a piece, arrow or pen line to remove it, or drag across pen lines; in a step, a piece's movement."],
 ];
-const stepTools: Tool[] = ["select", "erase"];
-
-interface Snapshot {
-  elements: PlayElement[];
-  arrows: PlayArrow[];
-  steps: PlayStep[];
-  /** Pen strokes (from the whiteboard): shown under everything, erased or cleared here. */
-  drawings: PlayDrawing[];
-}
+/** What works inside a step: pieces are placed and arrows drawn in the setup only. */
+const stepTools: Tool[] = ["select", "pen", "erase"];
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const far = (a: FieldPoint, b: FieldPoint) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= 0.0004;
-
-/** The next free number for a new player of [kind] (_nextLabel). */
-function nextLabel(elements: PlayElement[], kind: PlayElementKind): string {
-  if (kind !== "offense" && kind !== "defense") return "";
-  const used = new Set(elements.filter((e) => e.kind === kind).map((e) => Number.parseInt(e.label, 10)));
-  let n = 1;
-  while (used.has(n)) n++;
-  return String(n);
-}
+/** Whether the pen moved far enough (in yards) to count as a drag. */
+const penFar = (a: FieldPoint, b: FieldPoint) => Math.hypot((a.x - b.x) * fieldYards.width, (a.y - b.y) * fieldYards.length) > 0.8;
 
 /** Plays a play's steps in order, one a second and a bit, easing each. */
 function usePlayback(play: Pick<PlayDoc, "elements" | "steps">) {
@@ -86,12 +75,14 @@ function usePlayback(play: Pick<PlayDoc, "elements" | "steps">) {
 }
 
 /**
- * Draws and edits a play like the app's play editor: pieces and arrows on
- * the setup, then steps where dragging a piece records its path, with
- * undo, playback and the play's name, kind and notes. Saves through the
- * API (`/v1/teams/:id/plays`).
+ * The one play utility: a field to draw on with the pen (a whiteboard),
+ * place pieces and arrows on (the setup) and animate in steps, with undo,
+ * playback and the play's name, kind and notes. Team admins (`canSave`) save
+ * through the API (`/v1/teams/:id/plays`, always as a "play"); everyone else
+ * can draw, place pieces, add steps and play back, but nothing is saved.
+ * [board] opens a blank field with the pen selected.
  */
-export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string | null; initial?: PlayDoc }) {
+export function PlayEditor({ teamId, id, initial, canSave, board = false }: { teamId: string; id: string | null; initial?: PlayDoc; canSave: boolean; board?: boolean }) {
   const askConfirm = useConfirm();
   const { user } = useAuth();
   const router = useRouter();
@@ -106,12 +97,22 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   });
   const [past, setPast] = useState<Snapshot[]>([]);
   const [future, setFuture] = useState<Snapshot[]>([]);
-  const [tool, setTool] = useState<Tool>("select");
+  const [tool, setTool] = useState<Tool>(board && !id ? "pen" : "select");
+  const [color, setColor] = useState<DrawingColor>("white");
   const [step, setStep] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<FieldPoint[] | null>(null);
+  // The pen stroke being drawn: a ref for the pointer handlers (several moves can arrive between renders), state for painting it.
+  const [draft, setDraftState] = useState<FieldPoint[] | null>(null);
+  const draftRef = useRef<FieldPoint[] | null>(null);
+  const setDraft = (d: FieldPoint[] | null) => {
+    draftRef.current = d;
+    setDraftState(d);
+  };
+  const erasing = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<{ kind: "save" } | { kind: "discard"; then: () => void } | null>(null);
   // A new play's id: made once, sent on every try. `working` is the synchronous one-write-at-a-time guard behind
   // `busy`, which stays on once a new play is created because the page changes to it next.
   const newPlayId = useClientId();
@@ -120,17 +121,36 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   const drag = useRef<{ id: string } | null>(null);
   const playback = usePlayback(play);
   const setup = step === 0;
+  // Changes not saved. A blank field drawn on and then wiped has nothing to lose.
+  const unsaved = dirty && !(id === null && isBlank(play));
 
-  // Leaving with unsaved changes asks first.
+  // Leaving the site with changes asks the browser's own question (for everyone: a sketch is lost too).
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [unsaved]);
+
+  // Any link on the page (hub tabs, the header, "Playbook") asks first too while there are changes. Browser Back can't be caught.
+  useEffect(() => {
+    if (!unsaved) return;
+    const click = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || (url.pathname === window.location.pathname && url.search === window.location.search)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAsk({ kind: "discard", then: () => router.push(url.pathname + url.search + url.hash) });
+    };
+    document.addEventListener("click", click, true);
+    return () => document.removeEventListener("click", click, true);
+  }, [unsaved, router]);
 
   function change(next: Snapshot) {
-    setPast((p) => [...p.slice(-49), play]);
+    setPast((p) => [...p.slice(-(maxHistory - 1)), play]);
     setFuture([]);
     setPlay(next);
     setDirty(true);
@@ -153,7 +173,9 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   };
 
   function remove(id: string) {
-    if (!setup) {
+    // A pen stroke belongs to the whole play, so it goes in a step too.
+    const stroke = play.drawings.some((d) => d.id === id);
+    if (!setup && !stroke) {
       // In a step, erasing takes back that piece's movement.
       const s = play.steps[step - 1]!;
       if (!s.paths[id]) return;
@@ -191,10 +213,23 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
     return { ...snapshot, steps: snapshot.steps.map((x, i) => (i === index ? { ...x, paths: { ...x.paths, [id]: path } } : x)) };
   }
 
+  /** Opens step [n] (0 = setup). In a step only Move, Pen and Erase work, so a setup-only tool falls back to Move (the app's _stepTool). */
+  function openStep(n: number) {
+    playback.stop();
+    setStep(n);
+    setSelected(null);
+    if (n > 0) setTool((t) => (stepTools.includes(t) ? t : "select"));
+  }
+
   function onDown(h: FieldHit) {
     if (playback.t !== null) playback.stop();
     setError(null);
+    if (tool === "pen") {
+      if (!strokesFull(play)) setDraft([h.at]);
+      return;
+    }
     if (tool === "erase") {
+      erasing.current = true;
       if (h.kind !== "field") remove(h.id);
       return;
     }
@@ -206,7 +241,7 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
       if (h.kind === "element") {
         setSelected(h.id);
         // One drag is one undo step.
-        setPast((p) => [...p.slice(-49), play]);
+        setPast((p) => [...p.slice(-(maxHistory - 1)), play]);
         setFuture([]);
         drag.current = { id: h.id };
       } else setSelected(h.kind === "arrow" ? h.id : null);
@@ -217,7 +252,20 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
     const el: PlayElement = { id: uid(), kind: tool, position: h.at, label: nextLabel(play.elements, tool) };
     change({ ...play, elements: [...play.elements, el] });
   }
-  function onMove(at: FieldPoint) {
+  function onMove(at: FieldPoint, stroke: string | null) {
+    const d0 = draftRef.current;
+    if (d0) {
+      const last = d0[d0.length - 1]!;
+      const dx = at.x - last.x;
+      const dy = at.y - last.y;
+      if (dx * dx + dy * dy > 0.0001) setDraft([...d0, at]);
+      return;
+    }
+    if (erasing.current) {
+      // Dragging the eraser wipes the pen lines it crosses (not pieces).
+      if (stroke && play.drawings.some((d) => d.id === stroke)) remove(stroke);
+      return;
+    }
     if (drawing) {
       const last = drawing[drawing.length - 1]!;
       if ((at.x - last.x) ** 2 + (at.y - last.y) ** 2 > 0.00008 && drawing.length < playLimits.arrowPoints) setDrawing([...drawing, at]);
@@ -230,6 +278,15 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   }
   function onUp(at: FieldPoint) {
     drag.current = null;
+    erasing.current = false;
+    const d0 = draftRef.current;
+    if (d0) {
+      const pts = penFar(d0[d0.length - 1]!, at) ? [...d0, at] : d0;
+      setDraft(null);
+      const drawings = withStroke(play.drawings, uid(), color, pts);
+      if (drawings !== play.drawings) change({ ...play, drawings });
+      return;
+    }
     if (!drawing) return;
     const pts = [...drawing, at];
     setDrawing(null);
@@ -242,7 +299,7 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
   // Keys: Delete removes the selection, Ctrl/Cmd+Z undoes, Shift too redoes.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select");
+      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select, dialog");
       if (typing) return;
       if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         e.preventDefault();
@@ -257,27 +314,38 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
     return () => window.removeEventListener("keydown", key);
   });
 
-  async function save() {
-    if (!user || working.current) return;
-    if (!name.trim()) return setError("Name the play.");
+  /** Saves (team admins only). A play with no name yet asks for its name and kind first. */
+  async function save(over?: { name: string; category: PlayCategory }) {
+    // Never reaches the API for a member who can't save.
+    if (!canSave || !user || working.current) return;
+    const useName = (over?.name ?? name).trim();
+    const useCategory = over?.category ?? category;
+    if (!useName) {
+      setAsk({ kind: "save" });
+      return;
+    }
+    if (over) {
+      setName(over.name);
+      setCategory(over.category);
+    }
     working.current = true;
     setBusy(true);
     setError(null);
     let leaving = false;
     try {
-      // Always sends the strokes, so erased ones don't come back; never the
-      // kind (a play stays a play).
-      const body = { name: name.trim(), category, notes, elements: play.elements, arrows: play.arrows, steps: play.steps, drawings: play.drawings };
+      const body = playBody(play, { name: useName, category: useCategory, notes });
       const base = `/v1/teams/${encodeURIComponent(teamId)}/plays`;
       if (id) await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
       else {
         const r = await postWithId(user, base, body, newPlayId.current, { conflictIsSuccess: true });
         setDirty(false);
+        setAsk(null);
         leaving = true;
         router.replace(`/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}`);
         return;
       }
       setDirty(false);
+      setAsk(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -288,7 +356,7 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
     }
   }
   async function destroy() {
-    if (!user || !id || !(await askConfirm({ message: `Delete ${name || "this play"}?`, confirmLabel: "Delete", destructive: true }))) return;
+    if (!canSave || !user || !id || !(await askConfirm({ message: `Delete ${name || "this play"}?`, confirmLabel: "Delete", destructive: true }))) return;
     setBusy(true);
     try {
       await callApi(user, `/v1/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -311,10 +379,28 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
       : undefined;
   const caption = playback.step !== null ? play.steps[playback.step]?.note : null;
   const active = setup ? tool : stepTools.includes(tool) ? tool : "select";
+  const title = id ? name || "Untitled play" : board ? name || "Blank field" : name || "New play";
+  const full = strokesFull(play);
+  const note = full
+    ? "The field is full of lines: erase one to draw another."
+    : !canSave
+      ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
+      : null;
 
   return (
     <div className="play-editor">
       <div className="card play-editor-main">
+        <div className="play-head">
+          <div className="play-title">
+            <h2 className="card-title">{title}</h2>
+            <p className="muted small">{!canSave ? "Not saved" : unsaved ? "Unsaved changes" : id ? "Saved play" : "Not saved"}</p>
+          </div>
+          {canSave && (
+            <button type="button" className="btn btn-primary btn-small" disabled={busy || (id ? !dirty : isBlank(play))} onClick={() => void save()}>
+              {busy ? "Saving…" : !id || dirty ? "Save" : "Saved"}
+            </button>
+          )}
+        </div>
         <div className="play-tools" role="toolbar" aria-label="Tools">
           {tools.map(([t, label, hint]) => (
             <button
@@ -322,11 +408,12 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
               type="button"
               className={`play-tool${active === t ? " on" : ""}`}
               aria-pressed={active === t}
+              aria-label={label}
               title={hint}
               disabled={!setup && !stepTools.includes(t)}
               onClick={() => setTool(t)}
             >
-              <span className={`play-tool-icon ${t}`} aria-hidden="true" />
+              <span className={`play-tool-icon ${t}${t === "pen" ? ` ${color}` : ""}`} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -340,9 +427,11 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
         </div>
         <p className="muted small play-hint">{tools.find(([t]) => t === active)?.[2]}</p>
         <PlayField
+          className={`play-field tool-${active}`}
           elements={play.elements}
           arrows={setup || playback.t !== null ? play.arrows : []}
           drawings={play.drawings}
+          draft={draft ? { color, points: draft } : null}
           positions={shown}
           trails={trails}
           ghost={drawing ? { kind: tool === "throw_" ? "throw_" : "cut", points: drawing } : null}
@@ -350,6 +439,33 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
           label={`${name || "Play"} diagram`}
           handlers={playback.t === null ? { onDown, onMove, onUp } : undefined}
         />
+        {note && (
+          <p className="muted small play-note" role="status">
+            {note}
+          </p>
+        )}
+        <div className="play-pens">
+          <div className="pen-colors" role="group" aria-label="Pen colour">
+            {penColors.map(([c, label]) => {
+              const on = active === "pen" && color === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  className={`pen-dot ${c}${on ? " on" : ""}`}
+                  aria-pressed={on}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => {
+                    // Picking a colour picks the pen too.
+                    setColor(c);
+                    setTool("pen");
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
         {caption && (
           <p className="play-caption">
             <small>Step {(playback.step ?? 0) + 1} note</small>
@@ -358,11 +474,11 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
         )}
 
         <div className="play-steps" role="tablist" aria-label="Steps">
-          <button type="button" role="tab" aria-selected={setup} className={`play-step${setup ? " on" : ""}`} onClick={() => { playback.stop(); setStep(0); setSelected(null); }}>
+          <button type="button" role="tab" aria-selected={setup} className={`play-step${setup ? " on" : ""}`} onClick={() => openStep(0)}>
             Setup
           </button>
           {play.steps.map((s, i) => (
-            <button key={s.id} type="button" role="tab" aria-selected={step === i + 1} className={`play-step${step === i + 1 ? " on" : ""}`} onClick={() => { playback.stop(); setStep(i + 1); setSelected(null); }}>
+            <button key={s.id} type="button" role="tab" aria-selected={step === i + 1} className={`play-step${step === i + 1 ? " on" : ""}`} onClick={() => openStep(i + 1)}>
               Step {i + 1}
             </button>
           ))}
@@ -403,7 +519,7 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
               className="text-btn"
               onClick={() => {
                 change({ ...play, steps: play.steps.filter((_, i) => i !== step - 1) });
-                setStep(step - 1);
+                openStep(step - 1);
               }}
             >
               Delete step
@@ -413,30 +529,36 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
       </div>
 
       <aside className="card settings-form play-details">
-        <h2 className="card-title">{id ? "Edit play" : "New play"}</h2>
-        <label>
-          Name
-          <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
-        </label>
-        <label>
-          Kind
-          <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); setDirty(true); }}>
-            {playCategories.map((c) => (
-              <option key={c} value={c}>
-                {playCategoryLabels[c]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Notes
-          <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} />
-        </label>
+        <h2 className="card-title">{canSave ? (id ? "Edit play" : "Play details") : "Play"}</h2>
+        {canSave ? (
+          <>
+            <label>
+              Name
+              <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
+            </label>
+            <label>
+              Kind
+              <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); setDirty(true); }}>
+                {playCategories.map((c) => (
+                  <option key={c} value={c}>
+                    {playCategoryLabels[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Notes
+              <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} />
+            </label>
+          </>
+        ) : (
+          <>
+            {initial && <p className="muted small">{playCategoryLabels[category] ?? ""}</p>}
+            {notes && <p className="play-notes-full">{notes}</p>}
+          </>
+        )}
         <div className="home-actions">
-          <button type="button" className="btn btn-primary btn-small" disabled={busy || !dirty} onClick={() => void save()}>
-            {busy ? "Saving…" : dirty ? "Save" : "Saved"}
-          </button>
-          {id && (
+          {id && canSave && (
             <button type="button" className="btn btn-small btn-quiet" disabled={busy} onClick={() => void destroy()}>
               Delete play
             </button>
@@ -444,45 +566,103 @@ export function PlayEditor({ teamId, id, initial }: { teamId: string; id: string
           <button
             type="button"
             className="text-btn"
-            disabled={play.elements.length === 0 && play.arrows.length === 0 && play.drawings.length === 0}
+            disabled={isBlank(play)}
             onClick={async () => {
-              if ((await askConfirm({ message: "Clear the whole diagram?", confirmLabel: "Clear", destructive: true }))) {
+              if ((await askConfirm({ message: "Clear the whole field, lines and steps included?", confirmLabel: "Clear", destructive: true }))) {
+                // Through undo, so a slip comes back.
                 change({ elements: [], arrows: [], steps: [], drawings: [] });
                 setStep(0);
+                setSelected(null);
               }
             }}
           >
-            Clear diagram
+            Clear field
           </button>
         </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
+        {error && !ask && <ErrorNote>{error}</ErrorNote>}
       </aside>
+
+      {ask?.kind === "save" && (
+        <SaveDialog initialName={name} initialCategory={category} busy={busy} error={error} onCancel={() => setAsk(null)} onSave={(n, c) => void save({ name: n, category: c })} />
+      )}
+      {ask?.kind === "discard" && (
+        <Dialog label={canSave ? "Discard changes?" : "Discard sketch?"} onClose={() => setAsk(null)} className="card play-dialog" dismissOnBackdrop>
+          <h2 className="card-title">{canSave ? "Discard changes?" : "Discard sketch?"}</h2>
+          <p className="muted">{canSave ? "You have unsaved changes to this play." : <>What you drew here won&apos;t be kept.</>}</p>
+          <div className="form-actions">
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setAsk(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-ink btn-small"
+              onClick={() => {
+                const then = ask.then;
+                setAsk(null);
+                // Leaving on purpose: the unsaved guard stands down.
+                setDirty(false);
+                then();
+              }}
+            >
+              Discard
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
 
-/** A play for every member: the diagram, playback and its notes. */
-export function PlayViewer({ play }: { play: PlayDoc }) {
-  const playback = usePlayback(play);
-  const caption = playback.step !== null ? play.steps?.[playback.step]?.note : null;
+/** Names a new play and picks its kind, when saving it for the first time. */
+function SaveDialog({
+  initialName,
+  initialCategory,
+  busy,
+  error,
+  onCancel,
+  onSave,
+}: {
+  initialName: string;
+  initialCategory: PlayCategory;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSave: (name: string, category: PlayCategory) => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [category, setCategory] = useState<PlayCategory>(initialCategory);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) onSave(name, category);
+  };
   return (
-    <div className="card play-viewer">
-      <PlayField elements={play.elements ?? []} arrows={play.arrows ?? []} drawings={play.drawings ?? []} positions={playback.positions ?? undefined} label={`${play.name ?? "Play"} diagram`} />
-      {caption && (
-        <p className="play-caption">
-          <small>Step {(playback.step ?? 0) + 1} note</small>
-          {caption}
-        </p>
-      )}
-      {(play.steps?.length ?? 0) > 0 && (
-        <div className="home-actions">
-          <button type="button" className="btn btn-small btn-primary play-btn" onClick={() => (playback.t === null ? playback.start() : playback.stop())}>
-            {playback.t === null ? "▶ Play" : "■ Stop"}
+    <Dialog label="Save play" onClose={() => !busy && onCancel()} className="card play-dialog">
+      <form className="settings-form" onSubmit={submit}>
+        <h2 className="card-title">Save play</h2>
+        <label>
+          Play name
+          <input autoFocus value={name} maxLength={playLimits.name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          Category
+          <select value={category} onChange={(e) => setCategory(e.target.value as PlayCategory)}>
+            {playCategories.map((c) => (
+              <option key={c} value={c}>
+                {playCategoryLabels[c]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="form-actions">
+          <button type="button" className="btn btn-quiet btn-small" disabled={busy} onClick={onCancel}>
+            Cancel
           </button>
-          <span className="muted small">{play.steps!.length + 1} steps</span>
+          <button type="submit" className="btn btn-primary btn-small" disabled={busy || !name.trim()}>
+            {busy ? "Saving…" : "Save"}
+          </button>
         </div>
-      )}
-      {play.notes && <p className="play-notes-full">{play.notes}</p>}
-    </div>
+      </form>
+    </Dialog>
   );
 }

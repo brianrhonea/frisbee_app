@@ -1179,6 +1179,35 @@ describe("roster and plays", () => {
     );
   });
 
+  it("an old whiteboard saved back as a play with steps: coaches may, players may not", async () => {
+    const ref = (uid: string) => doc(db(uid), "teams", TEAM, "plays", "old1");
+    const stroke = { id: "k1", color: "white", points: [{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.4 }] };
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "teams", TEAM, "plays", "old1"), {
+        ...play(COACH),
+        kind: "whiteboard",
+        steps: [],
+        drawings: [stroke],
+      }),
+    );
+    // The editor's save: a full replace with no kind field, now with a step.
+    const asPlay = (uid: string) => ({
+      ...play(uid),
+      elements: [{ id: "e1", kind: "offense", position: { x: 0.5, y: 0.5 }, label: "1" }],
+      steps: [{ id: "s1", note: "", paths: {} }],
+      drawings: [stroke],
+    });
+    await assertFails(setDoc(ref(PLAYER), asPlay(PLAYER)));
+    await assertSucceeds(setDoc(ref(COACH), asPlay(COACH)));
+    // A merge that leaves kind "whiteboard" in place is still refused.
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "teams", TEAM, "plays", "old2"), { ...play(COACH), kind: "whiteboard", steps: [] }),
+    );
+    await assertFails(
+      setDoc(doc(db(COACH), "teams", TEAM, "plays", "old2"), { steps: [{ id: "s1", note: "", paths: {} }], updatedBy: COACH }, { merge: true }),
+    );
+  });
+
   it("players can read plays, outsiders cannot", async () => {
     await env.withSecurityRulesDisabled((ctx) =>
       setDoc(doc(ctx.firestore(), "teams", TEAM, "plays", "p1"), play(COACH)),

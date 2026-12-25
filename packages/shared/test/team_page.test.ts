@@ -55,7 +55,7 @@ describe("team page", () => {
   });
 
   it("words More's rows", () => {
-    expect(teamMoreSubtitles.playbook).toBe("Plays and whiteboards");
+    expect(teamMoreSubtitles.playbook).toBe("Draw and animate plays");
     expect(manageRowLabel("team")).toBe("Manage team");
     expect(manageRowLabel("community")).toBe("Manage group");
   });

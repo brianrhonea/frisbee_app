@@ -1,67 +1,42 @@
 "use client";
 import { type PlayDoc, playCategoryLabels } from "@stall10/shared";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { callApi } from "@/lib/client";
-import { type Doc, useLiveQuery } from "@/lib/live";
-import { useAuth } from "../../AuthProvider";
-import { Dialog } from "../../Dialog";
-import { ErrorNote, LiveList, Loading } from "../../StatusViews";
+import { useLiveQuery } from "@/lib/live";
+import { LiveList } from "../../StatusViews";
 import { PlayField } from "./PlayField";
-import "./whiteboard.css";
-import { SegmentedTabs } from "../../ui/SegmentedTabs";
-
-const isWhiteboard = (p: PlayDoc) => p.kind === "whiteboard";
+import "./playbook.css";
 
 /**
- * A team's playbook, as the app's playbook tab: a "Plays | Whiteboard"
- * switch (?view=whiteboard) over the plays by category, or the blank
- * whiteboard and the saved ones.
+ * A team's playbook: one list of plays by category. Admins add a play;
+ * every member can open a blank field to draw on. A play saved before
+ * as a whiteboard is listed here like the rest.
  */
 export function Playbook({ teamId, editor }: { teamId: string; editor: boolean }) {
   const plays = useLiveQuery<PlayDoc>(`teams/${teamId}/plays`, [], "plays");
-  const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const view = params.get("view") === "whiteboard" ? "whiteboard" : "plays";
-  const show = (v: "plays" | "whiteboard") => {
-    const q = new URLSearchParams(params.toString());
-    if (v === "whiteboard") q.set("view", "whiteboard");
-    else q.delete("view");
-    const s = q.toString();
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
-  };
+  const base = `/teams/${encodeURIComponent(teamId)}/plays`;
   return (
     <>
       <div className="playbook-bar">
-        <SegmentedTabs
-          label="Playbook"
-          items={[
-            { id: "plays", label: "Plays" },
-            { id: "whiteboard", label: "Whiteboard" },
-          ]}
-          value={view}
-          onChange={(v) => show(v as typeof view)}
-        />
-        {editor && view === "plays" && (
-          <Link href={`/teams/${encodeURIComponent(teamId)}/plays/new`} className="btn btn-primary btn-small">
-            New play
+        <h2 className="card-title">Playbook</h2>
+        <div className="playbook-bar-actions">
+          <Link href={`${base}/new?board=1`} className="btn btn-small">
+            Blank field
           </Link>
-        )}
+          {editor && (
+            <Link href={`${base}/new`} className="btn btn-primary btn-small">
+              New play
+            </Link>
+          )}
+        </div>
       </div>
-      {view === "plays" ? (
-        <PlayList teamId={teamId} editor={editor} live={{ data: plays.data?.filter((p) => !isWhiteboard(p)), error: plays.error }} />
-      ) : (
-        <WhiteboardList teamId={teamId} editor={editor} live={{ data: plays.data?.filter(isWhiteboard), error: plays.error }} />
-      )}
+      <PlayList teamId={teamId} editor={editor} live={{ data: plays.data, error: plays.error }} />
     </>
   );
 }
 
-type Rows = { data?: Doc<PlayDoc>[]; error: string | null };
+type Rows = { data?: Array<PlayDoc & { id: string }>; error: string | null };
 
-/** Plays in category sections, each with its count and a grid of plays (whiteboards left out). */
+/** Plays in category sections, each with its count and a grid of plays (a play saved as a whiteboard too). */
 function PlayList({ teamId, editor, live }: { teamId: string; editor: boolean; live: Rows }) {
   const base = `/teams/${encodeURIComponent(teamId)}/plays`;
   return (
@@ -84,8 +59,8 @@ function PlayList({ teamId, editor, live }: { teamId: string; editor: boolean; l
                   <div className="play-grid">
                     {plays.map((p) => (
                       <Link key={p.id} href={`${base}/${encodeURIComponent(p.id)}`} className="card play-card">
-                        <PlayField elements={p.elements ?? []} arrows={p.arrows ?? []} drawings={p.drawings ?? []} label={`${p.name ?? "Play"} diagram`} />
-                        <h3>{p.name || "Play"}</h3>
+                        <PlayField elements={p.elements ?? []} arrows={p.arrows ?? []} drawings={p.drawings ?? []} label={`${p.name || "Untitled play"} diagram`} />
+                        <h3>{p.name || "Untitled play"}</h3>
                         <p className="muted small">
                           {playCategoryLabels[p.category ?? "offense"] ?? "Play"}
                           {p.steps?.length ? ` · ${p.steps.length + 1} steps` : ""}
@@ -101,100 +76,5 @@ function PlayList({ teamId, editor, live }: { teamId: string; editor: boolean; l
         );
       }}
     </LiveList>
-  );
-}
-
-/** The blank whiteboard to open, then the saved whiteboards by name (as the app). */
-function WhiteboardList({ teamId, editor, live }: { teamId: string; editor: boolean; live: Rows }) {
-  const { user } = useAuth();
-  const base = `/teams/${encodeURIComponent(teamId)}/whiteboards`;
-  const [confirm, setConfirm] = useState<Doc<PlayDoc> | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function remove(p: Doc<PlayDoc>) {
-    if (!user) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await callApi(user, `/v1/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(p.id)}`, { method: "DELETE" });
-      setConfirm(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="playbook-sections">
-      <div className="card wb-blank">
-        <PlayField elements={[]} arrows={[]} label="Blank whiteboard" />
-        <div className="wb-blank-text">
-          <h2 className="card-title">Blank whiteboard</h2>
-          <p className="muted small">Sketch a chalk talk: draw, drop players and the disc, then save it or throw it away.</p>
-          <Link href={`${base}/new`} className="btn btn-primary btn-small">
-            Open whiteboard
-          </Link>
-        </div>
-      </div>
-      {error && !confirm && (
-        <ErrorNote>
-          {error}
-        </ErrorNote>
-      )}
-      {live.error ? (
-        <ErrorNote>{live.error}</ErrorNote>
-      ) : live.data === undefined ? (
-        <Loading />
-      ) : live.data.length === 0 ? null : (
-        <section className="playbook-section">
-          <h2 className="playbook-section-head">
-            Saved whiteboards
-            <span className="muted">
-              {live.data.length} {live.data.length === 1 ? "whiteboard" : "whiteboards"}
-            </span>
-          </h2>
-          <div className="play-grid">
-            {live.data
-              .slice()
-              .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-              .map((p) => (
-                <div key={p.id} className="card play-card wb-card">
-                  <Link href={`${base}/${encodeURIComponent(p.id)}`} className="wb-card-link">
-                    <PlayField elements={p.elements ?? []} arrows={[]} drawings={p.drawings ?? []} label={`${p.name || "Untitled whiteboard"} sketch`} />
-                    <h3>{p.name || "Untitled whiteboard"}</h3>
-                    <p className="muted small">Whiteboard</p>
-                  </Link>
-                  {editor && (
-                    <button type="button" className="text-btn danger wb-card-delete" onClick={() => setConfirm(p)}>
-                      Delete
-                    </button>
-                  )}
-                </div>
-              ))}
-          </div>
-        </section>
-      )}
-      {confirm && (
-        <Dialog label="Delete whiteboard" onClose={() => !busy && setConfirm(null)} className="card wb-dialog" dismissOnBackdrop>
-          <h2 className="card-title">Delete &ldquo;{confirm.name || "Untitled whiteboard"}&rdquo;?</h2>
-          <p className="muted">This whiteboard will be removed from the playbook.</p>
-          {error && (
-            <ErrorNote>
-              {error}
-            </ErrorNote>
-          )}
-          <div className="form-actions">
-            <button type="button" className="btn btn-quiet btn-small" disabled={busy} onClick={() => setConfirm(null)}>
-              Cancel
-            </button>
-            <button type="button" className="btn btn-ink btn-small" disabled={busy} onClick={() => void remove(confirm)}>
-              {busy ? "Deleting…" : "Delete"}
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </div>
   );
 }
