@@ -111,7 +111,7 @@ The board's N2 said "come back to the same page after sign-in". That is **not** 
 | `/over/teams/:teamId/chats/new`, `/chats/:roomId`, `/chats/:roomId/settings` | The team's chat pages in the same "over" context: from Chats, back goes room, then the team's chat list, then Chats; the tab bar stays on Chats (NAV1) | Over |
 | `/teams/:teamId/roles`, `/discord` | Roles, Discord import | Over |
 | `/teams/:teamId/chats/new` (`?folder=`), `/chats/:roomId`, `/chats/:roomId/settings` | Team chat rooms | Over |
-| `/teams/:teamId/plays/new`, `/plays/:playId`, `/whiteboards/new`, `/whiteboards/:playId` | Playbook | Over |
+| `/teams/:teamId/plays/new` (`?board=1` = blank field with the pen), `/plays/:playId`; old `/whiteboards/new`, `/whiteboards/:playId` redirect to them | Playbook | Over |
 | `/teams/:teamId/stats/season`, `/stats/tournaments/:id`, `/stats/games/:id` | Stats | Over |
 | `/team-videos/:teamId/new`, `/:videoId`, `/:videoId/edit` | Film | Over |
 | `/team-meetings/:teamId`, `/new`, `/:meetingId`, `/:meetingId/edit`, `/:meetingId/room` | Meetings and voice | Over |

@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.117 | 2026-12-25 | `feature/playbook-unified`               |                     |
 | 0.0.116 | 2026-12-16 | `fix/chat-switch-in-place`                  |                     |
 | 0.0.115 | 2026-12-16 | `fix/fmt1-republish-warning-app`            |                     |
 | 0.0.114 | 2026-12-16 | `feature/fmt1-formats`                      |                     |
@@ -129,6 +130,10 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.117 — Playbook: one editor for plays and the whiteboard
+
+The playbook's Plays | Whiteboard switch is gone (owner, 2026-12-24). The play editor has a Pen (white, ink, turf, amber) beside the pieces, arrows and erase; it works on the setup and on any step, and strokes stay on the field (whole-play `drawings`) while pieces animate. Undo, redo and Clear cover strokes. "Blank field" (`Routes.blankField`, `/teams/:id/plays/new?board=1`) opens an empty field with the Pen, for every member; admins also get "New play". Members who can't edit plays draw, add steps and play back locally but never save (`PlayEditorViewModel.canSave`). Old `kind: whiteboard` docs open as plays and save back without `kind`, so they can take steps. `/whiteboards/new` and `/whiteboards/:id` redirect to the editor. Whiteboard view model, screen and canvas removed; their tests ported to `play_editor_pen_test.dart`, `play_editor_unified_test.dart`, `whiteboard_redirect_test.dart`. No data, rules or function changes.
 
 ## 0.0.116 — Team chat rooms switch in place
 

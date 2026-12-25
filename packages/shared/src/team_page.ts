@@ -24,7 +24,7 @@ export type TeamMoreRow = "playbook" | "videos" | "stats" | "tournaments" | "mee
 
 /** One line under each row of More: what's there (a count would cost a read per row). */
 export const teamMoreSubtitles: Record<TeamMoreRow, string> = {
-  playbook: "Plays and whiteboards",
+  playbook: "Draw and animate plays",
   videos: "Game film and highlights",
   stats: "Games, lines and player stats",
   tournaments: "Events your team has entered",

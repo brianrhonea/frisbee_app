@@ -6,7 +6,7 @@ const appName = 'Hylite';
 
 /// Matches `version:` in pubspec.yaml (checked by test/version_test.dart).
 /// The log of versions is in docs/CHANGELOG.md.
-const appVersion = '0.0.116';
+const appVersion = '0.0.117';
 
 /// The build number, the `+N` in pubspec.yaml (checked by
 /// test/version_test.dart). `meta/flags.minBuild` is compared with this.

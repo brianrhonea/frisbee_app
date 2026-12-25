@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.117
+
+- **Playbook:** plays and the whiteboard are now one tool. Open any play, or "Blank field", and draw on it with the pen in four colours, drop players, the disc and cones, and add steps to animate it. Drawings stay on the field while the play runs. Anyone on the team can sketch and play things back; only team admins can save. Saved whiteboards now appear in the playbook as plays.
+
 ## 0.0.116
 
 - **Switching team chat rooms:** picking another room from the room panel now changes the room in place and the panel slides away to show it, instead of the old room flashing while a new page slid in.

@@ -376,7 +376,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   const note = full
     ? "The field is full of lines: erase one to draw another."
     : !canSave
-      ? "Draw, place pieces and add steps as you like. Only the team's admins can save plays, so nothing here is kept."
+      ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
       : null;
 
   return (
@@ -580,7 +580,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
       {ask?.kind === "discard" && (
         <Dialog label="Discard sketch?" onClose={() => setAsk(null)} className="card play-dialog" dismissOnBackdrop>
           <h2 className="card-title">Discard sketch?</h2>
-          <p className="muted">What you drew on the whiteboard won&apos;t be kept.</p>
+          <p className="muted">What you drew here won&apos;t be kept.</p>
           <div className="form-actions">
             <button type="button" className="btn btn-quiet btn-small" onClick={() => setAsk(null)}>
               Cancel

@@ -511,7 +511,7 @@ class _NoteLine extends StatelessWidget {
         : vm.piecesFull && vm.editingSetup
         ? "That's the most pieces a play holds."
         : !vm.canSave
-        ? "Sketch away. Only the team's admins can save plays."
+        ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
         : null;
     if (note == null) return const SizedBox.shrink();
     final c = AppColors.of(context);
