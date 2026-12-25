@@ -173,8 +173,12 @@ abstract final class Routes {
   static String play(String teamId, String playId) =>
       '/teams/$teamId/plays/$playId';
 
-  /// The playbook's whiteboard: a blank one, or a saved sketch. Push it, so
-  /// back returns to the playbook.
+  /// A blank field: the play editor on an empty field with the pen
+  /// selected. Push it, so back returns to the playbook.
+  static String blankField(String teamId) => '/teams/$teamId/plays/new?board=1';
+
+  /// Old whiteboard links (notifications, shares) redirect to the blank
+  /// field or the play.
   static String newWhiteboard(String teamId) =>
       '/teams/$teamId/whiteboards/new';
   static String whiteboard(String teamId, String playId) =>
