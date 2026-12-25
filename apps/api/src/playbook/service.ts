@@ -13,6 +13,15 @@ import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import { type DocStore, serverTime, type Tx } from "../store.js";
 import { can, isMember } from "../teams/access.js";
 
+/**
+ * Plays carry pen strokes and animation steps, so a well-drawn one is far
+ * over the app-wide 64 KiB request limit. 512 KiB (owner, 2026-12-25) holds
+ * a very heavy play (100 strokes of 100 points, 30 steps of 7 moving
+ * players, the website rounding points to 4 decimals); not the schema's
+ * theoretical maximum, which is several MiB.
+ */
+export const playBodyLimit = 512 * 1024;
+
 const denied = () => new ApiError("permission_denied", "Only the team's admins can change the playbook.");
 
 /** The play as stored (Play.toMap), with who saved it. [kept] is the stored play, for the fields the save left out. */
@@ -94,8 +103,9 @@ export function playbookRoutes(app: FastifyInstance, plays: PlaybookService, lim
   };
   type T = { Params: { teamId: string } };
   type P = { Params: { teamId: string; playId: string } };
-  app.post<T>("/v1/teams/:teamId/plays", async (req, reply) => reply.code(201).send(await plays.create(caller(req), req.params.teamId, req.body)));
-  app.put<P>("/v1/teams/:teamId/plays/:playId", async (req, reply) => {
+  const big = { bodyLimit: playBodyLimit };
+  app.post<T>("/v1/teams/:teamId/plays", big, async (req, reply) => reply.code(201).send(await plays.create(caller(req), req.params.teamId, req.body)));
+  app.put<P>("/v1/teams/:teamId/plays/:playId", big, async (req, reply) => {
     await plays.save(caller(req), req.params.teamId, req.params.playId, req.body);
     return reply.code(204).send();
   });

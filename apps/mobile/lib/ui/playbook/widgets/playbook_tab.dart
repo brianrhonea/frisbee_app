@@ -4,14 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../domain/models/play.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
-import '../../core/ui/app_segmented_button.dart';
 import '../../core/ui/confirm_dialog.dart';
 import '../../core/ui/status_views.dart';
 import '../../teams/view_models/team_detail_viewmodel.dart';
 import 'play_canvas.dart';
-
-/// The playbook's two views: the team's plays, or the whiteboard.
-enum PlaybookView { plays, whiteboard }
 
 class PlaybookTab extends StatefulWidget {
   const PlaybookTab({super.key, required this.viewModel});
@@ -23,18 +19,13 @@ class PlaybookTab extends StatefulWidget {
 }
 
 class _PlaybookTabState extends State<PlaybookTab> {
-  // Which view is showing is view state, like a tab.
-  PlaybookView _view = PlaybookView.plays;
-
   TeamDetailViewModel get viewModel => widget.viewModel;
 
   Future<void> _delete(BuildContext context, Play play) async {
     if (await confirmDialog(
       context,
       title: 'Delete "${play.name}"?',
-      message: play.isWhiteboard
-          ? 'This whiteboard will be removed from the playbook.'
-          : 'This play will be removed from the playbook.',
+      message: 'This play will be removed from the playbook.',
       confirmLabel: 'Delete',
       destructive: true,
     )) {
@@ -45,9 +36,8 @@ class _PlaybookTabState extends State<PlaybookTab> {
   @override
   Widget build(BuildContext context) {
     final canEdit = viewModel.canEdit;
-    final plays = _view == PlaybookView.plays;
     return Scaffold(
-      floatingActionButton: canEdit && plays
+      floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               heroTag: 'new-play',
               onPressed: () => context.go(Routes.newPlay(viewModel.teamId)),
@@ -60,16 +50,12 @@ class _PlaybookTabState extends State<PlaybookTab> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             sliver: SliverToBoxAdapter(
-              child: _ViewSwitch(
-                view: _view,
-                onChanged: (v) => setState(() => _view = v),
+              child: _BlankFieldCard(
+                onOpen: () => context.push(Routes.blankField(viewModel.teamId)),
               ),
             ),
           ),
-          if (plays)
-            ..._playSlivers(context, canEdit)
-          else
-            ..._whiteboardSlivers(context, canEdit),
+          ..._playSlivers(context, canEdit),
         ],
       ),
     );
@@ -111,25 +97,6 @@ class _PlaybookTabState extends State<PlaybookTab> {
     ];
   }
 
-  List<Widget> _whiteboardSlivers(BuildContext context, bool canEdit) {
-    final boards = viewModel.whiteboards;
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        sliver: SliverToBoxAdapter(
-          child: _BlankWhiteboardCard(
-            onOpen: () => context.push(Routes.newWhiteboard(viewModel.teamId)),
-          ),
-        ),
-      ),
-      if (boards.isNotEmpty) ...[
-        _sectionTitle('Saved whiteboards', boards.length, 'whiteboard'),
-        _grid(context, boards, canEdit),
-      ],
-      const SliverToBoxAdapter(child: SizedBox(height: 32)),
-    ];
-  }
-
   Widget _sectionTitle(String title, int count, String noun) => SliverPadding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     sliver: SliverToBoxAdapter(
@@ -154,43 +121,16 @@ class _PlaybookTabState extends State<PlaybookTab> {
           itemBuilder: (context, i) => _PlayCard(
             play: list[i],
             canEdit: canEdit,
-            onOpen: () => list[i].isWhiteboard
-                ? context.push(Routes.whiteboard(viewModel.teamId, list[i].id))
-                : context.go(Routes.play(viewModel.teamId, list[i].id)),
+            onOpen: () => context.go(Routes.play(viewModel.teamId, list[i].id)),
             onDelete: () => _delete(context, list[i]),
           ),
         ),
       );
 }
 
-/// "Plays | Whiteboard" at the top of the playbook, accent-outlined when selected.
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.view, required this.onChanged});
-
-  final PlaybookView view;
-  final ValueChanged<PlaybookView> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSegmentedButton<PlaybookView>(
-      segments: const [
-        ButtonSegment(value: PlaybookView.plays, label: Text('Plays')),
-        ButtonSegment(
-          value: PlaybookView.whiteboard,
-          label: Text('Whiteboard'),
-        ),
-      ],
-      selected: {view},
-      showSelectedIcon: false,
-      expandedInsets: EdgeInsets.zero,
-      onSelectionChanged: (s) => onChanged(s.single),
-    );
-  }
-}
-
-/// The way into a blank whiteboard: an empty field and "Open whiteboard".
-class _BlankWhiteboardCard extends StatelessWidget {
-  const _BlankWhiteboardCard({required this.onOpen});
+/// The way into a blank field: draw or lay out pieces, animate, no setup.
+class _BlankFieldCard extends StatelessWidget {
+  const _BlankFieldCard({required this.onOpen});
 
   final VoidCallback onOpen;
 
@@ -232,7 +172,7 @@ class _BlankWhiteboardCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Blank whiteboard',
+                          'Blank field',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -242,17 +182,14 @@ class _BlankWhiteboardCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           'Sketch a chalk talk: draw, drop players and the '
-                          'disc, then save it or throw it away.',
+                          'disc, add steps to animate it.',
                           style: TextStyle(fontSize: 12, color: c.muted),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: onOpen,
-                    child: const Text('Open whiteboard'),
-                  ),
+                  FilledButton(onPressed: onOpen, child: const Text('Open')),
                 ],
               ),
             ),
@@ -348,11 +285,7 @@ class _PlayCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          play.name.isNotEmpty
-                              ? play.name
-                              : play.isWhiteboard
-                              ? 'Untitled whiteboard'
-                              : 'Untitled play',
+                          play.name.isNotEmpty ? play.name : 'Untitled play',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -364,9 +297,7 @@ class _PlayCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           [
-                            play.isWhiteboard
-                                ? 'Whiteboard'
-                                : play.category.label,
+                            play.category.label,
                             if (steps > 0)
                               steps == 1 ? '1 step' : '$steps steps',
                           ].join(' · '),

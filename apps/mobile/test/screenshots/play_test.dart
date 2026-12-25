@@ -16,8 +16,6 @@ import 'package:frisbee_app/domain/models/video_folder.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/playbook/view_models/play_editor_viewmodel.dart';
 import 'package:frisbee_app/ui/playbook/widgets/playbook_tab.dart';
-import 'package:frisbee_app/ui/playbook/view_models/whiteboard_viewmodel.dart';
-import 'package:frisbee_app/ui/playbook/widgets/whiteboard_screen.dart';
 import 'package:frisbee_app/ui/teams/view_models/team_detail_viewmodel.dart';
 import 'package:frisbee_app/ui/videos/view_models/team_videos_viewmodel.dart';
 import 'package:frisbee_app/ui/videos/widgets/videos_tab.dart';
@@ -352,8 +350,6 @@ void main() {
       addTearDown(vm.dispose);
       await pumpScreen(tester, PlaybookTab(viewModel: vm), tab: 'Playbook');
       await capture(tester, '01-playbook-$who');
-      await tester.tap(find.text('Whiteboard'));
-      await capture(tester, '01b-playbook-whiteboard-$who');
 
       final p = play();
       addTearDown(p.dispose);
@@ -379,17 +375,18 @@ void main() {
     });
   }
 
-  testWidgets('whiteboard', skip: skip != null, (tester) async {
+  testWidgets('blank field', skip: skip != null, (tester) async {
     seed(owner: true);
-    final wb = WhiteboardViewModel(
+    final wb = PlayEditorViewModel(
       teamId: 't1',
       playId: null,
       playRepository: plays,
       teamRepository: teams,
       authRepository: auth,
+      startWithPen: true,
     );
     addTearDown(wb.dispose);
-    await pumpScreen(tester, WhiteboardScreen(viewModel: wb));
+    await pumpScreen(tester, PlayEditorScreen(viewModel: wb));
     for (final (i, c) in DrawingColor.values.indexed) {
       wb
         ..setColor(c)
@@ -402,14 +399,14 @@ void main() {
         ]);
     }
     wb
-      ..setTool(WhiteboardTool.offense)
+      ..setTool(EditorTool.offense)
       ..placeAt(const FieldPoint(0.3, 0.25))
-      ..setTool(WhiteboardTool.defense)
+      ..setTool(EditorTool.defense)
       ..placeAt(const FieldPoint(0.35, 0.28))
-      ..setTool(WhiteboardTool.cone)
+      ..setTool(EditorTool.cone)
       ..placeAt(const FieldPoint(0.8, 0.2))
       ..setColor(DrawingColor.turf);
-    await capture(tester, '05-whiteboard');
+    await capture(tester, '05-blank-field');
   });
 
   testWidgets('play editor tools', skip: skip != null, (tester) async {

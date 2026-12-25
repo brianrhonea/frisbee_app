@@ -23,7 +23,7 @@ void main() {
   });
 
   test('More rows say what is there, as on the website', () {
-    expect(teamMoreSubtitle('playbook'), 'Plays and whiteboards');
+    expect(teamMoreSubtitle('playbook'), 'Draw and animate plays');
     expect(teamMoreSubtitle('manage'), 'Details, sections and visibility');
     expect(teamMoreSubtitle('chat'), '');
     expect(manageRowLabel(group: false), 'Manage team');

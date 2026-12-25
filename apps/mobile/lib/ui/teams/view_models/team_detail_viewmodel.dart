@@ -370,18 +370,8 @@ class TeamDetailViewModel extends ChangeNotifier {
 
   List<Play> _playList = const [];
 
-  /// The playbook's plays, without saved whiteboards.
-  List<Play> get plays => [
-    for (final p in _playList)
-      if (!p.isWhiteboard) p,
-  ];
-
-  /// Saved whiteboard sketches, listed under the playbook's Whiteboard
-  /// switch.
-  List<Play> get whiteboards => [
-    for (final p in _playList)
-      if (p.isWhiteboard) p,
-  ];
+  /// The playbook's plays. Old saved whiteboards are plays too.
+  List<Play> get plays => _playList;
 
   List<TeamEvent> _teamEvents = const [];
 

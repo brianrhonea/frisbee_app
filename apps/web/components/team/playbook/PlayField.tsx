@@ -1,7 +1,7 @@
 "use client";
 import { type DrawingColor, type FieldPoint, fieldYards, type PlayArrow, type PlayDrawing, type PlayElement } from "@stall10/shared";
 import { type PointerEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { hitDrawing, smoothPath } from "./whiteboard_state";
+import { hitDrawing, smoothPath } from "./play_editor_state";
 
 const L = fieldYards.length;
 const W = fieldYards.width;

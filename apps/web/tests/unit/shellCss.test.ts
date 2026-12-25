@@ -11,7 +11,7 @@ const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../..
 const phone = css.slice(css.indexOf("@media (max-width: 599px) {\n  .fab-post"));
 
 describe("bottom bars sit above the phone tab bar", () => {
-  it.each([".fab-post", ".frame .voice-bar", ".frame .gt-bar", ".frame .st-dock", ".frame .team-hub .wb-toast"])("%s", (sel) => {
+  it.each([".fab-post", ".frame .voice-bar", ".frame .gt-bar", ".frame .st-dock"])("%s", (sel) => {
     const rule = phone.split("\n").find((l) => l.includes(sel) && l.includes("bottom:"));
     expect(rule ?? phone.slice(phone.indexOf(sel), phone.indexOf(sel) + 400), sel).toMatch(/bottom: calc\(var\(--tabbar-h\)[^;]*env\(safe-area-inset-bottom/);
   });
