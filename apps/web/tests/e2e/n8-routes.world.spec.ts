@@ -31,7 +31,8 @@ const moved = (r: string): RegExp | null => {
     "/settings/requests": /\/notifications\/requests$/,
     "/teams/TEAM/more": new RegExp(`/teams/${world().teamId}/\\w+`),
     "/teams/TEAM/plays": /\/playbook$/,
-    "/teams/TEAM/whiteboards": /\/playbook\?view=whiteboard$/,
+    "/teams/TEAM/whiteboards": /\/playbook$/,
+    "/teams/TEAM/whiteboards/new": /\/plays\/new\?board=1$/,
   };
   return map[r] ?? null;
 };
