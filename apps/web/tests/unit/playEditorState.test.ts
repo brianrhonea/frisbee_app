@@ -1,4 +1,4 @@
-import { type DrawingColor, playLimits } from "@stall10/shared";
+import { type DrawingColor, playLimits, savePlayRequestSchema } from "@stall10/shared";
 import { describe, expect, it } from "vitest";
 import { hitDrawing, isBlank, nextLabel, penColors, playBody, smoothPath, strokesFull, thin, withStroke } from "@/components/team/playbook/play_editor_state";
 
@@ -48,6 +48,40 @@ describe("board and body", () => {
     expect(body).toMatchObject({ kind: "play", name: "Vert stack", category: "offense", notes: "n" });
     expect(body.drawings).toHaveLength(1);
     expect(body.steps).toHaveLength(1);
+  });
+  it("rounds every point to 4 decimals", () => {
+    const p = { x: 0.123456789, y: 0.987654321 };
+    const body = playBody(
+      {
+        ...empty,
+        elements: [{ id: "e", kind: "offense", position: p, label: "1" }],
+        arrows: [{ id: "a", kind: "cut", points: [p, p] }],
+        steps: [{ id: "s", note: "", paths: { e: [p] } }],
+        drawings: [{ id: "d", color: "ink", points: [p, p] }],
+      },
+      { name: "R", category: "offense", notes: "" },
+    );
+    const r = { x: 0.1235, y: 0.9877 };
+    expect(body.elements[0]!.position).toEqual(r);
+    expect(body.arrows[0]!.points).toEqual([r, r]);
+    expect(body.steps[0]!.paths.e).toEqual([r]);
+    expect(body.drawings[0]!.points).toEqual([r, r]);
+  });
+  it("keeps a heavily drawn play under the API's 64 KiB request limit", () => {
+    // 15 field-length strokes of 100 unrounded points, plus 7 players moving
+    // through 5 steps: over 64 KiB before rounding, about 53 KiB after. (The
+    // schema allows far more; the API limit is the real ceiling.)
+    const wiggle = (i: number, n: number) => Array.from({ length: n }, (_, k) => ({ x: (Math.sin(i + k) + 1) / 2.0000001, y: k / (n + 0.3333333) }));
+    const elements = Array.from({ length: 7 }, (_, i) => ({ id: `o${i}`, kind: "offense" as const, position: { x: i / 7.3333333, y: 0.5 }, label: String(i + 1) }));
+    const steps = Array.from({ length: 5 }, (_, s) => ({ id: `s${s}`, note: "", paths: Object.fromEntries(elements.map((e, i) => [e.id, wiggle(i + s, 20)])) }));
+    const drawings = Array.from({ length: 15 }, (_, i) => ({ id: `d${i}`, color: "white" as const, points: wiggle(i, 100) }));
+    const snap = { ...empty, elements, steps, drawings };
+    const meta = { name: "Big", category: "offense" as const, notes: "" };
+    const raw = JSON.stringify({ ...meta, kind: "play", ...snap });
+    expect(raw.length).toBeGreaterThan(64 * 1024);
+    const body = playBody(snap, meta);
+    expect(JSON.stringify(body).length).toBeLessThan(64 * 1024);
+    expect(savePlayRequestSchema.safeParse(body).success).toBe(true);
   });
   it("numbers players from the lowest free number", () => {
     const els = [{ id: "1", kind: "offense" as const, position: { x: 0, y: 0 }, label: "1" }, { id: "3", kind: "offense" as const, position: { x: 0, y: 0 }, label: "3" }];

@@ -83,11 +83,20 @@ export function playBody(s: Snapshot, meta: { name: string; category: PlayCatego
     category: meta.category,
     notes: meta.notes,
     kind: "play" as const,
-    elements: s.elements,
-    arrows: s.arrows,
-    steps: s.steps,
-    drawings: s.drawings,
+    elements: s.elements.map((e) => ({ ...e, position: roundPoint(e.position) })),
+    arrows: s.arrows.map((a) => ({ ...a, points: a.points.map(roundPoint) })),
+    steps: s.steps.map((st) => ({ ...st, paths: Object.fromEntries(Object.entries(st.paths).map(([id, path]) => [id, path.map(roundPoint)])) })),
+    drawings: s.drawings.map((d) => ({ ...d, points: d.points.map(roundPoint) })),
   };
+}
+
+/**
+ * A point to 4 decimals (about a centimetre on the field). The API takes at
+ * most 64 KiB a request, and unrounded screen coordinates are ~45 bytes a
+ * point, so a well-drawn play would not fit.
+ */
+export function roundPoint(p: FieldPoint): FieldPoint {
+  return { x: Math.round(p.x * 1e4) / 1e4, y: Math.round(p.y * 1e4) / 1e4 };
 }
 
 // ---- Geometry ----------------------------------------------------------

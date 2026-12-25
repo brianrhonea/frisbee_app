@@ -915,11 +915,15 @@ GoRouter router(
                       path: 'whiteboards/:playId',
                       parentNavigatorKey: _rootKey,
                       redirect: (_, state) {
-                        final teamId = state.pathParameters['teamId']!;
+                        // The ids come decoded: encode them again so an
+                        // id holding "/" or "?" can't become another route.
+                        final teamId = Uri.encodeComponent(
+                          state.pathParameters['teamId']!,
+                        );
                         final playId = state.pathParameters['playId']!;
                         return playId == 'new'
                             ? Routes.blankField(teamId)
-                            : Routes.play(teamId, playId);
+                            : Routes.play(teamId, Uri.encodeComponent(playId));
                       },
                     ),
                     GoRoute(

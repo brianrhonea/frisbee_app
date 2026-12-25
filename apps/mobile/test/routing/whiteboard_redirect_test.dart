@@ -38,6 +38,20 @@ void main() {
     );
   });
 
+  testWidgets('an id holding "/" or "?" stays one play id', (t) async {
+    await pumpFullApp(t);
+    final router = GoRouter.of(t.element(find.byType(HomeScreen)));
+    router.go('/teams/t1/whiteboards/x%3Fboard%3D1');
+    await t.pumpAndSettle();
+    var uri = router.routerDelegate.currentConfiguration.uri;
+    expect(uri.path, '/teams/t1/plays/x%3Fboard%3D1');
+    expect(uri.queryParameters, isEmpty);
+    router.go('/teams/t1/whiteboards/..%2F..%2Fsettings');
+    await t.pumpAndSettle();
+    uri = router.routerDelegate.currentConfiguration.uri;
+    expect(uri.path, '/teams/t1/plays/..%2F..%2Fsettings');
+  });
+
   testWidgets('pushing an old whiteboard link also redirects', (t) async {
     await pumpFullApp(t);
     final router = GoRouter.of(t.element(find.byType(HomeScreen)));
