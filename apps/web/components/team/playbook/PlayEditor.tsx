@@ -488,8 +488,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
             disabled={play.steps.length >= playLimits.steps || play.elements.length === 0}
             onClick={() => {
               change({ ...play, steps: [...play.steps, { id: uid(), note: "", paths: {} }] });
-              setStep(play.steps.length + 1);
-              setTool("select");
+              openStep(play.steps.length + 1);
             }}
           >
             Add step

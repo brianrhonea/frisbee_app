@@ -160,6 +160,13 @@ describe("the unified editor", () => {
     expect(tool("Pen")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("keeps the pen when adding a step, like the app", () => {
+    show({ initial: { elements: [piece], arrows: [], steps: [], drawings: [] } as unknown as PlayDoc });
+    fireEvent.click(tool("Pen"));
+    fireEvent.click(screen.getByText("Add step"));
+    expect(tool("Pen")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("places pieces on the setup only", () => {
     show();
     fireEvent.click(tool("Offense"));

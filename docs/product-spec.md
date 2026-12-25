@@ -696,7 +696,7 @@ everything the app does on the website alone, styled like the website
    header with initials and Message; [x] Light / Dark / System on both.
    Each platform keeps its own layout.
 26. Playbook whiteboard (F31), merged into the play editor (owner,
-    2026-12-24): [ ] app; [ ] website. There is no "Plays |
+    2026-12-24): [x] app; [x] website. There is no "Plays |
     Whiteboard" switch: the playbook is one list of plays. The play
     editor is also the whiteboard: a Pen (white, ink, turf or amber)
     sits beside the pieces, cut and throw arrows and erase, and works on
