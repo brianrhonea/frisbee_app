@@ -695,24 +695,25 @@ everything the app does on the website alone, styled like the website
    on each answer, "Needs RSVP", "Directions", "Notes"; [x] compact team
    header with initials and Message; [x] Light / Dark / System on both.
    Each platform keeps its own layout.
-26. Playbook whiteboard (F31): [x] app; [x] website. A "Plays |
-    Whiteboard" switch on the playbook; the whiteboard is a field to
-    sketch on (pen in white, navy, turf or amber; offense, defense,
-    disc and cones to drop and drag; erase, undo, clear). Anyone who
-    sees the playbook can sketch; those who can edit plays save it as a
-    play (pieces as the setup, strokes kept) or as a whiteboard (a play
-    doc with `kind: "whiteboard"`, no steps), listed under the switch.
-    Leaving with an unsaved sketch asks "Discard sketch?". Plays keep
-    pen strokes (`drawings`, painted under arrows; the play editor
-    erases and clears them). Data: `playDrawingSchema`, `playKinds`,
-    `drawingColors`, `playLimits.drawings`/`drawingPoints` in
-    `@stall10/shared`; vectors `fixtures/playbook/play_docs.json`. Web:
-    `/teams/:id/playbook?view=whiteboard`, `/teams/:id/whiteboards/new`
-    and `/whiteboards/:playId` (notifications' `webRoute` opens them),
-    logic in `components/team/playbook/whiteboard_state.ts` (no web
-    unit-test runner yet). Tests: app
-    `test/ui/whiteboard_viewmodel_test.dart`,
-    `test/ui/whiteboard_test.dart`; shared `routes.test.ts`.
+26. Playbook whiteboard (F31), merged into the play editor (owner,
+    2026-12-24): [ ] app; [ ] website. There is no "Plays |
+    Whiteboard" switch: the playbook is one list of plays. The play
+    editor is also the whiteboard: a Pen (white, ink, turf or amber)
+    sits beside the pieces, cut and throw arrows and erase, and works on
+    the setup and on any step. Strokes (`drawings`) belong to the whole
+    play, so they stay on the field while pieces animate; undo, redo and
+    clear cover them. "Blank field" (`/teams/:id/plays/new?board=1`)
+    opens an empty field with the Pen selected, open to anyone who sees
+    the playbook; admins also get "New play". Members who can't edit
+    plays can draw, add steps and play back, but nothing saves. Anyone
+    leaving with unsaved changes is asked to discard them. Older
+    whiteboard docs (`kind: "whiteboard"`) are listed and open as plays,
+    and a save writes `kind: "play"` so they can then take steps. Old
+    `/whiteboards/new` and `/whiteboards/:playId` links (notifications'
+    `webRoute`, deep links) redirect to the play editor. Data:
+    `playDrawingSchema`, `playKinds`, `drawingColors`,
+    `playLimits.drawings`/`drawingPoints` in `@stall10/shared`
+    (unchanged); vectors `fixtures/playbook/play_docs.json`.
 27. New teams start simple (F21): [x] app; [x] website. A new team
     (not a community) stores `sections: {playbook, videos, stats,
     meetings}` all false, so it starts with Feed, Schedule, Chat and
