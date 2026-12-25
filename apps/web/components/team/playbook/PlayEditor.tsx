@@ -213,6 +213,14 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     return { ...snapshot, steps: snapshot.steps.map((x, i) => (i === index ? { ...x, paths: { ...x.paths, [id]: path } } : x)) };
   }
 
+  /** Opens step [n] (0 = setup). In a step only Move, Pen and Erase work, so a setup-only tool falls back to Move (the app's _stepTool). */
+  function openStep(n: number) {
+    playback.stop();
+    setStep(n);
+    setSelected(null);
+    if (n > 0) setTool((t) => (stepTools.includes(t) ? t : "select"));
+  }
+
   function onDown(h: FieldHit) {
     if (playback.t !== null) playback.stop();
     setError(null);
@@ -466,11 +474,11 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
         )}
 
         <div className="play-steps" role="tablist" aria-label="Steps">
-          <button type="button" role="tab" aria-selected={setup} className={`play-step${setup ? " on" : ""}`} onClick={() => { playback.stop(); setStep(0); setSelected(null); }}>
+          <button type="button" role="tab" aria-selected={setup} className={`play-step${setup ? " on" : ""}`} onClick={() => openStep(0)}>
             Setup
           </button>
           {play.steps.map((s, i) => (
-            <button key={s.id} type="button" role="tab" aria-selected={step === i + 1} className={`play-step${step === i + 1 ? " on" : ""}`} onClick={() => { playback.stop(); setStep(i + 1); setSelected(null); }}>
+            <button key={s.id} type="button" role="tab" aria-selected={step === i + 1} className={`play-step${step === i + 1 ? " on" : ""}`} onClick={() => openStep(i + 1)}>
               Step {i + 1}
             </button>
           ))}
@@ -511,7 +519,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
               className="text-btn"
               onClick={() => {
                 change({ ...play, steps: play.steps.filter((_, i) => i !== step - 1) });
-                setStep(step - 1);
+                openStep(step - 1);
               }}
             >
               Delete step
@@ -578,9 +586,9 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
         <SaveDialog initialName={name} initialCategory={category} busy={busy} error={error} onCancel={() => setAsk(null)} onSave={(n, c) => void save({ name: n, category: c })} />
       )}
       {ask?.kind === "discard" && (
-        <Dialog label="Discard sketch?" onClose={() => setAsk(null)} className="card play-dialog" dismissOnBackdrop>
-          <h2 className="card-title">Discard sketch?</h2>
-          <p className="muted">What you drew here won&apos;t be kept.</p>
+        <Dialog label={canSave ? "Discard changes?" : "Discard sketch?"} onClose={() => setAsk(null)} className="card play-dialog" dismissOnBackdrop>
+          <h2 className="card-title">{canSave ? "Discard changes?" : "Discard sketch?"}</h2>
+          <p className="muted">{canSave ? "You have unsaved changes to this play." : <>What you drew here won&apos;t be kept.</>}</p>
           <div className="form-actions">
             <button type="button" className="btn btn-quiet btn-small" onClick={() => setAsk(null)}>
               Cancel

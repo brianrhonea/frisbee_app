@@ -141,6 +141,25 @@ describe("the unified editor", () => {
     expect(strokes()).toBe(1);
   });
 
+  it("opening a step drops a setup-only tool, so it isn't still armed back on the setup", () => {
+    show({ initial: { elements: [piece], arrows: [], steps: [{ id: "s1", note: "", paths: {} }], drawings: [] } as unknown as PlayDoc });
+    fireEvent.click(tool("Offense"));
+    fireEvent.click(screen.getByRole("tab", { name: "Step 1" }));
+    expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Setup" }));
+    expect(tool("Move")).toHaveAttribute("aria-pressed", "true");
+    const before = Number(screen.getByTestId("field").getAttribute("data-pieces"));
+    fireEvent.click(screen.getByText("tap-field"));
+    expect(Number(screen.getByTestId("field").getAttribute("data-pieces"))).toBe(before);
+  });
+
+  it("keeps the pen when opening a step", () => {
+    show({ initial: { elements: [piece], arrows: [], steps: [{ id: "s1", note: "", paths: {} }], drawings: [] } as unknown as PlayDoc });
+    fireEvent.click(tool("Pen"));
+    fireEvent.click(screen.getByRole("tab", { name: "Step 1" }));
+    expect(tool("Pen")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("places pieces on the setup only", () => {
     show();
     fireEvent.click(tool("Offense"));
@@ -202,7 +221,9 @@ describe("admins save", () => {
     window.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
     fireEvent.click(screen.getByText("Playbook link"));
-    expect(await screen.findByText("Discard sketch?")).toBeInTheDocument();
+    // Admins get the app's wording; "Discard sketch?" is for members who can't save.
+    expect(await screen.findByText("Discard changes?")).toBeInTheDocument();
+    expect(screen.getByText("You have unsaved changes to this play.")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(push).toHaveBeenCalledWith("/teams/t1/playbook");

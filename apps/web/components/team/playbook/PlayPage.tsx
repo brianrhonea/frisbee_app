@@ -33,7 +33,7 @@ export function PlayPage({ playId }: { playId: string }) {
     return (
       <div className="stack">
         {back}
-        <PlayEditor teamId={teamId} id={null} canSave={canSave} board={board || !canSave} />
+        <PlayEditor key={board ? "board" : "new"} teamId={teamId} id={null} canSave={canSave} board={board || !canSave} />
       </div>
     );
   }
