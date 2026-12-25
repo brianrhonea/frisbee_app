@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.118 | 2026-12-25 | `feature/jan-4-release` (privacy manifest)  |                     |
 | 0.0.117 | 2026-12-25 | `feature/playbook-unified`               |                     |
 | 0.0.116 | 2026-12-16 | `fix/chat-switch-in-place`                  |                     |
 | 0.0.115 | 2026-12-16 | `fix/fmt1-republish-warning-app`            |                     |
@@ -130,6 +131,10 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.118 — iOS privacy manifest
+
+`ios/Runner/PrivacyInfo.xcprivacy` added to the Runner target's resources (store kit §7 item 4). No tracking, no tracking domains; collected data types match the App Privacy answers in `docs/store/submission.md` §3 (name, email, phone, physical address, other (birth date, gender), photos or videos, messages, other user content, precise location, fitness, user ID, device ID, crash data), all linked to the user, App Functionality only. Accessed API: UserDefaults (CA92.1, the app's own settings through `shared_preferences`); plugins and the Flutter engine declare their own. Add Payment info when payments go live. Not yet built: verify on the Mac mini with Xcode's privacy report (Product > Archive > Generate Privacy Report). Update-gate goldens regenerated for the version.
 
 ## 0.0.117 — Playbook: one editor for plays and the whiteboard
 
