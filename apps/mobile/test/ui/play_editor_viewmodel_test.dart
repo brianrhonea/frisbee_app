@@ -100,6 +100,8 @@ void main() {
 
   test('save assigns an id and clears dirty', () async {
     final vm = create()..setTool(EditorTool.disc);
+    // Saving needs the team's roles, which arrive on a stream.
+    await pumpEventQueue();
     vm.placeAt(const FieldPoint(0.5, 0.5));
     await vm.save.execute();
     expect(vm.save.completed, isTrue);
