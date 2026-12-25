@@ -10,7 +10,7 @@ const appVersion = '0.0.117';
 
 /// The build number, the `+N` in pubspec.yaml (checked by
 /// test/version_test.dart). `meta/flags.minBuild` is compared with this.
-const appBuild = 116;
+const appBuild = 117;
 
 /// The app icon: the white H on indigo. Drawn, with every platform's
 /// launcher icon, by tool/brand/hylite_logo.py.
