@@ -53,7 +53,7 @@ Upload the `.aab` in Play Console, Testing, Internal testing, create release, th
 - **Data safety form.** Declare accounts and profile data, photos and videos, messages, precise location (runs and rides), audio (voice and meetings), device IDs and crash logs (Firebase Crashlytics), payment info handled by Stripe. State that data is encrypted in transit and that users can request deletion (delete-account page and in-app deletion).
 - **Content rating.** Complete the IARC questionnaire: user-generated content and user interaction, with report and block tools present.
 - **Account deletion URL.** Use the hosted delete-account page.
-- **Target audience.** 13+ (the app has an age rule for club teams).
+- **Target audience.** 18+ (accounts are adults only; see `packages/shared/src/personal.ts` `adultAge`).
 - **Foreground service declaration.** Play asks for a video and justification for the `microphone` and `mediaProjection` foreground service types (voice and meetings, screen share) and `location` (run and ride recording).
 - **Privacy policy URL.** The hosted privacy page.
 

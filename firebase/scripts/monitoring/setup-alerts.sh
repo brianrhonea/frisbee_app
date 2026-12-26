@@ -14,14 +14,21 @@ set -euo pipefail
 env_name="${1:-}"
 phone="${2:-}"
 case "$env_name" in
-  dev) project="frisbee-app-brianrhonea-dev" ;;
-  prod) project="frisbee-app-brianrhonea" ;;
+  dev) project="frisbee-app-brianrhonea-dev"; default_site="dev.stall10.app" ;;
+  prod) project="frisbee-app-brianrhonea"; default_site="stall10.app" ;;
   *) echo "usage: $0 dev|prod +1XXXXXXXXXX" >&2; exit 2 ;;
 esac
 if [[ ! "$phone" =~ ^\+[0-9]{8,15}$ ]]; then
   echo "Give the phone number in E.164 form, like +15551234567." >&2
   exit 2
 fi
+
+# What the uptime checks hit. The website is on Vercel (SITE_HOST); the API
+# is the Cloud Run service "api" (API_HOST, default: the service's own
+# run.app address, so deploy the API before running this).
+SITE_HOST="${SITE_HOST:-$default_site}"
+API_REGION="${API_REGION:-us-central1}"
+API_HOST="${API_HOST:-}"
 
 # Thresholds: raise them as real traffic grows.
 ERRORS_PER_5MIN="${ERRORS_PER_5MIN:-10}"        # function 5xx responses
@@ -62,8 +69,18 @@ make_uptime() { # name host path
   fi
   basename "$id"
 }
-site_check=$(make_uptime "Website up" "$project.web.app" "/")
-api_check=$(make_uptime "API health" "us-central1-$project.cloudfunctions.net" "/api-health")
+if [ -z "$API_HOST" ]; then
+  api_url=$(g run services describe api --region "$API_REGION" \
+    --format="value(status.url)" 2>/dev/null || true)
+  if [ -z "$api_url" ]; then
+    echo "No Cloud Run service \"api\" in $project ($API_REGION). Deploy the API first (apps/api/DEPLOY.md) or set API_HOST." >&2
+    exit 1
+  fi
+  API_HOST="${api_url#https://}"
+fi
+echo "Website: https://$SITE_HOST/   API: https://$API_HOST/health"
+site_check=$(make_uptime "Website up" "$SITE_HOST" "/")
+api_check=$(make_uptime "API health" "$API_HOST" "/health")
 
 # --- Log-based metric: rate-limit mutes (functions/src/api) -------------------
 if ! g logging metrics describe rate_limit_mutes >/dev/null 2>&1; then

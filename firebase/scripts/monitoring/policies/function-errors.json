@@ -1,7 +1,7 @@
 {
-  "displayName": "Functions failing",
+  "displayName": "Server errors",
   "documentation": {
-    "content": "Cloud Functions returned more than ${THRESHOLD} server errors in 5 minutes. Check Firebase console → Functions → Logs.",
+    "content": "The API or Cloud Functions (both run on Cloud Run) returned more than ${THRESHOLD} server errors in 5 minutes. Check Cloud Run → api → Logs, then Firebase console → Functions → Logs.",
     "mimeType": "text/markdown"
   },
   "combiner": "OR",
