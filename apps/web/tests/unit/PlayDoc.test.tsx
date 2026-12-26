@@ -1,0 +1,76 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+let rows: unknown[] | undefined = [];
+let liveDoc: { data?: unknown; error: string | null } = { data: undefined, error: null };
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: rows, error: null }), useLiveDoc: () => liveDoc }));
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "me" } }) }));
+vi.mock("@/components/team/TeamContext", () => ({ useTeamHub: () => ({ teamId: "t1", kind: "team", viewer: { state: "member", can: () => true } }) }));
+vi.mock("@/components/team/playbook/PlayEditor", () => ({
+  PlayEditor: (p: { initial?: { drawings?: unknown[]; steps?: unknown[]; elements?: unknown[] } }) => (
+    <div data-testid="editor" data-strokes={p.initial?.drawings?.length} data-steps={p.initial?.steps?.length} data-pieces={p.initial?.elements?.length} />
+  ),
+}));
+
+import { Playbook } from "@/components/team/playbook/Playbook";
+import { PlayPage } from "@/components/team/playbook/PlayPage";
+import { cleanPlay, cleanPlays } from "@/lib/playDoc";
+
+afterEach(cleanup);
+
+const pt = (x: number, y: number) => ({ x, y });
+const goodStroke = { id: "d1", color: "white", points: [pt(0.1, 0.1), pt(0.4, 0.4)] };
+const goodPiece = { id: "e1", kind: "offense", position: pt(0.5, 0.5), label: "1" };
+const goodArrow = { id: "a1", kind: "cut", points: [pt(0.1, 0.1), pt(0.4, 0.4)] };
+
+describe("reading a stored play defensively (L4)", () => {
+  it("skips malformed drawings, pieces, arrows and steps and keeps the good ones", () => {
+    const p = cleanPlay<{ id: string }>({
+      id: "p1",
+      name: "Vert",
+      category: "offense",
+      elements: [goodPiece, null, { id: "e2" }, { ...goodPiece, id: "e3", position: pt(2, 0) }, "x"],
+      arrows: [goodArrow, { id: "a2", kind: "cut", points: "nope" }, { id: "a3", kind: "cut", points: [pt(0, 0)] }],
+      drawings: [goodStroke, { id: "d2", color: "white" }, { id: "d3", color: "pink", points: [pt(0, 0), pt(1, 1)] }, 5],
+      steps: [{ id: "s1", note: "go", paths: { e1: [pt(0.2, 0.2)], ghost: [pt(0, 0)], e9: "bad" } }, "junk", { note: "no id", paths: {} }],
+    })!;
+    expect(p.elements).toHaveLength(1);
+    expect(p.arrows).toHaveLength(1);
+    expect(p.drawings).toHaveLength(1);
+    expect(p.steps).toHaveLength(1);
+    expect(p.steps![0]!.paths).toEqual({ e1: [pt(0.2, 0.2)] });
+  });
+
+  it("treats non-list fields as empty and drops a doc that is not an object", () => {
+    const p = cleanPlay<{ id: string }>({ id: "p1", elements: "x", arrows: { a: 1 }, drawings: null, steps: 3, name: 7, category: "bogus" })!;
+    expect(p.elements).toEqual([]);
+    expect(p.drawings).toEqual([]);
+    expect(p.name).toBeUndefined();
+    expect(p.category).toBeUndefined();
+    expect(cleanPlay("junk")).toBeNull();
+    expect(cleanPlay(null)).toBeNull();
+    expect(cleanPlays<{ id: string }>([null, { id: "p1" }, 4])).toHaveLength(1);
+    expect(cleanPlays(undefined)).toBeUndefined();
+  });
+
+  it("the playbook list renders the valid plays when another has bad entries or is not a play", () => {
+    rows = [
+      { id: "bad", name: "Broken", category: "offense", elements: [goodPiece], arrows: [], drawings: [{ id: "d9", color: "white", points: null }, goodStroke], steps: [] },
+      null,
+      { id: "ok", name: "Fine", category: "offense", elements: [], arrows: [], drawings: [], steps: [] },
+    ];
+    render(<Playbook teamId="t1" editor />);
+    expect(screen.getByText("Broken")).toBeInTheDocument();
+    expect(screen.getByText("Fine")).toBeInTheDocument();
+  });
+
+  it("opens a play with a bad step and drawing, minus the bad entries", () => {
+    liveDoc = { data: { id: "p1", name: "Vert", elements: [goodPiece], drawings: [goodStroke, { id: "x" }], steps: ["junk"] }, error: null };
+    render(<PlayPage playId="p1" />);
+    const ed = screen.getByTestId("editor");
+    expect(ed).toHaveAttribute("data-strokes", "1");
+    expect(ed).toHaveAttribute("data-steps", "0");
+    expect(ed).toHaveAttribute("data-pieces", "1");
+  });
+});

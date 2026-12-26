@@ -2,6 +2,7 @@
 import { type PlayDoc, playCategoryLabels } from "@stall10/shared";
 import Link from "next/link";
 import { useLiveQuery } from "@/lib/live";
+import { cleanPlays } from "@/lib/playDoc";
 import { LiveList } from "../../StatusViews";
 import { PlayField } from "./PlayField";
 import "./playbook.css";
@@ -29,7 +30,7 @@ export function Playbook({ teamId, editor }: { teamId: string; editor: boolean }
           )}
         </div>
       </div>
-      <PlayList teamId={teamId} editor={editor} live={{ data: plays.data, error: plays.error }} />
+      <PlayList teamId={teamId} editor={editor} live={{ data: cleanPlays<{ id: string }>(plays.data), error: plays.error }} />
     </>
   );
 }

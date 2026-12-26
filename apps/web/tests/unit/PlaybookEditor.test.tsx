@@ -292,3 +292,101 @@ describe("members who cannot save", () => {
     expect(screen.queryByText("Discard sketch?")).toBeNull();
   });
 });
+
+describe("saves racing with edits (L3a, L3b)", () => {
+  const existing = { name: "Vert", category: "offense", notes: "", elements: [piece], arrows: [], steps: [], drawings: [] } as unknown as PlayDoc;
+
+  it("keeps the play unsaved when the person draws while a save is in flight", async () => {
+    let finish!: (v: unknown) => void;
+    callApi.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    show({ id: "p1", initial: existing });
+    fireEvent.click(tool("Pen"));
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(callApi).toHaveBeenCalledTimes(1));
+    draw(); // drawn during the await
+    finish({});
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled());
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it("shows Saved when nothing changed during the save", async () => {
+    show({ id: "p1", initial: existing });
+    fireEvent.click(tool("Pen"));
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled());
+  });
+
+  it("a retried new play that meets 409 sends the newer body as an update before leaving", async () => {
+    // First try: the server stored it but the answer was lost.
+    postWithId.mockRejectedValueOnce(new Error("Network error"));
+    show({ board: true });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await screen.findByLabelText("Play name"), { target: { value: "Vert stack" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByText("Network error")).toBeInTheDocument());
+    expect((postWithId.mock.calls[0]![2] as { drawings: unknown[] }).drawings).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    // More edits, then save again: the API answers 409 for the taken id, which counts as success with the stored id.
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/teams/t1/plays/new1"));
+    expect(postWithId).toHaveBeenCalledTimes(2);
+    expect(callApi).toHaveBeenCalledTimes(1);
+    const [, path, opts] = callApi.mock.calls[0]!;
+    expect(path).toBe("/v1/teams/t1/plays/new1");
+    expect(opts.method).toBe("PUT");
+    expect(opts.body.drawings).toHaveLength(2);
+    expect(opts.body.name).toBe("Vert stack");
+  });
+
+  it("a new play saved once with nothing changed makes no extra update", async () => {
+    show({ board: true });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await screen.findByLabelText("Play name"), { target: { value: "Vert stack" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(callApi).not.toHaveBeenCalled();
+  });
+});
+
+describe("the rules' caps in the editor (L2)", () => {
+  it("decimate keeps the first and last points and the cap", async () => {
+    const { decimate } = await import("@/components/team/playbook/play_editor_state");
+    const pts = Array.from({ length: 450 }, (_, i) => ({ x: i / 450, y: 0.5 }));
+    const out = decimate(pts, 200);
+    expect(out).toHaveLength(200);
+    expect(out[0]).toEqual(pts[0]);
+    expect(out[199]).toEqual(pts[449]);
+    expect(decimate(pts.slice(0, 5), 200)).toHaveLength(5);
+  });
+
+  it("playBody holds the name to 100 and the notes to 5000", async () => {
+    const { playBody } = await import("@/components/team/playbook/play_editor_state");
+    const body = playBody({ elements: [], arrows: [], steps: [], drawings: [] }, { name: ` ${"n".repeat(150)}`, category: "offense", notes: "x".repeat(6000) });
+    expect(body.name).toHaveLength(100);
+    expect(body.notes).toHaveLength(5000);
+  });
+
+  it("the name and notes inputs carry the limits", () => {
+    show({ board: true });
+    expect(screen.getByLabelText("Name")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByLabelText("Notes")).toHaveAttribute("maxlength", "5000");
+  });
+
+  it("stops at 100 arrows and says so", () => {
+    const arrows = Array.from({ length: 100 }, (_, i) => ({ id: `a${i}`, kind: "cut" as const, points: [{ x: 0.1, y: 0.1 }, { x: 0.4, y: 0.4 }] }));
+    show({ id: "p1", initial: { name: "Full", elements: [], arrows, steps: [], drawings: [] } as unknown as PlayDoc });
+    fireEvent.click(tool("Cut"));
+    expect(screen.getByRole("status")).toHaveTextContent(/all the arrows/i);
+    fireEvent.click(screen.getByText("drag-line"));
+    // No arrow was added, so nothing changed.
+    expect(screen.getByText("Saved play")).toBeInTheDocument();
+  });
+});

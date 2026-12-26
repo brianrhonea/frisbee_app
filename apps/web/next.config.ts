@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 import { version } from "./package.json";
+import { assertApiBaseForBuild } from "./lib/apiBaseUrl";
 import { teamSectionRedirects } from "./lib/teamSections";
+
+// A Vercel build with no API address fails here, not after deploy.
+assertApiBaseForBuild(process.env);
 
 const config: NextConfig = {
   // Reads and writes go through apps/api (API_BASE_URL on the server).

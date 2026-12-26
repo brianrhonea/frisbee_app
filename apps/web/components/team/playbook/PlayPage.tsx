@@ -3,6 +3,7 @@ import type { PlayDoc } from "@stall10/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveDoc } from "@/lib/live";
+import { cleanPlay } from "@/lib/playDoc";
 import { useTeamHub } from "../TeamContext";
 import { MembersOnlySection } from "../TeamNav";
 import { PlayEditor } from "./PlayEditor";
@@ -19,7 +20,9 @@ export function PlayPage({ playId }: { playId: string }) {
   const isNew = playId === "new";
   const board = useSearchParams().get("board") === "1";
   const member = viewer.state === "member";
-  const play = useLiveDoc<PlayDoc>(member && !isNew ? `teams/${teamId}/plays/${playId}` : null);
+  const live = useLiveDoc<PlayDoc>(member && !isNew ? `teams/${teamId}/plays/${playId}` : null);
+  // A play with a bad drawing or step still opens, minus the bad entries.
+  const play = { ...live, data: live.data ? cleanPlay<{ id: string }>(live.data) : live.data };
   const canSave = member && viewer.can("manageTeam");
   const back = (
     <Link href={`/teams/${encodeURIComponent(teamId)}/playbook`} className="text-btn">
@@ -39,7 +42,7 @@ export function PlayPage({ playId }: { playId: string }) {
   }
   if (play.error) return <ErrorNote>{play.error}</ErrorNote>;
   if (play.data === undefined) return <p className="muted" aria-busy="true">Loading…</p>;
-  if (play.data === null) return <p className="empty">That play was deleted. {back}</p>;
+  if (play.data === null) return <p className="empty">{live.data ? "That play can't be shown." : "That play was deleted."} {back}</p>;
   return (
     <div className="stack">
       {back}
