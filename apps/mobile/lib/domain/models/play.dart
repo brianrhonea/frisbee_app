@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+
 import 'model_utils.dart';
 
 enum PlayCategory {
@@ -212,6 +214,51 @@ class Play {
   static const maxElements = 100;
   static const maxDrawings = 100;
   static const maxDrawingPoints = 200;
+  static const maxArrows = 100;
+  static const maxArrowPoints = 200;
+  static const maxName = 100;
+  static const maxNotes = 5000;
+
+  /// [points] thinned to at most [max] points, evenly along the path. The
+  /// first and last points are always kept.
+  static List<FieldPoint> decimate(List<FieldPoint> points, int max) {
+    if (points.length <= max || max < 2) return points;
+    final last = points.length - 1;
+    return [
+      for (var i = 0; i < max; i++) points[(i * last / (max - 1)).round()],
+    ];
+  }
+
+  /// Like [fromMap], but null (and a debug note) when the doc can't be read
+  /// at all, so one bad play never takes the rest of the list with it.
+  static Play? tryFromMap(String id, Object? map) {
+    try {
+      if (map is! Map) throw FormatException('play $id is not a map');
+      return Play.fromMap(id, Map<String, dynamic>.from(map));
+    } catch (e) {
+      debugPrint('Skipping unreadable play $id: $e');
+      return null;
+    }
+  }
+
+  /// Reads each entry of [raw] with [parse], leaving out the ones that are
+  /// malformed. A [raw] that is not a list gives an empty list.
+  static List<T> _parseList<T>(
+    Object? raw,
+    T Function(Map<String, dynamic>) parse,
+  ) {
+    if (raw is! List) return const [];
+    final out = <T>[];
+    for (final item in raw) {
+      try {
+        if (item is! Map) continue;
+        out.add(parse(Map<String, dynamic>.from(item)));
+      } catch (e) {
+        debugPrint('Skipping malformed play entry: $e');
+      }
+    }
+    return out;
+  }
 
   bool get isNew => id.isEmpty;
   bool get isWhiteboard => kind == PlayKind.whiteboard;
@@ -242,32 +289,20 @@ class Play {
 
   factory Play.fromMap(String id, Map<String, dynamic> map) => Play(
     id: id,
-    name: map['name'] as String? ?? '',
+    name: map['name'] is String ? map['name'] as String : '',
     category: enumByName(
       PlayCategory.values,
       map['category'],
       PlayCategory.offense,
     ),
-    notes: map['notes'] as String? ?? '',
-    elements: [
-      for (final e in (map['elements'] as List? ?? const []))
-        PlayElement.fromMap(Map<String, dynamic>.from(e)),
-    ],
-    arrows: [
-      for (final a in (map['arrows'] as List? ?? const []))
-        PlayArrow.fromMap(Map<String, dynamic>.from(a)),
-    ],
-    steps: [
-      for (final st in (map['steps'] as List? ?? const []))
-        PlayStep.fromMap(Map<String, dynamic>.from(st)),
-    ],
+    notes: map['notes'] is String ? map['notes'] as String : '',
+    elements: _parseList(map['elements'], PlayElement.fromMap),
+    arrows: _parseList(map['arrows'], PlayArrow.fromMap),
+    steps: _parseList(map['steps'], PlayStep.fromMap),
     kind: enumByName(PlayKind.values, map['kind'], PlayKind.play),
-    drawings: [
-      for (final d in (map['drawings'] as List? ?? const []))
-        PlayDrawing.fromMap(Map<String, dynamic>.from(d)),
-    ],
+    drawings: _parseList(map['drawings'], PlayDrawing.fromMap),
     updatedAt: parseDate(map['updatedAt']),
-    updatedBy: map['updatedBy'] as String?,
+    updatedBy: map['updatedBy'] is String ? map['updatedBy'] as String : null,
   );
 
   Map<String, dynamic> toMap() => {
