@@ -1,106 +1,98 @@
 // Reads a stored play defensively. Plays come from Firestore, where a bad
 // write (an older client, a direct edit) can leave a drawing without points
 // or a step that isn't an object. One such entry must not stop the playbook
-// list or the editor from showing the rest, so every entry is checked with
-// the API's own schemas and the bad ones are skipped.
+// list or the editor from showing the rest. Entries are REPAIRED first (points
+// clamped and thinned, long text cut, unknown keys stripped) so that a later
+// save doesn't quietly delete them; only what can't be repaired is skipped.
 import {
+  drawingColors,
   type FieldPoint,
-  fieldPointSchema,
   type PlayArrow,
   type PlayCategory,
   type PlayDoc,
   type PlayDrawing,
   type PlayElement,
-  type PlayStep,
-  playArrowSchema,
+  playArrowKinds,
   playCategories,
-  playDrawingSchema,
-  playElementSchema,
+  type PlayStep,
+  playElementKinds,
   playLimits,
-  playStepSchema,
 } from "@stall10/shared";
-
-/** Just what the checks need of a zod schema. */
-interface Schema<T> {
-  safeParse(v: unknown): { success: true; data: T } | { success: false };
-}
+import { decimate } from "@/components/team/playbook/play_editor_state";
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const validId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
-/** The entries of [raw] that pass [schema], each id once. A value that isn't a list is no entries. */
-function entries<T extends { id: string }>(raw: unknown, schema: Schema<T>): T[] {
+/** The usable points of [raw] (finite x and y), clamped to the field, at most [max] (ends kept). */
+function points(raw: unknown, max: number): FieldPoint[] {
+  if (!Array.isArray(raw)) return [];
+  const pts: FieldPoint[] = [];
+  for (const p of raw) {
+    if (record(p) && typeof p.x === "number" && typeof p.y === "number" && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+      pts.push({ x: clamp(p.x), y: clamp(p.y) });
+    }
+  }
+  return decimate(pts, max);
+}
+
+/** Repairs each entry with [fix] (null = can't be), each id once. A value that isn't a list is no entries. */
+function entries<T extends { id: string }>(raw: unknown, fix: (r: Record<string, unknown>) => T | null): T[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: T[] = [];
   for (const item of raw) {
-    const r = schema.safeParse(item);
-    if (!r.success || seen.has(r.data.id)) continue;
-    seen.add(r.data.id);
-    out.push(r.data);
+    if (!record(item) || !validId(item.id) || seen.has(item.id)) continue;
+    const fixed = fix(item);
+    if (!fixed) continue;
+    seen.add(fixed.id);
+    out.push(fixed);
   }
   return out;
 }
 
-const validId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
-/** A waypoint list that fits; anything else is no path. */
-function path(v: unknown): FieldPoint[] | null {
-  if (!Array.isArray(v) || v.length > playLimits.pathPoints) return null;
-  const pts: FieldPoint[] = [];
-  for (const p of v) {
-    const r = fieldPointSchema.safeParse(p);
-    if (!r.success) return null;
-    pts.push(r.data);
-  }
-  return pts;
-}
+const element = (r: Record<string, unknown>): PlayElement | null => {
+  if (!oneOf(playElementKinds, r.kind) || !record(r.position)) return null;
+  const [position] = points([r.position], 1);
+  if (!position) return null;
+  return { id: r.id as string, kind: r.kind, position, label: typeof r.label === "string" ? r.label.slice(0, playLimits.label) : "" };
+};
+const arrow = (r: Record<string, unknown>): PlayArrow | null => {
+  const pts = points(r.points, playLimits.arrowPoints);
+  return oneOf(playArrowKinds, r.kind) && pts.length >= 2 ? { id: r.id as string, kind: r.kind, points: pts } : null;
+};
+const drawing = (r: Record<string, unknown>): PlayDrawing | null => {
+  const pts = points(r.points, playLimits.drawingPoints);
+  return oneOf(drawingColors, r.color) && pts.length >= 2 ? { id: r.id as string, color: r.color, points: pts } : null;
+};
 
-/** A step with its bad paths dropped; a step that isn't one at all is skipped. */
-function steps(raw: unknown, pieces: Set<string>): PlayStep[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  const out: PlayStep[] = [];
-  for (const item of raw) {
-    if (!record(item)) continue;
-    const whole = playStepSchema.safeParse(item);
-    let step: PlayStep;
-    if (whole.success) step = whole.data;
-    else {
-      if (!validId(item.id)) continue;
-      const paths: Record<string, FieldPoint[]> = {};
-      if (record(item.paths)) {
-        for (const [k, v] of Object.entries(item.paths)) {
-          const p = validId(k) ? path(v) : null;
-          if (p) paths[k] = p;
-        }
-      }
-      step = { id: item.id, note: typeof item.note === "string" ? item.note.slice(0, playLimits.stepNote) : "", paths };
+/** A step with its paths repaired (a path for a piece that isn't on the field has nothing to move, so it goes). */
+const stepFor = (pieces: Set<string>) => (r: Record<string, unknown>): PlayStep => {
+  const paths: Record<string, FieldPoint[]> = {};
+  if (record(r.paths)) {
+    for (const [k, v] of Object.entries(r.paths)) {
+      if (validId(k) && pieces.has(k) && Array.isArray(v)) paths[k] = points(v, playLimits.pathPoints);
     }
-    if (seen.has(step.id)) continue;
-    seen.add(step.id);
-    // A path for a piece that isn't on the field has nothing to move.
-    step = { ...step, paths: Object.fromEntries(Object.entries(step.paths).filter(([k]) => pieces.has(k))) };
-    out.push(step);
   }
-  return out;
-}
+  return { id: r.id as string, note: typeof r.note === "string" ? r.note.slice(0, playLimits.stepNote) : "", paths };
+};
 
 /** A play document made safe to draw, or null when it isn't an object at all. */
 export function cleanPlay<T extends { id: string }>(raw: unknown): (PlayDoc & T) | null {
   if (!record(raw) || typeof raw.id !== "string") return null;
-  const elements: PlayElement[] = entries(raw.elements, playElementSchema);
-  const arrows: PlayArrow[] = entries(raw.arrows, playArrowSchema);
-  const drawings: PlayDrawing[] = entries(raw.drawings, playDrawingSchema);
+  const elements = entries(raw.elements, element);
   const pieces = new Set(elements.map((e) => e.id));
-  const category = playCategories.includes(raw.category as PlayCategory) ? (raw.category as PlayCategory) : undefined;
+  const category = oneOf(playCategories, raw.category) ? (raw.category as PlayCategory) : undefined;
   return {
     ...raw,
     name: typeof raw.name === "string" ? raw.name : undefined,
     notes: typeof raw.notes === "string" ? raw.notes : undefined,
     category,
     elements,
-    arrows,
-    drawings,
-    steps: steps(raw.steps, pieces),
+    arrows: entries(raw.arrows, arrow),
+    drawings: entries(raw.drawings, drawing),
+    steps: entries(raw.steps, stepFor(pieces)),
   } as unknown as PlayDoc & T;
 }
 

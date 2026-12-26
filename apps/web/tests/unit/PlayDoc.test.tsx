@@ -35,11 +35,33 @@ describe("reading a stored play defensively (L4)", () => {
       drawings: [goodStroke, { id: "d2", color: "white" }, { id: "d3", color: "pink", points: [pt(0, 0), pt(1, 1)] }, 5],
       steps: [{ id: "s1", note: "go", paths: { e1: [pt(0.2, 0.2)], ghost: [pt(0, 0)], e9: "bad" } }, "junk", { note: "no id", paths: {} }],
     })!;
-    expect(p.elements).toHaveLength(1);
+    // e3's position is out of range, which is repaired (clamped); e2 has no kind or position, so it goes.
+    expect(p.elements!.map((e) => e.id)).toEqual(["e1", "e3"]);
     expect(p.arrows).toHaveLength(1);
     expect(p.drawings).toHaveLength(1);
     expect(p.steps).toHaveLength(1);
     expect(p.steps![0]!.paths).toEqual({ e1: [pt(0.2, 0.2)] });
+  });
+
+  it("repairs what it can instead of dropping it", () => {
+    const long = Array.from({ length: 300 }, (_, i) => pt(i / 300, 0.5));
+    const p = cleanPlay<{ id: string }>({
+      id: "p1",
+      elements: [{ ...goodPiece, label: "L".repeat(40), position: pt(-0.2, 1.4), extra: "x" }],
+      arrows: [{ id: "a1", kind: "cut", points: long, extra: 1 }, { id: "a2", kind: "cut", points: [pt(-1, 0.5), pt(2, 0.5), { x: "bad", y: 1 }] }],
+      drawings: [{ id: "d1", color: "white", points: long }],
+      steps: [{ id: "s1", note: "n".repeat(300), paths: { e1: long.slice(0, 100) } }],
+    })!;
+    const a = p.arrows![0]!;
+    expect(a.points).toHaveLength(200);
+    expect(a.points[0]).toEqual(long[0]);
+    expect(a.points[199]).toEqual(long[299]);
+    expect(p.drawings![0]!.points).toHaveLength(200);
+    expect(p.arrows![1]!.points).toEqual([pt(0, 0.5), pt(1, 0.5)]);
+    expect(p.elements![0]).toEqual({ id: "e1", kind: "offense", position: pt(0, 1), label: "L".repeat(20) });
+    expect(Object.keys(a)).toEqual(["id", "kind", "points"]);
+    expect(p.steps![0]!.note).toHaveLength(200);
+    expect(p.steps![0]!.paths.e1).toHaveLength(48);
   });
 
   it("treats non-list fields as empty and drops a doc that is not an object", () => {
