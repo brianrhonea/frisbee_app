@@ -44,9 +44,11 @@ To change a threshold that's already set, edit the policy in the console
 ## Test that texts arrive
 
 Monitoring → Alerting → pick a policy → **Edit** → Notifications → *Send
-test notification*. Or, on dev only, run the
-script with `API_HOST` set to an address that returns 404, wait about 10
-minutes for the text, then delete that uptime check and re-run normally.
+test notification*. (Don't test by
+re-running the script with a bogus `API_HOST`: existing policies are found
+by name and skipped, so the "API down" policy would stay tied to the old
+check. To move a check to a new address, delete both the uptime check and
+its policy, then re-run.)
 
 ## Change number, silence, remove
 
