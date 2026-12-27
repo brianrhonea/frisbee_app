@@ -26,7 +26,8 @@ class PlayRepositoryFirebase implements PlayRepository {
       _plays(teamId).snapshots().map(
         (snap) =>
             snap.docs
-                .map((d) => Play.fromMap(d.id, plainData(d.data())))
+                .map((d) => Play.tryFromMap(d.id, plainData(d.data())))
+                .whereType<Play>()
                 .toList()
               ..sort(
                 (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
