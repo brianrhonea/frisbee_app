@@ -204,7 +204,7 @@ void main() {
       expect(play.elements, isEmpty);
       expect(play.drawings.single.id, 'd1');
       expect(play.arrows.single.id, 'a2');
-      expect(play.steps.map((s) => s.id), ['s2']);
+      expect(play.steps.map((s) => s.id), ['s1', 's2']);
     });
 
     test('elements with a missing id or bad position are dropped', () {

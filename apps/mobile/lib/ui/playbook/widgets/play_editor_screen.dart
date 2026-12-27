@@ -422,7 +422,7 @@ class _Toolbar extends StatelessWidget {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (!vm.editingSetup) return _StepToolbar(viewModel: vm);
-    // On a phone the colours get their own row: in the one scrolling row
+    // Under 600 dp the colours get their own row: in the one scrolling row
     // they sat past the right edge.
     final narrow = _PenColors.isNarrow(context);
     final row = SingleChildScrollView(
@@ -430,7 +430,7 @@ class _Toolbar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
         children: [
-          for (final (tool, icon, label, tooltip) in _tools)
+          for (final (tool, icon, label, tooltip) in _tools) ...[
             ToolTile(
               icon: icon,
               label: label,
@@ -439,17 +439,14 @@ class _Toolbar extends StatelessWidget {
               iconColor: _iconColor(tool, vm.color, dark),
               onPressed: () => vm.setTool(tool),
             ),
+            // Right after the Pen so the colours are on screen from 600 dp
+            // up (at the end of the row they ran past the edge at 600).
+            if (tool == EditorTool.pen && !narrow) _PenColors(viewModel: vm),
+          ],
           SizedBox(
             height: 36,
             child: VerticalDivider(width: 16, color: c.border2),
           ),
-          if (!narrow) ...[
-            _PenColors(viewModel: vm),
-            SizedBox(
-              height: 36,
-              child: VerticalDivider(width: 16, color: c.border2),
-            ),
-          ],
           ToolTile(
             icon: Icons.delete_outline,
             label: 'Delete',
