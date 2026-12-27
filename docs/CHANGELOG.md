@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.119 | 2026-12-27 | `fix/playbook-app-hardening` (security L2/L3a/L4) |                     |
 | 0.0.118 | 2026-12-25 | `feature/jan-4-release` (privacy manifest)  |                     |
 | 0.0.117 | 2026-12-25 | `feature/playbook-unified`               |                     |
 | 0.0.116 | 2026-12-16 | `fix/chat-switch-in-place`                  |                     |
@@ -131,6 +132,10 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.119 — Playbook hardening (security review L2/L3a/L4)
+
+Branch `fix/playbook-app-hardening`. **L2:** `Play.maxArrows` (100, the rule limit) stops `addArrow` with a note ("That's the most arrows a play holds…"); cuts above `Play.maxArrowPoints` (200, the API limit) are thinned with `Play.decimate`, ends kept; the details dialog caps name at `Play.maxName` (100) and notes at `Play.maxNotes` (5000), matching `playLimits` and the rules. **L3a:** `PlayEditorViewModel` counts edits and a finished save clears `dirty` only if nothing changed while it was in flight. **L4:** `Play.fromMap` skips malformed elements, arrows, steps and drawings; wrong-typed name, notes or updatedBy fall back to defaults; `Play.tryFromMap` drops an unreadable doc so `watchPlays` keeps the rest. **Phones:** below 600 dp the pen colours get their own row under the tools (setup and step toolbars). Tests: `test/ui/play_hardening_test.dart` (16). Update-gate goldens regenerated for the version. No data, rules or function changes.
 
 ## 0.0.118 — iOS privacy manifest
 

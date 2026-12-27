@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.119
+
+- **Playbook:** on phones the pen colours have their own row under the tools, so all four are in reach. A play holds up to 100 arrows (a note says when it is full), and very long cuts are smoothed so they save everywhere. Play names stop at 100 characters and notes at 5,000. Drawing while a save is still going no longer marks the play as saved, and one damaged play no longer stops the playbook from loading.
+
 ## 0.0.118
 
 - **App Store readiness:** the app now includes Apple's privacy manifest, which lists what data it collects. Nothing changes in how the app works.
