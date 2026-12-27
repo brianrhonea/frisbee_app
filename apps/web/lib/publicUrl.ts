@@ -65,7 +65,8 @@ export function resolvePublicUrl(name: string, value: string | undefined, local:
 
 /** Build-time check for next.config: on a Vercel build every [names] value must be set and a real https address. */
 export function assertPublicUrlsForBuild(env: Record<string, string | undefined>, names: string[]): void {
-  if (!env.VERCEL_ENV || env.ALLOW_LOCAL_API === "1") return;
+  // Only deploy builds: `vercel env pull` / `vercel dev` set VERCEL_ENV=development for local runs.
+  if ((env.VERCEL_ENV !== "production" && env.VERCEL_ENV !== "preview") || env.ALLOW_LOCAL_API === "1") return;
   for (const name of names) {
     const v = env[name]?.trim();
     if (!v) throw new Error(`${name} is not set for this Vercel ${env.VERCEL_ENV} build. Set it in the Vercel project's environment variables.`);

@@ -68,6 +68,9 @@ describe("the API address guard", () => {
       expect(() => assertApiBaseForBuild({ VERCEL_ENV: "production", NEXT_PUBLIC_API_BASE_URL: v })).toThrow(/not usable/);
     }
     expect(() => assertApiBaseForBuild({ VERCEL_ENV: "preview", NEXT_PUBLIC_API_BASE_URL: "https://api.example.com" })).not.toThrow();
+    // `vercel env pull` / `vercel dev` set VERCEL_ENV=development for local runs: not a deploy build.
+    expect(() => assertApiBaseForBuild({ VERCEL_ENV: "development" })).not.toThrow();
+    expect(() => assertApiBaseForBuild({ VERCEL_ENV: "preview" })).toThrow(/not set/);
     expect(() => assertApiBaseForBuild({ VERCEL_ENV: "production", ALLOW_LOCAL_API: "1", NEXT_PUBLIC_API_BASE_URL: "http://localhost:8787" })).not.toThrow();
     expect(() => assertApiBaseForBuild({ NEXT_PUBLIC_API_BASE_URL: "http://localhost:8787" })).not.toThrow();
   });

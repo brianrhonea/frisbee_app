@@ -38,7 +38,7 @@ MUTES_PER_HOUR="${MUTES_PER_HOUR:-10}"          # rate-limit mutes
 
 # Everything below goes into sed and gcloud, so only plain values pass.
 for n in ERRORS_PER_5MIN REQUESTS_PER_5MIN READS_PER_5MIN MUTES_PER_HOUR; do
-  if [[ ! "${!n}" =~ ^[0-9]+$ ]]; then echo "$n must be a whole number." >&2; exit 2; fi
+  if [[ ! "${!n}" =~ ^[1-9][0-9]*$ ]]; then echo "$n must be a whole number above 0." >&2; exit 2; fi
 done
 host_re='^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$'
 
@@ -73,6 +73,8 @@ make_uptime() { # name host path
       --resource-labels="host=$2,project_id=$project" --path="$3" \
       --protocol=https --period=5 --timeout=10 --format="value(name)")
   fi
+  # Runs inside $(...), where set -e doesn't stop the script: fail loudly here.
+  [ -n "$id" ] || { echo "Could not create the uptime check \"$1\"." >&2; exit 1; }
   basename "$id"
 }
 if [ -z "$API_HOST" ]; then
@@ -90,6 +92,7 @@ done
 echo "Website: https://$SITE_HOST/   API: https://$API_HOST/health"
 site_check=$(make_uptime "Website up" "$SITE_HOST" "/")
 api_check=$(make_uptime "API health" "$API_HOST" "/health")
+if [ -z "$site_check" ] || [ -z "$api_check" ]; then echo "Uptime checks missing; stopping before the alert policies." >&2; exit 1; fi
 
 # --- Log-based metric: rate-limit mutes (functions/src/api) -------------------
 if ! g logging metrics describe rate_limit_mutes >/dev/null 2>&1; then

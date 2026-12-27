@@ -85,9 +85,10 @@
         installation ID (not your name or email), so we can find and fix the
         problem. Crash reports aren't used for advertising.</li>
       <li><strong>Website error reports:</strong> if a page on the website
-        hits an error, it sends a short report (what went wrong, the page and
-        the website version) to our server, with email addresses, sign-in
-        tokens and other identifiers removed, so we can fix it.</li>
+        hits an error, it sends a short report (what went wrong, the page's
+        address, which can include a profile, team or play ID, and the
+        website version) to our server, with email addresses, sign-in tokens
+        and long keys removed, so we can fix it.</li>
       <li><strong>Service logs:</strong> our hosting provider keeps standard
         server logs (such as IP address, browser and time of request) for
         security and troubleshooting.</li>
@@ -188,13 +189,14 @@
     </ul>
 
     <h2>Children</h2>
-    <p>Hylite is for adults: you must be 18 or older. Signing up asks for
-      your date of birth before you can use Hylite. By then your sign-in
-      (email address, and the name Google or Apple share if you use them)
-      already exists. If you're under 18, you can't go any further and the
-      other details you entered aren't saved, but we keep an encrypted
-      record of the date of birth you gave, so the age check can't be
-      passed by trying a different date. If you're under 13, your
+    <p>Hylite is for adults: you must be 18 or older, and signing up asks
+      for your date of birth. If you sign up with an email address and give
+      a date under 18, no account is created. If you sign in with Google or
+      Apple, your sign-in (your email address and the name they share)
+      exists before we ask, and if the date you give is under 18 you can't
+      go any further: the other details you entered aren't saved, but we
+      keep an encrypted record of that date of birth, so the age check
+      can't be passed by trying a different one. If you're under 13, your
       sign-in is turned off straight away, and it and that record are
       deleted after 30 days. [If you're 13 to 17, your sign-in and that
       record are kept until you delete your account: decide whether to
