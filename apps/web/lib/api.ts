@@ -1,11 +1,20 @@
 import type { ApiErrorBody } from "@stall10/shared";
 import { notFound } from "next/navigation";
+import { resolveApiBase } from "./apiBaseUrl";
 
 /**
  * The API's address for server-side fetches: API_BASE_URL (server only),
  * else the public one the browser uses.
  */
-const base = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8787";
+const base = resolveApiBase({
+  serverUrl: process.env.API_BASE_URL,
+  publicUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
+  nodeEnv: process.env.NODE_ENV,
+  vercelEnv: process.env.VERCEL_ENV,
+  allowLocal: process.env.ALLOW_LOCAL_API,
+  buildPhase: process.env.NEXT_PHASE === "phase-production-build",
+  browser: false,
+});
 
 /** Shared secret so the API skips its per-visitor limit for this server (Vercel limits visitors). */
 // Trimmed, like the API's copy, so a stray newline can't make them differ.

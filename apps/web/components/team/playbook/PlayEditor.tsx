@@ -22,7 +22,7 @@ import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { Dialog } from "../../Dialog";
 import { type FieldHit, PlayField } from "./PlayField";
-import { isBlank, maxHistory, nextLabel, penColors, playBody, type Snapshot, strokesFull, withStroke } from "./play_editor_state";
+import { arrowsFull, decimate, isBlank, maxHistory, nextLabel, penColors, playBody, type Snapshot, strokesFull, withStroke } from "./play_editor_state";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 import "./playbook.css";
@@ -111,12 +111,23 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   };
   const erasing = useRef(false);
   const [dirty, setDirty] = useState(false);
+  // Counts every edit, so a save that finishes can tell whether the person drew while it was in flight.
+  const edits = useRef(0);
+  const touch = () => {
+    edits.current += 1;
+    setDirty(true);
+  };
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<{ kind: "save" } | { kind: "discard"; then: () => void } | null>(null);
   // A new play's id: made once, sent on every try. `working` is the synchronous one-write-at-a-time guard behind
   // `busy`, which stays on once a new play is created because the page changes to it next.
   const newPlayId = useClientId();
   const working = useRef(false);
+  // What the next save would send, kept current each render (a save in flight reads it when it finishes), and
+  // the body of the first create try (see save).
+  const latest = useRef({ play, name, category, notes });
+  latest.current = { play, name, category, notes };
+  const firstCreate = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const drag = useRef<{ id: string } | null>(null);
   const playback = usePlayback(play);
@@ -153,7 +164,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setPast((p) => [...p.slice(-(maxHistory - 1)), play]);
     setFuture([]);
     setPlay(next);
-    setDirty(true);
+    touch();
   }
   const undo = () => {
     const prev = past[past.length - 1];
@@ -161,7 +172,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setPast(past.slice(0, -1));
     setFuture([play, ...future]);
     setPlay(prev);
-    setDirty(true);
+    touch();
   };
   const redo = () => {
     const next = future[0];
@@ -169,7 +180,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setFuture(future.slice(1));
     setPast([...past, play]);
     setPlay(next);
-    setDirty(true);
+    touch();
   };
 
   function remove(id: string) {
@@ -274,7 +285,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     const d = drag.current;
     if (!d) return;
     setPlay((cur) => (setup ? { ...cur, elements: cur.elements.map((e) => (e.id === d.id ? { ...e, position: at } : e)) } : record(cur, d.id, at)));
-    setDirty(true);
+    touch();
   }
   function onUp(at: FieldPoint) {
     drag.current = null;
@@ -288,7 +299,8 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
       return;
     }
     if (!drawing) return;
-    const pts = [...drawing, at];
+    // Past the rule's limit a long cut is thinned, its first and last points kept.
+    const pts = decimate([...drawing, at], playLimits.arrowPoints);
     setDrawing(null);
     const kind = tool === "throw_" ? "throw_" : "cut";
     if (!far(pts[0]!, pts[pts.length - 1]!)) return;
@@ -332,19 +344,38 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setBusy(true);
     setError(null);
     let leaving = false;
+    // Edits made while this save is in flight must stay unsaved: clear `dirty` only if nothing changed since.
+    const gen = edits.current;
     try {
       const body = playBody(play, { name: useName, category: useCategory, notes });
       const base = `/v1/teams/${encodeURIComponent(teamId)}/plays`;
-      if (id) await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
-      else {
+      if (id) {
+        await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
+      } else {
+        const sent = JSON.stringify(body);
+        firstCreate.current ??= sent;
         const r = await postWithId(user, base, body, newPlayId.current, { conflictIsSuccess: true });
-        setDirty(false);
+        // A retry after a lost answer meets a 409 that counts as success, but the play stored is the FIRST try's.
+        // Whatever the person has now (they may have kept drawing) goes up as a normal update before leaving.
+        const current = () => {
+          const c = latest.current;
+          return playBody(c.play, { name: c.name.trim() ? c.name : useName, category: c.category, notes: c.notes });
+        };
+        let lastSent = firstCreate.current;
+        for (let n = 0; n < 5; n++) {
+          const next = current();
+          const json = JSON.stringify(next);
+          if (json === lastSent) break;
+          await callApi(user, `${base}/${encodeURIComponent(r.id)}`, { method: "PUT", body: next });
+          lastSent = json;
+        }
+        if (JSON.stringify(current()) === lastSent) setDirty(false);
         setAsk(null);
         leaving = true;
         router.replace(`/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}`);
         return;
       }
-      setDirty(false);
+      if (edits.current === gen) setDirty(false);
       setAsk(null);
     } catch (e) {
       setError((e as Error).message);
@@ -383,9 +414,11 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   const full = strokesFull(play);
   const note = full
     ? "The field is full of lines: erase one to draw another."
-    : !canSave
-      ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
-      : null;
+    : setup && (tool === "cut" || tool === "throw_") && arrowsFull(play)
+      ? "The play has all the arrows it can hold: erase one to draw another."
+      : !canSave
+        ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
+        : null;
 
   return (
     <div className="play-editor">
@@ -509,7 +542,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
                 placeholder="e.g. Break-side swing"
                 onChange={(e) => {
                   setPlay({ ...play, steps: play.steps.map((s, i) => (i === step - 1 ? { ...s, note: e.target.value } : s)) });
-                  setDirty(true);
+                  touch();
                 }}
               />
             </label>
@@ -533,11 +566,11 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
           <>
             <label>
               Name
-              <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
+              <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); touch(); }} />
             </label>
             <label>
               Kind
-              <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); setDirty(true); }}>
+              <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); touch(); }}>
                 {playCategories.map((c) => (
                   <option key={c} value={c}>
                     {playCategoryLabels[c]}
@@ -547,7 +580,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
             </label>
             <label>
               Notes
-              <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} />
+              <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); touch(); }} />
             </label>
           </>
         ) : (

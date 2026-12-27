@@ -1,11 +1,19 @@
 "use client";
 import { type ApiErrorBody, appCheckHeader, type PersonalDetailsStatus } from "@stall10/shared";
 import type { User } from "firebase/auth";
+import { resolveApiBase } from "./apiBaseUrl";
 import { announceIncomplete, missingFields } from "./accountGate";
 import { appCheckToken } from "./firebase";
 
 /** The API as the browser reaches it (CORS_ORIGINS on the API must list this site). */
-export const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8787";
+export const apiBase = resolveApiBase({
+  publicUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
+  nodeEnv: process.env.NODE_ENV,
+  vercelEnv: process.env.VERCEL_ENV,
+  allowLocal: process.env.ALLOW_LOCAL_API,
+  buildPhase: process.env.NEXT_PHASE === "phase-production-build",
+  browser: typeof window !== "undefined",
+});
 const base = apiBase;
 
 export class ApiError extends Error {
