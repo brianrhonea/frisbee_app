@@ -12,6 +12,7 @@ import { VoiceProvider } from "@/components/voice/VoiceProvider";
 import { themeScript } from "@/lib/theme";
 import "./site.css";
 import "./app.css";
+import { siteUrl } from "@/lib/siteUrl";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 // Scores, big numbers, date badges and the wordmark.
@@ -23,10 +24,10 @@ const barlow = Barlow_Condensed({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const site = siteUrl();
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(site),
   title: { default: "Hylite", template: "%s — Hylite" },
   description: "Ultimate frisbee teams, leagues and tournaments. Find players, teams and pickup communities near you.",
   icons: { icon: "/favicon.png" },

@@ -96,3 +96,39 @@ describe("reading a stored play defensively (L4)", () => {
     expect(ed).toHaveAttribute("data-pieces", "1");
   });
 });
+
+describe("caps on read (L6, QA)", () => {
+  const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+  const raw = {
+    id: "p1",
+    elements: many(150, (i) => ({ ...goodPiece, id: `e${i}` })),
+    arrows: many(150, (i) => ({ ...goodArrow, id: `a${i}` })),
+    drawings: many(150, (i) => ({ ...goodStroke, id: `d${i}` })),
+    steps: many(40, (i) => ({ id: `s${i}`, note: "", paths: { e0: [pt(0.1, 0.1), pt(0.2, 0.2)], e149: [pt(0.1, 0.1)] } })),
+  };
+
+  it("keeps the first 100 pieces, arrows and strokes and the first 30 steps", () => {
+    const p = cleanPlay<{ id: string }>(raw)!;
+    expect(p.elements).toHaveLength(100);
+    expect(p.elements![0]!.id).toBe("e0");
+    expect(p.elements![99]!.id).toBe("e99");
+    expect(p.arrows).toHaveLength(100);
+    expect(p.drawings).toHaveLength(100);
+    expect(p.drawings![99]!.id).toBe("d99");
+    expect(p.steps).toHaveLength(30);
+    expect(p.steps![29]!.id).toBe("s29");
+    // A path for a piece cut by the cap goes too.
+    expect(Object.keys(p.steps![0]!.paths)).toEqual(["e0"]);
+  });
+
+  it("leaves lists at the limit alone", () => {
+    expect(cleanPlay<{ id: string }>({ ...raw, elements: raw.elements.slice(0, 100) })!.elements).toHaveLength(100);
+  });
+
+  it("cuts a long name to 100 and notes to 5000", () => {
+    const p = cleanPlay<{ id: string }>({ id: "p1", name: "n".repeat(150), notes: "x".repeat(6000) })!;
+    expect(p.name).toHaveLength(100);
+    expect(p.notes).toHaveLength(5000);
+    expect(cleanPlay<{ id: string }>({ id: "p1", name: "Vert", notes: "ok" })).toMatchObject({ name: "Vert", notes: "ok" });
+  });
+});

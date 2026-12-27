@@ -1,17 +1,18 @@
 "use client";
 import { useState } from "react";
 import { NavIcon } from "./NavIcons";
+import { siteUrl } from "@/lib/siteUrl";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const site = siteUrl();
 
 /** A post's address on this site, for sharing outside Hylite. */
-export const postUrl = (id: string) => new URL(`/posts/${encodeURIComponent(id)}`, siteUrl).toString();
+export const postUrl = (id: string) => new URL(`/posts/${encodeURIComponent(id)}`, site).toString();
 
 /** A player's page on this site, for sharing (the app shares the same link). */
-export const playerUrl = (uid: string) => new URL(`/players/${encodeURIComponent(uid)}`, siteUrl).toString();
+export const playerUrl = (uid: string) => new URL(`/players/${encodeURIComponent(uid)}`, site).toString();
 
 /** A hosted tournament or league's public page, for sharing (the app shares the same link). */
-export const tournamentUrl = (id: string) => new URL(`/tournaments/${encodeURIComponent(id)}`, siteUrl).toString();
+export const tournamentUrl = (id: string) => new URL(`/tournaments/${encodeURIComponent(id)}`, site).toString();
 
 /**
  * Shares [url] with the device's share sheet where there is one (phones,
