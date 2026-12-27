@@ -114,6 +114,8 @@ describe("QA: save failures and races", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByText("lost")).toBeInTheDocument());
     draw(); // newer body than the first try
+    // The first try did land, so every retry is a 409 replay (postWithId reports `replayed`), which must PUT.
+    postWithId.mockResolvedValue({ id: "new1", replayed: true });
     callApi.mockRejectedValueOnce(new Error("PUT failed"));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByText("PUT failed")).toBeInTheDocument());
