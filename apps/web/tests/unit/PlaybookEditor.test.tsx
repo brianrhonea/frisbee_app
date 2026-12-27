@@ -333,6 +333,7 @@ describe("saves racing with edits (L3a, L3b)", () => {
     expect((postWithId.mock.calls[0]![2] as { drawings: unknown[] }).drawings).toHaveLength(1);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
     // More edits, then save again: the API answers 409 for the taken id, which counts as success with the stored id.
+    postWithId.mockResolvedValueOnce({ id: "new1", replayed: true });
     draw();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/teams/t1/plays/new1"));
@@ -343,6 +344,63 @@ describe("saves racing with edits (L3a, L3b)", () => {
     expect(opts.method).toBe("PUT");
     expect(opts.body.drawings).toHaveLength(2);
     expect(opts.body.name).toBe("Vert stack");
+  });
+
+  const saveNew = async () => {
+    show({ board: true });
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await screen.findByLabelText("Play name"), { target: { value: "Vert stack" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  };
+
+  it("a 409 replay always sends one update, even when the body equals the first try's (L5)", async () => {
+    postWithId.mockRejectedValueOnce(new Error("Network error"));
+    await saveNew();
+    await waitFor(() => expect(screen.getByText("Network error")).toBeInTheDocument());
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    postWithId.mockResolvedValueOnce({ id: "new1", replayed: true });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/teams/t1/plays/new1"));
+    expect(callApi).toHaveBeenCalledTimes(1);
+    expect(callApi.mock.calls[0]![2].method).toBe("PUT");
+    expect(postWithId.mock.calls[0]![2]).toEqual(postWithId.mock.calls[1]![2]);
+  });
+
+  it("keeps updating while the person draws during the create and leaves only when the bodies match (L4)", async () => {
+    let finish!: (v: unknown) => void;
+    postWithId.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    let puts = 0;
+    callApi.mockImplementation(async () => {
+      puts++;
+      if (puts < 3) draw(); // still drawing while the updates go up
+    });
+    await saveNew();
+    await waitFor(() => expect(postWithId).toHaveBeenCalledTimes(1));
+    draw(); // during the create
+    expect(replace).not.toHaveBeenCalled();
+    finish({ id: "new1" });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/teams/t1/plays/new1"));
+    expect(callApi).toHaveBeenCalledTimes(3);
+    const last = callApi.mock.calls[2]![2].body as { drawings: unknown[] };
+    expect(last.drawings).toHaveLength(4); // the first line, plus every one drawn since (during the create, then in two updates)
+    expect(callApi.mock.calls.every((c) => c[2].method === "PUT")).toBe(true);
+  });
+
+  it("stays on the page, unsaved, when the content keeps changing past the bound (L4)", async () => {
+    callApi.mockImplementation(async () => {
+      draw(); // never settles
+    });
+    postWithId.mockResolvedValueOnce({ id: "new1", replayed: true });
+    await saveNew();
+    await waitFor(() => expect(screen.getByText(/you kept editing while it saved/i)).toBeInTheDocument());
+    expect(replace).not.toHaveBeenCalled();
+    expect(callApi.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    const ev = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
   });
 
   it("a new play saved once with nothing changed makes no extra update", async () => {

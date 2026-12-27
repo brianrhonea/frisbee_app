@@ -25,12 +25,13 @@ export async function postWithId(
   body: Record<string, unknown>,
   id: string,
   { conflictIsSuccess, replayId = id }: { conflictIsSuccess: boolean; replayId?: string },
-): Promise<{ id: string }> {
+): Promise<{ id: string; replayed?: true }> {
   try {
     const res = await callApi<{ id?: string }>(user, path, { method: "POST", body: { ...body, id } });
     return { id: res?.id ?? id };
   } catch (e) {
-    if (conflictIsSuccess && isReplay(e)) return { id: replayId };
+    // `replayed`: the stored body is an earlier try's, which the caller may need to know (a 409 hides which).
+    if (conflictIsSuccess && isReplay(e)) return { id: replayId, replayed: true };
     throw e;
   }
 }

@@ -37,12 +37,13 @@ function points(raw: unknown, max: number): FieldPoint[] {
   return decimate(pts, max);
 }
 
-/** Repairs each entry with [fix] (null = can't be), each id once. A value that isn't a list is no entries. */
-function entries<T extends { id: string }>(raw: unknown, fix: (r: Record<string, unknown>) => T | null): T[] {
+/** Repairs each entry with [fix] (null = can't be), each id once, keeping the first [max]. A value that isn't a list is no entries. */
+function entries<T extends { id: string }>(raw: unknown, fix: (r: Record<string, unknown>) => T | null, max: number): T[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: T[] = [];
   for (const item of raw) {
+    if (out.length >= max) break;
     if (!record(item) || !validId(item.id) || seen.has(item.id)) continue;
     const fixed = fix(item);
     if (!fixed) continue;
@@ -81,18 +82,18 @@ const stepFor = (pieces: Set<string>) => (r: Record<string, unknown>): PlayStep 
 /** A play document made safe to draw, or null when it isn't an object at all. */
 export function cleanPlay<T extends { id: string }>(raw: unknown): (PlayDoc & T) | null {
   if (!record(raw) || typeof raw.id !== "string") return null;
-  const elements = entries(raw.elements, element);
+  const elements = entries(raw.elements, element, playLimits.elements);
   const pieces = new Set(elements.map((e) => e.id));
   const category = oneOf(playCategories, raw.category) ? (raw.category as PlayCategory) : undefined;
   return {
     ...raw,
-    name: typeof raw.name === "string" ? raw.name : undefined,
-    notes: typeof raw.notes === "string" ? raw.notes : undefined,
+    name: typeof raw.name === "string" ? raw.name.slice(0, playLimits.name) : undefined,
+    notes: typeof raw.notes === "string" ? raw.notes.slice(0, playLimits.notes) : undefined,
     category,
     elements,
-    arrows: entries(raw.arrows, arrow),
-    drawings: entries(raw.drawings, drawing),
-    steps: entries(raw.steps, stepFor(pieces)),
+    arrows: entries(raw.arrows, arrow, playLimits.arrows),
+    drawings: entries(raw.drawings, drawing, playLimits.drawings),
+    steps: entries(raw.steps, stepFor(pieces), playLimits.steps),
   } as unknown as PlayDoc & T;
 }
 

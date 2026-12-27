@@ -42,6 +42,9 @@ const tools: Array<[Tool, string, string]> = [
 /** What works inside a step: pieces are placed and arrows drawn in the setup only. */
 const stepTools: Tool[] = ["select", "pen", "erase"];
 
+/** How many follow-up PUTs a new play's first save makes while the person keeps editing, before it stops and stays. */
+const maxCatchUpPuts = 20;
+
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const far = (a: FieldPoint, b: FieldPoint) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= 0.0004;
 /** Whether the pen moved far enough (in yards) to count as a drag. */
@@ -124,10 +127,9 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   const newPlayId = useClientId();
   const working = useRef(false);
   // What the next save would send, kept current each render (a save in flight reads it when it finishes), and
-  // the body of the first create try (see save).
+  // (see save).
   const latest = useRef({ play, name, category, notes });
   latest.current = { play, name, category, notes };
-  const firstCreate = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const drag = useRef<{ id: string } | null>(null);
   const playback = usePlayback(play);
@@ -353,23 +355,30 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
         await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
       } else {
         const sent = JSON.stringify(body);
-        firstCreate.current ??= sent;
         const r = await postWithId(user, base, body, newPlayId.current, { conflictIsSuccess: true });
-        // A retry after a lost answer meets a 409 that counts as success, but the play stored is the FIRST try's.
-        // Whatever the person has now (they may have kept drawing) goes up as a normal update before leaving.
+        // A real 201 stored exactly `sent`. A 409 replay means an EARLIER try landed, and which body it stored is
+        // unknown (not necessarily the first try's), so the current body always goes up once as a normal update.
+        let lastSent: string | null = r.replayed ? null : sent;
         const current = () => {
           const c = latest.current;
           return playBody(c.play, { name: c.name.trim() ? c.name : useName, category: c.category, notes: c.notes });
         };
-        let lastSent = firstCreate.current;
-        for (let n = 0; n < 5; n++) {
+        // The person may keep drawing while this runs: keep PUTting until the stored body is the current one.
+        // Leaving while it differs would remount the editor from server data and drop those edits.
+        for (let n = 0; n < maxCatchUpPuts; n++) {
           const next = current();
           const json = JSON.stringify(next);
           if (json === lastSent) break;
           await callApi(user, `${base}/${encodeURIComponent(r.id)}`, { method: "PUT", body: next });
           lastSent = json;
         }
-        if (JSON.stringify(current()) === lastSent) setDirty(false);
+        if (JSON.stringify(current()) !== lastSent) {
+          // Still changing: stay here, unsaved, and say so. Saving again updates the play just made.
+          setAsk(null);
+          setError("The play was created, but you kept editing while it saved. Save again to keep your latest changes.");
+          return;
+        }
+        setDirty(false);
         setAsk(null);
         leaving = true;
         router.replace(`/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}`);

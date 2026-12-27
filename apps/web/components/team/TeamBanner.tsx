@@ -15,8 +15,9 @@ import { TeamBadge } from "./TeamBadge";
 import { type TeamDoc, type TeamViewer, useTeamHub } from "./TeamContext";
 import { JoinButton } from "./TeamNav";
 import { StatusPill } from "../ui/StatusPill";
+import { siteUrl } from "@/lib/siteUrl";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+const site = siteUrl();
 
 /**
  * The header's buttons, as the app's compact team header: Invite (member
@@ -37,7 +38,7 @@ export function TeamBannerActions() {
       <JoinButton />
       {showsFollow(viewer.state) && <FollowButton type="team" targetId={teamId} />}
       <MessageStaff />
-      <ShareButton url={new URL(`/teams/${encodeURIComponent(teamId)}`, siteUrl).toString()} title={`${name} on Hylite`} className="btn btn-small btn-quiet" />
+      <ShareButton url={new URL(`/teams/${encodeURIComponent(teamId)}`, site).toString()} title={`${name} on Hylite`} className="btn btn-small btn-quiet" />
       {member && (
         <Link
           href={`${base}/settings`}
