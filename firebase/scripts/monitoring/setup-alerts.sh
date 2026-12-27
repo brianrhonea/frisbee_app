@@ -36,6 +36,12 @@ REQUESTS_PER_5MIN="${REQUESTS_PER_5MIN:-3000}"  # all function invocations
 READS_PER_5MIN="${READS_PER_5MIN:-100000}"      # Firestore document reads
 MUTES_PER_HOUR="${MUTES_PER_HOUR:-10}"          # rate-limit mutes
 
+# Everything below goes into sed and gcloud, so only plain values pass.
+for n in ERRORS_PER_5MIN REQUESTS_PER_5MIN READS_PER_5MIN MUTES_PER_HOUR; do
+  if [[ ! "${!n}" =~ ^[0-9]+$ ]]; then echo "$n must be a whole number." >&2; exit 2; fi
+done
+host_re='^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$'
+
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -78,6 +84,9 @@ if [ -z "$API_HOST" ]; then
   fi
   API_HOST="${api_url#https://}"
 fi
+for h in SITE_HOST API_HOST; do
+  if [[ ! "${!h}" =~ $host_re ]]; then echo "$h must be a host name, like example.com (got: ${!h})." >&2; exit 2; fi
+done
 echo "Website: https://$SITE_HOST/   API: https://$API_HOST/health"
 site_check=$(make_uptime "Website up" "$SITE_HOST" "/")
 api_check=$(make_uptime "API health" "$API_HOST" "/health")
@@ -95,7 +104,8 @@ policy() { # template, then KEY=VALUE substitutions
   cp "$file" "$out"
   shift
   for kv in "CHANNEL=$channel" "$@"; do
-    sed -i "s|\${${kv%%=*}}|${kv#*=}|g" "$out"
+    # -i.bak works with both GNU and macOS sed.
+    sed -i.bak "s|\${${kv%%=*}}|${kv#*=}|g" "$out"
   done
   name=$(sed -n 's/.*"displayName": *"\([^"]*\)".*/\1/p' "$out" | head -1)
   if [ -n "$(g alpha monitoring policies list --filter="displayName=\"$name\"" --format="value(name)")" ]; then
