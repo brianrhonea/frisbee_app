@@ -33,6 +33,7 @@ const moved = (r: string): RegExp | null => {
     "/teams/TEAM/plays": /\/playbook$/,
     "/teams/TEAM/whiteboards": /\/playbook$/,
     "/teams/TEAM/whiteboards/new": /\/plays\/new\?board=1$/,
+    "/teams/TEAM/whiteboards/p1": /\/plays\/p1$/, // an old whiteboard link opens the play editor
   };
   return map[r] ?? null;
 };
