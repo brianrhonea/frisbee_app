@@ -25,13 +25,6 @@ export function visitorKey(ip: string): string {
   return "ip_" + createHash("sha256").update(ip).digest("hex").slice(0, 32);
 }
 
-/** The caller's IP: the first X-Forwarded-For hop, else the socket's. */
-export function clientIp(forwardedFor: unknown, socketIp: unknown): string {
-  const first = typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : "";
-  if (first) return first;
-  return typeof socketIp === "string" && socketIp ? socketIp : "unknown";
-}
-
 /** A document id the app could have made; anything else is refused. */
 export function validId(id: unknown): id is string {
   return typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
