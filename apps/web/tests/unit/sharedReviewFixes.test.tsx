@@ -105,8 +105,8 @@ describe("phone shell CSS", () => {
   it("the floating Post button hides where a docked bar shows", () => {
     expect(app).toMatch(/\.frame:has\(\.st-dock, \.gt-bar\) \.fab-post \{ display: none; \}/);
   });
-  it("tab and rail labels are at least 11 px and ellipsise", () => {
-    expect(app).toMatch(/\.tab-item \{[^}]*font-size: 11px/);
+  it("tab and rail labels use the 12 px caption token (owner-approved, no text under 12 px) and ellipsise", () => {
+    expect(app).toMatch(/\.tab-item \{[^}]*font-size: var\(--text-caption-size\)/);
     expect(app).toMatch(/\.tab-item span \{[^}]*text-overflow: ellipsis/);
     expect(app).toMatch(/\.nav-item span \{[^}]*text-overflow: ellipsis/);
   });

@@ -15,8 +15,8 @@
 .team-hub .team-meta { column-gap: 12px; }
 .team-hub .team-meta > * + *::before { content: "•"; margin: 0 8px; color: var(--muted); font-weight: 400; }
 .team-hub .team-meta > .pill::before, .team-hub .team-meta > .ui-pill::before { content: none; margin: 0; }
-.team-hub .team-meta > .pill { margin: 0 0 0 10px; padding: 2px 9px; font-size: 0.74rem; }
-.team-hub .team-meta > .ui-pill { padding: 2px 9px; font-size: 0.74rem; }
+.team-hub .team-meta > .pill { margin: 0 0 0 10px; padding: 2px 9px; font-size: var(--text-caption-size); }
+.team-hub .team-meta > .ui-pill { padding: 2px 9px; font-size: var(--text-caption-size); }
 .team-hub .team-meta .member-count { color: var(--muted); font-weight: 500; font-size: inherit; gap: 6px; }
 .team-hub .team-meta .member-count:hover { color: var(--ink); }
 .team-hub .team-meta .avatar-stack .avatar { font-size: 9px !important; }
@@ -61,7 +61,7 @@
   width: 48px; height: 50px; border-radius: var(--radius-control);
   background: var(--accent-soft); color: var(--accent-ink); line-height: 1;
 }
-.team-hub .date-tile small { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.team-hub .date-tile small { font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .team-hub .date-tile b { font-family: var(--font-score); font-weight: 800; font-size: 1.55rem; letter-spacing: -0.01em; }
 .team-hub .type-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--team);
@@ -75,12 +75,12 @@
 .team-hub .rsvp-pill.notGoing { color: var(--muted); }
 .team-hub .rsvp-pill.needs { background: var(--disc); color: var(--on-disc); }
 .team-hub .role-pill {
-  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--text-caption-size); font-weight: 600;
   border: 1px solid var(--line-2); color: var(--ink-soft); white-space: nowrap;
 }
 .team-hub .role-pill.lead { border-color: transparent; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
 .team-hub .section-label {
-  margin: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  margin: 0; font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
 }
 
 /* --- Schedule (TeamSchedule.tsx): event cards (C8) in a calm list, the open one beside it ----- */
@@ -138,7 +138,7 @@
 .team-hub .rsvp-group { min-width: 0; }
 .team-hub .rsvp-group h3 {
   display: grid; justify-items: center; gap: 2px; margin: 0 0 8px; padding: 10px 4px; border-radius: var(--radius-control);
-  background: var(--field); font-size: 0.74rem; font-weight: 700; color: var(--muted); text-align: center;
+  background: var(--field); font-size: var(--text-caption-size); font-weight: 700; color: var(--muted); text-align: center;
 }
 .team-hub .rsvp-group h3 b { font-family: var(--font-score); font-weight: 800; font-size: 1.6rem; line-height: 1; color: var(--ink); }
 .team-hub .rsvp-group.going h3 { background: var(--success-soft); color: var(--success); }
@@ -194,7 +194,7 @@
 .team-hub a.chat-manage-link { display: inline; margin: 0; color: var(--accent); font-weight: 600; font-size: 0.84rem; text-decoration: none; }
 .team-hub a.chat-manage-link:hover { text-decoration: underline; }
 .team-hub .chat-folder-group + .chat-folder-group { margin-top: 6px; }
-.team-hub .chat-folder { margin: 10px 8px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
+.team-hub .chat-folder { margin: 10px 8px 4px; font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
 .team-hub .chat-rooms .hub-items { gap: 2px; }
 .team-hub .hub-items a.chat-room {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
@@ -207,7 +207,7 @@
 .team-hub .chat-room-icon { width: 16px; flex: none; text-align: center; color: var(--muted); font-weight: 700; }
 .team-hub a.chat-room.active .chat-room-icon { color: var(--accent-ink); }
 .team-hub .chat-room-name { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.team-hub .chat-in-voice { color: var(--accent); font-size: 0.74rem; font-weight: 700; }
+.team-hub .chat-in-voice { color: var(--accent); font-size: var(--text-caption-size); font-weight: 700; }
 /* Unread: an amber dot (amber is for what's yours: unread). */
 .team-hub .chat-room .notice-dot { margin: 0 0 0 auto; width: 9px; height: 9px; background: var(--disc); }
 .team-hub .chat-thread .thread { border-radius: var(--radius); }
@@ -234,7 +234,7 @@
 .team-hub .toolbar .search-input { flex: 1; min-width: 200px; border: 0; border-radius: var(--radius-control); background: var(--field); }
 .team-hub .roster-table { width: 100%; border-collapse: collapse; }
 .team-hub .roster-table th {
-  padding: 10px 12px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  padding: 10px 12px; font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
 }
 .team-hub .roster-table td { padding: 10px 12px; }
 .team-hub .roster-table tbody tr:hover { background: var(--bg-2); }
@@ -252,8 +252,8 @@
 .team-hub .member-rows .member-card > span:nth-child(2) { display: grid; min-width: 0; }
 .team-hub .member-rows .member-card b { font-weight: 700; }
 .team-hub .member-rows .member-roles { justify-content: flex-end; align-items: center; gap: 4px; }
-.team-hub .member-rows .member-roles .pill { margin: 0; padding: 2px 9px; font-size: 0.74rem; }
-.team-hub .member-rows .member-roles .ui-pill { margin: 0; padding: 2px 9px; font-size: 0.74rem; }
+.team-hub .member-rows .member-roles .pill { margin: 0; padding: 2px 9px; font-size: var(--text-caption-size); }
+.team-hub .member-rows .member-roles .ui-pill { margin: 0; padding: 2px 9px; font-size: var(--text-caption-size); }
 @media (max-width: 480px) {
   .team-hub .member-rows .member-card { grid-template-columns: 36px minmax(0, 1fr); }
   .team-hub .member-rows .member-roles { grid-column: 2; justify-content: flex-start; }
@@ -329,7 +329,7 @@
   display: grid; gap: 2px; margin: 0; padding: 10px 14px; border-radius: 12px; text-align: left;
   background: var(--accent-soft); color: var(--ink); font-weight: 500;
 }
-.team-hub .play-caption small { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+.team-hub .play-caption small { font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
 .team-hub .play-steps { gap: 8px; }
 .team-hub .play-step {
   min-height: 40px; padding: 6px 14px; border-radius: var(--radius-control); border: 1px solid var(--line-2);
@@ -450,7 +450,7 @@
 .team-hub .stat-tile-new:hover { background: var(--disc-soft); filter: brightness(0.98); }
 
 /* The roster's O-line / D-line groups, Edit lines and invites pending (F23). */
-.team-hub .line-group-title { margin: 14px 0 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.team-hub .line-group-title { margin: 14px 0 6px; font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .team-hub .line-group-title:first-of-type { margin-top: 4px; }
 .team-hub .lines-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .team-hub .lines-bar p { flex: 1; margin: 0; min-width: 12em; }
@@ -494,7 +494,7 @@
   border: 1px solid var(--line-2); color: var(--ink); font-weight: 700; display: grid; justify-items: center; gap: 0; line-height: 1.2;
 }
 .team-hub .pickup-card .rsvp-ask .rsvp-buttons button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: none; }
-.team-hub .pickup-card .rsvp-ask .rsvp-buttons .rsvp-count { font-size: 0.74rem; font-weight: 600; opacity: 0.8; }
+.team-hub .pickup-card .rsvp-ask .rsvp-buttons .rsvp-count { font-size: var(--text-caption-size); font-weight: 600; opacity: 0.8; }
 .team-hub .pickup-join { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
 .team-hub .community-rooms .room-hash { color: var(--muted); font-weight: 700; font-size: var(--text-body-size); }
 .team-hub .organizer-message { display: grid; justify-items: end; gap: 4px; }

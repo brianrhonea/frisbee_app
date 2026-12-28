@@ -5,7 +5,7 @@
 .gt-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .gt-title { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
 .gt-day { gap: 8px; }
-.gt-day-title { margin: 12px 0 0; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.gt-day-title { margin: 12px 0 0; font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
 /* Tabs: underlined, turf on the open one (the event page's tabs). */
 
@@ -21,7 +21,7 @@ button.gt-game:hover { border-color: var(--accent); }
 .gt-side b { font-family: var(--font-score); font-weight: 800; font-size: 1.45rem; line-height: 1; }
 .gt-mark {
   flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
-  background: var(--field); color: var(--ink-soft); font-size: 0.66rem; font-weight: 800;
+  background: var(--field); color: var(--ink-soft); font-size: var(--text-caption-size); font-weight: 800;
 }
 .gt-won { font-weight: 700; color: var(--ink); }
 .gt-lost, .gt-lost b { color: var(--muted); }
@@ -35,7 +35,7 @@ button.gt-game:hover { border-color: var(--accent); }
 .btn.gt-btn-due { background: var(--disc); color: var(--on-disc); border-color: var(--disc); }
 .gt-champion { background: var(--success-soft); color: var(--success); border-color: transparent; font-weight: 800; font-size: 1.1rem; }
 .gt-standings td.num, .gt-standings td.narrow { font-family: var(--font-score); font-weight: 800; font-size: 1.1rem; }
-.gt-standings th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.gt-standings th { font-size: var(--text-caption-size); letter-spacing: 0.06em; text-transform: uppercase; }
 
 .gt-teams { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .gt-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -83,7 +83,7 @@ button.gt-game:hover { border-color: var(--accent); }
 .gt-chip { font-weight: 600; }
 .gt-team-card { border-radius: var(--radius); }
 .gt-inline .btn[aria-label^="Fewer"], .gt-inline .btn[aria-label^="More"] { min-width: 36px; }
-.gt-preview-day { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.gt-preview-day { font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .gt-bar { border-color: var(--line-2); }
 .gt-list-row { display: flex; align-items: center; gap: 12px; }
 .gt-list-row > span:nth-child(2) { flex: 1; }
