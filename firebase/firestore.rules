@@ -508,6 +508,8 @@ service cloud.firestore {
         allow read, delete: if readOrAccountOk()
           && (uid() == userId || canInvite());
         allow create, update: if accountOk()
+          && notMuted()
+          && !blockedWith(userId)
           && canInvite()
           && !hiddenTeam(team())
           && !(userId in team().memberIds)

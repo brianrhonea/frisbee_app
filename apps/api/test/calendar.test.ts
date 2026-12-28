@@ -93,9 +93,9 @@ const week = "from=2026-11-13T00:00:00.000Z&to=2026-11-20T00:00:00.000Z";
 let s: ReturnType<typeof setup>;
 beforeEach(() => {
   s = setup();
-  s.store.put("profiles/me", { name: "Mia Member", username: "mia" });
-  s.store.put("profiles/pat", { name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p" });
-  s.store.put("profiles/sam", { name: "Sam Sub" });
+  s.store.put("profiles/me", { adult: true, name: "Mia Member", username: "mia" });
+  s.store.put("profiles/pat", { adult: true, name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p" });
+  s.store.put("profiles/sam", { adult: true, name: "Sam Sub" });
 });
 
 async function newCalendar(name = "Training", uid = "me"): Promise<string> {
@@ -169,6 +169,23 @@ describe("calendars", () => {
 });
 
 describe("invites", () => {
+  it("refuses a blocked pair (the API stores a block both ways), a muted owner and a non-adult invitee; a normal invite works", async () => {
+    const id = await newCalendar();
+    s.store.put("users/me/blocks/pat", { createdAt: new Date(now) });
+    s.store.put("users/pat/blocks/me", { createdAt: new Date(now) });
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(403);
+    s.store.docs.delete("users/me/blocks/pat");
+    s.store.docs.delete("users/pat/blocks/me");
+    s.store.put("limits/me", { mutedUntil: new Date(now + 60_000) });
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(429);
+    s.store.docs.delete("limits/me");
+    s.store.put("profiles/kid", { name: "Kid" });
+    expect((await invite(id, "kid", "edit")).statusCode).toBe(403);
+    expect(s.store.doc(`users/pat/calendarInvites/${id}`)).toBeUndefined();
+    expect(s.store.doc(`users/kid/calendarInvites/${id}`)).toBeUndefined();
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(204);
+  });
+
   it("shows the calendar only after the invitee accepts", async () => {
     const id = await newCalendar();
     await s.call("POST", `/v1/calendars/${id}/events`, event);
@@ -199,7 +216,7 @@ describe("invites", () => {
     const owner = (await s.call("GET", "/v1/me/calendars")).json().calendars.find((c: { id: string }) => c.id === id);
     expect(owner.pending).toEqual([{ uid: "pat", name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p", role: "edit" }]);
     // 3a-F: a profile photo that isn't ours or Google's is not passed on.
-    s.store.put("profiles/pat", { name: "Pat Player", username: "pat", photoUrl: "https://tracker.example/p.gif" });
+    s.store.put("profiles/pat", { adult: true, name: "Pat Player", username: "pat", photoUrl: "https://tracker.example/p.gif" });
     const again = (await s.call("GET", "/v1/me/calendars")).json().calendars.find((c: { id: string }) => c.id === id);
     expect(again.pending[0].photoUrl).toBeNull();
 
@@ -674,7 +691,7 @@ describe("a calendars/{uid} document someone else made (a squat) is never My cal
   });
 
   it("fails the chain: inviting the victim to the squatted calendar, and accepting, do nothing", async () => {
-    s.store.put("profiles/pat", { name: "Pat Player" });
+    s.store.put("profiles/pat", { adult: true, name: "Pat Player" });
     const invite = await s.call("POST", "/v1/calendars/pat/invites", { uid: "pat", role: "edit" }, "me");
     expect(invite.statusCode).toBe(400);
     // Even a hand-made pending invite can't be accepted into a calendar named for the accepter's uid.

@@ -480,6 +480,23 @@ describe("team invites", () => {
     await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), { ...invite(), teamName: "Other" }));
   });
 
+  it("no invite across a block, or from a muted inviter", async () => {
+    const block = (a: string, b: string) =>
+      env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", a, "blocks", b), { createdAt: new Date() }));
+    // The API writes a block under both people; the rule reads the inviter's side.
+    await block(CAPTAIN, OUTSIDER);
+    await block(OUTSIDER, CAPTAIN);
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), "users", CAPTAIN, "blocks", OUTSIDER));
+      await deleteDoc(doc(ctx.firestore(), "users", OUTSIDER, "blocks", CAPTAIN));
+      await setDoc(doc(ctx.firestore(), "limits", CAPTAIN), { mutedUntil: new Date(Date.now() + 600_000), counts: {} });
+    });
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "limits", CAPTAIN)));
+    await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+  });
+
   it("an invite may name its team (so admins can list who's invited), but only its own", async () => {
     await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), { ...invite(), teamId: TEAM }));
     await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), { ...invite(), teamId: "other" }));
