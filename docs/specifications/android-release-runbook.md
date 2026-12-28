@@ -40,20 +40,20 @@ Register each Android app in its Firebase project with that package and the SHA-
 From `apps/mobile`:
 
 ```
-flutter build appbundle --release --flavor prod --dart-define-from-file=secrets.local.json
+flutter build appbundle --release --flavor prod --dart-define-from-file=secrets.prod.local.json
 ```
 
-(Never open `secrets.local.json`.) Output: `build/app/outputs/bundle/prodRelease/app-prod-release.aab`. Bump `version:` in `pubspec.yaml` first; Play rejects a repeated versionCode.
+(Never open the secrets files. A prod build must use `secrets.prod.local.json`, whose `FIREBASE_ENV` is `prod`; with `secrets.local.json` a prod-flavor release build would silently talk to the dev project.) Output: `build/app/outputs/bundle/prodRelease/app-prod-release.aab`. Bump `version:` in `pubspec.yaml` first; Play rejects a repeated versionCode.
 
 Upload the `.aab` in Play Console, Testing, Internal testing, create release, then add testers by email list. Roll out to internal testing first; promote the same build to closed, then production.
 
 ## Play Console checklist
 
 - **Closed testing rule.** A new personal developer account may need a closed test with at least 12 testers opted in for 14 continuous days before it can apply for production access. Verify current Google policy before planning dates; if it applies, start by Dec 28 to make Jan 18.
-- **Data safety form.** Declare accounts and profile data, photos and videos, messages, precise location (runs and rides), audio (voice and meetings), device IDs and crash logs (Firebase Crashlytics), payment info handled by Stripe. State that data is encrypted in transit and that users can request deletion (delete-account page and in-app deletion).
+- **Data safety form.** Declare accounts and profile data, photos and videos, messages, precise location (runs and rides), audio (voice and meetings), device IDs and crash logs (Firebase Crashlytics). Leave payment info out while payments are off at launch. State that data is encrypted in transit and that users can request deletion (delete-account page and in-app deletion).
 - **Content rating.** Complete the IARC questionnaire: user-generated content and user interaction, with report and block tools present.
 - **Account deletion URL.** Use the hosted delete-account page.
-- **Target audience.** 13+ (the app has an age rule for club teams).
+- **Target audience.** 18+ (owner, 2026-12-27; the app refuses sign-up under 18).
 - **Foreground service declaration.** Play asks for a video and justification for the `microphone` and `mediaProjection` foreground service types (voice and meetings, screen share) and `location` (run and ride recording).
 - **Privacy policy URL.** The hosted privacy page.
 
