@@ -8,7 +8,7 @@ export interface StageBarProps {
 
 export function StageBar({ stages, current }: StageBarProps) {
   return (
-    <ol className="dash-stages" aria-label="Event stages">
+    <ol className="dash-stages" aria-label="Event stages" tabIndex={0}>
       {stages.map((s, i) => {
         const state = i < current ? "done" : i === current ? "current" : "todo";
         return (

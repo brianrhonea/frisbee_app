@@ -32,7 +32,7 @@ import { Button } from "./ui/Button";
 import { FilterChips } from "./ui/FilterChips";
 import { ListRow } from "./ui/ListRow";
 import { EmptyState } from "./ui/States";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useConfirm, useNotify } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
 interface Message {
@@ -383,6 +383,7 @@ function OpenById({ id, me, onClose }: { id: string; me: string; onClose: () => 
 
 function NewConversation({ group, onDone }: { group: boolean; onDone: (id: string | null) => void }) {
   const { user } = useAuth();
+  const notify = useNotify();
   const [name, setName] = useState("");
   const [people, setPeople] = useState<PickedPerson[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -426,7 +427,7 @@ function NewConversation({ group, onDone }: { group: boolean; onDone: (id: strin
         if (!isReplay(err)) throw err;
         res = { id, notAdded: [] };
       }
-      if (res.notAdded.length) window.alert(`Not added (they need to follow you, or don't take messages): ${res.notAdded.join(", ")}`);
+      if (res.notAdded.length) notify(`Not added (they need to follow you, or don't take messages): ${res.notAdded.join(", ")}`);
       onDone(res.id);
     } catch (err) {
       setError((err as Error).message);

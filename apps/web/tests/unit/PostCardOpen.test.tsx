@@ -38,7 +38,7 @@ vi.mock("@/components/CommentsSheet", () => ({
 }));
 vi.mock("@/components/Composer", () => ({ Composer: () => <textarea aria-label="Edit post" /> }));
 vi.mock("@/components/Report", () => ({ BlockButton: () => null, ReportDialog: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn() }));
 
 import { PostCard } from "@/components/PostCard";
 

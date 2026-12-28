@@ -35,7 +35,7 @@ vi.mock("@/components/Report", () => ({
 vi.mock("@/components/RosterSpots", () => ({ RosterSpots: () => <section aria-label="Roster spots">spots</section> }));
 vi.mock("@/components/TeamHistory", () => ({ TeamHistory: ({ isMe }: { isMe: boolean }) => <section aria-label="Team history">{isMe ? "mine" : "theirs"}</section> }));
 vi.mock("@/components/ForVisitors", () => ({ ForVisitors: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(false) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn().mockResolvedValue(false) }));
 vi.mock("@/components/PostCard", () => ({ PostCard: ({ post }: { post: { id: string } }) => <article>post {post.id}</article> }));
 vi.mock("@/components/team/TeamNav", () => ({ JoinButton: () => <button type="button">Join</button> }));
 

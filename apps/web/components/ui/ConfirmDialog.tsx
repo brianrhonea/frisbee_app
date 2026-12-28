@@ -54,6 +54,8 @@ export type ConfirmOptions = string | { title?: string; message?: ReactNode; con
 
 type Ask = (options: ConfirmOptions) => Promise<boolean>;
 const Ctx = createContext<Ask | null>(null);
+type Notify = (message: string) => void;
+const NoticeCtx = createContext<Notify | null>(null);
 
 /**
  * Mounted once in the layout. `const confirm = useConfirm()` then
@@ -76,10 +78,31 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     open?.resolve(ok);
     setOpen(null);
   }
+  // Notices (replace window.alert): shown at the bottom, announced at once (role="alert"), gone after 8 s or on Dismiss.
+  const [notices, setNotices] = useState<{ id: number; message: string }[]>([]);
+  const nextNotice = useRef(0);
+  const notify = useCallback<Notify>((message) => {
+    const id = ++nextNotice.current;
+    setNotices((prev) => [...prev.slice(-2), { id, message }]);
+    window.setTimeout(() => setNotices((prev) => prev.filter((n) => n.id !== id)), 8000);
+  }, []);
   const o = open?.options;
   return (
     <Ctx.Provider value={ask}>
+      <NoticeCtx.Provider value={notify}>
       {children}
+      {notices.length > 0 ? (
+        <div className="ui-notices">
+          {notices.map((n) => (
+            <div key={n.id} className="ui-notice" role="alert">
+              <span>{n.message}</span>
+              <button type="button" className="ui-notice-close" aria-label="Dismiss" onClick={() => setNotices((prev) => prev.filter((x) => x.id !== n.id))}>
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {open && o ? (
         <ConfirmDialog
           title={o.title ?? "Are you sure?"}
@@ -91,6 +114,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           onCancel={() => done(false)}
         />
       ) : null}
+      </NoticeCtx.Provider>
     </Ctx.Provider>
   );
 }
@@ -100,4 +124,14 @@ const fallback: Ask = async (options) => window.confirm(typeof options === "stri
 
 export function useConfirm(): Ask {
   return useContext(Ctx) ?? fallback;
+}
+
+/**
+ * `const notify = useNotify()` then `notify("Couldn't change that. Try again.")` shows a failure or a notice in the page
+ * (a toast announced with role="alert") instead of window.alert. It outlives the screen that raised it, so it also
+ * carries "saved, but..." notices that are followed by navigation. With no provider (an isolated test) it logs.
+ */
+const quiet: Notify = (message) => console.warn(message);
+export function useNotify(): Notify {
+  return useContext(NoticeCtx) ?? quiet;
 }

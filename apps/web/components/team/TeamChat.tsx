@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/ui/ConfirmDialog";
 import { scrollBehavior } from "@/lib/motion";
 import { MuteButton } from "../MuteButton";
 import { where } from "firebase/firestore";
@@ -64,6 +65,7 @@ const byPosition = (a: { position?: number; name?: string }, b: { position?: num
 export function TeamChat() {
   const { teamId, viewer } = useTeamHub();
   const { user } = useAuth();
+  const notify = useNotify();
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -102,7 +104,7 @@ export function TeamChat() {
       await callApi(user, "/v1/me/notification-settings/mute", { method: "PUT", body: { teamId, roomId, muted: !muted } });
       setMenuFor(null);
     } catch {
-      window.alert("Couldn't change that. Try again.");
+      notify("Couldn't change that. Try again.");
     } finally {
       setMuting(false);
     }

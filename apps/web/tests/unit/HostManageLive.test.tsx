@@ -28,7 +28,7 @@ vi.mock("@/components/drafts/data", async () => {
 vi.mock("@/components/payments/Payments", () => ({ PayOnline: () => <span>Pay online</span>, PayoutsCard: () => null, HostPaymentControls: () => null, isPaidOnline: () => false }));
 vi.mock("@/components/FollowButton", () => ({ FollowButton: () => null }));
 vi.mock("@/components/ShareButton", () => ({ ShareButton: () => null, tournamentUrl: (id: string) => `https://site.test/tournaments/${id}` }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(true) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn().mockResolvedValue(true) }));
 vi.mock("@/components/tournaments/TournamentChats", () => ({
   inChats: () => true,
   inCaptainsChannel: () => true,

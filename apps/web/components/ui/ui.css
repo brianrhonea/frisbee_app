@@ -103,7 +103,7 @@ img.ui-logo { background: var(--field); }
   display: grid; place-items: center; align-content: center; gap: 1px; flex: none; width: 48px; height: 50px;
   border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); line-height: 1;
 }
-.ui-date.date-tile small { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.ui-date.date-tile small { font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .ui-date.date-tile b { font-family: var(--font-score); font-weight: 800; font-size: 1.55rem; letter-spacing: -0.01em; }
 
 /* --- CalendarBlock: month over day over weekday, as wide as its widest word so nothing is clipped ------ */
@@ -473,3 +473,18 @@ dialog.dialog:has(.cover-design-dialog) { width: min(100% - 32px, 640px); }
   border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; line-height: 1;
 }
 .cover-design-foot { display: flex; justify-content: flex-end; }
+
+/* --- Notices (useNotify: the alert replacement) --------------------------------- */
+.ui-notices {
+  position: fixed; z-index: 120; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: var(--space-sm); width: min(520px, calc(100vw - 2 * var(--space-md)));
+}
+@media (max-width: 599px) { .ui-notices { bottom: calc(var(--tabbar-h, 64px) + var(--space-md) + env(safe-area-inset-bottom, 0px)); } }
+.ui-notice {
+  display: flex; align-items: flex-start; gap: var(--space-md); padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-control); background: var(--error-soft); color: var(--error); border: 1px solid var(--error);
+  font-size: var(--text-secondary-size); box-shadow: var(--shadow-card, 0 4px 16px rgba(0, 0, 0, 0.18));
+}
+.ui-notice > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ui-notice-close { flex: none; min-width: 44px; min-height: 44px; margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) 0; background: none; border: 0; color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; border-radius: var(--radius-control); }
+.ui-notice-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

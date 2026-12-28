@@ -21,7 +21,7 @@
 /* The one action under the event info (HeaderAction), full width; empty when there is none. */
 .hosted-head-action { flex: 1 1 100%; display: grid; gap: var(--space-sm, 8px); }
 .hosted-head-action:empty { display: none; }
-.hosted-eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.hosted-eyebrow { font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .hosted-eyebrow a { color: inherit; }
 
 .hosted-board {
@@ -119,7 +119,7 @@
 .hosted-publish > * { margin: 0; }
 
 .hosted-heading { font-size: 1rem; font-weight: 800; margin: 8px 0 4px; }
-.hosted-day { margin: 14px 0 2px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.hosted-day { margin: 14px 0 2px; font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .hosted-game-row { gap: 6px; }
 
 /* A game: its teams with marks and scores, winner in ink, loser muted. */
@@ -139,18 +139,18 @@
 .hosted-loser, .hosted-loser .hosted-score { color: var(--muted); }
 .hosted-mark {
   flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-  background: var(--field); color: var(--ink-soft); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.02em;
+  background: var(--field); color: var(--ink-soft); font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.02em;
 }
 .hosted-mark-tbd { background: none; border: 1.5px dashed var(--line-2); }
 /* The viewer's game that needs a score: amber edge and head. */
 .hosted-game-you { border: 2px solid var(--disc); padding-top: 0; }
 .hosted-game-due {
   margin: 0 -14px -8px; padding: 10px 14px 0; background: var(--disc-soft); color: var(--disc-ink);
-  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .hosted-game-due {
   margin: 0 -14px -8px; padding: 10px 14px 0; background: var(--disc-soft); color: var(--disc-ink);
-  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .hosted-game-you .hosted-game-head { margin: 0 -14px; padding: 10px 14px; background: var(--disc-soft); }
 .hosted-game-you .hosted-game-head small { color: var(--disc-ink); }
@@ -173,7 +173,7 @@
 .hosted-champion .hosted-eyebrow { color: var(--success); }
 .hosted-champion b { font-size: 1.4rem; font-weight: 800; }
 .hosted-table-wrap { overflow-x: auto; }
-.hosted-standings th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.hosted-standings th { font-size: var(--text-caption-size); letter-spacing: 0.06em; text-transform: uppercase; }
 .hosted-standings td { font-weight: 600; }
 .hosted-standings td.narrow { font-family: var(--font-score); font-weight: 800; font-size: 1.1rem; }
 .hosted-standings td.muted { font-family: inherit; font-weight: 500; font-size: 0.85rem; }
@@ -182,7 +182,7 @@
 .hosted-standings tr.hosted-mine td { background: var(--accent-soft); color: var(--accent-ink); }
 .hosted-bracket { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
 .hosted-bracket-col { flex: 0 0 240px; display: grid; gap: 8px; align-content: start; }
-.hosted-bracket .hosted-heading { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.hosted-bracket .hosted-heading { font-size: var(--text-caption-size); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
 @media (max-width: 560px) {
   .hosted-board { padding: 16px; }
@@ -209,7 +209,7 @@
 .hosted-game-pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hosted-live-pill.hosted-live-small {
   height: 20px; padding: 0 8px; gap: 5px; background: var(--live); color: #fff;
-  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em;
+  font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em;
 }
 .hosted-live-pill.hosted-live-small i { width: 6px; height: 6px; background: #fff; }
 .hosted-live-line { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--on-board); font-size: 0.95rem; min-width: 0; }
@@ -340,7 +340,7 @@ small > .not-eligible-reason { font-size: inherit; }
   display: grid; place-items: center; align-content: center; gap: 2px; flex: none; width: 56px; min-height: 60px; padding: 0; line-height: 1; text-align: center;
   border-radius: 12px; background: var(--field); color: var(--ink);
 }
-.row-card.t-card > .t-date small { font-size: 0.6875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: inherit; }
+.row-card.t-card > .t-date small { font-size: var(--text-caption-size); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: inherit; }
 .row-card.t-card > .t-date b { font-family: var(--font-score); font-weight: 800; overflow: visible; }
 .row-card.t-card > .t-date.t-date-open { background: var(--accent-soft); color: var(--accent-ink); }
 .row-card.t-card > .t-date b { font-size: 1.75rem; line-height: 1; }

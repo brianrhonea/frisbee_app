@@ -15,7 +15,7 @@ vi.mock("@/components/PostActions", () => ({ PostActions: () => <button type="bu
 vi.mock("@/components/Comments", () => ({ Comments: () => null }));
 vi.mock("@/components/Composer", () => ({ Composer: () => null }));
 vi.mock("@/components/Report", () => ({ BlockButton: () => null, ReportDialog: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn() }));
 vi.mock("@/components/reactions/TeamPostReactions", () => ({ TeamPostReactions: () => <button type="button">Like team post</button> }));
 vi.mock("@/components/team/TeamPostComments", () => ({ TeamPostComments: () => null }));
 

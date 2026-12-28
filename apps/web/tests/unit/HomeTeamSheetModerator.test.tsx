@@ -10,7 +10,7 @@ vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: live.data, error: nu
 vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (id?: string) => id === "mal" }) }));
 vi.mock("@/lib/online", () => ({ useOnline: () => true }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(true) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => () => Promise.resolve(true) }));
 vi.mock("@/lib/createOnce", () => ({ postWithId: () => Promise.resolve({}) }));
 const api: Array<{ path: string; method?: string }> = [];
 vi.mock("@/lib/client", async () => ({
