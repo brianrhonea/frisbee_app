@@ -32,7 +32,7 @@ export class ImageTooLarge extends UnreadableImage {
 /** Decoded size limits (P1-1): a small file can hold a huge picture, and decoding costs memory per pixel. */
 export const maxImagePixels = 40_000_000;
 export const maxImageSide = 12_000;
-export const imageTooLargeMessage = "That photo is too large to use. Try one under 40 megapixels (about 6000 × 6000).";
+export const imageTooLargeMessage = "That photo is too large to use. Try one under 40 megapixels (about 6000 x 6000).";
 
 /** Default ceiling on one ffmpeg run. */
 export const ffmpegTimeoutMs = 20_000;

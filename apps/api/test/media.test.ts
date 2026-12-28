@@ -6,7 +6,7 @@ import { acceptedImageTypes, acceptedVideoTypes, isUnsafeImage, mediaStandard, t
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { compressImage, ImageTooLarge, run, UnreadableImage } from "../src/media/image.js";
+import { compressImage, ImageTooLarge, imageTooLargeMessage, run, UnreadableImage } from "../src/media/image.js";
 import { mediaFolder } from "../src/media/service.js";
 import { sniffMediaType } from "../src/media/sniff.js";
 import { nextStatus, posterArgs, runTranscodeJob, transcodeArgs } from "../src/media/transcode.js";
@@ -141,6 +141,13 @@ describe("compressImage", () => {
       const png = await solid(12_001, 10).png().toBuffer();
       await expect(compressImage(samples["image/heic"], "image/heic", { heic: { toPng: async () => png } })).rejects.toBeInstanceOf(ImageTooLarge);
     });
+  });
+
+  it("the too-large message is plain, valid UTF-8 text", async () => {
+    expect(imageTooLargeMessage).toBe("That photo is too large to use. Try one under 40 megapixels (about 6000 x 6000).");
+    expect(imageTooLargeMessage).not.toContain("\ufffd");
+    const read = (await import("node:fs")).readFileSync(new URL("../src/media/image.ts", import.meta.url));
+    expect(() => new TextDecoder("utf-8", { fatal: true }).decode(read)).not.toThrow();
   });
 
   it("run() kills a process that outlives its timeout", async () => {
