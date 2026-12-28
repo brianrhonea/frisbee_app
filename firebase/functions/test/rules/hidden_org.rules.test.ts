@@ -137,6 +137,9 @@ describe("nobody joins or is added to it", () => {
 
   it("accepting an invite fails, and no one sends one", async () => {
     const invite = { teamName: "Hylite", kind: "organization", invitedBy: OWNER, invitedByName: "O", createdAt: serverTimestamp() };
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", OUTSIDER), { name: "Outsider", keywords: [], photoUrl: null, adult: true }),
+    );
     // Control: the owner of an ordinary organization invites.
     await assertSucceeds(setDoc(doc(db(OWNER), "users", OUTSIDER, "teamInvites", PLAIN), { ...invite, teamName: "Plain Org" }));
     // Neither its owner nor a coach invites to the hidden one.

@@ -116,8 +116,13 @@ Order for turning enforcement on in an environment:
    fail on purpose.
 
 Rolling back to a release whose `service.yaml` still hard-codes
-`ACCOUNT_GATE_MODE: "report"` makes the prod revision fail to start; use
-the traffic switch below (`update-traffic`) for such a rollback instead.
+`ACCOUNT_GATE_MODE: "report"` is refused: the deploy workflow (also when
+called by Roll back API) checks the rendered `service.yaml` for prod
+(`apps/api/deploy/check-prod-render.sh`) and fails unless it sets
+`ACCOUNT_GATE_MODE` to `enforce` and `ENFORCE_APP_CHECK` to `true`. For
+such a rollback use the traffic switch below (`update-traffic`) instead.
+The older image would not refuse to start either: the startup check
+exists only in images built after it was added.
 
 ## Rolling back
 

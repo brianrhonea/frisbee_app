@@ -15,6 +15,8 @@ import {
   joinRequestNotice,
   joinRequestRecipients,
   teamInviteNotice,
+  inviteShouldPush,
+  inviteRepushMs,
   calendarInviteNotice,
   playNotice,
   videoCommentNotice,
@@ -355,6 +357,22 @@ describe("teamInviteNotice", () => {
       body: "Ana invited you to their group. Tap to accept or decline.",
     });
     expect(n.route).toBe("/teams");
+  });
+});
+
+describe("team invite pushes (I-3, I-4)", () => {
+  const now = Date.UTC(2026, 11, 28, 12);
+  it("pushes a new invite, not a rewrite of a recent one, but a rewrite of an old one", () => {
+    expect(inviteShouldPush(undefined, now)).toBe(true);
+    expect(inviteShouldPush({ createdAt: new Date(now - 60_000) }, now)).toBe(false);
+    expect(inviteShouldPush({ createdAt: new Date(now - inviteRepushMs + 1000) }, now)).toBe(false);
+    expect(inviteShouldPush({ createdAt: new Date(now - inviteRepushMs - 1000) }, now)).toBe(true);
+    expect(inviteShouldPush({}, now)).toBe(true);
+  });
+  it("names the inviter as the actor, for the block filter", () => {
+    expect(teamInviteNotice({ teamId: "g1", invite: { invitedBy: "ana", teamName: "T" } }).actorId).toBe("ana");
+    expect(teamInviteNotice({ teamId: "g1", invite: { teamName: "T" } }).actorId).toBeUndefined();
+    expect(joinRequestNotice({ teamId: "g1", teamName: "T", request: {}, askerId: "nia" }).actorId).toBe("nia");
   });
 });
 

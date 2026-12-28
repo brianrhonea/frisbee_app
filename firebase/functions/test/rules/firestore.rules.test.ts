@@ -93,6 +93,8 @@ beforeEach(async () => {
       memberNames: { [OWNER]: "O", [COACH]: "C", [CAPTAIN]: "K", [STATS]: "S", [PLAYER]: "P" },
     });
     await setDoc(doc(fs, "inviteCodes", CODE), liveCode());
+    // Invitees must be server-marked adults (I-1); OUTSIDER is the usual invitee.
+    await setDoc(doc(fs, "profiles", OUTSIDER), { name: "Outsider", keywords: ["outsider"], photoUrl: null, adult: true });
   });
 });
 
@@ -494,6 +496,29 @@ describe("team invites", () => {
     });
     await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
     await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "limits", CAPTAIN)));
+    await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+  });
+
+  it("an invitee without the server's adult marker is refused, an adult is not (I-1)", async () => {
+    const MINOR = "minor-invitee";
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // no profile
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", MINOR), { name: "Minor", keywords: [], photoUrl: null }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // adult unset
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", MINOR), { name: "Minor", keywords: [], photoUrl: null, adult: false }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // adult false
+    // A rewrite of an existing invite is held to the same check.
+    await seedInvite();
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", OUTSIDER), { name: "Outsider", keywords: [], photoUrl: null }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", OUTSIDER), { name: "Outsider", keywords: [], photoUrl: null, adult: true }),
+    );
     await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
   });
 

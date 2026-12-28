@@ -97,12 +97,13 @@ function dayLabel(at: number, offsetMinutes: number | undefined): string {
 }
 
 /** A host invited a team: its admins, to respond. */
-export function tournamentInviteNotice(a: { tournamentId: string; teamId: string; eventName: string; teamName: string; replyBy: number | null }): Notice {
+export function tournamentInviteNotice(a: { tournamentId: string; teamId: string; eventName: string; teamName: string; replyBy: number | null; organizerId?: string }): Notice {
   const event = a.eventName || "a tournament";
   return {
     category: "teamActivity",
     teamId: a.teamId,
     route: `/tournaments/${a.tournamentId}/respond?team=${a.teamId}`,
+    ...(a.organizerId && { actorId: a.organizerId }),
     collapseId: `invite_${a.tournamentId}_${a.teamId}`,
     text: (prefs) => ({
       title: `${a.teamName || "Your team"} is invited`,
