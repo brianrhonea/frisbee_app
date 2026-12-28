@@ -336,25 +336,31 @@ class _PlayersTabState extends State<PlayersTab> {
           children: [
             Expanded(child: Text('Teams', style: _heading(c))),
             if (vm.isManager)
-              FilledButton.icon(
-                onPressed:
-                    signups.acceptedIn(d.id).length < 2 && d.teams.isEmpty
-                    ? null
-                    : () => context.push(
-                        d.teams.isEmpty &&
-                                vm.tournament!.draftMode == DraftMode.captains
-                            ? Routes.tournamentLiveDraft(vm.tournamentId, d.id)
-                            : Routes.tournamentDraft(vm.tournamentId, d.id),
-                      ),
-                icon: const Icon(Icons.groups_outlined),
-                label: Text(
-                  d.teams.isEmpty
-                      ? vm.tournament!.draftMode == DraftMode.captains
-                            ? "Captains' draft"
-                            : 'Draft teams'
-                      : d.teamsCreated
-                      ? 'View teams'
-                      : 'Edit teams',
+              Flexible(
+                flex: 3,
+                child: FilledButton.icon(
+                  onPressed:
+                      signups.acceptedIn(d.id).length < 2 && d.teams.isEmpty
+                      ? null
+                      : () => context.push(
+                          d.teams.isEmpty &&
+                                  vm.tournament!.draftMode == DraftMode.captains
+                              ? Routes.tournamentLiveDraft(
+                                  vm.tournamentId,
+                                  d.id,
+                                )
+                              : Routes.tournamentDraft(vm.tournamentId, d.id),
+                        ),
+                  icon: const Icon(Icons.groups_outlined),
+                  label: Text(
+                    d.teams.isEmpty
+                        ? vm.tournament!.draftMode == DraftMode.captains
+                              ? "Captains' draft"
+                              : 'Draft teams'
+                        : d.teamsCreated
+                        ? 'View teams'
+                        : 'Edit teams',
+                  ),
                 ),
               ),
           ],
@@ -623,21 +629,21 @@ class _PlayersTabState extends State<PlayersTab> {
               ListTile(
                 contentPadding: const EdgeInsets.only(left: 14, right: 4),
                 leading: PersonAvatar(name: s.name, radius: 18),
-                title: Row(
+                title: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 2,
                   children: [
-                    Flexible(
-                      child: Text(
-                        s.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: c.ink,
-                        ),
+                    Text(
+                      s.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: c.ink,
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Pill(
                       s.status.label,
                       tone: _statusTone(s.status, hostView: true),

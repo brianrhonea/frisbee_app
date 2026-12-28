@@ -481,9 +481,7 @@ class _EmbeddedPost extends StatelessWidget {
             Expanded(
               child: Text(
                 'This post is no longer available.',
-                style: AppText.body.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: AppText.body.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],

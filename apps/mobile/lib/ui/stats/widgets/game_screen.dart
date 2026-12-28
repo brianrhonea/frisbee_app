@@ -386,9 +386,7 @@ class UndoBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-          ),
+          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: vm.canUndo ? vm.undo : null,
           icon: const Icon(Icons.undo, size: 18),
           label: const Text('Undo last'),

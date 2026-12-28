@@ -393,10 +393,16 @@ class _LiveDraftScreenState extends State<LiveDraftScreen> {
           if (draft.status == DraftStatus.live && left != null) ...[
             const SizedBox(width: 8),
             ExcludeSemantics(
-              child: ScoreText(
-                '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
-                size: 36,
-                color: fg,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ScoreText(
+                    '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
+                    size: 36,
+                    color: fg,
+                  ),
+                ),
               ),
             ),
           ],
