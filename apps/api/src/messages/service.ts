@@ -68,9 +68,11 @@ const without = (m: unknown, key: string): Data => {
 
 const nameOf = (profile: Data | null) => clip(typeof profile?.name === "string" && profile.name ? profile.name : "Player", 80);
 
+/** Unset means everyone; a value that isn't one of the four is treated as the strictest ("nobody"), never as open. */
 const policyOf = (user: Data | null) => {
   const v = user?.messagePolicy;
-  return v === "followers" || v === "following" || v === "nobody" ? v : "everyone";
+  if (v === undefined || v === null) return "everyone";
+  return v === "everyone" || v === "followers" || v === "following" ? v : "nobody";
 };
 
 /**

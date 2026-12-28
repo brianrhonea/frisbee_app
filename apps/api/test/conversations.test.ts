@@ -54,6 +54,14 @@ describe("starting a conversation", () => {
     expect((await s.call("POST", "/v1/conversations", { with: "cal" })).statusCode).toBe(403);
   });
 
+  it("treats an unknown policy value as nobody, not everyone; an unset one is still everyone", async () => {
+    s.store.put("users/cal", { messagePolicy: "friends-only" });
+    follow("cal", "amy");
+    expect((await s.call("POST", "/v1/conversations", { with: "cal" })).statusCode).toBe(403);
+    // No users doc at all: open, as before.
+    expect((await s.call("POST", "/v1/conversations", { with: "ben" })).json().status).toBe("request");
+  });
+
   it("refuses yourself, unknown players and visitors", async () => {
     expect((await s.call("POST", "/v1/conversations", { with: "amy" })).statusCode).toBe(400);
     expect((await s.call("POST", "/v1/conversations", { with: "ghost" })).statusCode).toBe(404);
