@@ -50,9 +50,12 @@ spec:
             # "enforce" refuses it. Flip to "enforce" here (every deploy
             # replaces the whole service from this file, so a console change
             # would be undone) once the claim backfill and the client updates
-            # are out. "enforce" needs PERSONAL_DETAILS_KMS_KEY.
+            # are out. "enforce" needs PERSONAL_DETAILS_KMS_KEY. Set per
+            # environment by _deploy-api.yml (repo variable
+            # API_ACCOUNT_GATE_MODE_DEV / _PROD; prod enforces, and the API
+            # refuses to start in production in report mode).
             - name: ACCOUNT_GATE_MODE
-              value: "report"
+              value: "${ACCOUNT_GATE_MODE}"
             # Photo uploads (/v1/uploads) are only served when this names the
             # bucket. Browsers PUT to it directly, so it needs CORS for the
             # website (storage-cors.<env>.json, DEPLOY.md).
