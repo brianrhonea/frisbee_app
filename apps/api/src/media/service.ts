@@ -27,7 +27,7 @@ import { type Data, type DocStore, deleteField, serverTime } from "../store.js";
 import { canWriteRoom } from "../hub/access.js";
 import { filesOf } from "../hub/uploads.js";
 import { can, isMember, strings } from "../teams/access.js";
-import { compressImage, type HeicDecoder, ImageBusy, ImageTooLarge, UnreadableImage } from "./image.js";
+import { compressImage, type HeicDecoder, ImageBusy, ImageTooLarge, ImageUnavailable, UnreadableImage } from "./image.js";
 import type { ImageChecker } from "./vision.js";
 import { sniffBytes, sniffChatMediaType, sniffMediaType } from "./sniff.js";
 import type { MediaStorage } from "./storage.js";
@@ -300,7 +300,7 @@ export class UploadService {
     }
 
     // The decode slot, then the claim, then the raw file (P1-1): see saveImage.
-    const claim = { held: false, id: randomUUID() };
+    const claim: DecodeClaim = { held: false, id: randomUUID() };
     try {
       return await this.saveImage(id, status, upload, rawPath, folder, type as AcceptedImageType, size, generation, claim);
     } catch (e) {
@@ -309,6 +309,7 @@ export class UploadService {
         throw new ApiError("already_exists", "That photo is already being processed.");
       }
       // Not rejected for good (a storage or SafeSearch hiccup): let the user try again.
+      claim.abandoned = true;
       if (claim.held) await this.releaseDecode(id, claim.id).catch(() => undefined);
       throw e;
     }
@@ -350,7 +351,7 @@ export class UploadService {
     type: AcceptedImageType,
     size: number,
     generation: string,
-    claim: { held: boolean; id: string },
+    claim: DecodeClaim,
   ): Promise<CompleteUploadResponse> {
     let compressed: Awaited<ReturnType<typeof compressImage>>;
     try {
@@ -361,13 +362,22 @@ export class UploadService {
           const got = await this.claimDecode(id, claim.id);
           if (got.current || got.busy) throw new ClaimRefused(got);
           claim.held = true;
+          // The loader timed out meanwhile (this request already answered 503): don't leave the claim behind.
+          if (claim.abandoned) {
+            await this.releaseDecode(id, claim.id).catch(() => undefined);
+            throw new ImageUnavailable("abandoned");
+          }
           return this.storage.read(rawPath, undefined, generation);
         },
         type,
         { heic: this.opts.heic },
       );
     } catch (e) {
-      if (e instanceof ImageBusy) throw new ApiError("unavailable", e.message);
+      // Busy, a timeout, no ffmpeg or disk: not the photo's fault. It stays pending; the user can retry.
+      if (e instanceof ImageUnavailable) {
+        claim.abandoned = true;
+        throw new ApiError("unavailable", e instanceof ImageBusy ? e.message : "We couldn't process that photo right now. Try again in a minute.");
+      }
       if (!(e instanceof UnreadableImage)) throw e;
       const message = e instanceof ImageTooLarge ? e.message : "That photo couldn't be read. Try a JPEG or PNG.";
       await this.reject(id, rawPath, message);
@@ -538,6 +548,13 @@ export class UploadService {
     });
     await this.storage.delete(rawPath).catch(() => undefined);
   }
+}
+
+/** The decode claim one complete holds; [abandoned] once it gave up (a loader timeout), so a late claim is dropped. */
+interface DecodeClaim {
+  held: boolean;
+  id: string;
+  abandoned?: boolean;
 }
 
 /** How long one complete holds the decode claim; a crashed instance's claim is free after this. */

@@ -29,8 +29,14 @@ export class ImageTooLarge extends UnreadableImage {
   }
 }
 
+/**
+ * Thrown when the photo could not be processed for a reason that is not its fault (no ffmpeg, no memory
+ * or disk, a timeout): the upload stays pending and the caller answers 503 so the user can retry.
+ */
+export class ImageUnavailable extends Error {}
+
 /** Thrown when too many photos are waiting for a decode slot on this instance. */
-export class ImageBusy extends Error {
+export class ImageBusy extends ImageUnavailable {
   constructor() {
     super(imageBusyMessage);
   }
@@ -38,12 +44,19 @@ export class ImageBusy extends Error {
 
 /**
  * Decoded size limits (P1-1): a small file can hold a huge picture, and decoding costs memory per pixel.
- * 24 MP is 96 MB as RGBA; with one decode at a time that fits a 512 MiB instance.
+ * 26 MP (the default iPhone photo, 5712 x 4284, is 24.5 MP) is 104 MB as 8-bit RGBA; with one decode
+ * at a time that fits a 512 MiB instance.
  */
-export const maxImagePixels = 24_000_000;
+export const maxImagePixels = 26_000_000;
 export const maxImageSide = 10_000;
-export const imageTooLargeMessage = "That photo is too large to use. Try one under 24 megapixels (about 4000 x 6000).";
+export const imageTooLargeMessage = "That photo is too large to use. Try one under 26 megapixels (about 5000 x 5000).";
 export const imageBusyMessage = "Photos are busy right now. Try again in a moment.";
+
+/** A process that ran and exited non-zero: its input was bad (as opposed to not running at all). */
+export class ProcessExitError extends Error {}
+
+/** A process killed after its time limit. */
+export class ProcessTimeoutError extends Error {}
 
 /** Default ceiling on one ffmpeg run. */
 export const ffmpegTimeoutMs = 20_000;
@@ -65,12 +78,12 @@ export function run(cmd: string, args: string[], timeoutMs = ffmpegTimeoutMs): P
     };
     const timer = setTimeout(() => {
       p.kill("SIGKILL");
-      settle(() => reject(new Error(`${cmd} timed out after ${timeoutMs} ms`)));
+      settle(() => reject(new ProcessTimeoutError(`${cmd} timed out after ${timeoutMs} ms`)));
     }, timeoutMs);
     p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => settle(() => reject(e)));
     p.on("exit", (code) => {
-      settle(() => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err.slice(-500)}`))));
+      settle(() => (code === 0 ? resolve() : reject(new ProcessExitError(`${cmd} exited ${code}: ${err.slice(-500)}`))));
     });
   });
 }
@@ -119,24 +132,45 @@ async function checkSize(input: Buffer, format: string): Promise<void> {
   if (w > maxImageSide || h > maxImageSide || w * h > maxImagePixels) throw new ImageTooLarge();
 }
 
+/**
+ * What a failed HEIC decode means. Only a decoder that ran and rejected the file (non-zero exit) makes the
+ * photo unreadable; not running (spawn or temp-file errors such as ENOENT, EAGAIN, EMFILE, ENOSPC, ENOMEM) or
+ * timing out is the server's problem, so it is retryable (ImageUnavailable).
+ */
+function decoderFailure(e: unknown): UnreadableImage | ImageUnavailable {
+  if (e instanceof UnreadableImage || e instanceof ImageUnavailable) return e;
+  if (e instanceof ProcessExitError) return new UnreadableImage(String(e));
+  const code = (e as { code?: unknown } | null)?.code;
+  if (e instanceof ProcessTimeoutError || typeof code === "string") return new ImageUnavailable(String(e));
+  return new UnreadableImage(String(e));
+}
+
 /** HEIC through ffmpeg (needs a seekable file, so via a temp dir). */
 export function ffmpegHeicDecoder(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", timeoutMs = ffmpegTimeoutMs): HeicDecoder {
   return {
     async toPng(input) {
-      const dir = await mkdtemp(join(tmpdir(), "heic-"));
       try {
-        const src = join(dir, "in.heic");
-        const out = join(dir, "out.png");
-        await writeFile(src, input);
-        // -max_pixels caps the decoder's picture; -protocol_whitelist file keeps the input to a plain file.
-        const args = ["-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-max_pixels", String(maxImagePixels), "-i", src, "-frames:v", "1", out];
-        await run(ffmpeg, args, timeoutMs);
-        return await readFile(out);
-      } finally {
-        await rm(dir, { recursive: true, force: true });
+        return await decode(input);
+      } catch (e) {
+        throw decoderFailure(e);
       }
     },
   };
+  async function decode(input: Buffer): Promise<Buffer> {
+    const dir = await mkdtemp(join(tmpdir(), "heic-"));
+    try {
+      const src = join(dir, "in.heic");
+      const out = join(dir, "out.png");
+      await writeFile(src, input);
+      // -max_pixels caps the decoder's picture; -protocol_whitelist file keeps the input to a plain file;
+      // one thread, and no audio, subtitle or data streams.
+      const args = ["-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-max_pixels", String(maxImagePixels), "-threads", "1", "-an", "-sn", "-dn", "-i", src, "-frames:v", "1", out];
+      await run(ffmpeg, args, timeoutMs);
+      return await readFile(out);
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
 }
 
 export interface ImageOut {
@@ -151,19 +185,20 @@ const std = mediaStandard.image;
 /** [input] as sharp can read it: HEIC/HEIF decoded first if need be. */
 async function readable(input: Buffer, type: AcceptedImageType, heic?: HeicDecoder): Promise<Buffer> {
   if (type !== "image/heic" && type !== "image/heif") return input;
+  // The header must read as heif and be within the limits before anything is spawned (ImageTooLarge and
+  // UnreadableImage from here refuse the photo; the decoder is never called for them).
+  await checkSize(input, formatOf[type]);
   try {
     // AVIF-coded HEIF, which sharp reads itself.
-    await checkSize(input, formatOf[type]);
     await sharp(input, { limitInputPixels: maxImagePixels }).stats();
     return input;
-  } catch (e) {
-    if (e instanceof ImageTooLarge) throw e;
+  } catch {
+    // sharp can't decode it (HEVC): the decoder's turn.
     if (!heic) throw new UnreadableImage("HEIC images can't be read here yet.");
     try {
       return await heic.toPng(input);
     } catch (e) {
-      // A damaged file, or no ffmpeg: either way the photo can't be used.
-      throw new UnreadableImage(String(e));
+      throw decoderFailure(e);
     }
   }
 }
@@ -175,9 +210,27 @@ async function readable(input: Buffer, type: AcceptedImageType, heic?: HeicDecod
 export function compressImage(
   input: Buffer | (() => Promise<Buffer>),
   type: AcceptedImageType,
-  opts: { heic?: HeicDecoder } = {},
+  opts: { heic?: HeicDecoder; loaderTimeoutMs?: number } = {},
 ): Promise<{ image: ImageOut; thumb: ImageOut }> {
-  return withDecodeSlot(async () => compress(typeof input === "function" ? await input() : input, type, opts));
+  return withDecodeSlot(async () => compress(typeof input === "function" ? await loadWithin(input, opts.loaderTimeoutMs ?? loaderTimeoutMs) : input, type, opts));
+}
+
+/** Ceiling on the loader (claim transaction plus the storage download), which runs while the decode slot is held. */
+export const loaderTimeoutMs = 30_000;
+
+/** Runs [load], giving up with ImageUnavailable after [ms] so a stuck read frees the slot (the upload stays pending). */
+async function loadWithin(load: () => Promise<Buffer>, ms: number): Promise<Buffer> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ImageUnavailable("Loading the photo timed out.")), ms);
+  });
+  const loading = load();
+  loading.catch(() => undefined); // a read that fails after the timeout is not an unhandled rejection
+  try {
+    return await Promise.race([loading, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function compress(
@@ -193,7 +246,7 @@ async function compress(
     if (source !== input) await checkSize(source, "png");
     return await encode(source);
   } catch (e) {
-    throw e instanceof UnreadableImage ? e : new UnreadableImage(String(e));
+    throw e instanceof UnreadableImage || e instanceof ImageUnavailable ? e : new UnreadableImage(String(e));
   }
 }
 
@@ -201,12 +254,16 @@ async function compress(
 async function encode(source: Buffer): Promise<{ image: ImageOut; thumb: ImageOut }> {
   const fit = (n: number) => ({ width: n, height: n, fit: "inside" as const, withoutEnlargement: true });
   // pages: 1 keeps a GIF's (or WebP's) first frame.
+  // toColourspace("srgb") first: greyscale, CMYK and 16-bit input become 8-bit sRGB, so ensureAlpha gives
+  // exactly 4 channels (raw() would keep greyscale as 1 or 2).
   const { data: raw, info } = await sharp(source, { pages: 1, limitInputPixels: maxImagePixels })
     .rotate()
     .resize(fit(std.maxDimension))
+    .toColourspace("srgb")
     .ensureAlpha()
-    .raw()
+    .raw({ depth: "uchar" })
     .toBuffer({ resolveWithObject: true });
+  if (info.channels !== 4) throw new UnreadableImage(`Expected 4 channels, got ${info.channels}.`);
   let opaque = true;
   for (let i = 3; i < raw.length; i += 4) {
     if (raw[i] !== 255) {
@@ -214,7 +271,7 @@ async function encode(source: Buffer): Promise<{ image: ImageOut; thumb: ImageOu
       break;
     }
   }
-  const again = () => sharp(raw, { raw: { width: info.width, height: info.height, channels: 4 } });
+  const again = () => sharp(raw, { raw: { width: info.width, height: info.height, channels: info.channels } });
   const main = again();
   const encoded = opaque ? main.removeAlpha().jpeg({ quality: std.jpegQuality, mozjpeg: true }) : main.png({ compressionLevel: 9 });
   const { data, info: out } = await encoded.toBuffer({ resolveWithObject: true });
