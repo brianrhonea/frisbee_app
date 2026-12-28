@@ -70,7 +70,7 @@ import { ClubAgeGate } from "./club_age.js";
 import type { z } from "zod";
 import { creatorRoomPath, newTeamDocuments } from "./documents.js";
 import type { TeamRepository } from "./repository.js";
-import { tooFastMessage } from "./service.js";
+import { checkNotMuted as checkNotMutedShared } from "../posts/author.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 
 
@@ -150,13 +150,9 @@ export class MembershipService {
     return t;
   }
 
-  /** notMuted(): the flood mute the functions set on limits/{uid}. */
-  private async checkNotMuted(uid: string) {
-    const until = (await this.store.get(p.limits(uid)))?.mutedUntil;
-    const now = this.now();
-    if (until instanceof Date && until.getTime() > now) {
-      throw new ApiError("resource_exhausted", tooFastMessage(until.getTime(), now));
-    }
+  /** notMuted(): refuses a suspended account and a flood mute (the shared check, as every other write path). */
+  private checkNotMuted(uid: string) {
+    return checkNotMutedShared(this.store, uid, this.now());
   }
 
   /** Throws if another [kind] (in [division], for teams) has the name. */
