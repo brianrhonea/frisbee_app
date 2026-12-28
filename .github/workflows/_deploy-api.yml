@@ -16,6 +16,9 @@
 #   API_REGION                  Cloud Run and Artifact Registry region (us-central1)
 #   API_CORS_ORIGINS_DEV/_PROD  browser origins allowed to call the API
 #   API_ENFORCE_APP_CHECK_DEV/_PROD   "true" to turn away requests without App Check
+#   API_ACCOUNT_GATE_MODE_DEV/_PROD   "enforce" or "report": whether writes by an
+#                               incomplete account are refused (default: report
+#                               for dev, enforce for prod; prod refuses "report")
 #   API_MAX_INSTANCES_DEV/_PROD       instance cap (3 dev, 10 prod)
 #   API_WEB_SITE_URL_DEV/_PROD  the website's address (https://…), so the API
 #                               expires its cached public pages on changes;
@@ -87,6 +90,8 @@ jobs:
           CORS_PROD: ${{ vars.API_CORS_ORIGINS_PROD }}
           APP_CHECK_DEV: ${{ vars.API_ENFORCE_APP_CHECK_DEV }}
           APP_CHECK_PROD: ${{ vars.API_ENFORCE_APP_CHECK_PROD }}
+          GATE_DEV: ${{ vars.API_ACCOUNT_GATE_MODE_DEV }}
+          GATE_PROD: ${{ vars.API_ACCOUNT_GATE_MODE_PROD }}
           MAX_DEV: ${{ vars.API_MAX_INSTANCES_DEV }}
           MAX_PROD: ${{ vars.API_MAX_INSTANCES_PROD }}
           SITE_DEV: ${{ vars.API_WEB_SITE_URL_DEV }}
@@ -105,10 +110,10 @@ jobs:
           # so an unset prod value can never fall back to dev's.
           case "$ENVIRONMENT" in
             dev)  project=frisbee-app-brianrhonea-dev; cors="$CORS_DEV"
-                  appcheck="${APP_CHECK_DEV:-false}"; max="${MAX_DEV:-3}"
+                  appcheck="${APP_CHECK_DEV:-false}"; gate="${GATE_DEV:-report}"; max="${MAX_DEV:-3}"
                   wif="$WIF_DEV"; sa="$SA_DEV"; site="$SITE_DEV"; hold="${HOLD_DEV:-3}"; payments="${PAYMENTS_DEV:-on}" ;;
             prod) project=frisbee-app-brianrhonea; cors="$CORS_PROD"
-                  appcheck="${APP_CHECK_PROD:-false}"; max="${MAX_PROD:-10}"
+                  appcheck="${APP_CHECK_PROD:-false}"; gate="${GATE_PROD:-enforce}"; max="${MAX_PROD:-10}"
                   wif="$WIF_PROD"; sa="$SA_PROD"; site="$SITE_PROD"; hold="${HOLD_PROD:-3}"; payments="${PAYMENTS_PROD:-off}" ;;
             *) echo "::error::environment must be dev or prod"; exit 1 ;;
           esac
@@ -118,6 +123,13 @@ jobs:
           [ -z "$site" ] && echo "::notice::API_WEB_SITE_URL_${ENVIRONMENT^^} is empty: the website's cached pages refresh within a minute instead of at once."
           case "$site" in ""|https://*) ;; *) echo "::error::API_WEB_SITE_URL_* must start with https://"; exit 1 ;; esac
           case "$appcheck" in true|false) ;; *) echo "::error::API_ENFORCE_APP_CHECK_* must be true or false"; exit 1 ;; esac
+          case "$gate" in enforce|report) ;; *) echo "::error::API_ACCOUNT_GATE_MODE_* must be enforce or report"; exit 1 ;; esac
+          # Production guards: App Check and the account gate must both be on.
+          # (The API also refuses to start in prod with ACCOUNT_GATE_MODE=report.)
+          if [ "$ENVIRONMENT" = prod ]; then
+            [ "$appcheck" = true ] || { echo "::error::Refusing to deploy to production: API_ENFORCE_APP_CHECK_PROD must be set to true (it is '${APP_CHECK_PROD:-unset}'). Register the apps in the Firebase console, then set the variable; see apps/api/DEPLOY.md."; exit 1; }
+            [ "$gate" = enforce ] || { echo "::error::Refusing to deploy to production: API_ACCOUNT_GATE_MODE_PROD must be enforce (it is '$gate')."; exit 1; }
+          fi
           case "$payments" in on|off) ;; *) echo "::error::API_PAYMENTS_* must be on or off"; exit 1 ;; esac
           case "$hold" in [0-9]|[12][0-9]|30) ;; *) echo "::error::API_PAYOUT_HOLD_DAYS_* must be 0 to 30"; exit 1 ;; esac
           if [ -n "$wif" ]; then
@@ -137,6 +149,7 @@ jobs:
             echo "runtime_sa=api-runtime@$project.iam.gserviceaccount.com"
             echo "cors=$cors"
             echo "appcheck=$appcheck"
+            echo "gate=$gate"
             echo "max=$max"
             echo "site=$site"
             echo "hold=$hold"
@@ -201,6 +214,7 @@ jobs:
           RUNTIME_SA: ${{ steps.cfg.outputs.runtime_sa }}
           CORS_ORIGINS: ${{ steps.cfg.outputs.cors }}
           ENFORCE_APP_CHECK: ${{ steps.cfg.outputs.appcheck }}
+          ACCOUNT_GATE_MODE: ${{ steps.cfg.outputs.gate }}
           MAX_INSTANCES: ${{ steps.cfg.outputs.max }}
           WEB_SITE_URL: ${{ steps.cfg.outputs.site }}
           PAYOUT_HOLD_DAYS: ${{ steps.cfg.outputs.hold }}
@@ -215,7 +229,7 @@ jobs:
           # service's own URL and the payments-scheduler account (DEPLOY.md).
           export JOBS_AUDIENCE="$(gcloud run services describe api --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
           export JOBS_INVOKER="payments-scheduler@$PROJECT_ID.iam.gserviceaccount.com"
-          vars='${REGION} ${PROJECT_ID} ${RUNTIME_SA} ${IMAGE} ${CORS_ORIGINS} ${ENFORCE_APP_CHECK} ${MAX_INSTANCES} ${WEB_SITE_URL} ${PAYOUT_HOLD_DAYS} ${JOBS_AUDIENCE} ${JOBS_INVOKER}'
+          vars='${REGION} ${PROJECT_ID} ${RUNTIME_SA} ${IMAGE} ${CORS_ORIGINS} ${ENFORCE_APP_CHECK} ${ACCOUNT_GATE_MODE} ${MAX_INSTANCES} ${WEB_SITE_URL} ${PAYOUT_HOLD_DAYS} ${JOBS_AUDIENCE} ${JOBS_INVOKER}'
           # Stripe's secret references can't be optional on Cloud Run, so
           # they live in stripe-secrets.yaml and go in only when payments
           # are on. A commit from before the marker (a rollback) has its own
