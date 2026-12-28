@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
-import { api } from "./world/seed.mjs";
+import { loadSeed } from "./world/loadSeed";
+
+type Seed = typeof import("./world/seed.mjs");
 
 // Helpers for the signed-in (world) specs: the seeded ids, and a few emulator-only calls (synthetic data,
 // demo-stall10, never a real project). Hosts come from the same env the seed uses.
@@ -64,4 +66,4 @@ export async function linkedRosterUids(teamId: string): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => (r.document?.fields?.userId?.stringValue ? [r.document.fields.userId.stringValue] : [])));
 }
 
-export { api };
+export const api: Seed["api"] = async (...args) => (await loadSeed()).api(...args);
