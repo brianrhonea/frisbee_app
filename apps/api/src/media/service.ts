@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   type AcceptedImageType,
   chatDocumentTypes,
@@ -299,7 +300,7 @@ export class UploadService {
     }
 
     // The decode slot, then the claim, then the raw file (P1-1): see saveImage.
-    const claim = { held: false };
+    const claim = { held: false, id: randomUUID() };
     try {
       return await this.saveImage(id, status, upload, rawPath, folder, type as AcceptedImageType, size, generation, claim);
     } catch (e) {
@@ -308,29 +309,35 @@ export class UploadService {
         throw new ApiError("already_exists", "That photo is already being processed.");
       }
       // Not rejected for good (a storage or SafeSearch hiccup): let the user try again.
-      if (claim.held) await this.releaseDecode(id).catch(() => undefined);
+      if (claim.held) await this.releaseDecode(id, claim.id).catch(() => undefined);
       throw e;
     }
   }
 
-  /** Moves a pending upload to decoding for [decodeClaimMs]; an expired claim (a crashed instance) can be taken over. */
-  private async claimDecode(id: string): Promise<{ current?: Data; busy?: boolean }> {
+  /**
+   * Takes (or renews) the decode claim on a pending upload for [decodeClaimMs], as owner [owner]; an expired
+   * claim (a crashed instance) can be taken over. The claim is `decodeClaim: { until, id }`, one optional field.
+   */
+  private async claimDecode(id: string, owner: string): Promise<{ current?: Data; busy?: boolean }> {
     return this.store.transact(async (tx) => {
       const now = await tx.get(`uploads/${id}`);
       if (!now) return { current: { status: "removed" } };
       if (now.status !== "pending") return { current: now };
-      const until = now.decodeClaimUntil instanceof Date ? now.decodeClaimUntil.getTime() : 0;
-      if (until > this.now()) return { busy: true };
-      tx.update(`uploads/${id}`, { decodeClaimUntil: new Date(this.now() + decodeClaimMs), updatedAt: serverTime });
+      const held = now.decodeClaim as { until?: unknown; id?: unknown } | undefined;
+      const until = held?.until instanceof Date ? held.until.getTime() : 0;
+      if (until > this.now() && held?.id !== owner) return { busy: true };
+      tx.update(`uploads/${id}`, { decodeClaim: { until: new Date(this.now() + decodeClaimMs), id: owner }, updatedAt: serverTime });
       return {};
     });
   }
 
-  private async releaseDecode(id: string): Promise<void> {
+  /** Clears the claim only if [owner] still holds it: another request may have taken it over. */
+  private async releaseDecode(id: string, owner: string): Promise<void> {
     await this.store.transact(async (tx) => {
       const now = await tx.get(`uploads/${id}`);
       if (now?.status !== "pending") return;
-      tx.update(`uploads/${id}`, { decodeClaimUntil: deleteField, updatedAt: serverTime });
+      if ((now.decodeClaim as { id?: unknown } | undefined)?.id !== owner) return;
+      tx.update(`uploads/${id}`, { decodeClaim: deleteField, updatedAt: serverTime });
     });
   }
 
@@ -343,7 +350,7 @@ export class UploadService {
     type: AcceptedImageType,
     size: number,
     generation: string,
-    claim: { held: boolean },
+    claim: { held: boolean; id: string },
   ): Promise<CompleteUploadResponse> {
     let compressed: Awaited<ReturnType<typeof compressImage>>;
     try {
@@ -351,7 +358,7 @@ export class UploadService {
       // completes don't each decode the file), then reads the raw file, which isn't in memory while waiting.
       compressed = await compressImage(
         async () => {
-          const got = await this.claimDecode(id);
+          const got = await this.claimDecode(id, claim.id);
           if (got.current || got.busy) throw new ClaimRefused(got);
           claim.held = true;
           return this.storage.read(rawPath, undefined, generation);
@@ -366,6 +373,9 @@ export class UploadService {
       await this.reject(id, rawPath, message);
       throw new ApiError("invalid_argument", message);
     }
+    // The compress can outlast the claim on a slow instance: renew it before the checks and writes.
+    const renewed = await this.claimDecode(id, claim.id);
+    if (renewed.current || renewed.busy) throw new ClaimRefused(renewed);
     const { image, thumb } = compressed;
     if (await this.unsafe(id, image.data)) {
       await this.reject(id, rawPath, unsafeImageMessage);
@@ -384,7 +394,7 @@ export class UploadService {
       contentType: image.contentType,
       width: image.width,
       height: image.height,
-      decodeClaimUntil: deleteField,
+      decodeClaim: deleteField,
       updatedAt: serverTime,
     };
     return this.finish(id, rawPath, done, [path, thumbPath]);

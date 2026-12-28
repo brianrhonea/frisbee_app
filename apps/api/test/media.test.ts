@@ -940,6 +940,39 @@ describe("complete: oversized images and parallel completes (P1-1)", () => {
     expect(checks).toBe(1);
   });
 
+  it("a release clears only the claim its own request holds (M-4)", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    let open!: () => void;
+    gate = new Promise<void>((r) => (open = r));
+    fail = true;
+    const first = complete();
+    await new Promise((r) => setTimeout(r, 400));
+    const mine = store.doc(`uploads/${id}`)?.decodeClaim as { until: Date; id: string };
+    expect(typeof mine.id).toBe("string");
+    expect(mine.until.getTime()).toBeGreaterThan(now);
+    // The claim is taken over by another request (this one's lapsed).
+    const theirs = { until: new Date(now + 60_000), id: "another-request" };
+    store.put(`uploads/${id}`, { ...store.doc(`uploads/${id}`)!, decodeClaim: theirs });
+    open();
+    expect((await first).statusCode).toBe(503);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toEqual(theirs);
+    // And a new complete is refused while that claim stands.
+    gate = Promise.resolve();
+    expect((await complete()).statusCode).toBe(409);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toEqual(theirs);
+  });
+
+  it("takes over an expired claim, and a held claim by the same owner is renewed", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    store.put(`uploads/${id}`, { ...store.doc(`uploads/${id}`)!, decodeClaim: { until: new Date(now - 1), id: "crashed" } });
+    expect((await complete()).statusCode).toBe(200);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+  });
+
   it("a full decode queue answers 503 unavailable, leaves the upload pending, and reads nothing", async () => {
     const a = app();
     const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
@@ -958,7 +991,7 @@ describe("complete: oversized images and parallel completes (P1-1)", () => {
     expect(res.json().error?.message ?? res.json().message).toContain("Photos are busy right now. Try again in a moment.");
     expect(reads).toEqual([]);
     expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "pending" });
-    expect(store.doc(`uploads/${id}`)?.decodeClaimUntil).toBeUndefined();
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
     open();
     await Promise.all(slots);
   });
@@ -979,7 +1012,7 @@ describe("complete: oversized images and parallel completes (P1-1)", () => {
     const waiting = complete();
     await new Promise((r) => setTimeout(r, 150));
     expect(reads).toEqual([]);
-    expect(store.doc(`uploads/${id}`)?.decodeClaimUntil).toBeUndefined();
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
     open();
     await holder;
     expect((await waiting).statusCode).toBe(200);
@@ -992,7 +1025,7 @@ describe("complete: oversized images and parallel completes (P1-1)", () => {
     const { id, complete } = await make(a, data);
     fail = true;
     expect((await complete()).statusCode).toBe(503);
-    expect(store.doc(`uploads/${id}`)?.decodeClaimUntil).toBeUndefined();
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
     fail = false;
     expect((await complete()).statusCode).toBe(200);
     expect(checks).toBe(2);
