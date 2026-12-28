@@ -202,6 +202,25 @@ describe("groups", () => {
     expect(s.store.doc(`conversations/${id}`)).toMatchObject({ kind: "group", createdBy: "amy", participants: ["amy", "ben"], name: "Carpool" });
   });
 
+  it("refuses to add someone who blocked, or is blocked by, another member (not only the adder)", async () => {
+    follow("ben", "amy");
+    follow("cal", "amy");
+    follow("dee", "amy");
+    s.store.put("users/ben/blocks/cal", { mine: true });
+    s.store.put("users/cal/blocks/ben", { mine: false });
+    // Creating: ben and cal can't both come in; the first is added, the second isn't.
+    const made = await s.call("POST", "/v1/conversations/groups", { name: "Pair", members: ["ben", "cal", "dee"] });
+    expect(made.statusCode).toBe(201);
+    expect(made.json().notAdded).toEqual(["Cal"]);
+    expect(s.store.doc(`conversations/${made.json().id}`)?.participants).toEqual(["amy", "ben", "dee"]);
+    // Adding later: same refusal, with no hint of why; an unblocked person still joins.
+    s.store.put("conversations/g-abc", { kind: "group", createdBy: "amy", participants: ["amy", "ben"], names: {} });
+    const added = await s.call("POST", "/v1/conversations/g-abc/members", { members: ["cal", "dee"] });
+    expect(added.statusCode).toBe(200);
+    expect(added.json().notAdded).toEqual(["Cal"]);
+    expect(s.store.doc("conversations/g-abc")?.participants).toEqual(["amy", "ben", "dee"]);
+  });
+
   it("lets members leave and rename; only the creator removes others; outsiders get nothing", async () => {
     s.store.put("conversations/g-abc", { kind: "group", createdBy: "amy", participants: ["amy", "ben", "cal"], names: {} });
     expect((await s.call("DELETE", "/v1/conversations/g-abc/members/cal", undefined, "ben")).statusCode).toBe(403);
