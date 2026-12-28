@@ -199,7 +199,7 @@ class _RequestTile extends StatelessWidget {
         children: [
           FilledButton(
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
+              minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 16),
             ),
             onPressed: onAccept,

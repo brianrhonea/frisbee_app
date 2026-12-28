@@ -388,7 +388,6 @@ class UndoBar extends StatelessWidget {
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: vm.canUndo ? vm.undo : null,
           icon: const Icon(Icons.undo, size: 18),

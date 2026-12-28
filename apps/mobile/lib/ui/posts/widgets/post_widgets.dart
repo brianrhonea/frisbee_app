@@ -481,7 +481,7 @@ class _EmbeddedPost extends StatelessWidget {
             Expanded(
               child: Text(
                 'This post is no longer available.',
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: AppText.body.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -770,7 +770,7 @@ class _RepostDialogState extends State<_RepostDialog> {
                         preview.isEmpty ? 'A post' : preview,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
+                        style: AppText.body,
                       ),
                     ],
                   ),
