@@ -125,7 +125,8 @@ jobs:
           case "$appcheck" in true|false) ;; *) echo "::error::API_ENFORCE_APP_CHECK_* must be true or false"; exit 1 ;; esac
           case "$gate" in enforce|report) ;; *) echo "::error::API_ACCOUNT_GATE_MODE_* must be enforce or report"; exit 1 ;; esac
           # Production guards: App Check and the account gate must both be on.
-          # (The API also refuses to start in prod with ACCOUNT_GATE_MODE=report.)
+          # (The API also refuses to start in prod with ACCOUNT_GATE_MODE=report,
+          # and the Deploy step re-checks the rendered file, for rollbacks.)
           if [ "$ENVIRONMENT" = prod ]; then
             [ "$appcheck" = true ] || { echo "::error::Refusing to deploy to production: API_ENFORCE_APP_CHECK_PROD must be set to true (it is '${APP_CHECK_PROD:-unset}'). Register the apps in the Firebase console, then set the variable; see apps/api/DEPLOY.md."; exit 1; }
             [ "$gate" = enforce ] || { echo "::error::Refusing to deploy to production: API_ACCOUNT_GATE_MODE_PROD must be enforce (it is '$gate')."; exit 1; }
@@ -220,6 +221,7 @@ jobs:
           PAYOUT_HOLD_DAYS: ${{ steps.cfg.outputs.hold }}
           PAYMENTS: ${{ steps.cfg.outputs.payments }}
           IMAGE: ${{ inputs.image || steps.build.outputs.image }}
+          DEPLOY_ENV: ${{ inputs.environment }}
           REPO: ${{ steps.cfg.outputs.repo }}
         run: |
           case "$IMAGE" in "$REPO@sha256:"*) ;; *)
@@ -248,6 +250,9 @@ jobs:
           fi
           envsubst "$vars" < "$RUNNER_TEMP/service.in.yaml" > "$RUNNER_TEMP/service.yaml"
           cat "$RUNNER_TEMP/service.yaml"
+          # Prod: check the file that is really deployed (a rollback or old
+          # ref brings its own service.yaml, whatever the variables say).
+          bash apps/api/deploy/check-prod-render.sh "$DEPLOY_ENV" "$RUNNER_TEMP/service.yaml"
           gcloud run services replace "$RUNNER_TEMP/service.yaml" \
             --project "$PROJECT_ID" --region "$REGION" --quiet
           # Send all traffic to the new revision, even if an emergency
