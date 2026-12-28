@@ -295,7 +295,7 @@ export class MeetingService {
     const userId = docIdParam(rawUser);
     await this.store.transact(async (tx) => {
       const team = caller.uid === userId ? null : await tx.get(p.team(teamId));
-      if (caller.uid !== userId && !(team && manages(team, caller.uid))) {
+      if (caller.uid !== userId && !manages(team, caller.uid)) {
         throw new ApiError("permission_denied", "You can only take back your own request.");
       }
       tx.delete(p.request(teamId, meetingId, userId));
@@ -379,8 +379,11 @@ export class MeetingService {
     const id = docIdParam(rawMessage);
     await this.store.transact(async (tx) => {
       const [team, message] = await Promise.all([tx.get(p.team(teamId)), tx.get(p.message(teamId, meetingId, id))]);
+      // Members only, and before the message is looked at: a stranger gets the same answer whether it exists or not.
+      if (!team) throw noTeam();
+      if (!isMember(team, caller.uid)) throw notOnTeam();
       if (!message) return;
-      if (message.authorId !== caller.uid && !(team && manages(team, caller.uid))) {
+      if (message.authorId !== caller.uid && !manages(team, caller.uid)) {
         throw new ApiError("permission_denied", "You can only delete your own messages.");
       }
       tx.delete(p.message(teamId, meetingId, id));
