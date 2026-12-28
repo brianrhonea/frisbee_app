@@ -22,19 +22,75 @@ export interface HeicDecoder {
 /** Thrown when an image can't be decoded at all. */
 export class UnreadableImage extends Error {}
 
-/** Runs [cmd] with [args]; rejects with its stderr on failure. */
-export function run(cmd: string, args: string[]): Promise<void> {
+/** Thrown, before any decoding, for an image with too many pixels (a decompression bomb). */
+export class ImageTooLarge extends UnreadableImage {
+  constructor() {
+    super(imageTooLargeMessage);
+  }
+}
+
+/** Decoded size limits (P1-1): a small file can hold a huge picture, and decoding costs memory per pixel. */
+export const maxImagePixels = 40_000_000;
+export const maxImageSide = 12_000;
+export const imageTooLargeMessage = "That photo is too large to use. Try one under 40 megapixels (about 6000 × 6000).";
+
+/** Default ceiling on one ffmpeg run. */
+export const ffmpegTimeoutMs = 20_000;
+
+/** Runs [cmd] with [args]; rejects with its stderr on failure, or kills it after [timeoutMs]. */
+export function run(cmd: string, args: string[], timeoutMs = ffmpegTimeoutMs): Promise<void> {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      p.kill("SIGKILL");
+    }, timeoutMs);
     p.stderr.on("data", (d) => (err += d));
-    p.on("error", reject);
-    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err.slice(-500)}`))));
+    p.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    p.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) reject(new Error(`${cmd} timed out after ${timeoutMs} ms`));
+      else if (code === 0) resolve();
+      else reject(new Error(`${cmd} exited ${code}: ${err.slice(-500)}`));
+    });
   });
 }
 
+// One libvips thread per decode, and at most two decodes at once in this instance
+// (512 MiB containers, 80 requests each): the rest wait their turn.
+sharp.concurrency(1);
+const maxConcurrentDecodes = 2;
+let active = 0;
+const waiting: Array<() => void> = [];
+async function withDecodeSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= maxConcurrentDecodes) await new Promise<void>((resolve) => waiting.push(resolve));
+  else active++;
+  try {
+    return await fn();
+  } finally {
+    // Hand the slot straight to the next waiter, else free it.
+    const next = waiting.shift();
+    if (next) next();
+    else active--;
+  }
+}
+
+/** Refuses [input] over the pixel or side limits, reading only its header. */
+async function checkSize(input: Buffer): Promise<void> {
+  const m = await sharp(input, { pages: 1, limitInputPixels: false }).metadata();
+  const w = m.width ?? 0;
+  const h = m.pageHeight ?? m.height ?? 0;
+  if (w <= 0 || h <= 0) throw new UnreadableImage("No dimensions.");
+  if (w > maxImageSide || h > maxImageSide || w * h > maxImagePixels) throw new ImageTooLarge();
+}
+
 /** HEIC through ffmpeg (needs a seekable file, so via a temp dir). */
-export function ffmpegHeicDecoder(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg"): HeicDecoder {
+export function ffmpegHeicDecoder(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", timeoutMs = ffmpegTimeoutMs): HeicDecoder {
   return {
     async toPng(input) {
       const dir = await mkdtemp(join(tmpdir(), "heic-"));
@@ -42,7 +98,7 @@ export function ffmpegHeicDecoder(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg"):
         const src = join(dir, "in.heic");
         const out = join(dir, "out.png");
         await writeFile(src, input);
-        await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-frames:v", "1", out]);
+        await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-frames:v", "1", out], timeoutMs);
         return await readFile(out);
       } finally {
         await rm(dir, { recursive: true, force: true });
@@ -65,9 +121,11 @@ async function readable(input: Buffer, type: AcceptedImageType, heic?: HeicDecod
   if (type !== "image/heic" && type !== "image/heif") return input;
   try {
     // AVIF-coded HEIF, which sharp reads itself.
-    await sharp(input).stats();
+    await checkSize(input);
+    await sharp(input, { limitInputPixels: maxImagePixels }).stats();
     return input;
-  } catch {
+  } catch (e) {
+    if (e instanceof ImageTooLarge) throw e;
     if (!heic) throw new UnreadableImage("HEIC images can't be read here yet.");
     try {
       return await heic.toPng(input);
@@ -79,19 +137,35 @@ async function readable(input: Buffer, type: AcceptedImageType, heic?: HeicDecod
 }
 
 /** Compresses [input] (sniffed as [type]) to the standard image and thumbnail. */
-export async function compressImage(
+export function compressImage(
   input: Buffer,
   type: AcceptedImageType,
   opts: { heic?: HeicDecoder } = {},
 ): Promise<{ image: ImageOut; thumb: ImageOut }> {
+  return withDecodeSlot(() => compress(input, type, opts));
+}
+
+async function compress(
+  input: Buffer,
+  type: AcceptedImageType,
+  opts: { heic?: HeicDecoder },
+): Promise<{ image: ImageOut; thumb: ImageOut }> {
+  // The header says how big the picture is before anything is decoded.
+  try {
+    if (type !== "image/heic" && type !== "image/heif") await checkSize(input);
+  } catch (e) {
+    throw e instanceof UnreadableImage ? e : new UnreadableImage(String(e));
+  }
   const source = await readable(input, type, opts.heic);
   // pages: 1 keeps a GIF's (or WebP's) first frame.
-  const open = () => sharp(source, { pages: 1 }).rotate();
+  const open = () => sharp(source, { pages: 1, limitInputPixels: maxImagePixels }).rotate();
   let opaque: boolean;
   try {
+    // A HEIC's decoded PNG is checked too (ffmpeg's output isn't ours to trust).
+    if (source !== input) await checkSize(source);
     opaque = (await open().stats()).isOpaque;
   } catch (e) {
-    throw new UnreadableImage(String(e));
+    throw e instanceof UnreadableImage ? e : new UnreadableImage(String(e));
   }
   const fit = (n: number) => ({ width: n, height: n, fit: "inside" as const, withoutEnlargement: true });
 

@@ -22,11 +22,11 @@ import {
 import type { Caller } from "../auth.js";
 import { ApiError, fromZod } from "../errors.js";
 import { docIdParam } from "../ids.js";
-import { type Data, type DocStore, serverTime } from "../store.js";
+import { type Data, type DocStore, deleteField, serverTime } from "../store.js";
 import { canWriteRoom } from "../hub/access.js";
 import { filesOf } from "../hub/uploads.js";
 import { can, isMember, strings } from "../teams/access.js";
-import { compressImage, type HeicDecoder, UnreadableImage } from "./image.js";
+import { compressImage, type HeicDecoder, ImageTooLarge, UnreadableImage } from "./image.js";
 import type { ImageChecker } from "./vision.js";
 import { sniffBytes, sniffChatMediaType, sniffMediaType } from "./sniff.js";
 import type { MediaStorage } from "./storage.js";
@@ -298,12 +298,56 @@ export class UploadService {
       return { id, status: "processing" };
     }
 
+    // Claim the upload before decoding: parallel completes would each decode the same file (P1-1).
+    const claimed = await this.claimDecode(id);
+    if (claimed.current) return answer(id, claimed.current);
+    if (claimed.busy) throw new ApiError("already_exists", "That photo is already being processed.");
+    try {
+      return await this.saveImage(id, status, upload, rawPath, folder, type as AcceptedImageType, size, generation);
+    } catch (e) {
+      // Not rejected for good (a storage or SafeSearch hiccup): let the user try again.
+      await this.releaseDecode(id).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** Moves a pending upload to decoding for [decodeClaimMs]; an expired claim (a crashed instance) can be taken over. */
+  private async claimDecode(id: string): Promise<{ current?: Data; busy?: boolean }> {
+    return this.store.transact(async (tx) => {
+      const now = await tx.get(`uploads/${id}`);
+      if (!now) return { current: { status: "removed" } };
+      if (now.status !== "pending") return { current: now };
+      const until = now.decodeClaimUntil instanceof Date ? now.decodeClaimUntil.getTime() : 0;
+      if (until > this.now()) return { busy: true };
+      tx.update(`uploads/${id}`, { decodeClaimUntil: new Date(this.now() + decodeClaimMs), updatedAt: serverTime });
+      return {};
+    });
+  }
+
+  private async releaseDecode(id: string): Promise<void> {
+    await this.store.transact(async (tx) => {
+      const now = await tx.get(`uploads/${id}`);
+      if (now?.status !== "pending") return;
+      tx.update(`uploads/${id}`, { decodeClaimUntil: deleteField, updatedAt: serverTime });
+    });
+  }
+
+  private async saveImage(
+    id: string,
+    status: UploadStatus,
+    upload: Data,
+    rawPath: string,
+    folder: string,
+    type: AcceptedImageType,
+    size: number,
+    generation: string,
+  ): Promise<CompleteUploadResponse> {
     let compressed: Awaited<ReturnType<typeof compressImage>>;
     try {
-      compressed = await compressImage(await this.storage.read(rawPath, undefined, generation), type as AcceptedImageType, { heic: this.opts.heic });
+      compressed = await compressImage(await this.storage.read(rawPath, undefined, generation), type, { heic: this.opts.heic });
     } catch (e) {
       if (!(e instanceof UnreadableImage)) throw e;
-      const message = "That photo couldn't be read. Try a JPEG or PNG.";
+      const message = e instanceof ImageTooLarge ? e.message : "That photo couldn't be read. Try a JPEG or PNG.";
       await this.reject(id, rawPath, message);
       throw new ApiError("invalid_argument", message);
     }
@@ -325,6 +369,7 @@ export class UploadService {
       contentType: image.contentType,
       width: image.width,
       height: image.height,
+      decodeClaimUntil: deleteField,
       updatedAt: serverTime,
     };
     return this.finish(id, rawPath, done, [path, thumbPath]);
@@ -469,6 +514,9 @@ export class UploadService {
     await this.storage.delete(rawPath).catch(() => undefined);
   }
 }
+
+/** How long one complete holds the decode claim; a crashed instance's claim is free after this. */
+const decodeClaimMs = 2 * 60_000;
 
 const videosOff = "Video uploads aren't available right now.";
 
