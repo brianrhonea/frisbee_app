@@ -98,7 +98,7 @@ describe("reports", () => {
   it("a team admin outside a restricted room neither sees nor resolves its reports; the owner does", async () => {
     s.store.put("teams/t1/chats/coaches", { name: "Coaches", readRoles: ["owner"], writeRoles: ["owner"], readUsers: ["pat"] });
     s.store.put("teams/t1/chats/coaches/messages/m9", { authorId: "pat", authorName: "Pat Public", text: "private coaches talk", attachments: [] });
-    const secret = { kind: "teamMessage", teamId: "t1", roomId: "coaches", messageId: "m9" };
+    const secret = { kind: "teamMessage" as const, teamId: "t1", roomId: "coaches", messageId: "m9" };
     const open = { kind: "teamMessage", teamId: "t1", roomId: "general", messageId: "m1" };
     // A member of the room reports it (cap is not in the room's audience, so cap reports the open one only).
     s.store.put("teams/t1/chats/coaches", { name: "Coaches", readRoles: ["owner"], writeRoles: ["owner"], readUsers: ["me"] });

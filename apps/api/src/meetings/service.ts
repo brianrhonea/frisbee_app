@@ -295,7 +295,7 @@ export class MeetingService {
     const userId = docIdParam(rawUser);
     await this.store.transact(async (tx) => {
       const team = caller.uid === userId ? null : await tx.get(p.team(teamId));
-      if (caller.uid !== userId && !manages(team, caller.uid)) {
+      if (caller.uid !== userId && !(team && manages(team, caller.uid))) {
         throw new ApiError("permission_denied", "You can only take back your own request.");
       }
       tx.delete(p.request(teamId, meetingId, userId));
