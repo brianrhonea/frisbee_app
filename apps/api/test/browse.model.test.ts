@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  clientIp,
   configureImageBuckets,
   eventView,
   isPrivateGroup,
@@ -29,6 +30,12 @@ describe("visitors", () => {
     expect(key).not.toContain("203");
     expect(visitorKey("203.0.113.9")).toBe(key);
     expect(visitorKey("203.0.113.10")).not.toBe(key);
+  });
+
+  it("are found by the first forwarded hop, else the socket", () => {
+    expect(clientIp("198.51.100.1, 10.0.0.1", "10.0.0.2")).toBe("198.51.100.1");
+    expect(clientIp(undefined, "10.0.0.2")).toBe("10.0.0.2");
+    expect(clientIp("", undefined)).toBe("unknown");
   });
 });
 
