@@ -1,6 +1,8 @@
 // The per-caller write limits every signed-in write goes through.
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
+import type { BrowseRepository } from "../src/browse/repository.js";
+import type { CalendarRepository } from "../src/calendar/repository.js";
 import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 function setup() {
@@ -18,7 +20,7 @@ function setup() {
 }
 
 /** Any method, with a clock the test moves. */
-function clocked() {
+function clocked(extra: Partial<Parameters<typeof buildApp>[0]> = {}) {
   let now = Date.UTC(2026, 10, 14, 12);
   const app = buildApp({
     verifier: new FakeVerifier(),
@@ -27,11 +29,19 @@ function clocked() {
     store: new FakeStore(() => now),
     media: new FakeMediaStorage(),
     now: () => now,
+    ...extra,
   });
   const send = async (method: "POST" | "PUT", url: string, uid: string) =>
     (await app.inject({ method, url, payload: {}, headers: { authorization: `Bearer token:${uid}` } })).statusCode;
   return { send, tick: (ms: number) => void (now += ms) };
 }
+
+// The calendar routes need a repository to register; the limit answers before any handler runs, so a stub does.
+const calendarStubs = {
+  calendar: {} as CalendarRepository,
+  browse: { repo: {} as BrowseRepository, limiter: { admit: () => true } as never, imageUrl: (p: string) => p },
+  publicUrl: "https://api.stall10.test",
+};
 
 const schedules = [
   ["POST", "/v1/teams/g1/group-tournaments/t1/schedule"],
@@ -58,6 +68,23 @@ describe("write limits", () => {
     });
   }
 
+  it("POST /v1/calendars/c1/invites: 20 a minute and 200 a day, per caller (P1-1)", async () => {
+    const { send, tick } = clocked(calendarStubs);
+    const url = "/v1/calendars/c1/invites";
+    const codes: number[] = [];
+    for (let i = 0; i < 21; i++) codes.push(await send("POST", url, "amy"));
+    expect(codes.slice(0, 20)).not.toContain(429);
+    expect(codes[20]).toBe(429);
+    expect(await send("POST", url, "ben")).not.toBe(429);
+    let used = 20;
+    for (; used < 200; used += 20) {
+      tick(61_000);
+      for (let i = 0; i < 20; i++) expect(await send("POST", url, "amy")).not.toBe(429);
+    }
+    tick(61_000);
+    expect(await send("POST", url, "amy")).toBe(429);
+  });
+
   // Phase-1 social routes (contract phase1-writes.md A4): [perMinute], and the day cap when there is one.
   const social = [
     ["POST", "/v1/posts", 10, 200],
@@ -66,6 +93,7 @@ describe("write limits", () => {
     ["PUT", "/v1/follows", 30, 300],
     ["POST", "/v1/teams/t1/events", 10, 200],
     ["POST", "/v1/teams/t1/roster-players", 30, 500],
+    ["POST", "/v1/uploads/u1/complete", 30, undefined],
   ] as const;
   for (const [method, url, perMinute, perDay] of social) {
     it(`${method} ${url}: ${perMinute} a minute${perDay ? ` and ${perDay} a day` : ""}, per caller`, async () => {

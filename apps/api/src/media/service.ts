@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   type AcceptedImageType,
   chatDocumentTypes,
@@ -22,11 +23,11 @@ import {
 import type { Caller } from "../auth.js";
 import { ApiError, fromZod } from "../errors.js";
 import { docIdParam } from "../ids.js";
-import { type Data, type DocStore, serverTime } from "../store.js";
+import { type Data, type DocStore, deleteField, serverTime } from "../store.js";
 import { canWriteRoom } from "../hub/access.js";
 import { filesOf } from "../hub/uploads.js";
 import { can, isMember, strings } from "../teams/access.js";
-import { compressImage, type HeicDecoder, UnreadableImage } from "./image.js";
+import { compressImage, type HeicDecoder, ImageBusy, ImageTooLarge, UnreadableImage } from "./image.js";
 import type { ImageChecker } from "./vision.js";
 import { sniffBytes, sniffChatMediaType, sniffMediaType } from "./sniff.js";
 import type { MediaStorage } from "./storage.js";
@@ -298,15 +299,83 @@ export class UploadService {
       return { id, status: "processing" };
     }
 
+    // The decode slot, then the claim, then the raw file (P1-1): see saveImage.
+    const claim = { held: false, id: randomUUID() };
+    try {
+      return await this.saveImage(id, status, upload, rawPath, folder, type as AcceptedImageType, size, generation, claim);
+    } catch (e) {
+      if (e instanceof ClaimRefused) {
+        if (e.claim.current) return answer(id, e.claim.current);
+        throw new ApiError("already_exists", "That photo is already being processed.");
+      }
+      // Not rejected for good (a storage or SafeSearch hiccup): let the user try again.
+      if (claim.held) await this.releaseDecode(id, claim.id).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /**
+   * Takes (or renews) the decode claim on a pending upload for [decodeClaimMs], as owner [owner]; an expired
+   * claim (a crashed instance) can be taken over. The claim is `decodeClaim: { until, id }`, one optional field.
+   */
+  private async claimDecode(id: string, owner: string): Promise<{ current?: Data; busy?: boolean }> {
+    return this.store.transact(async (tx) => {
+      const now = await tx.get(`uploads/${id}`);
+      if (!now) return { current: { status: "removed" } };
+      if (now.status !== "pending") return { current: now };
+      const held = now.decodeClaim as { until?: unknown; id?: unknown } | undefined;
+      const until = held?.until instanceof Date ? held.until.getTime() : 0;
+      if (until > this.now() && held?.id !== owner) return { busy: true };
+      tx.update(`uploads/${id}`, { decodeClaim: { until: new Date(this.now() + decodeClaimMs), id: owner }, updatedAt: serverTime });
+      return {};
+    });
+  }
+
+  /** Clears the claim only if [owner] still holds it: another request may have taken it over. */
+  private async releaseDecode(id: string, owner: string): Promise<void> {
+    await this.store.transact(async (tx) => {
+      const now = await tx.get(`uploads/${id}`);
+      if (now?.status !== "pending") return;
+      if ((now.decodeClaim as { id?: unknown } | undefined)?.id !== owner) return;
+      tx.update(`uploads/${id}`, { decodeClaim: deleteField, updatedAt: serverTime });
+    });
+  }
+
+  private async saveImage(
+    id: string,
+    status: UploadStatus,
+    upload: Data,
+    rawPath: string,
+    folder: string,
+    type: AcceptedImageType,
+    size: number,
+    generation: string,
+    claim: { held: boolean; id: string },
+  ): Promise<CompleteUploadResponse> {
     let compressed: Awaited<ReturnType<typeof compressImage>>;
     try {
-      compressed = await compressImage(await this.storage.read(rawPath, undefined, generation), type as AcceptedImageType, { heic: this.opts.heic });
+      // The loader runs once this request holds the instance's decode slot: it claims the upload (so parallel
+      // completes don't each decode the file), then reads the raw file, which isn't in memory while waiting.
+      compressed = await compressImage(
+        async () => {
+          const got = await this.claimDecode(id, claim.id);
+          if (got.current || got.busy) throw new ClaimRefused(got);
+          claim.held = true;
+          return this.storage.read(rawPath, undefined, generation);
+        },
+        type,
+        { heic: this.opts.heic },
+      );
     } catch (e) {
+      if (e instanceof ImageBusy) throw new ApiError("unavailable", e.message);
       if (!(e instanceof UnreadableImage)) throw e;
-      const message = "That photo couldn't be read. Try a JPEG or PNG.";
+      const message = e instanceof ImageTooLarge ? e.message : "That photo couldn't be read. Try a JPEG or PNG.";
       await this.reject(id, rawPath, message);
       throw new ApiError("invalid_argument", message);
     }
+    // The compress can outlast the claim on a slow instance: renew it before the checks and writes.
+    const renewed = await this.claimDecode(id, claim.id);
+    if (renewed.current || renewed.busy) throw new ClaimRefused(renewed);
     const { image, thumb } = compressed;
     if (await this.unsafe(id, image.data)) {
       await this.reject(id, rawPath, unsafeImageMessage);
@@ -325,6 +394,7 @@ export class UploadService {
       contentType: image.contentType,
       width: image.width,
       height: image.height,
+      decodeClaim: deleteField,
       updatedAt: serverTime,
     };
     return this.finish(id, rawPath, done, [path, thumbPath]);
@@ -467,6 +537,16 @@ export class UploadService {
       tx.update(`uploads/${id}`, { status: nextStatus("pending", "rejected"), error, updatedAt: serverTime });
     });
     await this.storage.delete(rawPath).catch(() => undefined);
+  }
+}
+
+/** How long one complete holds the decode claim; a crashed instance's claim is free after this. */
+const decodeClaimMs = 2 * 60_000;
+
+/** The decode claim was refused (the upload is no longer pending, or another request holds the claim). */
+class ClaimRefused extends Error {
+  constructor(readonly claim: { current?: Data; busy?: boolean }) {
+    super("claim refused");
   }
 }
 
