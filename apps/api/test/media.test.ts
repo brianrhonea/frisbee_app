@@ -139,7 +139,7 @@ describe("compressImage", () => {
   it("never calls the HEIC decoder for an oversized HEIC header (P2-A)", async () => {
     const calls: number[] = [];
     const heic = { toPng: async () => (calls.push(1), solid(10, 10).png().toBuffer()) };
-    await expect(compressImage(await undecodableHeif(5100, 5100), "image/heic", { heic })).rejects.toBeInstanceOf(ImageTooLarge);
+    await expect(compressImage(await undecodableHeif(10_001, 16), "image/heic", { heic })).rejects.toBeInstanceOf(ImageTooLarge);
     expect(calls).toEqual([]);
   });
 
