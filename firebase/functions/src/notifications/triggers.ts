@@ -53,6 +53,7 @@ import {
   joinRequestNotice,
   joinRequestRecipients,
   teamInviteNotice,
+  inviteShouldPush,
   calendarInviteNotice,
   meetingCancelledNotice,
   meetingInviteNotice,
@@ -308,7 +309,7 @@ export const groupJoinRequest = onDocumentCreated(
       getFirestore(),
       getMessaging(),
       recipients,
-      joinRequestNotice({ teamId, teamName: teamName(team), request }),
+      joinRequestNotice({ teamId, teamName: teamName(team), request, askerId: userId }),
     );
   },
 );
@@ -369,6 +370,8 @@ export const teamInvite = onDocumentWrittenWithAuthContext(
   async (event) => {
     const invite = event.data?.after.data() as Data | undefined;
     if (!invite) return;
+    // A rewrite of a recent invite isn't a new invitation: no second push.
+    if (!inviteShouldPush(event.data?.before.data() as Data | undefined, Date.now())) return;
     const { userId, teamId } = event.params;
     if (!(await liveTeam(teamId))) return;
     await deliver(getFirestore(), getMessaging(), [userId], teamInviteNotice({ teamId, invite }));
@@ -885,6 +888,7 @@ export const tournamentInvite = onDocumentWritten("tournaments/{tournamentId}/en
       eventName: String(t.name ?? ""),
       teamName: teamName(team),
       replyBy: millisOf(after.replyBy),
+      ...(typeof t.createdBy === "string" && { organizerId: t.createdBy }),
     }),
   );
 });

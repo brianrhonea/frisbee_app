@@ -7,7 +7,8 @@ import type { Messaging } from "firebase-admin/messaging";
 import { describe, expect, it } from "vitest";
 
 import { deliver, removeEntry, retract } from "../../src/notifications/deliver";
-import { followRequestNotice, reactionNotice } from "../../src/notifications/model";
+import { followRequestNotice, joinRequestNotice, reactionNotice, teamInviteNotice } from "../../src/notifications/model";
+import { tournamentInviteNotice } from "../../src/notifications/tournament";
 import { notifyCommentReaction, notifyPostReaction, notifyTeamCommentReaction, notifyTeamPostReaction } from "../../src/notifications/triggers";
 
 initializeApp({ projectId: "demo-frisbee" });
@@ -208,4 +209,29 @@ describe("team post reaction triggers", () => {
     await notifyTeamCommentReaction(db, messaging, { ...args, after: undefined, before: args.after });
     expect((await entry(author, id)).exists).toBe(false);
   });
+});
+
+describe("blocked pairs get no notice (I-4)", () => {
+  const feed = async (uid: string) => (await db.collection(`users/${uid}/notifications`).get()).size;
+  const notices = (actor: string) => ({
+    invite: teamInviteNotice({ teamId: "t1", invite: { teamName: "T", invitedBy: actor } }),
+    request: joinRequestNotice({ teamId: "t1", teamName: "T", request: { name: "N" }, askerId: actor }),
+    tournament: tournamentInviteNotice({ tournamentId: "x1", teamId: "t1", eventName: "E", teamName: "T", replyBy: null, organizerId: actor }),
+  });
+
+  for (const kind of ["invite", "request", "tournament"] as const) {
+    it(`${kind}: nothing across a block in either direction, delivered otherwise`, async () => {
+      // The recipient blocked the actor (stored under both people by the API).
+      await db.doc(`users/rec-${kind}/blocks/act-${kind}`).set({ createdAt: new Date() });
+      await deliver(db, messaging, [`rec-${kind}`], notices(`act-${kind}`)[kind]);
+      expect(await feed(`rec-${kind}`)).toBe(0);
+      // The actor blocked the recipient (only the actor's side present).
+      await db.doc(`users/actor2-${kind}/blocks/rec2-${kind}`).set({ createdAt: new Date() });
+      await deliver(db, messaging, [`rec2-${kind}`], notices(`actor2-${kind}`)[kind]);
+      expect(await feed(`rec2-${kind}`)).toBe(0);
+      // No block: delivered.
+      await deliver(db, messaging, [`rec3-${kind}`], notices(`act3-${kind}`)[kind]);
+      expect(await feed(`rec3-${kind}`)).toBe(1);
+    });
+  }
 });
