@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { anyWriteLimit, routeWriteLimits } from "../src/limits/writes.js";
+import type { CalendarRepository } from "../src/calendar/repository.js";
 import { FakeCipher, FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 function app() {
@@ -18,6 +19,8 @@ function app() {
     store: new FakeStore(() => now),
     media: new FakeMediaStorage(),
     personal: new FakeCipher(), // the /v1/me/personal routes exist only with a cipher
+    // The calendar routes register only with a repository; the limit answers before any handler, so a stub does.
+    calendar: {} as CalendarRepository,
     now: () => now,
   });
   const send = async (method: string, url: string, uid: string) =>
