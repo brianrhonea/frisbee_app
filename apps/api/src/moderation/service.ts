@@ -289,9 +289,30 @@ export class ModerationService {
 
   /** `GET /v1/teams/:id/reports`: open reports on the team's chat, posts and comments. */
   async teamReports(caller: Caller, rawTeam: unknown): Promise<ReportInfo[]> {
-    const { teamId } = await this.teamFor(caller, rawTeam);
+    const { teamId, team } = await this.teamFor(caller, rawTeam);
     const rows = await this.openReports({ teamId });
-    return rows.map((r) => this.info(r.id, r.data, false)).sort(ModerationService.newestFirst);
+    // A report snapshots the message, so an admin outside a restricted room (coaches only…) must not see it.
+    const rooms = new Map<string, boolean>();
+    const visible: typeof rows = [];
+    for (const r of rows) if (await this.canSeeTeamReport(team, caller.uid, r.data, rooms)) visible.push(r);
+    return visible.map((r) => this.info(r.id, r.data, false)).sort(ModerationService.newestFirst);
+  }
+
+  /**
+   * A team admin's view of a report: chat-message reports only where they can read the room (owners always;
+   * a room that's gone, owner only). Post and comment reports follow the admin check already made.
+   */
+  private async canSeeTeamReport(team: Data, uid: string, report: Data, cache: Map<string, boolean>): Promise<boolean> {
+    const target = report.target as ReportTarget | undefined;
+    if (!target || target.kind !== "teamMessage") return true;
+    const key = target.roomId;
+    let ok = cache.get(key);
+    if (ok === undefined) {
+      const room = await this.store.get(p.room(target.teamId, target.roomId));
+      ok = room ? canReadRoom(team, uid, room) : roleIn(team, uid) === "owner";
+      cache.set(key, ok);
+    }
+    return ok;
   }
 
   /** `POST /v1/teams/:id/reports/:reportId`: an admin removes the content or dismisses the report. */
@@ -301,7 +322,9 @@ export class ModerationService {
     if (!parsed.success) throw fromZod(parsed.error);
     const id = docIdParam(rawReport);
     const report = await this.store.get(p.report(id));
-    if (!report || report.teamId !== teamId) throw new ApiError("not_found", "That report was already handled.");
+    if (!report || report.teamId !== teamId || !(await this.canSeeTeamReport(team, caller.uid, report, new Map()))) {
+      throw new ApiError("not_found", "That report was already handled.");
+    }
     if (parsed.data.action === "remove") {
       await this.remover.remove(report.target as ReportTarget, str(report.authorId), team);
       await this.close(report, "removed", caller.uid, null);
