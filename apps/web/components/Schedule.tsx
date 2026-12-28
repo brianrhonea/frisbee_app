@@ -56,7 +56,7 @@ import { Button } from "./ui/Button";
 import { EventCard } from "./ui/EventCard";
 import { SegmentedTabs } from "./ui/SegmentedTabs";
 import { FilterChips } from "./ui/FilterChips";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useConfirm, useNotify } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
 const dayMs = 86_400_000;
@@ -142,6 +142,7 @@ export function Schedule() {
 
 function ScheduleBody() {
   const askConfirm = useConfirm();
+  const notify = useNotify();
   const { user } = useAuth();
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -432,7 +433,7 @@ function ScheduleBody() {
       });
       await load();
     } catch (err) {
-      window.alert(problem(err));
+      notify(problem(err));
     }
   }
 
@@ -822,6 +823,7 @@ export function EventEditor({
   others?: Span[];
   onDone: (saved: boolean) => void;
 }) {
+  const notify = useNotify();
   const { user } = useAuth();
   const askConfirm = useConfirm();
   // Calendars made here (New shared calendar) join the list at once.
@@ -896,7 +898,7 @@ export function EventEditor({
         const res = await postNewEvent(me, base, body, eventId.current);
         // The event is saved either way, as in the app and TeamEventEditor.
         if (canShare && share.on && !(await shareEvent(me, null, res.id, share.message, calendarId, sharePostId.current))) {
-          window.alert("Event created, but it couldn't be shared. Try posting it.");
+          notify("Event created, but it couldn't be shared. Try posting it.");
         }
       }
       onDone(true);
@@ -1041,6 +1043,7 @@ function NewSharedCalendar({
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
+  const notify = useNotify();
   const [color, setColor] = useState<CalendarColor>("blue");
   const [role, setRole] = useState<ShareRole>("view");
   const [people, setPeople] = useState<PickedPerson[]>([]);
@@ -1066,7 +1069,7 @@ function NewSharedCalendar({
           missed++;
         }
       }
-      if (missed > 0) window.alert(`${cal.name} is made, but ${missed} invite${missed === 1 ? "" : "s"} didn't send. Invite them from Calendars.`);
+      if (missed > 0) notify(`${cal.name} is made, but ${missed} invite${missed === 1 ? "" : "s"} didn't send. Invite them from Calendars.`);
       onMade(cal);
     } catch (err) {
       setError(problem(err));

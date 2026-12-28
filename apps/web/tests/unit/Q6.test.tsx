@@ -34,7 +34,7 @@ vi.mock("@/components/MemberImage", () => ({ MemberImage: ({ path, alt }: { path
 vi.mock("@/components/RosterSpots", () => ({ RosterSpots: () => null }));
 vi.mock("@/components/TeamHistory", () => ({ TeamHistory: () => null }));
 vi.mock("@/components/ForVisitors", () => ({ ForVisitors: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(false) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn().mockResolvedValue(false) }));
 vi.mock("@/components/PostCard", () => ({ PostCard: ({ post }: { post: { id: string } }) => <article>post {post.id}</article> }));
 
 import { PlayerView } from "@/components/PlayerPage";

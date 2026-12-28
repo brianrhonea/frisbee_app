@@ -35,7 +35,7 @@ vi.mock("@/components/team/TeamBanner", () => ({ membersInOrder: () => [] }));
 vi.mock("@/components/team/InviteDialog", () => ({ InviteButton: () => null }));
 vi.mock("@/components/ProfileDashboard", () => ({ roleLabel: () => "" }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn() }));
 vi.mock("@/components/tournaments/TournamentDayCard", () => ({ TournamentDayCard: () => null }));
 
 import { TeamFeed } from "@/components/team/TeamFeed";

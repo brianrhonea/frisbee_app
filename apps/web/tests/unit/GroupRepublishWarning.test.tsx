@@ -6,7 +6,7 @@ import { engineSettings, scheduleFor } from "@stall10/shared";
 // when the games already published differ in shape from what the engine generates now.
 const ask = vi.fn();
 let games: unknown[] = [];
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => ask }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => ask }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/client", () => ({ callApi: vi.fn() }));

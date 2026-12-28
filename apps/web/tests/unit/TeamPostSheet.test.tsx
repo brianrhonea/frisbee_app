@@ -16,7 +16,7 @@ const blocked = new Set<string>();
 vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (id?: string) => !!id && blocked.has(id) }) }));
 vi.mock("@/lib/online", () => ({ useOnline: () => true }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(true) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => () => Promise.resolve(true) }));
 const posted: Array<{ path: string; body: unknown }> = [];
 vi.mock("@/lib/createOnce", () => ({
   postWithId: (_u: unknown, path: string, body: unknown) => (posted.push({ path, body }), Promise.resolve({})),

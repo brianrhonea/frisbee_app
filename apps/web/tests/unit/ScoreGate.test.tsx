@@ -13,7 +13,7 @@ vi.mock("@/lib/client", async () => {
 });
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
 vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [] }), useLiveDoc: () => ({ data: undefined, error: null }) }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(true) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn().mockResolvedValue(true) }));
 
 import { ApiError } from "@/lib/client";
 import { GameCard } from "@/components/tournaments/TournamentGames";
