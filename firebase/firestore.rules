@@ -410,7 +410,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([
              'email', 'displayName', 'photoUrl', 'updatedAt', 'firstName',
              'lastName', 'messagePolicy', 'readReceipts'])
-        && (!('messagePolicy' in request.resource.data) || request.resource.data.messagePolicy is string)
+        && (!('messagePolicy' in request.resource.data) || request.resource.data.messagePolicy in ['everyone', 'followers', 'following', 'nobody'])
         && (!('readReceipts' in request.resource.data) || request.resource.data.readReceipts is bool);
 
       // Who the user blocked, or who blocked them (mine says which; see

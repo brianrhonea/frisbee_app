@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
+import { type DocumentReference, FieldValue, type Firestore, Timestamp } from "firebase-admin/firestore";
 import { type Counter, count, isMuted, type Limit, muteMs } from "./model.js";
 
 /** Decides whether a caller (uid or hashed IP) may make one more request. */
@@ -21,6 +21,16 @@ export class FirestoreRateLimiter implements RateLimiter {
   async admit(key: string, limit: Limit): Promise<boolean> {
     const ref = this.db.doc(`limits/${key}`);
     const now = this.now();
+    try {
+      return await this.run(ref, limit, now);
+    } catch (e) {
+      // Many requests on one counter document: Firestore gives up with ABORTED. Say "slow down" (429), not a 500.
+      if (isContention(e)) return false;
+      throw e;
+    }
+  }
+
+  private run(ref: DocumentReference, limit: Limit, now: number): Promise<boolean> {
     return this.db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const muted = snap.get("mutedUntil") as Timestamp | undefined;
@@ -40,4 +50,11 @@ export class FirestoreRateLimiter implements RateLimiter {
       return !over;
     });
   }
+}
+
+/** A transaction that lost to others on the same document (gRPC ABORTED, or Firestore's "too much contention"). */
+function isContention(e: unknown): boolean {
+  const code = (e as { code?: unknown })?.code;
+  const message = String((e as { message?: unknown })?.message ?? "");
+  return code === 10 || code === "aborted" || /too much contention|\bABORTED\b/i.test(message);
 }

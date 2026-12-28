@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { requireCaller } from "../auth.js";
 import { ApiError } from "../errors.js";
 import type { RateLimiter } from "../limits/limiter.js";
-import type { MemoryRateLimiter } from "../limits/memory.js";
+import { MemoryRateLimiter, tooFast } from "../limits/memory.js";
+import { visitorIp } from "../browse/admit.js";
 import type { Limit } from "../limits/model.js";
 import { readCaller } from "../limits/reads.js";
 import { feedHash, type CalendarService } from "./service.js";
@@ -21,6 +22,16 @@ export interface CalendarOptions {
  * same few addresses. Calendar apps refresh every hour or so.
  */
 const feedLimit: Limit = { max: 30, windowMs: 10 * 60_000 };
+
+/**
+ * Per client address, in memory and checked first: the feed link is the only
+ * credential, so anyone can send tokens, and each new token's Firestore limiter
+ * (`limits/ical_*`) would otherwise be a new document written by a stranger.
+ * Past this, a fetch is refused before any Firestore call. The address is
+ * Fastify's `req.ip` (trusted proxies only), never a client-written header.
+ * Generous, as calendar services fetch many people's feeds from shared addresses.
+ */
+const feedIpLimit: Limit = { max: 100, windowMs: 10 * 60_000 };
 
 /** Calendars, invites, events and the subscription feed (CalendarService). */
 export function calendarRoutes(app: FastifyInstance, calendar: CalendarService, opts: CalendarOptions = {}) {
@@ -107,6 +118,7 @@ export function calendarRoutes(app: FastifyInstance, calendar: CalendarService, 
 
   const limiter = opts.limiter;
   if (!limiter) return;
+  const byIp = new MemoryRateLimiter();
   // Calendar apps send no ID token: the link is the key. Its path holds
   // the token, so this route logs only warnings (Fastify logs every URL).
   app.get<{ Params: { file: string } }>(
@@ -116,6 +128,7 @@ export function calendarRoutes(app: FastifyInstance, calendar: CalendarService, 
       const token = req.params.file.replace(/\.ics$/, "");
       const gone = () => new ApiError("not_found", "This calendar link was reset or turned off.");
       if (!/^[A-Za-z0-9_-]{24,64}$/.test(token)) throw gone();
+      if (!byIp.admit(visitorIp(req), feedIpLimit)) throw tooFast();
       if (!(await limiter.admit(`ical_${feedHash(token).slice(0, 32)}`, feedLimit))) {
         throw new ApiError("resource_exhausted", "Too many requests. Try again in a few minutes.");
       }

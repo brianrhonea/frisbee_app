@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import type { BrowseRepository } from "../src/browse/repository.js";
 import type { CalendarRepository } from "../src/calendar/repository.js";
-import type { RateLimiter } from "../src/limits/limiter.js";
+import { FirestoreRateLimiter, type RateLimiter } from "../src/limits/limiter.js";
 import type { Data } from "../src/store.js";
 import { FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
@@ -930,5 +930,56 @@ describe("moving an event to another calendar (PATCH with calendarId)", () => {
     expect(again.statusCode).toBe(404);
     expect(at(id, e)!.title).toBe("Renamed");
     expect(at("me", e)).toBeUndefined();
+  });
+});
+
+describe("feed link abuse (unauthenticated write amplification)", () => {
+  const token = () => Array.from({ length: 32 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+  const fetchFrom = (ip: string, t: string, headers: Record<string, string> = {}) =>
+    s.app.inject({ method: "GET", url: `/v1/ical/${t}.ics`, remoteAddress: ip, headers });
+
+  it("200 random tokens from one address create a bounded number of limiter docs, then get 429", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 200; i++) codes.push((await fetchFrom("203.0.113.7", token())).statusCode);
+    expect(s.limiter.keys.length).toBeLessThanOrEqual(100);
+    expect(s.limiter.keys.length).toBeGreaterThan(0);
+    expect(codes.slice(0, 100).every((c) => c === 404)).toBe(true);
+    expect(codes.slice(100).every((c) => c === 429)).toBe(true);
+    // Later requests are still refused before any Firestore call.
+    const before = s.limiter.keys.length;
+    expect((await fetchFrom("203.0.113.7", token())).statusCode).toBe(429);
+    expect(s.limiter.keys.length).toBe(before);
+  });
+
+  it("a spoofed X-Forwarded-For doesn't buy a fresh bucket, and another address is unaffected", async () => {
+    for (let i = 0; i < 100; i++) await fetchFrom("203.0.113.8", token());
+    expect((await fetchFrom("203.0.113.8", token(), { "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200)}` })).statusCode).toBe(429);
+    expect((await fetchFrom("203.0.113.9", token())).statusCode).toBe(404);
+  });
+
+  it("a real feed link still works from an address under its limit", async () => {
+    const made = (await s.call("POST", "/v1/me/calendar-feed")).json();
+    expect((await fetchFrom("203.0.113.10", new URL(made.url).pathname.replace(/^\/v1\/ical\/|\.ics$/g, ""))).statusCode).toBe(200);
+  });
+
+  it("answers 429, not 500, when the limiter's transaction fails on contention; other failures stay errors", async () => {
+    const run = async (err: unknown) => {
+      const db = { doc: () => ({}), runTransaction: async () => { throw err; } } as never;
+      const store = new FakeStore(() => now);
+      const app = buildApp({
+        verifier: new FakeVerifier(),
+        users: new FakeUsers(),
+        teams: new FakeTeamRepository(),
+        store,
+        calendar: new FakeCalendar(store),
+        browse: { repo: {} as BrowseRepository, limiter: new FirestoreRateLimiter(db), imageUrl: (p) => p },
+        publicUrl: "https://api.stall10.test",
+        now: () => now,
+      });
+      return (await app.inject({ method: "GET", url: `/v1/ical/${token()}.ics`, remoteAddress: "203.0.113.11" })).statusCode;
+    };
+    expect(await run(Object.assign(new Error("10 ABORTED: Too much contention on these documents."), { code: 10 }))).toBe(429);
+    expect(await run(new Error("Too much contention on these documents. Please try again."))).toBe(429);
+    expect(await run(Object.assign(new Error("permission denied"), { code: 7 }))).toBe(500);
   });
 });

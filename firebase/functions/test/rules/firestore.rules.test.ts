@@ -4154,6 +4154,10 @@ describe("users/{uid}", () => {
     await assertSucceeds(setDoc(me, { messagePolicy: "everyone", readReceipts: false }, { merge: true }));
     await assertFails(setDoc(me, { agreedTerms: { version: 99 } }, { merge: true }));
     await assertFails(setDoc(me, { readReceipts: "no" }, { merge: true }));
+    // messagePolicy is one of the four values the API knows, never any other string.
+    for (const ok of ["everyone", "followers", "following", "nobody"]) await assertSucceeds(setDoc(me, { messagePolicy: ok }, { merge: true }));
+    for (const bad of ["friends", "Everyone", "", "nobody ", "everyone,nobody"]) await assertFails(setDoc(me, { messagePolicy: bad }, { merge: true }));
+    await assertFails(setDoc(me, { messagePolicy: 7 }, { merge: true }));
     await assertSucceeds(getDoc(me));
     await assertFails(getDoc(doc(db(OUTSIDER), "users", PLAYER)));
     await assertFails(setDoc(doc(db(OUTSIDER), "users", PLAYER), { displayName: "Not me" }, { merge: true }));

@@ -68,9 +68,11 @@ const without = (m: unknown, key: string): Data => {
 
 const nameOf = (profile: Data | null) => clip(typeof profile?.name === "string" && profile.name ? profile.name : "Player", 80);
 
+/** Unset means everyone; a value that isn't one of the four is treated as the strictest ("nobody"), never as open. */
 const policyOf = (user: Data | null) => {
   const v = user?.messagePolicy;
-  return v === "followers" || v === "following" || v === "nobody" ? v : "everyone";
+  if (v === undefined || v === null) return "everyone";
+  return v === "everyone" || v === "followers" || v === "following" ? v : "nobody";
 };
 
 /**
@@ -178,7 +180,7 @@ export class ConversationService {
     for (const raw of [...new Set(req.members)]) {
       const uid = docIdParam(raw);
       const check = await this.canAdd(caller, uid);
-      if (!check.ok) notAdded.push(check.name);
+      if (!check.ok || (await this.blockedWithAny(uid, added.map((a) => a.uid)))) notAdded.push(check.name);
       else if (added.length + 1 >= groupSizeMax) notAdded.push(check.name);
       else added.push({ uid, name: check.name });
     }
@@ -212,6 +214,12 @@ export class ConversationService {
     return { ok, name };
   }
 
+  /** Whether [uid] blocked, or is blocked by, any of [others]: two members who blocked each other must not share a group. */
+  private async blockedWithAny(uid: string, others: string[]): Promise<boolean> {
+    for (const other of others) if (await blockedBetween(this.store, uid, other)) return true;
+    return false;
+  }
+
   /** `POST /v1/conversations/:id/members`. */
   async addMembers(caller: Caller, rawId: unknown, body: unknown): Promise<GroupAddedResult> {
     const { id, conv } = await this.mine(caller, rawId);
@@ -225,7 +233,8 @@ export class ConversationService {
     for (const raw of [...new Set(members)]) {
       const uid = docIdParam(raw);
       const { ok, name } = await this.canAdd(caller, uid);
-      if (!ok) {
+      // Also refused when they and anyone already in the group blocked each other, not just the adder and them.
+      if (!ok || (await this.blockedWithAny(uid, strings((await this.store.get(p.conv(id)))?.participants)))) {
         notAdded.push(name);
         continue;
       }

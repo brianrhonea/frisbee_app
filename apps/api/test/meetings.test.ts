@@ -516,6 +516,16 @@ describe("the call's chat (messages)", () => {
     expect(s.store.doc("teams/t1/meetings/m1/messages/y")).toBeUndefined();
     expect((await s.call("DELETE", `${C}/ghost`, undefined, "p2")).status).toBe(204);
   });
+
+  it("a non-member can't tell whether a message exists: same answer either way, and nothing is deleted", async () => {
+    s.store.put("teams/t1/meetings/m1/messages/x", { authorId: "stranger", text: "hi" });
+    const present = await s.call("DELETE", `${C}/x`, undefined, "stranger");
+    const missing = await s.call("DELETE", `${C}/ghost`, undefined, "stranger");
+    expect(present.status).toBe(403);
+    expect(missing.status).toBe(present.status);
+    expect(missing.message()).toBe(present.message());
+    expect(s.store.doc("teams/t1/meetings/m1/messages/x")).toBeDefined();
+  });
 });
 
 describe("join token (meetings-joinToken)", () => {
