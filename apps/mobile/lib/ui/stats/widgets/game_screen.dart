@@ -416,7 +416,7 @@ class _Scoreboard extends StatelessWidget {
       color: c.onFeature,
     );
     final soft = TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.8,
       color: c.onFeatureMuted,
@@ -710,7 +710,7 @@ class _LineupCard extends StatelessWidget {
                       child: Text(
                         l.side?.short ?? '•',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

@@ -95,7 +95,7 @@ class RsvpChoice<T> extends StatelessWidget {
                   Text(
                     '${o.count}',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: on ? c.onAccent : c.muted,
                     ),
@@ -313,7 +313,7 @@ class _Faces extends StatelessWidget {
                 child: Text(
                   initialsOf(names[i]),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: i == 0 ? c.positive : c.ink2,
                   ),

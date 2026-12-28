@@ -90,7 +90,7 @@ class _Cell extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               style: AppText.caption.copyWith(
-                fontSize: 11,
+                fontSize: 12,
                 height: 14 / 11,
                 color: c.muted,
               ),

@@ -387,7 +387,7 @@ class _Sidebar extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: c.onSidebarMuted,
-                                fontSize: 11,
+                                fontSize: 12,
                               ),
                             ),
                         ],
@@ -505,7 +505,7 @@ class _ClubItem extends StatelessWidget {
                               '$count ${count == 1 ? 'player' : 'players'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c.onSidebarMuted, fontSize: 11),
+                    style: TextStyle(color: c.onSidebarMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -550,7 +550,7 @@ class _InviteCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Bring your whole sideline. Invite your teammates.',
-            style: TextStyle(color: c.onSidebarMuted, fontSize: 11.5),
+            style: TextStyle(color: c.onSidebarMuted, fontSize: 12),
           ),
           const SizedBox(height: 8),
           InkWell(

@@ -880,7 +880,7 @@ class _Timeline extends StatelessWidget {
                     Text(
                       'STEP $captionStep NOTE',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                         color: c.muted,

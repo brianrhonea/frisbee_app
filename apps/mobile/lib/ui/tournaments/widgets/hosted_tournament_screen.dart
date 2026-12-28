@@ -1281,7 +1281,7 @@ class _DirectorCard extends StatelessWidget {
               Text(
                 'TOURNAMENT DIRECTOR',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
                   color: c.muted,
