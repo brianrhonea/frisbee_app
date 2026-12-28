@@ -333,7 +333,7 @@ class _RsvpButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: 12),
       ),

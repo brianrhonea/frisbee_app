@@ -137,7 +137,7 @@ class _PollCardBodyState extends State<_PollCardBody> {
                 child: Text(
                   poll.multiple ? 'POLL · PICK ANY' : 'POLL · PICK ONE',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                     color: c.accent,

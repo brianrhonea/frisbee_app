@@ -526,7 +526,6 @@ class _NotificationTile extends StatelessWidget {
 
   static final _compactButton = ButtonStyle(
     visualDensity: VisualDensity.compact,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
     textStyle: WidgetStatePropertyAll(AppText.label),
   );

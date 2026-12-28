@@ -26,7 +26,7 @@ List<Widget> osmTileLayers() => [
 /// The OpenStreetMap credit their licence asks for. Small type so it fits
 /// narrow cards; it can't wrap.
 Widget osmAttribution() => DefaultTextStyle.merge(
-  style: const TextStyle(fontSize: 10),
+  style: const TextStyle(fontSize: 12),
   child: const SimpleAttributionWidget(
     source: Text('OpenStreetMap contributors'),
   ),

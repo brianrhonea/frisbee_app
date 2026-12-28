@@ -179,7 +179,7 @@ class NeedsYouPanel extends StatelessWidget {
           Text(
             eyebrow.toUpperCase(),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
               color: c.highlightInk,

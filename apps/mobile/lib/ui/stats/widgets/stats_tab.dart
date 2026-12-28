@@ -488,7 +488,7 @@ class GameRow extends StatelessWidget {
                 Text(
                   badge,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: fg,
                   ),

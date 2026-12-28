@@ -14,6 +14,7 @@ import 'package:frisbee_app/ui/teams/widgets/team_section_screen.dart';
 import 'package:frisbee_app/ui/tournaments/widgets/hosted_tournament_screen.dart';
 import 'package:frisbee_app/utils/result.dart';
 
+import 'package:frisbee_app/ui/tournaments/widgets/team_draft_screen.dart';
 import '../testing/fakes.dart';
 import '../testing/hosted_tournament_fakes.dart';
 
@@ -434,6 +435,32 @@ void main() {
       await pumpEventQueue();
       return vm;
     }
+
+    testWidgets('the team draft screen fits at text scale 2.0', (tester) async {
+      tester.view.physicalSize = const Size(390, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final id = await tester.runAsync(withPlayers);
+      final vm = await tester.runAsync(() => draftPage(id!));
+      vm!.setTeamCount(3);
+      await tester.runAsync(vm.draft.execute);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
+          ),
+          home: TeamDraftScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Player'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      vm.dispose();
+    });
 
     test('deals even teams from the accepted players', () async {
       final id = await withPlayers();
@@ -1104,6 +1131,54 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       vm.dispose();
       sign!.dispose();
+    });
+
+    testWidgets('the Players tab (sign-ups) fits at text scale 2.0', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final id = await tester.runAsync(hostHat);
+      final division = repo.divisions[id]!.keys.single;
+      repo.signups[id!] = {
+        'p1': PlayerSignup(
+          uid: 'p1',
+          name: 'Pat Jones',
+          divisionId: division,
+          skill: 4,
+          gender: GenderMatch.mmp,
+          status: SignupStatus.accepted,
+        ),
+        'p2': PlayerSignup(
+          uid: 'p2',
+          name: 'Sam Lee',
+          divisionId: division,
+          skill: 2,
+        ),
+      };
+      final vm = await tester.runAsync(() => page('director', id));
+      final sign = await tester.runAsync(
+        () => signups('director', id, manager: true),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
+          ),
+          home: HostedTournamentScreen(viewModel: vm!, signups: sign),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Players'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Players'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pat Jones'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets("the host's Players tab lists signups with paid switches", (

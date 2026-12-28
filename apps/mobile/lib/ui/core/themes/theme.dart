@@ -283,6 +283,7 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       fontFamily: appFont,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
     );
     TextStyle? heading(
       TextStyle? s, {

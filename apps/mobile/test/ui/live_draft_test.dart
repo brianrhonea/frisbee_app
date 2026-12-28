@@ -302,6 +302,36 @@ void main() {
       teams.dispose();
     });
 
+    testWidgets('the live draft screen fits at text scale 2.0', (tester) async {
+      tester.view.physicalSize = const Size(390, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (id, d) = await tester.runAsync(hat).then((r) => r!);
+      final host = await tester.runAsync(() => board('director', id, d));
+      host!.toggleCaptain('p0');
+      host.toggleCaptain('p1');
+      await tester.runAsync(host.start.execute);
+      await tester.runAsync(pumpEventQueue);
+      final cap = await tester.runAsync(() => board('p0', id, d));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
+          ),
+          home: LiveDraftScreen(viewModel: cap!),
+        ),
+      );
+      await tester.pump();
+      expect(find.text("You're on the clock"), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      cap.dispose();
+      host.dispose();
+    });
+
     testWidgets('the screen shows who is picking and lets them draft', (
       tester,
     ) async {

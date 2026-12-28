@@ -292,7 +292,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                     vertical: 8,
                   ),
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(fontSize: 11.5, color: c.muted),
+                    style: TextStyle(fontSize: 12, color: c.muted),
                     child: const Wrap(
                       spacing: 6,
                       runSpacing: 4,

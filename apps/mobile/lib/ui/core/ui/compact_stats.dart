@@ -69,7 +69,7 @@ class _Cell extends StatelessWidget {
     final body = ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 56, minHeight: 44),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -90,8 +90,8 @@ class _Cell extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               style: AppText.caption.copyWith(
-                fontSize: 11,
-                height: 14 / 11,
+                fontSize: 12,
+                height: 14 / 12,
                 color: c.muted,
               ),
             ),

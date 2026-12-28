@@ -694,7 +694,7 @@ class _FileThumbnail extends StatelessWidget {
               child: Text(
                 '${file.format} · ${TeamVideo.formatBytes(file.size)}',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: c.onFeature,
                 ),

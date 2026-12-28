@@ -68,7 +68,7 @@ class MeetingsListScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 12),
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 40),
+                    minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   onPressed: () => context.push(Routes.newMeeting(vm.teamId)),

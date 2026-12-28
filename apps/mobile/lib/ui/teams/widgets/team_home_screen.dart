@@ -1060,7 +1060,7 @@ class _TeamHomeScreenState extends State<TeamHomeScreen> {
                 : summary.takesRequests
                 ? 'Ask to join, or use an invite code from a coach or captain.'
                 : 'Joining takes an invite code from a coach or captain.',
-            style: TextStyle(fontSize: 11.5, color: c.muted),
+            style: TextStyle(fontSize: 12, color: c.muted),
           ),
         ],
       ),

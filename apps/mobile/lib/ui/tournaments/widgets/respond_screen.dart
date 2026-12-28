@@ -574,6 +574,7 @@ class RespondScreen extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
+                flex: 3,
                 child: Text(
                   label,
                   style: TextStyle(
@@ -582,7 +583,7 @@ class RespondScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              ?action,
+              if (action != null) Flexible(flex: 2, child: action),
             ],
           ),
         );
