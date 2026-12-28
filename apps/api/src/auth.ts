@@ -21,7 +21,8 @@ export interface Caller {
 
 /** Checks tokens; the Firebase Admin SDK in production, a fake in tests. */
 export interface TokenVerifier {
-  verifyIdToken(token: string): Promise<Caller>;
+  /** [checkRevoked]: also refuses a token of a disabled or signed-out account (one more Auth call). */
+  verifyIdToken(token: string, checkRevoked?: boolean): Promise<Caller>;
   /** Throws if the App Check token isn't valid. */
   verifyAppCheck(token: string): Promise<void>;
 }
@@ -86,6 +87,20 @@ export function callerLabel(caller: Caller): string {
 }
 
 /**
+ * Routes where a token must still be live in Auth, not just unexpired: staff
+ * and money. A disabled or de-staffed account is refused at once instead of
+ * keeping access for up to an hour. Matched on the route pattern.
+ */
+const revocationChecked = [
+  /^\/v1\/staff\//,
+  /^\/v1\/payments\/(release|reconcile)$/,
+  /^\/v1\/teams\/[^/]+\/payouts\/(link|session)$/,
+  /^\/v1\/tournaments\/[^/]+\/payments\/[^/]+(\/refund)?$/,
+];
+export const needsFreshToken = (routeUrl: string | undefined): boolean =>
+  routeUrl !== undefined && revocationChecked.some((r) => r.test(routeUrl));
+
+/**
  * Reads `Authorization: Bearer <ID token>` into `req.caller` (null when
  * absent) and checks the App Check header the way callables do: required
  * when [enforceAppCheck], otherwise checked only to log bad ones.
@@ -111,7 +126,7 @@ export function registerAuth(app: FastifyInstance, verifier: TokenVerifier, enfo
     const match = header?.match(/^Bearer (.+)$/);
     if (!match) return;
     try {
-      req.caller = await verifier.verifyIdToken(match[1]);
+      req.caller = await verifier.verifyIdToken(match[1], needsFreshToken(req.routeOptions.url));
     } catch {
       if (!open) throw new ApiError("unauthenticated", "Your session has expired. Sign in again.");
     }
