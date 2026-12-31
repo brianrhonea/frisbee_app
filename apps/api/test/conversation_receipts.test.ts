@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { receivedLimit } from "../src/messages/routes.js";
+import { blockedMessage } from "../src/moderation/service.js";
 import { FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 const t0 = Date.UTC(2026, 10, 14, 12);
@@ -11,7 +12,7 @@ let now = t0;
 const tick = () => new Date((now += 1000));
 
 let store: FakeStore;
-let call: (method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: object, uid?: string | null) => Promise<{ statusCode: number; json: () => any }>;
+let call: (method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: object, uid?: string | null) => Promise<{ statusCode: number; json: () => any; body: string }>;
 
 const CONV = "conversations/amy_ben";
 const base = "/v1/conversations/amy_ben";
@@ -295,6 +296,76 @@ describe("PUT /read-receipts", () => {
     expect((await receipts("ben", true)).statusCode).toBe(204);
     expect(Object.keys(store.doc("users/ben")!.receiptsOff as object)).toHaveLength(1000);
   });
+});
+
+describe("a blocked one-to-one chat", () => {
+  const block = async (by: string, other: string) =>
+    expect((await call("PUT", `/v1/me/blocks/${other}`, undefined, by)).statusCode).toBe(204);
+  /** Blocks after the request's first checks and before its transaction. */
+  const blockBeforeNextTransaction = (by: string, other: string) => {
+    const real = store.transact.bind(store);
+    store.transact = async (fn) => {
+      store.transact = real;
+      await block(by, other);
+      return real(fn);
+    };
+  };
+
+  for (const [name, by, other] of [
+    ["the caller blocked them", "ben", "amy"],
+    ["they blocked the caller", "amy", "ben"],
+  ] as const) {
+    it(`shares nothing on read or received when ${name}, and answers as usual`, async () => {
+      await block(by, other);
+      const before = conv();
+      const at = tick();
+      const got = await received("ben");
+      expect([got.statusCode, got.body]).toEqual([204, ""]);
+      expect(conv()).toEqual(before);
+      const res = await read("ben");
+      expect([res.statusCode, res.body]).toEqual([204, ""]);
+      expect(conv()).toEqual(before);
+      expect(store.doc("users/ben/dmReads/amy_ben")?.readAt).toEqual(at);
+    });
+
+    it(`sees a block inside the transaction when ${name}`, async () => {
+      const before = conv();
+      tick();
+      blockBeforeNextTransaction(by, other);
+      expect((await received("ben")).statusCode).toBe(204);
+      expect(conv()).toEqual(before);
+      await call("DELETE", `/v1/me/blocks/${other}`, undefined, by);
+      blockBeforeNextTransaction(by, other);
+      expect((await read("ben")).statusCode).toBe(204);
+      expect(conv()).toEqual(before);
+    });
+
+    it(`refuses a send that a block overtakes, writing nothing, when ${name}`, async () => {
+      const before = conv();
+      tick();
+      blockBeforeNextTransaction(by, other);
+      const res = await send("ben");
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.message).toBe(blockedMessage);
+      expect(conv()).toEqual(before);
+      expect([...store.docs.keys()].filter((k) => k.startsWith(`${CONV}/messages/`))).toEqual([]);
+    });
+  }
+
+  for (const [id, kind] of [["g-abc", "group"], ["g-tour", "tournament"]] as const) {
+    it(`leaves a ${kind} chat as it was, block or not`, async () => {
+      await block("amy", "ben");
+      store.put(`conversations/${id}`, { kind, participants: ["amy", "ben"], names: {}, lastMessageAt: new Date(t0), lastSenderId: "amy", readAt: {} });
+      const url = `/v1/conversations/${id}`;
+      const at = tick();
+      await received("ben", url);
+      expect(store.doc(`conversations/${id}`)?.deliveredAt).toEqual({ ben: at });
+      const later = tick();
+      await read("ben", url);
+      expect(store.doc(`conversations/${id}`)?.readAt).toEqual({ ben: later });
+      expect((await send("ben", url)).statusCode).toBe(201);
+    });
+  }
 });
 
 describe("rate limits", () => {

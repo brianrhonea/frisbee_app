@@ -7,12 +7,19 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.69.1 - 2026-12-31
+
+Receipt privacy.
+
+- In a direct conversation where either person blocked the other, `POST /v1/conversations/:id/read` saves only the caller's own private read time (no shared `readAt` or `deliveredAt`) and `/received` writes nothing; both still answer 204. A send overtaken by a block is refused inside its transaction (403). Group and tournament chats are unchanged.
+- Firestore rules, for the app builds that still write conversations themselves (deployed separately): the preview write is refused from someone muted or suspended, and in a direct chat when either blocked the other or the other isn't marked an adult; a direct chat's write of `readAt` alone is refused when either blocked the other or the writer's read receipts are off (the preview write still carries `readAt` with receipts off, or those builds couldn't send); your own `readAt` can only be left alone or set to the server's time.
+
 ## 0.69.0 - 2026-12-31
 
 Followers and following lists (`docs/specifications/contracts/follow-lists.md`).
 
 - New `GET /v1/players/:uid/followers` and `/following` (`?after=`, `?q=`; `FollowListPage`): the people the caller also follows first, then 50 a page; search looks through up to 500 follows. A private profile the caller can't open answers 403; a block either way or no profile answers 404.
-- New `GET /v1/players/:uid/followed-by` (`FollowedBy`): up to 3 of the people the caller follows who follow this player, and how many there are. Answered for private profiles too.
+- New `GET /v1/players/:uid/followed-by` (`FollowedBy`): up to 3 of the people the caller follows who follow this player, and how many there are. Answered for private profiles too, with how many posts a private profile has (`posts`, counted up to 50; only the number).
 - Blocked people, deleted accounts and accounts not confirmed as adults are never listed or counted (in report mode too).
 - Per member per instance: lists 60 a minute, searches 20, `followed-by` 120.
 - No rules or index change (it uses the collection-group index on `follows.key`). Tests: `follow_lists.test.ts`, `follow_lists.emulator.test.ts`.

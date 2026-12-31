@@ -44,6 +44,10 @@ import '../ui/explore/view_models/explore_viewmodel.dart';
 import '../ui/explore/view_models/player_search_viewmodel.dart';
 import '../ui/explore/widgets/rankings_screen.dart';
 import '../ui/explore/widgets/explore_screen.dart';
+import '../data/services/connectivity_service.dart';
+import '../domain/models/follow_list.dart';
+import '../ui/follow/view_models/follow_lists_viewmodel.dart';
+import '../ui/follow/widgets/follow_lists_screen.dart';
 import '../ui/profile/view_models/player_profile_viewmodel.dart';
 import '../ui/profile/widgets/profile_screen.dart';
 import '../ui/schedule/view_models/schedule_viewmodel.dart';
@@ -235,6 +239,23 @@ Widget playerPage(String uid) => ViewModelHost(
   key: ValueKey(uid),
   create: (c) => playerProfileViewModel(c, uid),
   builder: (_, vm) => PlayerProfileScreen(viewModel: vm),
+);
+
+/// A player's followers and following, opened on [list].
+Widget followListsPage(String uid, FollowListKind list) => ViewModelHost(
+  key: ValueKey('follow-lists-$uid'),
+  create: (c) => FollowListsViewModel(
+    uid: uid,
+    followRepository: c.read(),
+    profileRepository: c.read(),
+    authRepository: c.read(),
+    notificationRepository: c.read(),
+  ),
+  builder: (context, vm) => FollowListsScreen(
+    viewModel: vm,
+    initial: list,
+    connectivity: readOptional<ConnectivityService>(context),
+  ),
 );
 
 /// The signed-in user's own profile.
