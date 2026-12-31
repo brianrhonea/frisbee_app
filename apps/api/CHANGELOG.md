@@ -7,6 +7,13 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.69.1 - 2026-12-31
+
+Receipt privacy.
+
+- In a direct conversation where either person blocked the other, `POST /v1/conversations/:id/read` saves only the caller's own private read time (no shared `readAt` or `deliveredAt`) and `/received` writes nothing; both still answer 204. A send overtaken by a block is refused inside its transaction (403). Group and tournament chats are unchanged.
+- Firestore rules, for the app builds that still write conversations themselves (deployed separately): the preview write is refused from someone muted or suspended, and in a direct chat when either blocked the other or the other isn't marked an adult; a direct chat's `readAt` write is refused when either blocked the other or the writer's read receipts are off; your own `readAt` can only be left alone or set to the server's time.
+
 ## 0.69.0 - 2026-12-31
 
 Followers and following lists (`docs/specifications/contracts/follow-lists.md`).

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { deleteDoc, deleteField, doc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 let env: RulesTestEnvironment;
@@ -54,8 +54,9 @@ describe("users/{uid} holding receiptsOff", () => {
 });
 
 describe("conversations/{id} holding deliveredAt", () => {
-  it("still takes the client's read receipt and preview", async () => {
-    await assertSucceeds(updateDoc(doc(db(), "conversations", CONV), { [`readAt.${ME}`]: serverTimestamp() }));
+  it("still takes the client's preview, and refuses the read receipt with the chat switched off", async () => {
+    // Changed on purpose: the lone readAt write used to succeed here.
+    await assertFails(updateDoc(doc(db(), "conversations", CONV), { [`readAt.${ME}`]: serverTimestamp() }));
     await assertSucceeds(
       updateDoc(doc(db(), "conversations", CONV), {
         lastMessage: "hi",
@@ -86,5 +87,195 @@ describe("conversations/{id} holding deliveredAt", () => {
     };
     await assertFails(setDoc(doc(db(), "conversations", `${ME}_cal`), { ...fresh, deliveredAt: {} }));
     await assertSucceeds(setDoc(doc(db(), "conversations", `${ME}_cal`), fresh));
+  });
+});
+
+// What old app builds (up to 0.0.75) still write themselves, and who may.
+const seed = (path: string, data: object) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+const past = () => new Date(Date.now() - 60_000);
+const ref = (id = CONV) => doc(db(), "conversations", id);
+const readIt = (id = CONV, value: unknown = serverTimestamp()) => updateDoc(ref(id), { [`readAt.${ME}`]: value });
+const preview = (extra: Record<string, unknown> = {}) => ({
+  lastMessage: "hi",
+  lastMessageAt: serverTimestamp(),
+  lastSenderId: ME,
+  [`names.${ME}`]: "Amy",
+  ...extra,
+});
+/** An old build's send: the message and the preview in one batch. */
+const sendIt = (id = CONV) => {
+  const fs = db();
+  const batch = writeBatch(fs);
+  batch.set(doc(fs, "conversations", id, "messages", "m1"), {
+    authorId: ME,
+    authorName: "Amy",
+    text: "hi",
+    attachments: [],
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(fs, "conversations", id), preview({ [`readAt.${ME}`]: serverTimestamp() }));
+  return batch.commit();
+};
+/** An old build's read: the private marker and the receipt in one batch. */
+const openIt = (id = CONV) => {
+  const fs = db();
+  const batch = writeBatch(fs);
+  batch.set(doc(fs, "users", ME, "dmReads", id), { readAt: serverTimestamp() }, { merge: true });
+  batch.update(doc(fs, "conversations", id), { [`readAt.${ME}`]: serverTimestamp() });
+  return batch.commit();
+};
+/** As the API writes a block: both people get a document. */
+const block = async (by: string, other: string) => {
+  await seed(`users/${by}/blocks/${other}`, { mine: true });
+  await seed(`users/${other}/blocks/${by}`, { mine: false });
+};
+const GROUP = "g-rcpt";
+const seedGroup = (id = GROUP, kind = "group", extra: object = {}) =>
+  seed(`conversations/${id}`, {
+    kind,
+    name: "Carpool",
+    createdBy: ME,
+    participants: [ME, THEM],
+    names: { [ME]: "Amy", [THEM]: "Ben" },
+    lastMessage: "yo",
+    lastMessageAt: new Date(),
+    lastSenderId: THEM,
+    readAt: {},
+    ...extra,
+  });
+const BLOCKS = [
+  ["they are blocked", ME, THEM],
+  ["they blocked the writer", THEM, ME],
+] as const;
+
+describe("a direct chat's readAt write", () => {
+  beforeEach(() => seed(`users/${ME}`, { readReceipts: true }));
+
+  it("is taken with receipts on: no user document, no setting, or another chat switched off", async () => {
+    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "users", ME)));
+    await assertSucceeds(readIt());
+    await seed(`users/${ME}`, { messagePolicy: "everyone" });
+    await assertSucceeds(readIt());
+    await seed(`users/${ME}`, { readReceipts: true, receiptsOff: { other_x: true } });
+    await assertSucceeds(openIt());
+  });
+
+  for (const [name, user] of [
+    ["the account", { readReceipts: false }],
+    ["this chat", { receiptsOff: { [CONV]: true } }],
+  ] as const) {
+    it(`is refused with receipts off for ${name}`, async () => {
+      await seed(`users/${ME}`, user);
+      await assertFails(readIt());
+      await assertFails(openIt());
+      // The private marker alone still saves.
+      await assertSucceeds(setDoc(doc(db(), "users", ME, "dmReads", CONV), { readAt: serverTimestamp() }));
+    });
+  }
+
+  for (const [name, by, other] of BLOCKS) {
+    it(`is refused when ${name}`, async () => {
+      await block(by, other);
+      await assertFails(readIt());
+      await assertFails(openIt());
+    });
+  }
+
+  for (const [id, kind] of [[GROUP, "group"], ["g-tour", "tournament"]] as const) {
+    it(`is still taken in a ${kind} chat, whatever the settings`, async () => {
+      await seedGroup(id, kind);
+      await seed(`users/${ME}`, { readReceipts: false, receiptsOff: { [id]: true } });
+      await block(ME, THEM);
+      await assertSucceeds(openIt(id));
+    });
+  }
+});
+
+describe("the preview write", () => {
+  it("is taken in an old build's send batch, with every document the rules look at present", async () => {
+    await seed(`users/${ME}`, { readReceipts: true, receiptsOff: {} });
+    await seed(`limits/${ME}`, { mutedUntil: past(), suspended: false });
+    await assertSucceeds(sendIt());
+  });
+
+  // An old build always sends readAt with its preview: refusing it would stop it sending at all.
+  it("still carries an old build's readAt with receipts off", async () => {
+    await seed(`users/${ME}`, { readReceipts: false, receiptsOff: { [CONV]: true } });
+    await assertSucceeds(sendIt());
+  });
+
+  for (const [name, by, other] of BLOCKS) {
+    it(`is refused on its own and in a batch when ${name}`, async () => {
+      await block(by, other);
+      await assertFails(updateDoc(ref(), preview()));
+      await assertFails(sendIt());
+    });
+  }
+
+  for (const [name, limit] of [
+    ["muted", { mutedUntil: new Date(Date.now() + 3_600_000) }],
+    ["suspended", { suspended: true }],
+  ] as const) {
+    it(`is refused from someone ${name}, in a direct chat and a group`, async () => {
+      await seed(`limits/${ME}`, limit);
+      await assertFails(updateDoc(ref(), preview()));
+      await assertFails(sendIt());
+      await seedGroup();
+      await assertFails(updateDoc(ref(GROUP), preview()));
+    });
+  }
+
+  it("is refused to someone not marked an adult", async () => {
+    await seed(`profiles/${THEM}`, { name: "Ben" });
+    await assertFails(updateDoc(ref(), preview()));
+  });
+
+  it("is still taken in a group holding someone blocked", async () => {
+    await seedGroup();
+    await block(ME, THEM);
+    await seed(`limits/${ME}`, { mutedUntil: past() });
+    await assertSucceeds(sendIt(GROUP));
+  });
+});
+
+describe("the writer's own readAt", () => {
+  const bad: [string, () => unknown][] = [
+    ["in the past", past],
+    ["in the future", () => new Date(Date.now() + 3_600_000)],
+    ["removed", deleteField],
+    ["null", () => null],
+    ["not a time", () => "now"],
+  ];
+
+  for (const [name, value] of bad) {
+    it(`can't be ${name}, in a direct or group chat, alone or with a preview`, async () => {
+      await seed(`users/${ME}`, { readReceipts: true });
+      for (const id of [CONV, GROUP]) {
+        if (id === GROUP) await seedGroup();
+        await env.withSecurityRulesDisabled((ctx) =>
+          updateDoc(doc(ctx.firestore(), "conversations", id), { [`readAt.${ME}`]: past() }),
+        );
+        const other = name === "in the past" ? new Date(0) : value();
+        await assertFails(readIt(id, other));
+        await assertFails(updateDoc(ref(id), preview({ [`readAt.${ME}`]: other })));
+      }
+    });
+  }
+
+  it("can't be added as null where there was none", async () => {
+    await assertFails(updateDoc(ref(), preview({ [`readAt.${ME}`]: null })));
+  });
+
+  it("may stay as it is while the preview moves, and the whole map can't go", async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), "conversations", CONV), { [`readAt.${ME}`]: past() }));
+    await assertSucceeds(updateDoc(ref(), preview()));
+    await assertFails(updateDoc(ref(), preview({ readAt: deleteField() })));
+    await assertFails(updateDoc(ref(), { readAt: deleteField() }));
+  });
+
+  it("can't ride along with a group rename", async () => {
+    await seedGroup();
+    await assertFails(updateDoc(ref(GROUP), { name: "New", [`readAt.${ME}`]: past() }));
+    await assertSucceeds(updateDoc(ref(GROUP), { name: "New" }));
   });
 });
