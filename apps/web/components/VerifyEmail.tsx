@@ -2,9 +2,9 @@
 // Verify the email address (account gate, `email_unverified`): Firebase's own
 // verification email, resend, and "I've verified", which reloads the user and
 // gets a token that carries `email_verified` before anything is retried.
-import { sendEmailVerification, signOut, type User } from "firebase/auth";
+import { sendEmailVerification, type User } from "firebase/auth";
 import { useState } from "react";
-import { firebaseAuth } from "@/lib/firebase";
+import { useSignOut } from "@/lib/signOut";
 import { ErrorNote } from "@/components/StatusViews";
 
 export const verifyEmailCopy = {
@@ -19,6 +19,7 @@ export function VerifyEmail({ user, onVerified }: { user: User; onVerified: () =
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const signOut = useSignOut();
 
   async function resend() {
     setBusy(true);
@@ -79,7 +80,7 @@ export function VerifyEmail({ user, onVerified }: { user: User; onVerified: () =
         <button type="button" className="btn" disabled={busy} onClick={() => void resend()}>
           Resend email
         </button>
-        <button type="button" className="link-button small" disabled={busy} onClick={() => void signOut(firebaseAuth()!)}>
+        <button type="button" className="link-button small" disabled={busy} onClick={() => void signOut()}>
           Sign out
         </button>
       </div>

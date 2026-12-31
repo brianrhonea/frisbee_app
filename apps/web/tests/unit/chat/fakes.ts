@@ -7,16 +7,23 @@ type Listener = (() => void) | null;
 export function fakeIndexedDb() {
   const rows = new Map<string, unknown>();
   let broken = false;
+  let keeping = false;
   const later = (fn: () => void) => setTimeout(fn, 0);
   const db = {
     createObjectStore: () => undefined,
     transaction: () => {
+      let failed = false;
       const tx = {
+        error: null,
+        onabort: null as Listener,
         oncomplete: null as Listener,
         onerror: null as Listener,
         objectStore: () => ({
           put: (v: { id: string }) => void rows.set(v.id, structuredClone(v)),
-          delete: (id: string) => void rows.delete(id),
+          delete: (id: string) => {
+            if (!keeping) rows.delete(id);
+            else failed = true;
+          },
           getAll: () => {
             const req = { result: [] as unknown[], onsuccess: null as Listener, onerror: null as Listener };
             req.result = [...rows.values()].map((v) => structuredClone(v));
@@ -25,13 +32,15 @@ export function fakeIndexedDb() {
           },
         }),
       };
-      later(() => tx.oncomplete?.());
+      later(() => later(() => (failed ? tx.onerror?.() : tx.oncomplete?.())));
       return tx;
     },
   };
   return {
     rows,
     breakIt: () => void (broken = true),
+    /** Deletes stop working: the rows stay and the transaction fails. */
+    failDeletes: () => void (keeping = true),
     open: () => {
       if (broken) throw new Error("blocked");
       const req = { result: db, onupgradeneeded: null as Listener, onsuccess: null as Listener, onerror: null as Listener };
