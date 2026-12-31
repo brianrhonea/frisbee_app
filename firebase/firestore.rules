@@ -3215,6 +3215,21 @@ service cloud.firestore {
         return request.resource.data[f].diff(resource.data[f]).affectedKeys()
           .hasOnly([uid()]);
       }
+      // Their own readAt entry is left alone, or set to the server's time:
+      // never past, future, removed or anything that isn't a time.
+      function myReadAtOk() {
+        return !(uid() in request.resource.data.readAt.diff(resource.data.readAt).affectedKeys())
+          || (uid() in request.resource.data.readAt
+              && request.resource.data.readAt[uid()] == request.time);
+      }
+      // As the API's sharesReads() for a direct chat: unless turned off for
+      // the account or for this conversation. Nothing saved means on.
+      function sharesReads() {
+        let me = userDoc(uid());
+        return !exists(me)
+          || (get(me).data.get('readReceipts', true) != false
+              && get(me).data.get('receiptsOff', {}).get(convId, false) != true);
+      }
 
       allow get: if signedIn() && inConversation();
       allow list: if signedIn() && uid() in resource.data.participants;
@@ -3262,6 +3277,13 @@ service cloud.firestore {
       // Posting updates the preview; opening marks it read; whoever a
       // request waits on accepts or declines it. While it waits on them
       // they neither post nor send a read receipt.
+      //
+      // The first two branches are for app builds up to 0.0.75, which write
+      // these themselves; later builds and the website use the API. The
+      // preview can't be tied to its message (the conversation doesn't name
+      // it), so it takes what posting the message takes. It keeps those
+      // builds' readAt even with receipts off: they always send it, and
+      // refusing it would stop them sending.
       allow update: if accountOk() && inConversation() && (
         (changed().hasOnly(['lastMessage', 'lastMessageAt', 'lastSenderId', 'readAt', 'names'])
           && !awaitingMe()
@@ -3269,11 +3291,15 @@ service cloud.firestore {
           && request.resource.data.lastMessageAt == request.time
           && validString(request.resource.data.lastMessage, 200)
           && onlyMine('readAt') && onlyMine('names')
-          && validString(request.resource.data.names[uid()], 80))
+          && myReadAtOk()
+          && validString(request.resource.data.names[uid()], 80)
+          && notMuted()
+          && (isGroup() || (!blockedWith(otherPerson()) && adultProfile(otherPerson()))))
         || (changed().hasOnly(['readAt'])
           && !awaitingMe()
           && onlyMine('readAt')
-          && request.resource.data.readAt[uid()] == request.time)
+          && request.resource.data.readAt[uid()] == request.time
+          && (isGroup() || (!blockedWith(otherPerson()) && sharesReads())))
         || (changed().hasOnly(['status'])
           && awaitingMe()
           && request.resource.data.status in ['accepted', 'declined'])

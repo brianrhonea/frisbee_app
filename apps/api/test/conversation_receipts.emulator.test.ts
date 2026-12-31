@@ -60,4 +60,19 @@ describe("receipts in the real transaction", () => {
     expect((await call("PUT", url, "rcpt-a", { on: true })).statusCode).toBe(204);
     expect(await data("users/rcpt-a")).toEqual({ readReceipts: true, receiptsOff: { other_x: true } });
   });
+
+  it("shares nothing either way once one has blocked the other", async () => {
+    const path = "conversations/rcpt-c_rcpt-d";
+    await db.doc(path).set({ participants: ["rcpt-c", "rcpt-d"], readAt: {}, lastMessageAt: sent, lastSenderId: "rcpt-c" });
+    await db.doc("profiles/rcpt-c").set({ name: "C", adult: true });
+    await db.doc("profiles/rcpt-d").set({ name: "D", adult: true });
+    expect((await call("PUT", "/v1/me/blocks/rcpt-d", "rcpt-c")).statusCode).toBe(204);
+    const before = (await db.doc(path).get()).updateTime!;
+    for (const uid of ["rcpt-d", "rcpt-c"]) {
+      expect((await call("POST", "/v1/conversations/rcpt-c_rcpt-d/received", uid)).statusCode).toBe(204);
+      expect((await call("POST", "/v1/conversations/rcpt-c_rcpt-d/read", uid)).statusCode).toBe(204);
+      expect((await db.doc(`users/${uid}/dmReads/rcpt-c_rcpt-d`).get()).exists).toBe(true);
+    }
+    expect((await db.doc(path).get()).updateTime!.isEqual(before)).toBe(true);
+  });
 });
