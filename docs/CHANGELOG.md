@@ -140,7 +140,7 @@ Plain-language notes for testers are in
 
 **Queue:** each conversation and team room sends on its own, in order, at most four at once; posts and comments still go one at a time. A network failure starts nothing new until the connection is found again. An accepted message that never appears in its thread (word filter, or deleted since) is let go once its loaded thread has had 30 seconds online to show it.
 
-**Receipts** (direct and group conversations): a time on each bubble and, on your own, a clock, one tick (sent), two (delivered), two blue (read). New "Send read receipts" switch per one-to-one chat; groups always show reads. The app now marks every read through the API and reports delivery with `POST /v1/conversations/:id/received`. Needs the matching API (`received`, `read-receipts`, `deliveredAt`); against an older one, ticks stay at one grey unless read. New tokens `receiptRead` and `receiptReadOnAccent`.
+**Receipts** (direct and group conversations): a time on each bubble (in groups, your own time moves from beside your name to beside the ticks) and, on your own, a clock, one tick (sent), two (delivered), two blue (read). New "Send read receipts" switch per one-to-one chat; groups always show reads. The app now marks every read through the API and reports delivery with `POST /v1/conversations/:id/received`. Needs the matching API (`received`, `read-receipts`, `deliveredAt`); against an older one, ticks stay at one grey unless read. New tokens `receiptRead` and `receiptReadOnAccent`.
 
 Chat screenshots on synthetic data: `apps/mobile/test/screenshots/chats_test.dart` (opt-in).
 

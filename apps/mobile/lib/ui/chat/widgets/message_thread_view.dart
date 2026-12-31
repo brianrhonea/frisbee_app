@@ -1727,10 +1727,12 @@ class _FeedRow extends StatelessWidget {
                     '@$handle',
                     style: TextStyle(fontSize: 12, color: c.muted),
                   ),
-                Text(
-                  time == null ? 'Sending…' : _stamp(time),
-                  style: TextStyle(fontSize: 12, color: c.muted),
-                ),
+                // Not where the time is already beside the ticks.
+                if (meta?.time == null)
+                  Text(
+                    time == null ? 'Sending…' : _stamp(time),
+                    style: TextStyle(fontSize: 12, color: c.muted),
+                  ),
                 if (actions.isPinned?.call(m) ?? false)
                   Icon(
                     Icons.push_pin,

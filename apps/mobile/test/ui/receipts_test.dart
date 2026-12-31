@@ -706,6 +706,23 @@ void main() {
       await settle(tester);
       expect(find.byType(MessageMeta), findsOneWidget);
       expect(ticks(), findsOneWidget);
+      // The user's own time is only beside the ticks, not by their name too.
+      final mine = vm.messages.lastWhere(vm.isMine);
+      final stamp = DateFormat.jm().format(mine.createdAt!);
+      expect(find.text(stamp), findsOneWidget);
+      expect(
+        find.textContaining(stamp),
+        findsNWidgets(
+          1 +
+              vm.messages
+                  .where(
+                    (m) =>
+                        !vm.isMine(m) &&
+                        DateFormat.jm().format(m.createdAt!) == stamp,
+                  )
+                  .length,
+        ),
+      );
       others('g-1', read: {'jo': _after});
       await settle(tester);
       expect(find.text('Seen by 1'), findsOneWidget);
