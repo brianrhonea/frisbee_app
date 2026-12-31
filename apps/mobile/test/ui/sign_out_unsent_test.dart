@@ -20,6 +20,8 @@ import 'package:frisbee_app/ui/auth/widgets/agree_terms_screen.dart';
 import 'package:frisbee_app/ui/auth/widgets/choose_username_screen.dart';
 import 'package:frisbee_app/ui/auth/widgets/verify_email_screen.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
+import 'package:frisbee_app/ui/core/ui/confirm_dialog.dart';
+import 'package:frisbee_app/ui/outbox/view_models/sign_out_viewmodel.dart';
 import 'package:frisbee_app/ui/personal/view_models/personal_details_viewmodel.dart';
 import 'package:frisbee_app/ui/personal/widgets/personal_details_screen.dart';
 import 'package:frisbee_app/ui/profile/view_models/profile_viewmodel.dart';
@@ -28,6 +30,7 @@ import 'package:provider/provider.dart';
 
 import '../testing/fakes.dart';
 import '../testing/outbox_fakes.dart';
+import '../ui_harness/harness.dart';
 
 /// Every screen with a Sign out button.
 const _screens = [
@@ -187,6 +190,27 @@ void main() {
     await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('dialog goldens, light and dark', skip: goldenSkip != null, (
+    tester,
+  ) async {
+    Widget dialog(String title, String message) => ConfirmDialog(
+      title: title,
+      message: message,
+      cancelLabel: UnsentQuestion.stay,
+      confirmLabel: UnsentQuestion.confirm,
+      destructive: true,
+    );
+    await expectGoldens(
+      tester,
+      dialog(
+        'Sign out and delete unsent messages?',
+        "You have 2 unsent messages. They'll be deleted from this device.",
+      ),
+      'sign_out_unsent',
+      height: 480,
+    );
+  });
 
   for (final name in _screens) {
     testWidgets('$name: asks, and Stay signed in keeps everything', (
