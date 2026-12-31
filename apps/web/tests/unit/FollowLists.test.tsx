@@ -48,7 +48,7 @@ vi.mock("next/link", () => ({
 }));
 
 import type { FollowedBy, FollowListPage, FollowPerson } from "@stall10/shared";
-import { FollowedByLine } from "@/components/follows/FollowedByLine";
+import { FollowedByLine, useFollowedBy } from "@/components/follows/FollowedByLine";
 import { PlayerView } from "@/components/PlayerPage";
 import { ProfileStats } from "@/components/ProfileStats";
 import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
@@ -63,6 +63,11 @@ beforeAll(() => {
     this.removeAttribute("open");
   };
 });
+
+/** The line with its own read, as the profile wires it. */
+function Line({ uid, canOpen }: { uid: string; canOpen: boolean }) {
+  return <FollowedByLine uid={uid} canOpen={canOpen} found={useFollowedBy(uid)} />;
+}
 
 const person = (uid: string, name: string, over: Partial<FollowPerson> = {}): FollowPerson => ({ uid, name, username: uid, photoUrl: null, private: false, relation: "none", ...over });
 const sam = person("samortiz", "Sam Ortiz", { relation: "following" });
@@ -176,7 +181,7 @@ describe("who sees what: the profile", () => {
     render(
       <ConfirmProvider>
         <ProfileStats uid="maya" isMe={false} posts={1} />
-        <FollowedByLine uid="maya" canOpen />
+        <Line uid="maya" canOpen />
       </ConfirmProvider>,
     );
     expect(screen.queryByRole("link")).toBeNull();
@@ -186,9 +191,9 @@ describe("who sees what: the profile", () => {
 });
 
 describe("Followed by", () => {
-  const line = async (value: FollowedBy) => {
+  const line = async (value: Omit<FollowedBy, "posts">) => {
     api(() => value);
-    render(<FollowedByLine uid="maya" canOpen />);
+    render(<Line uid="maya" canOpen />);
     const link = await screen.findByRole("link");
     return { link, text: link.textContent!.replace(/^[A-Z]*(?=Followed)/, "") };
   };
@@ -217,10 +222,53 @@ describe("Followed by", () => {
     ["an answer of another shape", async () => ({})],
   ])("shows nothing for %s", async (_name, answer) => {
     callApi.mockImplementation(answer);
-    const { container } = render(<FollowedByLine uid="maya" canOpen />);
+    const { container } = render(<Line uid="maya" canOpen />);
     await act(async () => undefined);
     expect(callApi).toHaveBeenCalledWith(expect.anything(), "/v1/players/maya/followed-by");
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("a locked private profile's Posts", () => {
+  const posts = async (answer: Record<string, unknown> | "fails") => {
+    api((path) => (path.endsWith("/followed-by") ? (answer === "fails" ? fail(404, "not_found") : answer) : undefined));
+    view({ locked: true, profile: { private: true } });
+    await act(async () => undefined);
+    return within(stats()).queryByText(/^Posts?$/)?.closest("li") ?? null;
+  };
+  const answer = (n: number | null | undefined, people: FollowPerson[] = [sam]) => ({ people, count: people.length, posts: n });
+
+  it.each([
+    [12, "12", "Posts"],
+    [1, "1", "Post"],
+    [0, "0", "Posts"],
+    [50, "50+", "Posts"],
+  ])("shows the server's %s as %s, first in the card", async (n, value, label) => {
+    const item = await posts(answer(n));
+    expect(item).toHaveTextContent(`${value}${label}`);
+    expect(within(stats()).getAllByRole("listitem")[0]).toBe(item);
+    expect(within(stats()).queryByRole("link")).toBeNull();
+  });
+
+  it("shows it with nobody to name in Followed by", async () => {
+    expect(await posts(answer(7, []))).toHaveTextContent("7Posts");
+    expect(screen.queryByText(/Followed by/)).toBeNull();
+  });
+
+  it.each([
+    ["an older server without the number", answer(undefined)],
+    ["null", answer(null)],
+    ["a failed read", "fails" as const],
+  ])("leaves it out for %s", async (_name, a) => {
+    expect(await posts(a)).toBeNull();
+    expect(within(stats()).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("is not used on a profile you can open", async () => {
+    api((path) => (path.endsWith("/followed-by") ? answer(33) : undefined));
+    view({ profile: { private: true } });
+    await screen.findByText(/Followed by/);
+    expect(within(stats()).queryByText("33")).toBeNull();
   });
 });
 

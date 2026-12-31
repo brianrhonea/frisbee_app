@@ -75,6 +75,9 @@ test.beforeAll(async () => {
   // Cloud Functions keep these counts in production; there is no functions emulator here.
   const counts: Array<[string, number, number]> = [[maya.uid, 6, 3], [dev.uid, 2, 0], [w.users.ada.uid, 3, 4], [blocker.uid, 0, 1], [nia.uid, 2, 0]];
   for (const [uid, followers, following] of counts) await seed.fsSet(`followCounts/user_${uid}`, { followers, following });
+  // Dev has two posts Ada can't see; their number still shows.
+  const devPosts = (await api(dev, "GET", `/v1/players/${dev.uid}`)).posts.length;
+  for (let i = devPosts; i < 2; i++) await api(dev, "POST", "/v1/posts", { body: `Private note ${i + 1}.` });
   // Enough posts for the profile to scroll.
   const mayaPosts = (await api(maya, "GET", `/v1/players/${maya.uid}`)).posts.length;
   for (let i = mayaPosts; i < 4; i++) await api(maya, "POST", "/v1/posts", { body: `Throwing session ${i + 1}. Good hucks today.` });
@@ -212,6 +215,9 @@ test("a private player: plain counts and line, the notice before and after askin
   await openMember(page, `/players/${dev!.uid}`);
   await expect(page.getByText("Follow Dev to see their posts, teams, stats, followers and following. They'll get a request to accept.")).toBeVisible({ timeout: 30_000 });
   await expect(stats(page).getByRole("link")).toHaveCount(0);
+  // The server's count: the card has Posts beside Followers and Following.
+  await expect(stats(page).getByRole("listitem")).toHaveCount(3, { timeout: 30_000 });
+  await expect(stats(page).getByRole("listitem").first()).toHaveText(/^2\s*Posts$/);
   await expect(page.locator(".followed-by")).toContainText("Followed by", { timeout: 30_000 });
   await expect(page.locator("a.followed-by")).toHaveCount(0);
   await check(page, "private-locked");

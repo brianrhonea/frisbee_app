@@ -27,7 +27,8 @@ export function useFollowCounts(uid: string, enabled = true): { followers: numbe
  * One compact card, to the right of the name in the profile header: Posts, Followers, Following (the
  * app's three SummaryTiles). Followers and Following are links when the viewer may open the lists
  * ([canOpen]; always on your own profile) and plain numbers otherwise. Your own Following opens the
- * settings list (/settings/following). Posts is left out until its count is known.
+ * settings list (/settings/following). Posts is left out until its count is known (a locked profile's comes
+ * from the server).
  */
 export function ProfileStats({ uid, isMe, canOpen = false, posts, showPosts = true }: { uid: string; isMe: boolean; canOpen?: boolean; posts: number | null; showPosts?: boolean }) {
   const { followers, following } = useFollowCounts(uid);

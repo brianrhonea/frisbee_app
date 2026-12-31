@@ -8,7 +8,7 @@ here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
 Followers and following lists (owner, 2026-12-31; `docs/specifications/contracts/follow-lists.md`). Needs API 0.69.0; no rules changes.
 
-On a player's profile, Followers and Following open the lists when you may see them (public profiles, private ones you're approved for, your own), with a "Followed by" line under the name. The list is a dialog over the profile on wide screens and the whole screen on a phone, at `/players/{uid}/followers` and `/following` (not indexed), so back returns to the profile where you left it. Search, "People you follow" / "You both follow" first, Follow, Following or Requested on each row, and Show more. Your own Followers can be removed (with a confirmation); your own Following stays in Settings. The private-profile notice says what following gets you and when your request is waiting.
+On a player's profile, Followers and Following open the lists when you may see them (public profiles, private ones you're approved for, your own), with a "Followed by" line under the name. The list is a dialog over the profile on wide screens and the whole screen on a phone, at `/players/{uid}/followers` and `/following` (not indexed), so back returns to the profile where you left it. Search, "People you follow" / "You both follow" first, Follow, Following or Requested on each row, and Show more. Your own Followers can be removed (with a confirmation); your own Following stays in Settings. The private-profile notice says what following gets you and when your request is waiting, and a private profile you can't open shows its number of posts (up to 50+).
 
 ## 0.99.10 — 2026-12-31
 

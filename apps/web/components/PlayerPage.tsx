@@ -14,7 +14,7 @@ import { LocalTime } from "./LocalTime";
 import { MessageButton } from "./MessageButton";
 import { unblockPerson, useBlocks } from "@/lib/moderation";
 import { followListHref, followListIn, forgetListOpened, listWasOpenedFrom, profileHref } from "@/lib/followList";
-import { FollowedByLine } from "./follows/FollowedByLine";
+import { FollowedByLine, useFollowedBy } from "./follows/FollowedByLine";
 import { FollowListDialog } from "./follows/FollowListDialog";
 import { ReportDialog, useBlockPerson } from "./Report";
 import { CoverMenu, type CoverMenuItem } from "@/components/ui/CoverMenu";
@@ -253,8 +253,11 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   const isMe = user?.uid === uid;
   // Followers and following: links, and the lists over this page, for anyone the server lets read them.
   const canOpen = !!user && !locked;
-  const stats = <ProfileStats uid={uid} isMe={isMe} canOpen={canOpen} posts={postCount} showPosts={!locked} />;
-  const followedBy = someoneElse ? <FollowedByLine uid={uid} canOpen={canOpen} /> : null;
+  const found = useFollowedBy(someoneElse && !blocks.hides(uid) ? uid : null);
+  // A locked profile's posts can't be counted here, so the server's number is shown, when it sends one.
+  const shownPosts = locked ? (typeof found?.posts === "number" ? found.posts : null) : postCount;
+  const stats = <ProfileStats uid={uid} isMe={isMe} canOpen={canOpen} posts={shownPosts} />;
+  const followedBy = someoneElse ? <FollowedByLine uid={uid} canOpen={canOpen} found={found} /> : null;
   const listKind = followListIn(pathname);
   const menuItems: CoverMenuItem[] = [
     ...(someoneElse ? [{ id: "report", label: "Report", onSelect: () => setReporting(true) }] : []),
