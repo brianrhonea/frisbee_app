@@ -147,6 +147,8 @@ Plain-language notes for testers are in
 - No data, rules, function or API changes. A new file in the app's outbox
   folder, `discarded.json`, notes what couldn't be removed until next start.
 
+Signing out stops this phone's notifications again: `NotificationRepository` sat below `AuthRepository` in `firebaseProviders`, so the look-up before sign-out failed and was only logged. Test: `test/config/provider_order_test.dart`.
+
 ## 0.0.122 — Followers and following lists
 
 - Followers and Following open a two-tab list from any profile you may see,

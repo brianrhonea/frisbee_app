@@ -14,6 +14,7 @@ Firebase project; App Store builds come from `main` and use production.
 
 - **Signing out with something unsent:** you're asked first, "Sign out and delete unsent messages?". **Stay signed in** keeps them; **Sign out and delete** removes them from the phone.
 - **Deleting your account** also removes anything still waiting to send.
+- **Notifications after signing out:** the phone stops getting that account's notifications. Before, they could keep coming.
 - **Searching followers or following:** a search shows up to 50 people and tells you to type more when there may be others.
 
 ## 0.0.122
