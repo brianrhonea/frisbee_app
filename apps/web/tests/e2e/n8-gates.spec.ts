@@ -21,7 +21,6 @@ const memberOnly = [
   "/tournaments/host",
   "/tournaments/t1/enter",
   "/players/u1",
-  "/staff",
   "/payments/payouts",
 ];
 
@@ -55,6 +54,22 @@ test("the Log in link opens the sign-in page with the destination (the form itse
 test("/profile sends a visitor to sign in and keeps /profile as the destination", async ({ page }) => {
   await page.goto("/profile");
   await expect(page).toHaveURL(/\/sign-in\?next=\/profile$/, { timeout: 30_000 });
+});
+
+test("/staff sends a visitor to sign in, and neither the page nor its HTML names what is there", async ({ page, request }) => {
+  const html = await (await request.get("/staff")).text();
+  expect(html).not.toMatch(/\bReports\b|\bPayments\b|<title>Staff/);
+  await page.goto("/staff");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fstaff$/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /Reports|Payments/ })).toHaveCount(0);
+});
+
+test("an unknown address says so and offers the way home", async ({ page }) => {
+  const res = await page.goto("/no-such-page");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Return home" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("/home is Home", async ({ page }) => {

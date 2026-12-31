@@ -1,5 +1,5 @@
 "use client";
-import type { ModerationAccess, ReportInfo, StaffAction } from "@stall10/shared";
+import type { ReportInfo, StaffAction } from "@stall10/shared";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useAuth } from "./AuthProvider";
@@ -16,12 +16,12 @@ const confirms: Partial<Record<StaffAction, { title: string; message?: string; c
 /**
  * Every open report, newest first, for Hylite's staff (App Store
  * guideline 1.2): remove the content, dismiss the report, warn the author,
- * or suspend their account (and lift it). A staff tool, on the website only.
+ * or suspend their account (and lift it). A staff tool, on the website only,
+ * shown inside StaffOnly.
  */
 export function StaffQueue() {
   const askConfirm = useConfirm();
   const { user } = useAuth();
-  const [staff, setStaff] = useState<boolean | null>(null);
   const [reports, setReports] = useState<ReportInfo[] | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -30,9 +30,7 @@ export function StaffQueue() {
   const load = useCallback(async () => {
     if (!user) return;
     try {
-      const access = await callApi<ModerationAccess>(user, "/v1/me/moderation");
-      setStaff(access.staff);
-      if (access.staff) setReports((await callApi<{ reports: ReportInfo[] }>(user, "/v1/staff/reports")).reports);
+      setReports((await callApi<{ reports: ReportInfo[] }>(user, "/v1/staff/reports")).reports);
     } catch (e) {
       setError(problem(e, "Couldn't load the reports."));
     }
@@ -58,7 +56,6 @@ export function StaffQueue() {
     }
   }
 
-  if (staff === false) return <p className="empty">This page is for Hylite&apos;s staff.</p>;
   return (
     <div className="stack">
       {error && <ErrorNote>{error}</ErrorNote>}
