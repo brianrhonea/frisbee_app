@@ -46,7 +46,7 @@ declare module "fastify" {
      * `ageOk`: building a searchable profile while the email or Terms are
      * still pending, but never for an account that isn't an adult.
      */
-    accountGate?: "open" | "age";
+    accountGate?: "open" | "age" | "reads";
   }
 }
 
@@ -130,10 +130,11 @@ export function registerAuth(app: FastifyInstance, verifier: TokenVerifier, enfo
     } catch {
       if (!open) throw new ApiError("unauthenticated", "Your session has expired. Sign in again.");
     }
-    // The account gate: every write except the open ones. Before the body
+    // The account gate: every write except the open ones, and the reads that
+    // ask for it ("reads": who follows whom). Before the body
     // is read, so nothing about an incomplete account's request is used.
     const gate = req.routeOptions.config?.accountGate;
-    if (req.caller && !open && gate !== "open" && !readMethods.has(req.method)) {
+    if (req.caller && !open && gate !== "open" && (gate === "reads" || !readMethods.has(req.method))) {
       const missing = accountGateMissing(req.caller, gate === "age" ? ["age"] : undefined);
       if (missing.length > 0) {
         // Report-only (ACCOUNT_GATE_MODE=report), for a first rollout: say what

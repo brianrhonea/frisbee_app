@@ -73,6 +73,9 @@ function setup(options: { mode?: "enforce" | "report"; users?: FakeUsers } = {})
         .slice(0, 300)
         .map((d) => String(d.targetId));
     },
+    async followsPerson(uid: string, other: string) {
+      return store.doc(`users/${uid}/follows/user_${other}`) != null;
+    },
     async profiles(ids: string[]) {
       return new Map(ids.filter((id) => store.doc(`profiles/${id}`)).map((id) => [id, store.doc(`profiles/${id}`)!] as const));
     },
@@ -214,6 +217,45 @@ describe("who sees what", () => {
     t.block("star", "me");
     t.wait(61_000); // block answers are kept a minute
     expect((await t.get("/v1/players/star/followed-by")).statusCode).toBe(404);
+  });
+
+  it("opens them to an approved follower who follows more people than one read covers", async () => {
+    t.person("star", { private: true });
+    const many = fans(300, "aaa");
+    for (const u of many) t.follow("me", u);
+    t.follow("me", "star");
+    expect((await t.get("/v1/players/star/followers")).statusCode).toBe(200);
+    t.unfollow("me", "star");
+    expect((await t.get("/v1/players/star/followers")).statusCode).toBe(403);
+  });
+
+  it("answers only complete accounts when the gate is enforced, and only logs the rest in report mode", async () => {
+    const as = (token: string, on: ReturnType<typeof setup>, path: string) =>
+      on.app.inject({ method: "GET", url: `/v1/players/star/${path}`, headers: { authorization: `Bearer ${token}:me` } });
+    const report = setup({ mode: "report" });
+    report.person("star");
+    for (const path of paths) {
+      for (const token of ["unverified", "noage", "noterms", "oldterms", "bare"]) {
+        const res = await as(token, t, path);
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error.code).toBe("account_incomplete");
+        expect((await as(token, report, path)).statusCode).toBe(200);
+      }
+      expect((await as("token", t, path)).statusCode).toBe(200);
+    }
+  });
+
+  it("keeps the lists of an account the adult-only gate hides, but not from itself", async () => {
+    t.users.minors.add("star");
+    for (const path of paths) {
+      expect((await t.get(`/v1/players/star/${path}`)).statusCode).toBe(404);
+      expect((await t.get(`/v1/players/star/${path}`, "star")).statusCode).toBe(200);
+    }
+  });
+
+  it("refuses ids Firestore reserves", async () => {
+    for (const path of paths) expect((await t.get(`/v1/players/__x__/${path}`)).statusCode).toBe(404);
+    expect((await t.get("/v1/players/star/followers?after=__x__")).statusCode).toBe(400);
   });
 
   it("refuses them with a follow request still pending", async () => {
@@ -407,8 +449,16 @@ describe("people left out", () => {
     expect(await report.followedBy("star")).toEqual({ people: [], count: 0, posts: null });
   });
 
+  it("answers an error, never a name, when the lookup fails in enforce mode", async () => {
+    t.users.broken = true;
+    for (const path of [...paths, "followers?q=Name"]) {
+      const res = await t.get(`/v1/players/star/${path}`);
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ error: { code: "internal", message: "Something went wrong. Try again." } });
+    }
+  });
+
   it.each([
-    ["the lookup fails (enforce)", () => setup(), true],
     ["the lookup fails (report)", () => setup({ mode: "report" }), true],
     ["there is no lookup", () => setup({ users: new FakeUsers() }), false],
   ])("is everyone when %s", async (_, make, broken) => {
@@ -567,7 +617,8 @@ describe("search", () => {
     }
     // ann and bob come before every fan, so the 500 read end at fan497.
     expect(await found("needle", kind)).toEqual(["fan490"]);
-    expect((await found("name fan", kind)).length).toBeGreaterThan(400);
+    // At most 50 people answer a search.
+    expect((await found("name fan", kind)).length).toBe(50);
   });
 });
 

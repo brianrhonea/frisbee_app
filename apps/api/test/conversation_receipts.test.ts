@@ -352,6 +352,49 @@ describe("a blocked one-to-one chat", () => {
     });
   }
 
+  for (const [name, by, other] of [
+    ["the caller blocked them", "ben", "amy"],
+    ["they blocked the caller", "amy", "ben"],
+  ] as const) {
+    it(`takes no reaction or typing mark, but clears them, when ${name}`, async () => {
+      const m = `${CONV}/messages/m1`;
+      store.put(m, { authorId: "amy", text: "yo", reactions: { ben: "🔥" } });
+      store.put(`${CONV}/typing/ben`, { at: new Date(now) });
+      await block(by, other);
+      const react = (emoji: string | null) => call("PUT", `${base}/messages/m1/reaction`, { emoji }, "ben");
+      const typing = (on: boolean) => call("PUT", `${base}/typing`, { typing: on }, "ben");
+      const res = await react("👍");
+      expect([res.statusCode, res.json().error.message]).toEqual([403, blockedMessage]);
+      expect(store.doc(m)?.reactions).toEqual({ ben: "🔥" });
+      expect((await react(null)).statusCode).toBe(204);
+      expect(store.doc(m)?.reactions).toEqual({});
+      expect((await typing(false)).statusCode).toBe(204);
+      expect((await typing(true)).statusCode).toBe(204);
+      expect(store.doc(`${CONV}/typing/ben`)).toBeUndefined();
+    });
+
+    it(`can't accept a request, only decline it, when ${name}`, async () => {
+      store.put(CONV, { ...conv(), status: "request", requestedOf: "ben" });
+      await block(by, other);
+      const answer = (accept: boolean) => call("PUT", `${base}/request`, { accept }, "ben");
+      expect((await answer(true)).statusCode).toBe(403);
+      expect(conv().status).toBe("request");
+      expect((await answer(false)).statusCode).toBe(204);
+      expect(conv().status).toBe("declined");
+    });
+  }
+
+  it("shows a request's sender no reaction or typing before it is accepted", async () => {
+    store.put(CONV, { ...conv(), status: "request", requestedOf: "ben" });
+    store.put(`${CONV}/messages/m1`, { authorId: "amy", text: "yo" });
+    expect((await call("PUT", `${base}/messages/m1/reaction`, { emoji: "👍" }, "ben")).statusCode).toBe(412);
+    expect(store.doc(`${CONV}/messages/m1`)?.reactions).toBeUndefined();
+    expect((await call("PUT", `${base}/typing`, { typing: true }, "ben")).statusCode).toBe(204);
+    expect(store.doc(`${CONV}/typing/ben`)).toBeUndefined();
+    await call("PUT", `${base}/request`, { accept: true }, "ben");
+    expect((await call("PUT", `${base}/messages/m1/reaction`, { emoji: "👍" }, "ben")).statusCode).toBe(204);
+  });
+
   for (const [id, kind] of [["g-abc", "group"], ["g-tour", "tournament"]] as const) {
     it(`leaves a ${kind} chat as it was, block or not`, async () => {
       await block("amy", "ben");

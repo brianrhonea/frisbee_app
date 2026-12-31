@@ -13,6 +13,9 @@ Receipt privacy.
 
 - In a direct conversation where either person blocked the other, `POST /v1/conversations/:id/read` saves only the caller's own private read time (no shared `readAt` or `deliveredAt`) and `/received` writes nothing; both still answer 204. A send overtaken by a block is refused inside its transaction (403). Group and tournament chats are unchanged.
 - Firestore rules, for the app builds that still write conversations themselves (deployed separately): the preview write is refused from someone muted or suspended, and in a direct chat when either blocked the other or the other isn't marked an adult; a direct chat's write of `readAt` alone is refused when either blocked the other or the writer's read receipts are off (the preview write still carries `readAt` with receipts off, or those builds couldn't send); your own `readAt` can only be left alone or set to the server's time.
+- Across a block in a direct conversation, and in the rules too: no new reaction (403), typing mark (204, nothing written) or accepted request (403). Clearing your own reaction or typing and declining still work. Before a request is accepted, the person asked can't react (412) or show typing. In the rules, someone who declined can't send a read receipt.
+- Follow lists: complete accounts only (the account gate, which other reads skip); an account the adult-only gate hides keeps its lists to itself (404); a search answers at most 50 people; an approved follower who follows more than 300 people is recognised, on `GET /v1/players/:uid` as well; reserved ids are refused.
+- Request logs keep the path without the query, which can hold names searched for.
 
 ## 0.69.0 - 2026-12-31
 

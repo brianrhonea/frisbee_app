@@ -22,6 +22,16 @@ export function cloudLoggingOptions(level = process.env.LOG_LEVEL ?? "info"): Lo
     level,
     messageKey: "message",
     timestamp: () => `,"time":"${new Date().toISOString()}"`,
+    // As Fastify's own, without the query: a search holds people's names.
+    serializers: {
+      req: (req: { method?: string; url?: string; host?: string; ip?: string; socket?: { remotePort?: number } }) => ({
+        method: req.method,
+        url: req.url?.split("?")[0],
+        host: req.host,
+        remoteAddress: req.ip,
+        remotePort: req.socket?.remotePort,
+      }),
+    },
     formatters: {
       level: (label: string) => ({ severity: severities[label] ?? "DEFAULT" }),
     },

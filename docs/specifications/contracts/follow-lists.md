@@ -6,7 +6,7 @@ Owner-approved 2026-12-31 ("let's work on this feature with those mockups and le
 
 | Viewer | Counts | "Followed by" | Lists |
 |---|---|---|---|
-| Public profile, any signed-in member | shown | shown, opens Followers | open |
+| Public profile, any member with a complete account | shown | shown, opens Followers | open |
 | Private, not an approved follower (including a pending request) | shown with Posts, plain text | shown, plain text | refused by the server |
 | Private, approved follower | shown | shown, opens Followers | open |
 | The player themselves | shown | not shown | open |
@@ -17,7 +17,7 @@ The server decides; a client hiding a link is not the check. Firestore rules don
 
 ## API (0.69.0)
 
-All three need a signed-in caller, answer `cache-control: private, no-store`, and are limited per member per instance: lists 60 a minute, searches 20 a minute, `followed-by` 120 a minute.
+All three need a signed-in caller with a complete account (verified email, confirmed adult, current Terms: `403 account_incomplete`, only logged where the account gate is in report mode), answer `cache-control: private, no-store`, and are limited per member per instance: lists 60 a minute, searches 20 a minute, `followed-by` 120 a minute.
 
 ### `GET /v1/players/:uid/followers` and `GET /v1/players/:uid/following`
 Query: `after` (the cursor from `next`), `q` (search, 2-50 characters after trimming). Answers `FollowListPage`:
@@ -30,7 +30,7 @@ Query: `after` (the cursor from `next`), `q` (search, 2-50 characters after trim
 
 `FollowPerson`: `uid`, `name`, `username` or null, `photoUrl` or null, `private`, `relation`: `self`, `following`, `requested` or `none` (the viewer's relation to them).
 
-Errors: `404 not_found` "No such player." when there is no profile, or a block exists either way; `403 permission_denied` "This profile is private." when private and the viewer is neither the player nor an accepted follower (never with counts or names); `400 invalid_argument` for a bad cursor or search.
+Errors: `404 not_found` "No such player." when there is no profile, the account is hidden by the adult-only gate (enforce mode; not from itself), or a block exists either way; `403 permission_denied` "This profile is private." when private and the viewer is neither the player nor an accepted follower (never with counts or names); `400 invalid_argument` for a bad cursor or search.
 
 ### `GET /v1/players/:uid/followed-by`
 `FollowedBy`: `people` (up to 3 `FollowPerson`), `count` (all of them, including those 3) and `posts` (a private profile's number of posts, counted up to 50 and shown as "50+" from there; null on a public profile, whose posts the viewer can count). Clients show `posts` only while the profile is locked, and leave the number out when it's missing. People the viewer follows who follow this player. Also answered for a private profile the viewer can't open. 404 as above; the viewer's own uid answers `{ people: [], count: 0, posts: null }`.
@@ -47,7 +47,7 @@ Errors: `404 not_found` "No such player." when there is no profile, or a block e
 - Following page: `users/{uid}/follows` where `type == "user"`, document-id order.
 - `relation` is read fresh for the rows returned.
 - `followed-by` may reuse the viewer's follow ids and the matching uids for a minute; the lists reuse nothing.
-- Search scans at most 500 follows, includes people the viewer follows, and matches name or username (contains, case and accents ignored), in one page in `people` (`after` is ignored) with `mutual: []` and `next: null`.
+- Search answers at most 50 people (type more to narrow it) from at most 500 follows, includes people the viewer follows, and matches name or username (contains, case and accents ignored), in one page in `people` (`after` is ignored) with `mutual: []` and `next: null`.
 - The privacy and block checks run on every call and are never served from a cached answer. Block answers may be a minute old, as elsewhere (`BlockLookup`).
 
 ## Clients (app and website, same behaviour)

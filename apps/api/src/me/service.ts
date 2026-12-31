@@ -195,6 +195,8 @@ export class MeService {
     const { follows, profiles, sees } = await this.visibility(viewer, [uid]);
     const data = profiles.get(uid);
     if (!data) throw new ApiError("not_found", "No such player.");
+    // [follows] stops at followReadLimit: a follow past it still counts here.
+    if (!sees(uid) && (await this.repo.followsPerson?.(viewer, uid))) follows.add(uid);
     return { data, follows, sees: sees(uid) };
   }
 
