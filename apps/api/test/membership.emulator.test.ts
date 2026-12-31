@@ -117,7 +117,12 @@ describe("membership on the emulators", () => {
     expect(res.json().error.message).toBe("Club teams are for players 16 and over.");
     expect((await db.doc("teams/m-team").get()).get("memberIds")).not.toContain("m-kid");
     expect((await db.doc("teams/m-team/joins/m-kid").get()).exists).toBe(false);
-    // Inviting them works; accepting is refused, and the invite stays.
+    // Without the confirmed-adult marker they can't be invited (SEC-7), and nothing is stored.
+    await db.doc("profiles/m-kid").set({ name: "Kit" });
+    expect((await call("POST", "/v1/teams/m-team/invites", "m-owner", { uid: "m-kid" })).statusCode).toBe(403);
+    expect((await db.doc("users/m-kid/teamInvites/m-team").get()).exists).toBe(false);
+    // Even with a stale marker, accepting is refused from the sealed date of birth, and the invite stays.
+    await db.doc("profiles/m-kid").set({ adult: true, name: "Kit" });
     expect((await call("POST", "/v1/teams/m-team/invites", "m-owner", { uid: "m-kid" })).statusCode).toBe(200);
     expect((await call("POST", "/v1/me/team-invites/m-team/accept", "m-kid", {})).statusCode).toBe(412);
     expect((await db.doc("users/m-kid/teamInvites/m-team").get()).exists).toBe(true);

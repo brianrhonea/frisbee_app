@@ -35,8 +35,8 @@ beforeAll(async () => {
     method: "DELETE",
   });
   const batch = db.batch();
-  batch.set(db.doc("profiles/owner"), { name: "Olive Owner" });
-  batch.set(db.doc("profiles/viewer"), { name: "Vic Viewer" });
+  batch.set(db.doc("profiles/owner"), { adult: true, name: "Olive Owner" });
+  batch.set(db.doc("profiles/viewer"), { adult: true, name: "Vic Viewer" });
   // As the app writes one (saveMyEvent).
   batch.set(db.doc("users/owner/events/fromApp"), {
     title: "Gym",
