@@ -66,6 +66,7 @@ The board's N2 said "come back to the same page after sign-in". That is **not** 
 | `/p/:postId` | → `/posts/:postId` | Redirect |
 | `/people/:uid` | A player's profile (your own too), over the page | Over |
 | `/people/:uid/followers`, `/people/:uid/following` | Their followers and following, two tabs of one page | Over |
+| `/players/:uid/followers`, `/players/:uid/following` | → `/people/…` (the website's addresses) | Redirect |
 | `/rules` | → `/learn?part=rules` | Redirect |
 
 ### Home, Discover, profile

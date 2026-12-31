@@ -157,6 +157,24 @@ void main() {
       expect(world.follows.followedByCalls, ['maya']);
     });
 
+    testWidgets('signed out: plain counts, no line and no call for it', (
+      tester,
+    ) async {
+      await world.auth.signOut();
+      await open(tester, ProfileCase.public);
+      expect(statLinks(tester), 0);
+      expect(find.byType(FollowedByLine), findsNothing);
+      expect(world.follows.followedByCalls, isEmpty);
+    });
+
+    testWidgets('public profile is accessible in both themes', (tester) async {
+      // With the test font: see loadAppFonts on contrast.
+      for (final theme in GoldenTheme.values) {
+        await pump(tester, world.profile('maya'), theme: theme);
+        await expectAccessible(tester);
+      }
+    });
+
     testWidgets('blocked: no counts and no line', (tester) async {
       world.blocks = const BlockList(hidden: {'maya'});
       await open(tester, ProfileCase.public);

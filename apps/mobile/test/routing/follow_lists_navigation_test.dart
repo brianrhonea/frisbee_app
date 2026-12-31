@@ -149,6 +149,19 @@ void main() {
     expect(find.byType(PlayerProfileScreen), findsOneWidget);
   });
 
+  testWidgets("the website's list address opens the same list", (t) async {
+    await start(t, const Size(390, 844));
+    final router = GoRouter.of(t.element(find.byType(HomeScreen)));
+    router.go('/players/maya/following');
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.byType(FollowListsScreen), findsOneWidget);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      Routes.followingOf('maya'),
+    );
+  });
+
   testWidgets('/profile/following and /settings/following still open', (
     t,
   ) async {

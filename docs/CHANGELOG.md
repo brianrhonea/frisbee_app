@@ -136,6 +136,19 @@ Plain-language notes for testers are in
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
 
+## 0.0.122 — Followers and following lists
+
+- Followers and Following open a two-tab list from any profile you may see,
+  with the people you follow first, search, paging and Follow buttons.
+- "Followed by" under a player's name; the private profile notice names the
+  lists and says when a request is waiting.
+- Your own followers can be removed. Teams in your Following list now open
+  over it, so back returns there.
+- `/players/:uid/followers` and `/following` (the website's addresses) open
+  the same lists.
+- Needs API 0.69.0. No data, rules or function changes. On an older server
+  "Followed by" stays hidden and the lists show "This list isn't available."
+
 ## 0.0.121 — Own profile over another page
 
 Opening your own profile over a full-screen page (your name on a post, a comment, a chat) redirected `/people/:me` to the Profile tab, which pushed a second copy of the tab shell under the same page keys: one copy went blank on the way back. `/people/:me` now shows your profile over the page, with a back arrow at every width. The same double shell is gone from a member opened from a team page over another page, a tournament organizer's Message button (both use `openPage`) and team links in messages (`pushTeamRoute`). Tests: `test/routing/own_profile_over_test.dart`. No data, rules or function changes.

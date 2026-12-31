@@ -99,7 +99,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
           notifyListeners();
         }, onError: (Object _) {}),
       );
-      if (!isMe) _loadFollowedBy(followRepository);
+      if (!isMe && _me.isNotEmpty) _loadFollowedBy(followRepository);
     }
     if (moderationRepository != null) {
       _subs.add(
@@ -140,9 +140,11 @@ class PlayerProfileViewModel extends ChangeNotifier {
     }
   }
 
-  /// Whether Followers and Following open the lists: your own, a public
-  /// profile, or a private one that accepted you. The server decides again.
-  bool get canOpenLists => social && (isMe || (_profile != null && !locked));
+  /// Whether Followers and Following open the lists: signed in, and your
+  /// own, a public profile, or a private one that accepted you. The server
+  /// decides again.
+  bool get canOpenLists =>
+      social && _me.isNotEmpty && (isMe || (_profile != null && !locked));
 
   bool _staff = false;
 

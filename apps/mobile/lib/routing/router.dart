@@ -225,6 +225,13 @@ GoRouter router(
         FollowListKind.values.byName(state.pathParameters['list']!),
       ),
     ),
+    // The website's addresses for the same lists.
+    GoRoute(
+      path: '/players/:uid/:list(followers|following)',
+      redirect: (_, state) =>
+          '/people/${state.pathParameters['uid']}/'
+          '${state.pathParameters['list']}',
+    ),
     // People's posts, over the shell. `/posts` alone goes Home, where the
     // feed is. The composer is an overlay, not a route.
     GoRoute(
