@@ -42,8 +42,11 @@ enum DeliveryState {
   /// The server has it.
   sent,
 
-  /// Everyone else in the conversation has read it.
-  seen,
+  /// It reached everyone else.
+  delivered,
+
+  /// Everyone else has read it, and that may be shown.
+  read,
 
   /// Turned down; the user retries or deletes it.
   failed,
@@ -339,10 +342,27 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   /// Whether [m] is still waiting to go out (sent offline).
   bool isQueued(ChatMessage m) => _pending.containsKey(m.id);
 
+  /// Whether the user's messages carry ticks and every bubble its time:
+  /// direct and group conversations.
+  bool get showsReceipts => false;
+
+  /// How far [message], on the server, has got; [showsReceipts] threads
+  /// override it.
+  @protected
+  DeliveryState receiptOf(ChatMessage message) => DeliveryState.sent;
+
+  /// Whether a read may be shown right now.
+  @protected
+  bool get mayShowRead => false;
+
+  /// The furthest each message has got, so an older snapshot can't take a
+  /// tick back.
+  final _reached = <String, DeliveryState>{};
+
   /// Where [m] stands, for the user's own messages in threads that
-  /// [sendsInstantly]; null elsewhere.
+  /// [sendsInstantly] or show receipts; null elsewhere.
   DeliveryState? deliveryOf(ChatMessage m) {
-    if (!sendsInstantly || !isMine(m)) return null;
+    if (!(sendsInstantly || showsReceipts) || !isMine(m)) return null;
     if (_pending[m.id] case final job?) {
       if (job.state == OutboxState.failed) return DeliveryState.failed;
       return _outbox!.inFlight(job.id)
@@ -350,12 +370,16 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
           : DeliveryState.waiting;
     }
     if (m.createdAt == null) return DeliveryState.sending;
-    return isSeenByAll(m) ? DeliveryState.seen : DeliveryState.sent;
+    if (!showsReceipts) return DeliveryState.sent;
+    var state = receiptOf(m);
+    if (_reached[m.id] case final before? when before.index > state.index) {
+      state = before;
+    }
+    _reached[m.id] = state;
+    return state == DeliveryState.read && !mayShowRead
+        ? DeliveryState.delivered
+        : state;
   }
-
-  /// Whether everyone else has read [message]; false where not shown.
-  @protected
-  bool isSeenByAll(ChatMessage message) => false;
 
   /// The line under [m]: whether it's waiting to send or was turned down,
   /// else its read receipt.

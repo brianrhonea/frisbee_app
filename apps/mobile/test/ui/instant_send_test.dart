@@ -2,7 +2,6 @@
 // the message shows at Send, the offline queue sends it in order, and
 // nothing is lost or posted twice.
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -334,7 +333,7 @@ void main() {
           authorId: testUser.uid,
           authorName: 'Me',
           text: 'Once',
-          createdAt: env.now,
+          createdAt: env.now.add(const Duration(minutes: 1)),
         ),
       );
       env.dms.emit();

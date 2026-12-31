@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.120
+
+- **Sending in chats:** your message appears as soon as you tap Send and the keyboard stays open. If it can't be sent, tap the red "!" to try again.
+- **Ticks:** direct and group messages show the time, then one tick when sent, two when delivered and two blue ticks when read. You can turn read receipts off for a single chat from its menu. Group chats always show them.
+
 ## 0.0.119
 
 - **Playbook:** on phones the pen colours have their own row under the tools, so all four are in reach. A play holds up to 100 arrows (a note says when it is full), and very long cuts are smoothed so they save everywhere. Play names stop at 100 characters and notes at 5,000. Drawing while a save is still going no longer marks the play as saved, and one damaged play no longer stops the playbook from loading.

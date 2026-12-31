@@ -2648,15 +2648,63 @@ class FakeDirectMessageRepository implements DirectMessageRepository {
     return const Result.ok(null);
   }
 
+  /// The conversations each user turned read receipts off for.
+  final receiptsOff = <String, Set<String>>{};
+
+  /// What [setConversationReadReceipts] does; an Error is a failed save,
+  /// and a future that isn't done holds it.
+  Future<Result<void>> Function()? onSetReceipts;
+
+  @override
+  Stream<Set<String>> watchReceiptsOff(String uid) =>
+      _watch(() => Set.of(receiptsOff[uid] ?? const <String>{}));
+
+  /// The signed-in user in tests.
+  var me = testUser.uid;
+
+  @override
+  Future<Result<void>> setConversationReadReceipts(
+    String id, {
+    required bool on,
+  }) async {
+    final result = await onSetReceipts?.call();
+    if (result is Error) return result;
+    final off = receiptsOff[me] ??= {};
+    on ? off.remove(id) : off.add(id);
+    emit();
+    return const Result.ok(null);
+  }
+
+  /// Every [markReceived], in order.
+  final received = <String>[];
+  Future<Result<void>> Function()? onReceived;
+
+  @override
+  Future<Result<void>> markReceived(String id) async {
+    received.add(id);
+    return await onReceived?.call() ?? const Result.ok(null);
+  }
+
+  /// As the server: it shares the read by the reader's settings, always in
+  /// a group, never for a waiting request. [shareReceipt] overrides it,
+  /// for standing in for the other person.
   @override
   Future<Result<void>> markRead(
     String id,
     String uid, {
-    required bool shareReceipt,
+    DateTime? upTo,
+    bool? shareReceipt,
   }) async {
     reads.add(id);
     privateReads[id] = DateTime(2100);
-    if (!shareReceipt) {
+    final conversation = conversations[id]!;
+    final share =
+        shareReceipt ??
+        (!conversation.isRequestFor(uid) &&
+            (conversation.isGroup ||
+                ((readReceipts[uid] ?? true) &&
+                    !(receiptsOff[uid]?.contains(id) ?? false))));
+    if (!share) {
       emit();
       return const Result.ok(null);
     }

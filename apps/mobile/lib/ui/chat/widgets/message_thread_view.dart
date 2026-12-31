@@ -21,6 +21,7 @@ import '../../core/ui/undo_snack_bar.dart';
 import '../../core/ui/user_avatar.dart';
 import '../../videos/widgets/file_video_player.dart';
 import '../view_models/message_thread_viewmodel.dart';
+import 'message_meta.dart';
 import 'reaction_bubble.dart';
 import '../../core/ui/skeleton.dart';
 import '../../../domain/models/moderation.dart';
@@ -835,12 +836,19 @@ class _MessageList extends StatelessWidget {
                       canSwipeReply: canSwipeReply,
                     ),
             ),
-            if (vm.statusFor(m) != null || _onItsWay(vm.deliveryOf(m)))
-              _StatusLine(
+            if (vm.statusFor(m) case final status?)
+              Padding(
                 key: ValueKey('status-${m.id}'),
-                state: vm.deliveryOf(m),
-                text: vm.statusFor(m),
-                failed: vm.isFailed(m),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                child: Text(
+                  status,
+                  textAlign: TextAlign.end,
+                  style: AppText.caption.copyWith(
+                    color: vm.isFailed(m)
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
           ],
         );
@@ -867,9 +875,6 @@ class _MessageList extends StatelessWidget {
     );
   }
 
-  static bool _onItsWay(DeliveryState? state) =>
-      state == DeliveryState.sending || state == DeliveryState.waiting;
-
   static bool _sameDay(DateTime? a, DateTime? b) =>
       a == null || b == null || DateUtils.isSameDay(a, b);
 
@@ -884,58 +889,6 @@ class _MessageList extends StatelessWidget {
       1 => 'Yesterday, ${DateFormat.MMMMd().format(d)}',
       _ => DateFormat.yMMMEd().format(d),
     };
-  }
-}
-
-/// Under a message: a clock while it's on its way, and what there is to
-/// say about it.
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({
-    super.key,
-    required this.state,
-    required this.text,
-    required this.failed,
-  });
-
-  final DeliveryState? state;
-  final String? text;
-  final bool failed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = failed
-        ? theme.colorScheme.error
-        : theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (state == DeliveryState.sending || state == DeliveryState.waiting)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 4),
-              child: Icon(
-                Icons.schedule,
-                size: 14,
-                color: color,
-                // Waiting says so in words.
-                semanticLabel: state == DeliveryState.sending
-                    ? 'Sending'
-                    : null,
-              ),
-            ),
-          if (text case final text?)
-            Flexible(
-              child: Text(
-                text,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelSmall?.copyWith(color: color),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1611,6 +1564,24 @@ class _SlideInState extends State<_SlideIn>
   );
 }
 
+/// The time and ticks [m] shows, if any. In one-to-one bubbles every
+/// message has its time; in a group, the user's own do; in a team room
+/// only a clock, while theirs is on its way.
+MessageMeta? _metaFor(
+  MessageThreadViewModel vm,
+  ChatMessage m, {
+  bool onAccent = false,
+}) {
+  final state = vm.deliveryOf(m);
+  if (!vm.showsReceipts) {
+    return state == DeliveryState.sending || state == DeliveryState.waiting
+        ? MessageMeta(time: null, state: state)
+        : null;
+  }
+  if (vm.style != ThreadStyle.bubbles && !vm.isMine(m)) return null;
+  return MessageMeta(time: m.createdAt, state: state, onAccent: onAccent);
+}
+
 /// Long-press (or right-click) and double-tap handling shared by both row
 /// styles: the actions sheet, or the reaction bubble.
 class _Pressable extends StatefulWidget {
@@ -1713,6 +1684,17 @@ class _FeedRow extends StatelessWidget {
     final vm = viewModel;
     final name = m.authorName.isEmpty ? 'Member' : m.authorName;
     final canOpen = vm.opensProfiles && m.authorId.isNotEmpty;
+    final meta = _metaFor(vm, m);
+    final text = m.text.isEmpty
+        ? null
+        : _MessageText(
+            text: m.text,
+            style: TextStyle(
+              color: time == null ? c.muted : c.ink,
+              fontSize: 15,
+              height: 1.4,
+            ),
+          );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1759,20 +1741,16 @@ class _FeedRow extends StatelessWidget {
               ],
             ),
           ),
-        if (m.text.isNotEmpty)
-          _MessageText(
-            text: m.text,
-            style: TextStyle(
-              color: time == null ? c.muted : c.ink,
-              fontSize: 15,
-              height: 1.4,
-            ),
-          ),
+        if (text != null)
+          if (meta == null) text else TextWithMeta(text: text, meta: meta),
         if (m.event case final e?)
           if (actions.eventCard case final card?) card(m, e),
         if (m.poll case final p?)
           if (actions.pollCard case final card?) card(m, p),
         _Attachments(message: m, viewModel: vm, videoPlayer: videoPlayer),
+        // Nothing written: the time and ticks go under what was sent.
+        if (text == null && meta != null)
+          Align(alignment: Alignment.centerRight, child: meta),
         _ReactionChips(message: m, uid: vm.uid, onReact: actions.onReact),
       ],
     );
@@ -1874,6 +1852,17 @@ class _BubbleRow extends StatelessWidget {
     final ink = mine ? c.onAccent : c.ink;
     const big = Radius.circular(18);
     const small = Radius.circular(6);
+    final meta = _metaFor(vm, m, onAccent: mine && m.text.isNotEmpty);
+    final text = m.text.isEmpty
+        ? null
+        : _MessageText(
+            text: m.text,
+            style: TextStyle(
+              color: sending ? ink.withValues(alpha: 0.7) : ink,
+              fontSize: 15,
+              height: 1.4,
+            ),
+          );
     // Square the corners on the side the run continues.
     final radius = BorderRadius.only(
       topLeft: !mine && !startsRun ? small : big,
@@ -1899,7 +1888,7 @@ class _BubbleRow extends StatelessWidget {
                 children: [
                   if (m.replyTo case final r?)
                     _ReplyQuote(reply: r, onBubble: false),
-                  if (m.text.isNotEmpty)
+                  if (text != null)
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: fill,
@@ -1911,14 +1900,9 @@ class _BubbleRow extends StatelessWidget {
                           horizontal: 12,
                           vertical: 10,
                         ),
-                        child: _MessageText(
-                          text: m.text,
-                          style: TextStyle(
-                            color: sending ? ink.withValues(alpha: 0.7) : ink,
-                            fontSize: 15,
-                            height: 1.4,
-                          ),
-                        ),
+                        child: meta == null
+                            ? text
+                            : TextWithMeta(text: text, meta: meta),
                       ),
                     ),
                   _Attachments(
@@ -1926,6 +1910,12 @@ class _BubbleRow extends StatelessWidget {
                     viewModel: vm,
                     videoPlayer: videoPlayer,
                   ),
+                  // Nothing written: they go under what was sent.
+                  if (text == null && meta != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: meta,
+                    ),
                   _ReactionChips(
                     message: m,
                     uid: vm.uid,

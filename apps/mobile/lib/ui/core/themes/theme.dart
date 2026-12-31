@@ -577,6 +577,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onAccent,
     required this.accentSoft,
     required this.accentInk,
+    required this.receiptRead,
+    required this.receiptReadOnAccent,
     required this.highlight,
     required this.onHighlight,
     required this.highlightSoft,
@@ -647,6 +649,12 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Text on [accentSoft].
   final Color accentInk;
+
+  /// The blue of a read message's ticks on a card or the page.
+  final Color receiptRead;
+
+  /// The same inside an accent-filled bubble.
+  final Color receiptReadOnAccent;
 
   /// Unread / attention fill (indigo): unread dots, count badges and
   /// what is yours to do. Never decoration.
@@ -740,6 +748,8 @@ class AppColors extends ThemeExtension<AppColors> {
     onAccent: Color(0xFFFFFFFF),
     accentSoft: Color(0xFFEEF2FF),
     accentInk: Color(0xFF3730A3),
+    receiptRead: Color(0xFF0284C7),
+    receiptReadOnAccent: Color(0xFF7DD3FC),
     highlight: Color(0xFF4338CA),
     onHighlight: Color(0xFFFFFFFF),
     highlightSoft: Color(0xFFFEF3C7),
@@ -783,6 +793,8 @@ class AppColors extends ThemeExtension<AppColors> {
     onAccent: Color(0xFF18181B),
     accentSoft: Color(0xFF1E1B4B),
     accentInk: Color(0xFFC7D2FE),
+    receiptRead: Color(0xFF38BDF8),
+    receiptReadOnAccent: Color(0xFF1D4ED8),
     highlight: Color(0xFFA5B4FC),
     onHighlight: Color(0xFF18181B),
     highlightSoft: Color(0xFF451A03),
@@ -836,6 +848,8 @@ class AppColors extends ThemeExtension<AppColors> {
       onAccent: l(onAccent, other.onAccent),
       accentSoft: l(accentSoft, other.accentSoft),
       accentInk: l(accentInk, other.accentInk),
+      receiptRead: l(receiptRead, other.receiptRead),
+      receiptReadOnAccent: l(receiptReadOnAccent, other.receiptReadOnAccent),
       highlight: l(highlight, other.highlight),
       onHighlight: l(onHighlight, other.onHighlight),
       highlightSoft: l(highlightSoft, other.highlightSoft),
