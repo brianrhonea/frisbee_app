@@ -148,11 +148,7 @@ class Pill extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: fg,
-        ),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg),
       ),
     );
   }
@@ -368,7 +364,7 @@ class HostedGameRow extends StatelessWidget {
                       meta,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: c.muted),
+                      style: TextStyle(fontSize: 12, color: c.muted),
                     ),
                   ],
                 ),
@@ -420,7 +416,7 @@ class HostedStandingsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final head = TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.6,
       color: c.muted,

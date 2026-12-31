@@ -762,6 +762,43 @@ void main() {
     vm.dispose();
   });
 
+  testWidgets('the hosted tournament page fits at text scale 2.0', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final id = await tester.runAsync(host);
+    final vm = HostedTournamentViewModel(
+      tournamentId: id!,
+      tournamentRepository: repo,
+      teamRepository: teams,
+      authRepository: as('director'),
+      postRepository: posts,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          minScaleFactor: 2,
+          maxScaleFactor: 2,
+          child: child!,
+        ),
+        home: HostedTournamentScreen(viewModel: vm),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Spring Fling'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    for (final tab in ['Teams', 'Schedule', 'News']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$tab tab overflowed');
+    }
+    await tester.pumpWidget(const SizedBox());
+    vm.dispose();
+  });
+
   Future<void> open(WidgetTester tester, HostedTournamentViewModel vm) async {
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;

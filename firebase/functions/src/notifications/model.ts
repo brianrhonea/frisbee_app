@@ -278,6 +278,11 @@ export interface Notice {
   conversationId?: string;
   route: string;
   /**
+   * The person whose action caused this (an inviter, an asker). A recipient
+   * who blocked them, or is blocked by them, gets nothing (deliver.ts).
+   */
+  actorId?: string;
+  /**
    * Feed entry to fold repeats into (one per room or conversation); a new
    * entry each time when unset. Also groups the pushes on the device.
    */
@@ -724,12 +729,13 @@ export function videoCommentNotice(a: {
  * Someone asked to join a group that needs approval. Repeats fold into one
  * entry per group until it's read.
  */
-export function joinRequestNotice(a: { teamId: string; teamName: string; request: Data }): Notice {
+export function joinRequestNotice(a: { teamId: string; teamName: string; request: Data; askerId?: string }): Notice {
   const name = String(a.request.name ?? "") || "Someone";
   return {
     category: "teamActivity",
     teamId: a.teamId,
     route: `/teams/${a.teamId}/members`,
+    ...(a.askerId && { actorId: a.askerId }),
     collapseId: `joinRequest_${a.teamId}`,
     text: (_, count) => ({
       title: `${a.teamName}: request to join`,
@@ -776,15 +782,30 @@ export function joinApprovedNotice(a: { teamId: string; teamName: string; group:
   };
 }
 
+export const inviteRepushMs = 12 * 60 * 60 * 1000;
+
+/**
+ * Whether a write to a team invite should push: a new invite, or one whose
+ * earlier write is over 12 hours old (the rules let the inviter rewrite it
+ * with a new createdAt, so a rewrite can't buzz the phone again and again).
+ */
+export function inviteShouldPush(before: Data | undefined, now: number): boolean {
+  if (!before) return true;
+  const was = millis(before.createdAt);
+  return was === undefined || now - was > inviteRepushMs;
+}
+
 /** An owner or organizer invited the user to join their team or group. */
 export function teamInviteNotice(a: { teamId: string; invite: Data }): Notice {
   const team = String(a.invite.teamName ?? "") || "a team";
   const from = String(a.invite.invitedByName ?? "") || "Someone";
   const kind = a.invite.kind === "community" ? "group" : "team";
+  const inviter = typeof a.invite.invitedBy === "string" && a.invite.invitedBy ? a.invite.invitedBy : undefined;
   return {
     category: "teamActivity",
     teamId: a.teamId,
     route: "/teams",
+    ...(inviter && { actorId: inviter }),
     collapseId: `teamInvite_${a.teamId}`,
     text: () => ({
       title: `You're invited to join ${team}`,

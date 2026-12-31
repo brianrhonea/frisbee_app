@@ -97,6 +97,17 @@ abstract class DirectMessageRepository {
     MessageReply? replyTo,
   });
 
+  /// As [sendMessage], for a thread that shows the message at once: it's
+  /// checked now, handed to the offline queue (saved on the device, sent
+  /// in the background, in order) and its id returned straight away. An
+  /// error means nothing was taken.
+  Result<String> queueMessage(
+    String id, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  });
+
   /// Deletes one of the author's own messages and its attachments.
   Future<Result<void>> deleteMessage(String id, ChatMessage message);
 
@@ -109,11 +120,21 @@ abstract class DirectMessageRepository {
     String? emoji,
   );
 
-  /// Marks the conversation read by [uid] now.
-  Future<Result<void>> markRead(
-    String id,
-    String uid, {
-    required bool shareReceipt,
+  /// Marks the conversation read by [uid] now, up to the message at
+  /// [upTo]: it stops looking unread at once, and the server decides what
+  /// of it the others see.
+  Future<Result<void>> markRead(String id, String uid, {DateTime? upTo});
+
+  /// Tells the server this device has the newest message of [id].
+  Future<Result<void>> markReceived(String id);
+
+  /// The one-to-one conversations [uid] turned read receipts off for.
+  Stream<Set<String>> watchReceiptsOff(String uid);
+
+  /// Read receipts for the user in conversation [id] alone.
+  Future<Result<void>> setConversationReadReceipts(
+    String id, {
+    required bool on,
   });
 
   /// Whether [uid] sends read receipts (and so sees others'); on unless

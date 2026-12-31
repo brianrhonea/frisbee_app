@@ -66,7 +66,7 @@ TestFlight builds can't be edited; a bad build is replaced, not fixed in place.
 - [ ] If the problem is the toolchain (Xcode or macOS update): reinstall the previous Xcode (keep it until the next release succeeds) and rebuild; or start Codemagic's dev workflow by hand (the fallback in `docs/ios-release.md`).
 - [ ] If the Mac is unusable: Codemagic by hand, with the restored backup of secrets and keys if the Mac must be rebuilt.
 - [ ] A compromised API key or signing key: revoke the key in App Store Connect and create a new one [OWNER]; update `~/.hylite-release.env`. Never paste keys into chats or the repo.
-- [ ] Backend or data problems are not fixed by an app rollback: API and Firebase rules roll back through their own runbook (`docs/specifications/3a-rollout-runbook.md`).
+- [ ] Backend or data problems are not fixed by an app rollback: API and Firebase rules roll back through their own runbooks (`firebase/docs/rollback.md`, `apps/api/DEPLOY.md`).
 
 ## Not verified by this checklist
 

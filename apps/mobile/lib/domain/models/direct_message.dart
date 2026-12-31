@@ -137,6 +137,7 @@ class Conversation {
     this.lastMessageAt,
     this.lastSenderId = '',
     this.readAt = const {},
+    this.deliveredAt = const {},
     this.status = ConversationStatus.accepted,
     this.requestedOf,
     this.mine = const ConversationPrivate(),
@@ -185,6 +186,11 @@ class Conversation {
   /// updating theirs (see [myReadAt]).
   final Map<String, DateTime> readAt;
 
+  /// uid → when one of their devices last had the newest message
+  /// (`POST /v1/conversations/:id/received`); missing for people whose app
+  /// hasn't said.
+  final Map<String, DateTime> deliveredAt;
+
   /// Accepted, or a message request (to [requestedOf]).
   final ConversationStatus status;
 
@@ -204,6 +210,7 @@ class Conversation {
     DateTime? lastMessageAt,
     String? lastSenderId,
     Map<String, DateTime>? readAt,
+    Map<String, DateTime>? deliveredAt,
     ConversationStatus? status,
     List<String>? participants,
     String? name,
@@ -219,6 +226,7 @@ class Conversation {
     lastMessageAt: lastMessageAt ?? this.lastMessageAt,
     lastSenderId: lastSenderId ?? this.lastSenderId,
     readAt: readAt ?? this.readAt,
+    deliveredAt: deliveredAt ?? this.deliveredAt,
     status: status ?? this.status,
     requestedOf: requestedOf,
     mine: mine,
@@ -236,6 +244,7 @@ class Conversation {
     lastMessageAt: lastMessageAt,
     lastSenderId: lastSenderId,
     readAt: readAt,
+    deliveredAt: deliveredAt,
     status: status,
     requestedOf: requestedOf,
     mine: mine ?? const ConversationPrivate(),
@@ -408,6 +417,10 @@ class Conversation {
         lastSenderId: map['lastSenderId'] as String? ?? '',
         readAt: {
           for (final e in ((map['readAt'] as Map?) ?? const {}).entries)
+            '${e.key}': ?parseDate(e.value),
+        },
+        deliveredAt: {
+          for (final e in ((map['deliveredAt'] as Map?) ?? const {}).entries)
             '${e.key}': ?parseDate(e.value),
         },
         status: ConversationStatus.parse(map['status']),

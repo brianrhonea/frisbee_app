@@ -54,6 +54,14 @@ describe("starting a conversation", () => {
     expect((await s.call("POST", "/v1/conversations", { with: "cal" })).statusCode).toBe(403);
   });
 
+  it("treats an unknown policy value as nobody, not everyone; an unset one is still everyone", async () => {
+    s.store.put("users/cal", { messagePolicy: "friends-only" });
+    follow("cal", "amy");
+    expect((await s.call("POST", "/v1/conversations", { with: "cal" })).statusCode).toBe(403);
+    // No users doc at all: open, as before.
+    expect((await s.call("POST", "/v1/conversations", { with: "ben" })).json().status).toBe("request");
+  });
+
   it("refuses yourself, unknown players and visitors", async () => {
     expect((await s.call("POST", "/v1/conversations", { with: "amy" })).statusCode).toBe(400);
     expect((await s.call("POST", "/v1/conversations", { with: "ghost" })).statusCode).toBe(404);
@@ -200,6 +208,25 @@ describe("groups", () => {
     expect(id).toMatch(/^g-[A-Za-z0-9]+$/);
     expect(notAdded.sort()).toEqual(["Cal", "Dee"]);
     expect(s.store.doc(`conversations/${id}`)).toMatchObject({ kind: "group", createdBy: "amy", participants: ["amy", "ben"], name: "Carpool" });
+  });
+
+  it("refuses to add someone who blocked, or is blocked by, another member (not only the adder)", async () => {
+    follow("ben", "amy");
+    follow("cal", "amy");
+    follow("dee", "amy");
+    s.store.put("users/ben/blocks/cal", { mine: true });
+    s.store.put("users/cal/blocks/ben", { mine: false });
+    // Creating: ben and cal can't both come in; the first is added, the second isn't.
+    const made = await s.call("POST", "/v1/conversations/groups", { name: "Pair", members: ["ben", "cal", "dee"] });
+    expect(made.statusCode).toBe(201);
+    expect(made.json().notAdded).toEqual(["Cal"]);
+    expect(s.store.doc(`conversations/${made.json().id}`)?.participants).toEqual(["amy", "ben", "dee"]);
+    // Adding later: same refusal, with no hint of why; an unblocked person still joins.
+    s.store.put("conversations/g-abc", { kind: "group", createdBy: "amy", participants: ["amy", "ben"], names: {} });
+    const added = await s.call("POST", "/v1/conversations/g-abc/members", { members: ["cal", "dee"] });
+    expect(added.statusCode).toBe(200);
+    expect(added.json().notAdded).toEqual(["Cal"]);
+    expect(s.store.doc("conversations/g-abc")?.participants).toEqual(["amy", "ben", "dee"]);
   });
 
   it("lets members leave and rename; only the creator removes others; outsiders get nothing", async () => {

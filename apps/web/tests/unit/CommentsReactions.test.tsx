@@ -14,7 +14,7 @@ vi.mock("@/lib/live", () => ({
 }));
 vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: () => false }) }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn() }));
 const paths: string[] = [];
 let mineAnswer: () => Promise<unknown>;
 vi.mock("@/lib/client", async () => {

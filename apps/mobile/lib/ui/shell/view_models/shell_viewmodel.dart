@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/chat/chat_repository.dart';
@@ -14,6 +14,7 @@ import '../../../domain/models/notification.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
+import '../../messages/view_models/delivery_receipts.dart';
 
 /// What the app's frame shows around every page: the signed-in user, their
 /// teams (the sidebar's "Your club"), and unread message and notification
@@ -39,6 +40,16 @@ class ShellViewModel extends ChangeNotifier {
         uid: uid,
       )..addListener(_onTeamChats);
     }
+    final delivery = _delivery = DeliveryReceipts(
+      directMessageRepository: directMessageRepository,
+      uid: uid,
+      inForeground: _inForeground,
+    );
+    try {
+      _lifecycle = AppLifecycleListener(onResume: delivery.report);
+    } on Object {
+      // No binding (a plain unit test).
+    }
     unawaited(_checkPushOffer());
     _subs
       ..add(
@@ -50,6 +61,7 @@ class ShellViewModel extends ChangeNotifier {
       )
       ..add(
         directMessageRepository.watchConversations(uid).listen((c) {
+          delivery.update(c);
           _conversations = c;
           _countMessages(uid);
         }, onError: (Object _) {}),
@@ -72,6 +84,19 @@ class ShellViewModel extends ChangeNotifier {
           notifyListeners();
         }, onError: (Object _) {}),
       );
+  }
+
+  /// Says which conversations' newest messages reached this device.
+  DeliveryReceipts? _delivery;
+  AppLifecycleListener? _lifecycle;
+
+  static bool _inForeground() {
+    try {
+      final s = WidgetsBinding.instance.lifecycleState;
+      return s == null || s == AppLifecycleState.resumed;
+    } on Object {
+      return true;
+    }
   }
 
   final AuthRepository _auth;
@@ -215,6 +240,8 @@ class ShellViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
+    _delivery?.update(const []);
     for (final s in _subs) {
       s.cancel();
     }

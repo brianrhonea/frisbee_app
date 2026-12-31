@@ -90,7 +90,7 @@ ul.st-chips.st-plain { display: flex; }
 .st-tile:hover { border-color: var(--accent); }
 .st-tile.holding { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .st-tile.idle { opacity: 0.55; }
-.st-key { position: absolute; top: 6px; left: 8px; font-size: 0.7rem; opacity: 0.6; }
+.st-key { position: absolute; top: 6px; left: 8px; font-size: var(--text-caption-size); opacity: 0.6; }
 .st-dock { position: sticky; bottom: 8px; z-index: 2; display: grid; gap: 8px; box-shadow: var(--shadow); }
 .st-undo .btn { flex: none; }
 .st-count { font-family: var(--font-score); font-size: 1.6rem; }
@@ -128,7 +128,7 @@ li.st-chip { cursor: default; }
 .st-side-defense { background: var(--field); border: 1px solid var(--line); }
 .st-plays { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .st-play { display: flex; gap: 10px; align-items: baseline; }
-.st-tag { flex: none; width: 96px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; padding: 3px 6px; border-radius: 6px; background: var(--field); }
+.st-tag { flex: none; width: 96px; font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.04em; padding: 3px 6px; border-radius: 6px; background: var(--field); }
 .st-tag-goal, .st-tag-d, .st-tag-catch { color: var(--accent-ink); background: var(--accent-soft); }
 .st-tag-bad, .st-tag-beat { color: var(--ink); background: var(--field); }
 .st-tag-pull, .st-tag-timeout { color: var(--muted); background: var(--field); }

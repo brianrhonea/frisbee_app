@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+
 import 'model_utils.dart';
 
 enum PlayCategory {
@@ -32,10 +34,16 @@ class FieldPoint {
   final double x;
   final double y;
 
-  factory FieldPoint.fromMap(Map<String, dynamic> map) => FieldPoint(
-    (map['x'] as num?)?.toDouble() ?? 0,
-    (map['y'] as num?)?.toDouble() ?? 0,
-  );
+  /// A stored point clamped to the field, or null when it has no finite
+  /// numeric x and y (mirrors `points` in the website's playDoc.ts).
+  static FieldPoint? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final x = raw['x'], y = raw['y'];
+    if (x is! num || y is! num) return null;
+    final dx = x.toDouble(), dy = y.toDouble();
+    if (!dx.isFinite || !dy.isFinite) return null;
+    return FieldPoint(dx.clamp(0.0, 1.0), dy.clamp(0.0, 1.0));
+  }
 
   Map<String, dynamic> toMap() => {'x': x, 'y': y};
 
@@ -67,12 +75,20 @@ class PlayElement {
     label: label ?? this.label,
   );
 
-  factory PlayElement.fromMap(Map<String, dynamic> map) => PlayElement(
-    id: map['id'] as String,
-    kind: enumByName(ElementKind.values, map['kind'], ElementKind.offense),
-    position: FieldPoint.fromMap(Map<String, dynamic>.from(map['position'])),
-    label: map['label'] as String? ?? '',
-  );
+  /// Repairs a stored element; null when it can't be (unknown kind, no
+  /// usable position). The id is checked by [Play.fromMap].
+  static PlayElement? tryParse(Map<String, dynamic> map) {
+    final kind = Play._known(ElementKind.values, map['kind']);
+    final position = FieldPoint.tryParse(map['position']);
+    if (kind == null || position == null) return null;
+    final label = map['label'];
+    return PlayElement(
+      id: map['id'] as String,
+      kind: kind,
+      position: position,
+      label: label is String ? Play._cut(label, Play.maxLabel) : '',
+    );
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -89,14 +105,14 @@ class PlayArrow {
   final ArrowKind kind;
   final List<FieldPoint> points;
 
-  factory PlayArrow.fromMap(Map<String, dynamic> map) => PlayArrow(
-    id: map['id'] as String,
-    kind: enumByName(ArrowKind.values, map['kind'], ArrowKind.cut),
-    points: [
-      for (final p in (map['points'] as List? ?? const []))
-        FieldPoint.fromMap(Map<String, dynamic>.from(p)),
-    ],
-  );
+  /// Repairs a stored arrow; null for an unknown kind or fewer than two
+  /// usable points.
+  static PlayArrow? tryParse(Map<String, dynamic> map) {
+    final kind = Play._known(ArrowKind.values, map['kind']);
+    final pts = Play._points(map['points'], Play.maxArrowPoints);
+    if (kind == null || pts.length < 2) return null;
+    return PlayArrow(id: map['id'] as String, kind: kind, points: pts);
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -117,14 +133,14 @@ class PlayDrawing {
   final DrawingColor color;
   final List<FieldPoint> points;
 
-  factory PlayDrawing.fromMap(Map<String, dynamic> map) => PlayDrawing(
-    id: map['id'] as String? ?? '',
-    color: enumByName(DrawingColor.values, map['color'], DrawingColor.ink),
-    points: [
-      for (final p in (map['points'] as List? ?? const []))
-        FieldPoint.fromMap(Map<String, dynamic>.from(p)),
-    ],
-  );
+  /// Repairs a stored stroke; null for an unknown colour or fewer than two
+  /// usable points.
+  static PlayDrawing? tryParse(Map<String, dynamic> map) {
+    final color = Play._known(DrawingColor.values, map['color']);
+    final pts = Play._points(map['points'], Play.maxDrawingPoints);
+    if (color == null || pts.length < 2) return null;
+    return PlayDrawing(id: map['id'] as String, color: color, points: pts);
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -151,17 +167,29 @@ class PlayStep {
   PlayStep copyWith({String? note, Map<String, List<FieldPoint>>? paths}) =>
       PlayStep(id: id, note: note ?? this.note, paths: paths ?? this.paths);
 
-  factory PlayStep.fromMap(Map<String, dynamic> map) => PlayStep(
-    id: map['id'] as String? ?? '',
-    note: map['note'] as String? ?? '',
-    paths: {
-      for (final e in ((map['paths'] as Map?) ?? const {}).entries)
-        '${e.key}': [
-          for (final p in (e.value as List? ?? const []))
-            FieldPoint.fromMap(Map<String, dynamic>.from(p)),
-        ],
-    },
-  );
+  /// Repairs a stored step: the note is cut, and a path is kept (thinned)
+  /// only for a piece in [pieces] with a valid key.
+  static PlayStep tryParse(Map<String, dynamic> map, Set<String> pieces) {
+    final paths = <String, List<FieldPoint>>{};
+    final raw = map['paths'];
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        final k = e.key;
+        if (k is String &&
+            Play._validId(k) &&
+            pieces.contains(k) &&
+            e.value is List) {
+          paths[k] = Play._points(e.value, Play.maxPathPoints);
+        }
+      }
+    }
+    final note = map['note'];
+    return PlayStep(
+      id: map['id'] as String,
+      note: note is String ? Play._cut(note, Play.maxStepNote) : '',
+      paths: paths,
+    );
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -212,6 +240,85 @@ class Play {
   static const maxElements = 100;
   static const maxDrawings = 100;
   static const maxDrawingPoints = 200;
+  static const maxArrows = 100;
+  static const maxArrowPoints = 200;
+  static const maxName = 100;
+  static const maxNotes = 5000;
+  static const maxSteps = 30;
+  static const maxLabel = 20;
+  static const maxStepNote = 200;
+  static const maxPathPoints = 48;
+
+  static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+  static bool _validId(Object? v) => v is String && _idPattern.hasMatch(v);
+
+  static String _cut(String v, int max) =>
+      v.length <= max ? v : v.substring(0, max);
+
+  /// The enum value named [name], or null (no fallback: an unknown value
+  /// drops the entry, as on the website).
+  static T? _known<T extends Enum>(List<T> values, Object? name) {
+    for (final v in values) {
+      if (v.name == name) return v;
+    }
+    return null;
+  }
+
+  /// The usable points of [raw], clamped, thinned to [max] (ends kept).
+  static List<FieldPoint> _points(Object? raw, int max) {
+    if (raw is! List) return const [];
+    return decimate([for (final p in raw) ?FieldPoint.tryParse(p)], max);
+  }
+
+  /// [points] thinned to at most [max] points, evenly along the path. The
+  /// first and last points are always kept.
+  static List<FieldPoint> decimate(List<FieldPoint> points, int max) {
+    if (points.length <= max || max < 2) return points;
+    final last = points.length - 1;
+    return [
+      for (var i = 0; i < max; i++) points[(i * last / (max - 1)).round()],
+    ];
+  }
+
+  /// Like [fromMap], but null (and a debug note) when the doc can't be read
+  /// at all, so one bad play never takes the rest of the list with it.
+  static Play? tryFromMap(String id, Object? map) {
+    try {
+      if (map is! Map) throw FormatException('play $id is not a map');
+      return Play.fromMap(id, Map<String, dynamic>.from(map));
+    } catch (e) {
+      debugPrint('Skipping unreadable play $id: $e');
+      return null;
+    }
+  }
+
+  /// Repairs each entry of [raw] with [parse] (null = can't be repaired),
+  /// keeping each valid id once and at most [cap] entries (the first ones).
+  /// A [raw] that is not a list gives an empty list.
+  static List<T> _parseList<T>(
+    Object? raw,
+    int cap,
+    T? Function(Map<String, dynamic>) parse,
+  ) {
+    if (raw is! List) return const [];
+    final seen = <String>{};
+    final out = <T>[];
+    for (final item in raw) {
+      try {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final id = m['id'];
+        if (!_validId(id) || seen.contains(id)) continue;
+        final fixed = parse(m);
+        if (fixed == null) continue;
+        seen.add(id as String);
+        out.add(fixed);
+      } catch (e) {
+        debugPrint('Skipping malformed play entry: $e');
+      }
+    }
+    return out.length > cap ? out.sublist(0, cap) : out;
+  }
 
   bool get isNew => id.isEmpty;
   bool get isWhiteboard => kind == PlayKind.whiteboard;
@@ -240,35 +347,40 @@ class Play {
     updatedBy: updatedBy,
   );
 
-  factory Play.fromMap(String id, Map<String, dynamic> map) => Play(
-    id: id,
-    name: map['name'] as String? ?? '',
-    category: enumByName(
-      PlayCategory.values,
-      map['category'],
-      PlayCategory.offense,
-    ),
-    notes: map['notes'] as String? ?? '',
-    elements: [
-      for (final e in (map['elements'] as List? ?? const []))
-        PlayElement.fromMap(Map<String, dynamic>.from(e)),
-    ],
-    arrows: [
-      for (final a in (map['arrows'] as List? ?? const []))
-        PlayArrow.fromMap(Map<String, dynamic>.from(a)),
-    ],
-    steps: [
-      for (final st in (map['steps'] as List? ?? const []))
-        PlayStep.fromMap(Map<String, dynamic>.from(st)),
-    ],
-    kind: enumByName(PlayKind.values, map['kind'], PlayKind.play),
-    drawings: [
-      for (final d in (map['drawings'] as List? ?? const []))
-        PlayDrawing.fromMap(Map<String, dynamic>.from(d)),
-    ],
-    updatedAt: parseDate(map['updatedAt']),
-    updatedBy: map['updatedBy'] as String?,
-  );
+  /// Reads a stored play defensively, mirroring the website's `cleanPlay`:
+  /// entries are repaired (points clamped and thinned, text cut) and only
+  /// what can't be repaired is left out, so a re-save doesn't delete data.
+  factory Play.fromMap(String id, Map<String, dynamic> map) {
+    final elements = _parseList(
+      map['elements'],
+      maxElements,
+      PlayElement.tryParse,
+    );
+    final pieces = {for (final e in elements) e.id};
+    return Play(
+      id: id,
+      name: map['name'] is String ? _cut(map['name'] as String, maxName) : '',
+      category: enumByName(
+        PlayCategory.values,
+        map['category'],
+        PlayCategory.offense,
+      ),
+      notes: map['notes'] is String
+          ? _cut(map['notes'] as String, maxNotes)
+          : '',
+      elements: elements,
+      arrows: _parseList(map['arrows'], maxArrows, PlayArrow.tryParse),
+      steps: _parseList(
+        map['steps'],
+        maxSteps,
+        (m) => PlayStep.tryParse(m, pieces),
+      ),
+      kind: enumByName(PlayKind.values, map['kind'], PlayKind.play),
+      drawings: _parseList(map['drawings'], maxDrawings, PlayDrawing.tryParse),
+      updatedAt: parseDate(map['updatedAt']),
+      updatedBy: map['updatedBy'] is String ? map['updatedBy'] as String : null,
+    );
+  }
 
   Map<String, dynamic> toMap() => {
     'name': name,

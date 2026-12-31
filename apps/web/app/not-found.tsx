@@ -1,9 +1,5 @@
-import { GetTheApp } from "@/components/GetTheApp";
+import { PageNotFound } from "@/components/PageNotFound";
 
 export default function NotFound() {
-  return (
-    <GetTheApp title="We couldn't find that">
-      <p className="lead">It may have been removed, or it&apos;s only in the Hylite app.</p>
-    </GetTheApp>
-  );
+  return <PageNotFound />;
 }

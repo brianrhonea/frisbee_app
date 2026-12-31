@@ -20,6 +20,9 @@ export const routeWriteLimits: Record<string, Limit[]> = {
   "POST /v1/teams/:teamId/invites": [{ max: 20, windowMs: minute }],
   "POST /v1/teams/:teamId/join-requests": [{ max: 10, windowMs: minute }],
   "POST /v1/uploads": [{ max: 30, windowMs: minute }],
+  // Each complete decodes an image (CPU and memory), so it is bounded like the create (P1-1).
+  "POST /v1/uploads/:id/complete": [{ max: 30, windowMs: minute }],
+  "POST /v1/calendars/:id/invites": [{ max: 20, windowMs: minute }, { max: 200, windowMs: day }],
   "PUT /v1/me/identity": [{ max: 10, windowMs: minute }],
   // Each full save is a KMS encrypt and decrypt (the locked-birth-date check), and a
   // refused under-18 date writes a refusal record (F3).
@@ -66,11 +69,13 @@ const reads = new Set(["GET", "HEAD", "OPTIONS"]);
  * front: a host auto-picking a 200-player draft would pass 120 a minute.
  * Their own bucket (draftLimits in drafts/routes.ts) bounds them, and every
  * call that fails (a stranger, or someone off the clock) is counted
- * against the any-write bucket after all (countFailedWrite).
+ * against the any-write bucket after all (countFailedWrite). A message
+ * delivery mark works the same way (receivedLimit in messages/routes.ts).
  */
 export const ownBucket = new Set([
   "POST /v1/tournaments/:tournamentId/divisions/:divisionId/draft/picks",
   "POST /v1/tournaments/:tournamentId/divisions/:divisionId/draft/control",
+  "POST /v1/conversations/:id/received",
 ]);
 
 /** Counts a failed exempt write against [uid]'s any-write bucket; false once it's over. */

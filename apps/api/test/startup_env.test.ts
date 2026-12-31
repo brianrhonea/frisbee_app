@@ -65,6 +65,41 @@ describe("startup environment", () => {
   });
 });
 
+describe("production never runs the account gate report-only", () => {
+  const prod = { NODE_ENV: "production", K_SERVICE: "api", FIREBASE_PROJECT_ID: PROD_PROJECT_ID, PERSONAL_DETAILS_KMS_KEY: kms.PERSONAL_DETAILS_KMS_KEY };
+  const dev = { ...prod, FIREBASE_PROJECT_ID: DEV_PROJECT_ID };
+
+  it("prod + report refuses to start", () => {
+    fails({ ...prod, ACCOUNT_GATE_MODE: "report" }, /ACCOUNT_GATE_MODE must be enforce/);
+    fails({ ...prod, ACCOUNT_GATE_MODE: " Report " }, /ACCOUNT_GATE_MODE must be enforce/);
+    // Not deployed (a local run pointed at prod) is no way round it either.
+    fails({ FIREBASE_PROJECT_ID: PROD_PROJECT_ID, ACCOUNT_GATE_MODE: "report" }, /ACCOUNT_GATE_MODE must be enforce/);
+    fails({ FIREBASE_PROJECT_ID: PROD_PROJECT_ID }, /ACCOUNT_GATE_MODE must be enforce/);
+  });
+
+  it("prod with the variable missing refuses to start (no silent report)", () => {
+    fails(prod, /ACCOUNT_GATE_MODE must be set/);
+  });
+
+  it("prod + enforce starts", () => {
+    expect(assertStartupEnvironment({ ...prod, ACCOUNT_GATE_MODE: "enforce" })).toBe(PROD_PROJECT_ID);
+  });
+
+  it("dev + report starts (the owner flips dev after the claims backfill)", () => {
+    expect(assertStartupEnvironment({ ...dev, ACCOUNT_GATE_MODE: "report" })).toBe(DEV_PROJECT_ID);
+    expect(assertStartupEnvironment({ ...dev, ACCOUNT_GATE_MODE: "enforce" })).toBe(DEV_PROJECT_ID);
+  });
+
+  it("the message names the variable, never a value", () => {
+    try {
+      assertStartupEnvironment({ ...prod, ACCOUNT_GATE_MODE: "report" });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as Error).message).not.toContain("projects/p/");
+    }
+  });
+});
+
 describe("payments off: no Stripe environment", () => {
   // What server.ts builds with no Stripe variables set.
   const gateway = stripeFromEnv({});

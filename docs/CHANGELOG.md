@@ -13,6 +13,8 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.120 | 2026-12-31 | chat instant send and receipts            |                     |
+| 0.0.119 | 2026-12-27 | `fix/playbook-app-hardening` (security L2/L3a/L4) |                     |
 | 0.0.118 | 2026-12-25 | `feature/jan-4-release` (privacy manifest)  |                     |
 | 0.0.117 | 2026-12-25 | `feature/playbook-unified`               |                     |
 | 0.0.116 | 2026-12-16 | `fix/chat-switch-in-place`                  |                     |
@@ -131,6 +133,24 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.120 — Chat: instant send and receipts
+
+**Instant send** (direct messages, groups, team rooms; meeting chat unchanged): Send clears the composer and shows the message at once; the offline queue saves it on the device and sends it in order per conversation. The keyboard stays open. A refused message stays in the thread with a red "!" to retry, and can be deleted.
+
+**Queue:** each conversation and team room sends on its own, in order, at most four at once; posts and comments still go one at a time. A network failure starts nothing new until the connection is found again. An accepted message that never appears in its thread (word filter, or deleted since) is let go once its loaded thread has had 30 seconds online to show it.
+
+**Receipts** (one-to-one): the time and, on your own, a clock, one tick (sent), two (delivered), two blue (read) are always the bottom line of the bubble; under a photo or file with no text they sit just below it. New "Send read receipts" switch per one-to-one chat. The app marks every read through the API and reports delivery for one-to-one chats with `POST /v1/conversations/:id/received`. Needs the matching API (`received`, `read-receipts`, `deliveredAt`); against an older one, ticks stay at one grey unless read. New tokens `receiptRead` and `receiptReadOnAccent`.
+
+**Groups** (and tournament chats): no ticks and no delivery reports; groups always show reads. The time stays beside the name, and a clock sits under your message while it goes. "Seen by N" / "Seen by everyone" under your newest message opens a card listing who has seen it, live; people blocked either way are neither listed nor counted.
+
+**Size:** the time and ticks are two thirds of the message text (10 beside 15) and follow the text size, in one-to-one footers and beside the name in groups and team rooms; meeting chat is as before. A long day heading wraps at large text instead of overflowing.
+
+Chat screenshots on synthetic data: `apps/mobile/test/screenshots/chats_test.dart` (opt-in).
+
+## 0.0.119 — Playbook hardening (security review L2/L3a/L4)
+
+Branch `fix/playbook-app-hardening`. **L2:** `Play.maxArrows` (100, the rule limit) stops `addArrow` with a note ("That's the most arrows a play holds…"); cuts above `Play.maxArrowPoints` (200, the API limit) are thinned with `Play.decimate`, ends kept; the details dialog caps name at `Play.maxName` (100) and notes at `Play.maxNotes` (5000), matching `playLimits` and the rules. **L3a:** `PlayEditorViewModel` counts edits and a finished save clears `dirty` only if nothing changed while it was in flight. **L4:** `Play.fromMap` skips malformed elements, arrows, steps and drawings; wrong-typed name, notes or updatedBy fall back to defaults; `Play.tryFromMap` drops an unreadable doc so `watchPlays` keeps the rest. **L7 (parity with the website's `cleanPlay`):** stored plays are repaired on read, not coerced: points clamped to the field and thinned (200 for arrows and strokes, 48 for step paths), a bad point drops only itself, unknown kinds or colours and bad or duplicate ids drop the entry, labels cut to 20, step notes to 200, name and notes to 100 and 5000, lists capped (100 elements, arrows and strokes; 30 steps); the per-entry `fromMap` factories became `tryParse`. **Pen colours:** below 600 dp they get their own row under the tools (setup and step toolbars); from 600 dp they sit right after the Pen (QA D1: at 600 dp they ran off the edge). Tests: `test/ui/play_hardening_test.dart` (16), `test/domain/play_repair_test.dart` (16), `test/ui/play_hardening_qa_test.dart` (QA, 53). Update-gate goldens regenerated for the version. No data, rules or function changes.
 
 ## 0.0.118 — iOS privacy manifest
 

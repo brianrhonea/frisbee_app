@@ -267,7 +267,7 @@ class WeekDayCell extends StatelessWidget {
                   Text(
                     large ? weekday.toUpperCase() : weekday.substring(0, 1),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
                       letterSpacing: 0.4,
                       color: label,

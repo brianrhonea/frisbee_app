@@ -1,6 +1,6 @@
 # Tournament dashboards: app and web parity decisions (2026-12-03)
 
-The orchestrator made these decisions overnight, working from QA's parity table, the mock-ups and `tournament-dashboard-plan.md`. The product owner reviews them in the morning. Both platforms implement each point the same way. Layout may differ, because each platform keeps its own design. Labels, order, conditions and behaviour must match.
+The orchestrator made these decisions overnight, working from QA's parity table, the mock-ups and the tournament dashboard plan (removed 2026-12-27; in git history). The product owner reviews them in the morning. Both platforms implement each point the same way. Layout may differ, because each platform keeps its own design. Labels, order, conditions and behaviour must match.
 
 ## Fixes everywhere
 1. **Message organizers.**

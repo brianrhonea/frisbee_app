@@ -1,12 +1,23 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { type Caller, requireCaller } from "../auth.js";
 import { hubLimits } from "../hub/routes.js";
-import { limited, type MemoryRateLimiter } from "../limits/memory.js";
+import { ApiError } from "../errors.js";
+import { limited, type MemoryRateLimiter, tooFast } from "../limits/memory.js";
+import type { Limit } from "../limits/model.js";
+import { countFailedWrite } from "../limits/writes.js";
 import type { ConversationService } from "./service.js";
 
 type Conv = { Params: { id: string } };
 type Msg = { Params: { id: string; messageId: string } };
 type Member = { Params: { id: string; uid: string } };
+
+/**
+ * `/received`, per caller, per instance. Apps call it for each new message, so
+ * it has its own count and skips the any-write one (ownBucket in
+ * limits/writes.ts): typing and sending can't use it up, nor it theirs. A call
+ * that fails (not in the conversation) still counts against the any-write one.
+ */
+export const receivedLimit: Limit = { max: 240, windowMs: 60_000 };
 
 /** Direct and group messages, as the signed-in caller. */
 export function conversationRoutes(app: FastifyInstance, convs: ConversationService, limiter: MemoryRateLimiter) {
@@ -41,6 +52,21 @@ export function conversationRoutes(app: FastifyInstance, convs: ConversationServ
   });
   app.post<Conv>("/v1/conversations/:id/read", async (req, reply) => {
     await convs.markRead(caller(req, "respond"), req.params.id);
+    return done(reply);
+  });
+  app.post<Conv>("/v1/conversations/:id/received", async (req, reply) => {
+    const c = requireCaller(req);
+    limited(limiter, `dm-received:${c.uid}`, receivedLimit);
+    try {
+      await convs.received(c, req.params.id);
+    } catch (e) {
+      if (e instanceof ApiError && !countFailedWrite(limiter, c.uid)) throw tooFast();
+      throw e;
+    }
+    return done(reply);
+  });
+  app.put<Conv>("/v1/conversations/:id/read-receipts", async (req, reply) => {
+    await convs.setReadReceipts(caller(req, "respond"), req.params.id, req.body);
     return done(reply);
   });
   app.put<Conv>("/v1/conversations/:id/request", async (req, reply) => {

@@ -37,6 +37,7 @@ import {
 import { type Caller, callerLabel, type UserLookup } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import type { DocQueries } from "../queries.js";
+import { checkNotBlocked } from "../moderation/service.js";
 import { AlreadyExists, type Data, type DocStore, serverTime, type Tx } from "../store.js";
 import {
   addMember,
@@ -69,7 +70,7 @@ import { ClubAgeGate } from "./club_age.js";
 import type { z } from "zod";
 import { creatorRoomPath, newTeamDocuments } from "./documents.js";
 import type { TeamRepository } from "./repository.js";
-import { tooFastMessage } from "./service.js";
+import { checkNotMuted as checkNotMutedShared } from "../posts/author.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 
 
@@ -82,6 +83,7 @@ const p = {
   request: (teamId: string, uid: string) => `teams/${teamId}/joinRequests/${uid}`,
   invite: (uid: string, teamId: string) => `users/${uid}/teamInvites/${teamId}`,
   linkRequest: (orgId: string, teamId: string) => `teams/${orgId}/linkRequests/${teamId}`,
+  profile: (uid: string) => `profiles/${uid}`,
   limits: (uid: string) => `limits/${uid}`,
 };
 
@@ -148,13 +150,9 @@ export class MembershipService {
     return t;
   }
 
-  /** notMuted(): the flood mute the functions set on limits/{uid}. */
-  private async checkNotMuted(uid: string) {
-    const until = (await this.store.get(p.limits(uid)))?.mutedUntil;
-    const now = this.now();
-    if (until instanceof Date && until.getTime() > now) {
-      throw new ApiError("resource_exhausted", tooFastMessage(until.getTime(), now));
-    }
+  /** notMuted(): refuses a suspended account and a flood mute (the shared check, as every other write path). */
+  private checkNotMuted(uid: string) {
+    return checkNotMutedShared(this.store, uid, this.now());
   }
 
   /** Throws if another [kind] (in [division], for teams) has the name. */
@@ -286,6 +284,13 @@ export class MembershipService {
         throw new ApiError("permission_denied", `You can't invite people to this ${nounOf(team)}.`);
       }
       if (isMember(team, uid)) throw new ApiError("already_exists", `They're already in this ${nounOf(team)}.`);
+      // An invite is a push notification: no blocked pairs, no muted senders, adults only.
+      // After the permission checks, so outsiders learn nothing about other accounts.
+      await checkNotBlocked(this.store, caller.uid, uid);
+      await this.checkNotMuted(caller.uid);
+      if ((await this.store.get(p.profile(uid)))?.adult !== true) {
+        throw new ApiError("permission_denied", "You can't invite that player.");
+      }
       tx.set(p.invite(uid, teamId), {
         // Lets the team's admins list who's still invited (pendingInvites).
         teamId,

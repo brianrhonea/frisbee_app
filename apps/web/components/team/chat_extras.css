@@ -16,7 +16,7 @@
 }
 .pinned-strip:hover { background: var(--field); }
 .pinned-strip .pinned-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pinned-strip .pinned-text b { font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
+.pinned-strip .pinned-text b { font-size: var(--text-caption-size); letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
 .pinned-strip .pinned-text span { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pinned-error { margin: 6px 18px; }
 
@@ -94,7 +94,7 @@
 /* Polls (F33): the card reuses .chat-event-card and the event poll's .poll-option rows. */
 .chat-poll-card { gap: 8px; }
 .chat-poll-head { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.chat-poll-head b { font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
+.chat-poll-head b { font-size: var(--text-caption-size); letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
 .chat-poll-question { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .chat-poll-options { display: grid; }
 .chat-poll-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

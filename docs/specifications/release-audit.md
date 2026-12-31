@@ -20,7 +20,7 @@ code has been changed and nothing has been deployed.
   - **Unverified**: anything in GitHub, GCP, Vercel, Codemagic or Stripe consoles.
 - **Scope rule:** specifications describe long-term intent. Anything below marked *feature (needs approval)* is not an approved task.
 
-Builds on [`readiness-assessment.md`](readiness-assessment.md) and
+Builds on `readiness-assessment.md` (removed 2026-12-27; in git history) and
 [`development-plan.md`](development-plan.md). The audit corrects them in
 several places (§1).
 

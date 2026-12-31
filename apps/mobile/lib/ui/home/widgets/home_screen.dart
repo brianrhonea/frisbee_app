@@ -831,7 +831,7 @@ class _Footer extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Text(
       '$appName $appVersion · Leave it on the field.',
-      style: TextStyle(fontSize: 11, color: AppColors.of(context).muted),
+      style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
     ),
   );
 }

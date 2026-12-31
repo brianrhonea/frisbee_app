@@ -422,44 +422,61 @@ class _Toolbar extends StatelessWidget {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (!vm.editingSetup) return _StepToolbar(viewModel: vm);
-    return PlaybookBar(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          children: [
-            for (final (tool, icon, label, tooltip) in _tools)
-              ToolTile(
-                icon: icon,
-                label: label,
-                tooltip: tooltip,
-                selected: vm.tool == tool,
-                iconColor: _iconColor(tool, vm.color, dark),
-                onPressed: () => vm.setTool(tool),
-              ),
-            SizedBox(
-              height: 36,
-              child: VerticalDivider(width: 16, color: c.border2),
-            ),
-            _PenColors(viewModel: vm),
-            SizedBox(
-              height: 36,
-              child: VerticalDivider(width: 16, color: c.border2),
-            ),
+    // Under 600 dp the colours get their own row: in the one scrolling row
+    // they sat past the right edge.
+    final narrow = _PenColors.isNarrow(context);
+    final row = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Row(
+        children: [
+          for (final (tool, icon, label, tooltip) in _tools) ...[
             ToolTile(
-              icon: Icons.delete_outline,
-              label: 'Delete',
-              tooltip: 'Delete selected',
-              onPressed: vm.selectedId == null ? null : vm.deleteSelected,
+              icon: icon,
+              label: label,
+              tooltip: tooltip,
+              selected: vm.tool == tool,
+              iconColor: _iconColor(tool, vm.color, dark),
+              onPressed: () => vm.setTool(tool),
             ),
-            ToolTile(
-              icon: Icons.layers_clear_outlined,
-              label: 'Clear',
-              tooltip: 'Clear field',
-              onPressed: vm.hasDiagram ? vm.clearDiagram : null,
-            ),
+            // Right after the Pen so the colours are on screen from 600 dp
+            // up (at the end of the row they ran past the edge at 600).
+            if (tool == EditorTool.pen && !narrow) _PenColors(viewModel: vm),
           ],
-        ),
+          SizedBox(
+            height: 36,
+            child: VerticalDivider(width: 16, color: c.border2),
+          ),
+          ToolTile(
+            icon: Icons.delete_outline,
+            label: 'Delete',
+            tooltip: 'Delete selected',
+            onPressed: vm.selectedId == null ? null : vm.deleteSelected,
+          ),
+          ToolTile(
+            icon: Icons.layers_clear_outlined,
+            label: 'Clear',
+            tooltip: 'Clear field',
+            onPressed: vm.hasDiagram ? vm.clearDiagram : null,
+          ),
+        ],
+      ),
+    );
+    if (!narrow) return PlaybookBar(child: row);
+    return PlaybookBar(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _PenColors(viewModel: vm),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -470,6 +487,10 @@ class _PenColors extends StatelessWidget {
   const _PenColors({required this.viewModel});
 
   final PlayEditorViewModel viewModel;
+
+  /// Phone widths, where the colours do not fit in the tool row.
+  static bool isNarrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600;
 
   static const _colors = [
     (DrawingColor.white, 'White pen'),
@@ -510,6 +531,8 @@ class _NoteLine extends StatelessWidget {
         ? 'The field is full of lines: erase one to draw another.'
         : vm.piecesFull && vm.editingSetup
         ? "That's the most pieces a play holds."
+        : vm.arrowsFull && vm.editingSetup
+        ? "That's the most arrows a play holds: delete one to draw another."
         : !vm.canSave
         ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
         : null;
@@ -540,6 +563,7 @@ class _StepToolbar extends StatelessWidget {
     final c = AppColors.of(context);
     final selected = vm.selectedId;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final narrow = _PenColors.isNarrow(context);
     return PlaybookBar(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -580,7 +604,7 @@ class _StepToolbar extends StatelessWidget {
                   height: 36,
                   child: VerticalDivider(width: 16, color: c.border2),
                 ),
-                _PenColors(viewModel: vm),
+                if (!narrow) _PenColors(viewModel: vm),
                 if (vm.movesInStep(selected))
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
@@ -593,6 +617,14 @@ class _StepToolbar extends StatelessWidget {
               ],
             ),
           ),
+          if (narrow)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _PenColors(viewModel: vm),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
@@ -827,7 +859,7 @@ class _Timeline extends StatelessWidget {
                         foregroundColor: c.accent,
                         backgroundColor: Colors.transparent,
                         side: BorderSide(color: c.accent),
-                        minimumSize: const Size(0, 40),
+                        minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -880,7 +912,7 @@ class _Timeline extends StatelessWidget {
                     Text(
                       'STEP $captionStep NOTE',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                         color: c.muted,
@@ -992,6 +1024,7 @@ class _PlayDetailsDialogState extends State<_PlayDetailsDialog> {
             TextField(
               controller: _name,
               autofocus: true,
+              maxLength: Play.maxName,
               decoration: const InputDecoration(labelText: 'Name'),
             ),
             const SizedBox(height: 12),
@@ -1009,6 +1042,7 @@ class _PlayDetailsDialogState extends State<_PlayDetailsDialog> {
               controller: _notes,
               minLines: 3,
               maxLines: 8,
+              maxLength: Play.maxNotes,
               decoration: const InputDecoration(
                 labelText: 'Notes',
                 alignLabelWithHint: true,

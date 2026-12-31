@@ -161,7 +161,7 @@
 
 | # | Conflict |
 |---|---|
-| C1 | **Staff MFA:** held in `sprint-3-proposal.md:12`, but still listed for Sprint 4 and as required before launch (`release-audit.md:251`) |
+| C1 | **Staff MFA:** held in the Sprint 3 proposal (removed 2026-12-27; in git history), but still listed for Sprint 4 and as required before launch (`release-audit.md:251`) |
 | C2 | **The first restore drill and the first k6 run** are pre-launch gates in the audit. Only their recurring and scale versions belong in this backlog |
 | C3 | **Navigation:** `product-spec.md` and the mock-up boards show other tab sets (Explore, Events, Inbox, Profile, Compete, More). The approved UI-Q11 tab set governs. Anything taken from the boards beyond it waits for a decision |
 | C4 | **Home feed tabs:** the spec's Following, Community and News, against the shipped Your teams, Following and Everyone |

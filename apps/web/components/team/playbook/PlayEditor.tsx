@@ -22,7 +22,7 @@ import { useClientId } from "@/lib/useClientId";
 import { useAuth } from "../../AuthProvider";
 import { Dialog } from "../../Dialog";
 import { type FieldHit, PlayField } from "./PlayField";
-import { isBlank, maxHistory, nextLabel, penColors, playBody, type Snapshot, strokesFull, withStroke } from "./play_editor_state";
+import { arrowsFull, decimate, isBlank, maxHistory, nextLabel, penColors, playBody, type Snapshot, strokesFull, withStroke } from "./play_editor_state";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 import "./playbook.css";
@@ -41,6 +41,9 @@ const tools: Array<[Tool, string, string]> = [
 ];
 /** What works inside a step: pieces are placed and arrows drawn in the setup only. */
 const stepTools: Tool[] = ["select", "pen", "erase"];
+
+/** How many follow-up PUTs a new play's first save makes while the person keeps editing, before it stops and stays. */
+const maxCatchUpPuts = 20;
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 const far = (a: FieldPoint, b: FieldPoint) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= 0.0004;
@@ -111,12 +114,22 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   };
   const erasing = useRef(false);
   const [dirty, setDirty] = useState(false);
+  // Counts every edit, so a save that finishes can tell whether the person drew while it was in flight.
+  const edits = useRef(0);
+  const touch = () => {
+    edits.current += 1;
+    setDirty(true);
+  };
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<{ kind: "save" } | { kind: "discard"; then: () => void } | null>(null);
   // A new play's id: made once, sent on every try. `working` is the synchronous one-write-at-a-time guard behind
   // `busy`, which stays on once a new play is created because the page changes to it next.
   const newPlayId = useClientId();
   const working = useRef(false);
+  // What the next save would send, kept current each render (a save in flight reads it when it finishes), and
+  // (see save).
+  const latest = useRef({ play, name, category, notes });
+  latest.current = { play, name, category, notes };
   const [error, setError] = useState<string | null>(null);
   const drag = useRef<{ id: string } | null>(null);
   const playback = usePlayback(play);
@@ -153,7 +166,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setPast((p) => [...p.slice(-(maxHistory - 1)), play]);
     setFuture([]);
     setPlay(next);
-    setDirty(true);
+    touch();
   }
   const undo = () => {
     const prev = past[past.length - 1];
@@ -161,7 +174,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setPast(past.slice(0, -1));
     setFuture([play, ...future]);
     setPlay(prev);
-    setDirty(true);
+    touch();
   };
   const redo = () => {
     const next = future[0];
@@ -169,7 +182,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setFuture(future.slice(1));
     setPast([...past, play]);
     setPlay(next);
-    setDirty(true);
+    touch();
   };
 
   function remove(id: string) {
@@ -274,7 +287,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     const d = drag.current;
     if (!d) return;
     setPlay((cur) => (setup ? { ...cur, elements: cur.elements.map((e) => (e.id === d.id ? { ...e, position: at } : e)) } : record(cur, d.id, at)));
-    setDirty(true);
+    touch();
   }
   function onUp(at: FieldPoint) {
     drag.current = null;
@@ -288,7 +301,8 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
       return;
     }
     if (!drawing) return;
-    const pts = [...drawing, at];
+    // Past the rule's limit a long cut is thinned, its first and last points kept.
+    const pts = decimate([...drawing, at], playLimits.arrowPoints);
     setDrawing(null);
     const kind = tool === "throw_" ? "throw_" : "cut";
     if (!far(pts[0]!, pts[pts.length - 1]!)) return;
@@ -332,19 +346,45 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
     setBusy(true);
     setError(null);
     let leaving = false;
+    // Edits made while this save is in flight must stay unsaved: clear `dirty` only if nothing changed since.
+    const gen = edits.current;
     try {
       const body = playBody(play, { name: useName, category: useCategory, notes });
       const base = `/v1/teams/${encodeURIComponent(teamId)}/plays`;
-      if (id) await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
-      else {
+      if (id) {
+        await callApi(user, `${base}/${encodeURIComponent(id)}`, { method: "PUT", body });
+      } else {
+        const sent = JSON.stringify(body);
         const r = await postWithId(user, base, body, newPlayId.current, { conflictIsSuccess: true });
+        // A real 201 stored exactly `sent`. A 409 replay means an EARLIER try landed, and which body it stored is
+        // unknown (not necessarily the first try's), so the current body always goes up once as a normal update.
+        let lastSent: string | null = r.replayed ? null : sent;
+        const current = () => {
+          const c = latest.current;
+          return playBody(c.play, { name: c.name.trim() ? c.name : useName, category: c.category, notes: c.notes });
+        };
+        // The person may keep drawing while this runs: keep PUTting until the stored body is the current one.
+        // Leaving while it differs would remount the editor from server data and drop those edits.
+        for (let n = 0; n < maxCatchUpPuts; n++) {
+          const next = current();
+          const json = JSON.stringify(next);
+          if (json === lastSent) break;
+          await callApi(user, `${base}/${encodeURIComponent(r.id)}`, { method: "PUT", body: next });
+          lastSent = json;
+        }
+        if (JSON.stringify(current()) !== lastSent) {
+          // Still changing: stay here, unsaved, and say so. Saving again updates the play just made.
+          setAsk(null);
+          setError("The play was created, but you kept editing while it saved. Save again to keep your latest changes.");
+          return;
+        }
         setDirty(false);
         setAsk(null);
         leaving = true;
         router.replace(`/teams/${encodeURIComponent(teamId)}/plays/${encodeURIComponent(r.id)}`);
         return;
       }
-      setDirty(false);
+      if (edits.current === gen) setDirty(false);
       setAsk(null);
     } catch (e) {
       setError((e as Error).message);
@@ -383,9 +423,11 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
   const full = strokesFull(play);
   const note = full
     ? "The field is full of lines: erase one to draw another."
-    : !canSave
-      ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
-      : null;
+    : setup && (tool === "cut" || tool === "throw_") && arrowsFull(play)
+      ? "The play has all the arrows it can hold: erase one to draw another."
+      : !canSave
+        ? "Sketch away. Only the team's admins can save plays, so nothing here is kept."
+        : null;
 
   return (
     <div className="play-editor">
@@ -509,7 +551,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
                 placeholder="e.g. Break-side swing"
                 onChange={(e) => {
                   setPlay({ ...play, steps: play.steps.map((s, i) => (i === step - 1 ? { ...s, note: e.target.value } : s)) });
-                  setDirty(true);
+                  touch();
                 }}
               />
             </label>
@@ -533,11 +575,11 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
           <>
             <label>
               Name
-              <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
+              <input value={name} maxLength={playLimits.name} onChange={(e) => { setName(e.target.value); touch(); }} />
             </label>
             <label>
               Kind
-              <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); setDirty(true); }}>
+              <select value={category} onChange={(e) => { setCategory(e.target.value as PlayCategory); touch(); }}>
                 {playCategories.map((c) => (
                   <option key={c} value={c}>
                     {playCategoryLabels[c]}
@@ -547,7 +589,7 @@ export function PlayEditor({ teamId, id, initial, canSave, board = false }: { te
             </label>
             <label>
               Notes
-              <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); setDirty(true); }} />
+              <textarea rows={5} value={notes} maxLength={playLimits.notes} onChange={(e) => { setNotes(e.target.value); touch(); }} />
             </label>
           </>
         ) : (

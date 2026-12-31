@@ -190,6 +190,11 @@ describe("message policy (users/{uid}.messagePolicy)", () => {
     expect(await get()).toBe("followers");
   });
 
+  it("shows a stored unknown value as nobody, which is how it is enforced", async () => {
+    s.store.put("users/u1", { messagePolicy: "friends" });
+    expect(await get()).toBe("nobody");
+  });
+
   it("refuses unknown policies", async () => {
     const res = await s.call("PUT", "/v1/me/message-policy", { messagePolicy: "friends" });
     expect(res.statusCode).toBe(400);

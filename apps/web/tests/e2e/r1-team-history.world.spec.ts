@@ -75,8 +75,16 @@ async function axeBothThemes(page: Page, name: string) {
 test("R1 own profile: Team history with the spot, the latest season, and Show all seasons", async ({ page }) => {
   const w = world();
   await openMember(page, `/players/${w.users.ada.uid}`);
-  const card = page.getByRole("region", { name: "Team history" });
+  let card = page.getByRole("region", { name: "Team history" });
   await expect(card).toBeVisible({ timeout: 30_000 });
+  // The API keeps a history for 60 s per viewer. Earlier specs open Ada's own page before this spec's games
+  // exist, so a load within the minute can still show the empty answer: wait it out and load again.
+  if (await card.getByText("No games tracked yet").isVisible()) {
+    await page.waitForTimeout(61_000);
+    await openMember(page, `/players/${w.users.ada.uid}`);
+    card = page.getByRole("region", { name: "Team history" });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+  }
   await expect(card.getByText("Ada Rivers · #1")).toBeVisible();
   // Not a Past team: Ada is on it.
   await expect(card.getByText("Past")).toHaveCount(0);

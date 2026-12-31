@@ -40,6 +40,7 @@ Environment variables on the service:
 |---|---|---|
 | `FIREBASE_PROJECT_ID` | the environment | |
 | `ENFORCE_APP_CHECK` | repo variable `API_ENFORCE_APP_CHECK_DEV` / `_PROD` | `false` |
+| `ACCOUNT_GATE_MODE` | repo variable `API_ACCOUNT_GATE_MODE_DEV` / `_PROD` | dev: `report`; prod: `enforce` |
 | `CORS_ORIGINS` | repo variable `API_CORS_ORIGINS_DEV` / `_PROD` | dev: `http://localhost:3000`; prod: none |
 | `TRUST_PROXY_HOPS` | `service.yaml` | `1` (Cloud Run's front end; `2` behind a Firebase Hosting rewrite) |
 | `LOG_LEVEL` | `service.yaml` | `info` |
@@ -69,6 +70,59 @@ own public IP. If it shows a Google address instead, raise the value.
 
 Other optional repository variables: `API_REGION` (default `us-central1`),
 `API_MAX_INSTANCES_DEV` / `_PROD` (3 / 10).
+
+## Account gate and production guards
+
+The account gate (`docs/specifications/contracts/account-gate.md`) refuses
+writes from accounts that are under 18 (no `ageOk` claim), have an
+unverified email, or haven't agreed to the current Terms. `report` only
+logs `account_incomplete` and lets the write through; `enforce` returns
+403 `account_incomplete`. `_deploy-api.yml` sets it per environment from
+`API_ACCOUNT_GATE_MODE_DEV` / `_PROD`; `service.yaml` carries
+`ACCOUNT_GATE_MODE: "${ACCOUNT_GATE_MODE}"`.
+
+Guards (all fail loudly, none can be bypassed by a console edit):
+
+- **Prod deploy** fails unless `API_ENFORCE_APP_CHECK_PROD` is `true` and
+  the gate mode is `enforce` (the prod default). Dev's defaults are
+  unchanged (App Check off, gate `report`).
+- **The API itself** (`startup_env.ts`) refuses to start for the prod
+  project unless `ACCOUNT_GATE_MODE=enforce`, and for any deployed project
+  when it is unset or misspelled. `enforce` also needs
+  `PERSONAL_DETAILS_KMS_KEY`, or the API won't start.
+
+Order for turning enforcement on in an environment:
+
+1. Run the claims backfill so existing accounts hold `ageOk` and `terms`:
+   `pnpm --filter @stall10/api exec tsx src/scripts/backfill_claims.ts --project <project>`
+   (dry run; add `--apply` to write; run the dry run again and expect 0
+   changed). It needs Application Default Credentials that can list Auth
+   users, set custom claims, read Firestore and use the KMS key, and
+   `PERSONAL_DETAILS_KMS_KEY` set to the same value the API runs with. It
+   exists (`apps/api/src/scripts/backfill_claims.ts`) but **refuses any
+   project except dev and `demo-*` with both emulators**. For prod, existing
+   accounts get their claims lazily the first time the updated app or
+   website calls `GET /v1/me/personal/status` (contract section 5);
+   running the script against prod needs a deliberate, owner-approved
+   change to that guard.
+2. Make sure the KMS key exists and `PERSONAL_DETAILS_KMS_KEY` is in
+   `service.yaml` (setup step 4). The key path is already wired there.
+3. Set the repository variable `API_ACCOUNT_GATE_MODE_<ENV>` to `enforce`
+   (prod needs nothing: it defaults to `enforce`) and deploy.
+4. Prod only: register the Android, iOS and web apps for App Check in the
+   Firebase console (Play Integrity / App Attest / reCAPTCHA), confirm
+   dev has run with `API_ENFORCE_APP_CHECK_DEV=true` without refusals,
+   then set `API_ENFORCE_APP_CHECK_PROD=true`. Until then prod deploys
+   fail on purpose.
+
+Rolling back to a release whose `service.yaml` still hard-codes
+`ACCOUNT_GATE_MODE: "report"` is refused: the deploy workflow (also when
+called by Roll back API) checks the rendered `service.yaml` for prod
+(`apps/api/deploy/check-prod-render.sh`) and fails unless it sets
+`ACCOUNT_GATE_MODE` to `enforce` and `ENFORCE_APP_CHECK` to `true`. For
+such a rollback use the traffic switch below (`update-traffic`) instead.
+The older image would not refuse to start either: the startup check
+exists only in images built after it was added.
 
 ## Rolling back
 

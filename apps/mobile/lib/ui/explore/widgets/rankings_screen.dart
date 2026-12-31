@@ -282,7 +282,7 @@ class _Header extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
     child: DefaultTextStyle.merge(
       style: TextStyle(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w700,
         color: AppColors.of(context).muted,
       ),

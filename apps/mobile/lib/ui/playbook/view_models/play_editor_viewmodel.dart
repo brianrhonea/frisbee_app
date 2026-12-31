@@ -92,6 +92,9 @@ class PlayEditorViewModel extends ChangeNotifier {
   static const _maxPathPoints = 48;
 
   bool _dirty = false;
+
+  /// Counts edits, so a save can tell whether anything changed under it.
+  int _edits = 0;
   bool get dirty => _dirty;
 
   final List<_Snapshot> _undo = [];
@@ -113,6 +116,7 @@ class PlayEditorViewModel extends ChangeNotifier {
 
   bool get strokesFull => _play.drawings.length >= Play.maxDrawings;
   bool get piecesFull => _play.elements.length >= Play.maxElements;
+  bool get arrowsFull => _play.arrows.length >= Play.maxArrows;
 
   /// Whether leaving should ask before discarding. Admins are asked
   /// whenever there are unsaved changes; everyone else only when there is
@@ -141,10 +145,13 @@ class PlayEditorViewModel extends ChangeNotifier {
     if (!canSave) return Result.error(Exception('Only team admins can save.'));
     // A new play is written under one id, so a retry is the same play.
     final play = _play.isNew ? _play.copyWith(id: _createId.value) : _play;
+    // Edits made while the save is in flight are not in what was written, so
+    // they must keep the play dirty.
+    final startedAt = _edits;
     final result = await _plays.savePlay(teamId, play, _uid);
     if (result case Ok(:final value)) {
       _play = _play.copyWith(id: value);
-      _dirty = false;
+      if (_edits == startedAt) _dirty = false;
       notifyListeners();
     }
     return result;
@@ -302,12 +309,16 @@ class PlayEditorViewModel extends ChangeNotifier {
       EditorTool.throw_ => ArrowKind.throw_,
       _ => null,
     };
-    if (kind == null || points.length < 2 || !editingSetup) return;
+    if (kind == null || points.length < 2 || !editingSetup || arrowsFull) {
+      return;
+    }
     final first = points.first, last = points.last;
     final dx = first.x - last.x, dy = first.y - last.y;
     if (dx * dx + dy * dy < 0.0004) return;
     // Throws are drawn straight; cuts keep their path.
-    final path = kind == ArrowKind.throw_ ? [first, last] : points;
+    final path = kind == ArrowKind.throw_
+        ? [first, last]
+        : Play.decimate(points, Play.maxArrowPoints);
     _pushHistory();
     _play = _play.copyWith(
       arrows: [
@@ -557,6 +568,7 @@ class PlayEditorViewModel extends ChangeNotifier {
 
   void _markDirty() {
     _dirty = true;
+    _edits++;
     notifyListeners();
   }
 

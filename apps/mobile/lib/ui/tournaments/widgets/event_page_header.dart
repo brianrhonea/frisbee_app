@@ -117,7 +117,7 @@ class EventPageHeader extends StatelessWidget implements PreferredSizeWidget {
 
   static const _statusStyle = TextStyle(
     fontFamily: appFont,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: FontWeight.w800,
     letterSpacing: 1,
   );

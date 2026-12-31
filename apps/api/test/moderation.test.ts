@@ -95,6 +95,29 @@ describe("reports", () => {
     expect(s.store.doc(`reports/${list[1].id}`)).toMatchObject({ status: "removed", resolvedBy: "own" });
   });
 
+  it("a team admin outside a restricted room neither sees nor resolves its reports; the owner does", async () => {
+    s.store.put("teams/t1/chats/coaches", { name: "Coaches", readRoles: ["owner"], writeRoles: ["owner"], readUsers: ["pat"] });
+    s.store.put("teams/t1/chats/coaches/messages/m9", { authorId: "pat", authorName: "Pat Public", text: "private coaches talk", attachments: [] });
+    const secret = { kind: "teamMessage" as const, teamId: "t1", roomId: "coaches", messageId: "m9" };
+    const open = { kind: "teamMessage", teamId: "t1", roomId: "general", messageId: "m1" };
+    // A member of the room reports it (cap is not in the room's audience, so cap reports the open one only).
+    s.store.put("teams/t1/chats/coaches", { name: "Coaches", readRoles: ["owner"], writeRoles: ["owner"], readUsers: ["me"] });
+    expect((await s.call("POST", "/v1/reports", { target: secret, reason: "harassment" }, "me")).statusCode).toBe(201);
+    await s.call("POST", "/v1/reports", { target: open, reason: "hate" }, "cap");
+    const secretId = reportId("me", secret);
+    // cap can moderate (captain) but isn't in the room.
+    const ids = (await s.call("GET", "/v1/teams/t1/reports", undefined, "cap")).json().reports.map((r: { id: string }) => r.id);
+    expect(ids).not.toContain(secretId);
+    expect(ids).toHaveLength(1);
+    expect((await s.call("POST", `/v1/teams/t1/reports/${secretId}`, { action: "remove" }, "cap")).statusCode).toBe(404);
+    expect(s.store.doc("teams/t1/chats/coaches/messages/m9")).toBeDefined();
+    // The owner sees both and can resolve it.
+    const ownerIds = (await s.call("GET", "/v1/teams/t1/reports", undefined, "own")).json().reports.map((r: { id: string }) => r.id);
+    expect(ownerIds).toContain(secretId);
+    expect((await s.call("POST", `/v1/teams/t1/reports/${secretId}`, { action: "remove" }, "own")).statusCode).toBe(204);
+    expect(s.store.doc("teams/t1/chats/coaches/messages/m9")).toBeUndefined();
+  });
+
   it("a team admin only handles their own team's reports", async () => {
     await s.call("POST", "/v1/reports", { target: { kind: "post", postId: "p1" }, reason: "spam" });
     const id = reportId("me", { kind: "post", postId: "p1" });

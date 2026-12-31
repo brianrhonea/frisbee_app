@@ -18,7 +18,7 @@ const net = { online: true };
 vi.mock("@/lib/online", () => ({ useOnline: () => net.online }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null }));
 const confirmAnswer = { yes: true };
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(confirmAnswer.yes) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => () => Promise.resolve(confirmAnswer.yes) }));
 const api: Array<{ path: string; method?: string; body?: unknown }> = [];
 vi.mock("@/lib/client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/client")>("@/lib/client");

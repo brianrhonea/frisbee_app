@@ -72,6 +72,20 @@ export function withStroke(drawings: PlayDrawing[], id: string, color: DrawingCo
 }
 
 /**
+ * [points] cut down to at most [max], keeping the first and last and
+ * spreading the rest evenly (a cut or throw drawn past the rule's limit).
+ */
+export function decimate(points: FieldPoint[], max: number): FieldPoint[] {
+  if (points.length <= max) return points;
+  if (max < 2) return points.slice(0, max);
+  const out: FieldPoint[] = [];
+  for (let i = 0; i < max; i++) out.push(points[Math.round((i * (points.length - 1)) / (max - 1))]!);
+  return out;
+}
+
+export const arrowsFull = (s: Pick<Snapshot, "arrows">) => s.arrows.length >= playLimits.arrows;
+
+/**
  * The body for POST/PUT /v1/teams/:id/plays. It always says kind "play": the
  * API keeps a stored "whiteboard" when the kind is left out, and a
  * whiteboard may not have steps. Strokes are always sent, so erased ones
@@ -79,9 +93,10 @@ export function withStroke(drawings: PlayDrawing[], id: string, color: DrawingCo
  */
 export function playBody(s: Snapshot, meta: { name: string; category: PlayCategory; notes: string }) {
   return {
-    name: meta.name.trim(),
+    // The rules' caps, in case a value got past an input's own limit.
+    name: meta.name.trim().slice(0, playLimits.name),
     category: meta.category,
-    notes: meta.notes,
+    notes: meta.notes.slice(0, playLimits.notes),
     kind: "play" as const,
     elements: s.elements.map((e) => ({ ...e, position: roundPoint(e.position) })),
     arrows: s.arrows.map((a) => ({ ...a, points: a.points.map(roundPoint) })),

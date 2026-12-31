@@ -67,6 +67,16 @@ beforeAll(async () => {
   b.set(db.doc(`reports/delR1`), { reporterId: gone, reason: "spam", status: "open" });
   b.set(db.doc(`payerCharges/delT~${gone}`), { payerId: gone });
   b.set(db.doc(`charges/delC1`), { payerId: gone, amountCents: 1000 });
+  // Conversations: one with receipts, one from before deliveredAt existed.
+  b.set(db.doc(`conversations/delC_receipts`), {
+    participants: [gone, other],
+    names: { [gone]: "Gone", [other]: "Other" },
+    lastMessage: "bye",
+    lastSenderId: gone,
+    readAt: { [gone]: new Date(), [other]: new Date() },
+    deliveredAt: { [gone]: new Date(), [other]: new Date() },
+  });
+  b.set(db.doc(`conversations/delC_old`), { participants: [gone, other], names: {}, lastMessage: "hi", lastSenderId: other, readAt: {} });
   await b.commit();
 });
 
@@ -127,6 +137,13 @@ describe("deleteAccountFully", () => {
     expect(await exists(`payerCharges/delT~${gone}`)).toBe(true);
     expect(await exists("charges/delC1")).toBe(true);
     expect(await exists("reports/delR1")).toBe(true);
+
+    // Their read and delivery times leave conversations; the other person's stay.
+    const conv = (await db.doc("conversations/delC_receipts").get()).data()!;
+    expect(Object.keys(conv.readAt)).toEqual([other]);
+    expect(Object.keys(conv.deliveredAt)).toEqual([other]);
+    expect(conv).toMatchObject({ names: { [gone]: "Deleted user", [other]: "Other" }, lastMessage: "", lastSenderId: "" });
+    expect((await db.doc("conversations/delC_old").get()).data()).toMatchObject({ lastMessage: "hi", names: { [gone]: "Deleted user" } });
 
     expect(authDeleted).toEqual([gone]);
     expect(folders).toContain(`users/${gone}/`);

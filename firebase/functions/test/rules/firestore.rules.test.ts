@@ -93,6 +93,8 @@ beforeEach(async () => {
       memberNames: { [OWNER]: "O", [COACH]: "C", [CAPTAIN]: "K", [STATS]: "S", [PLAYER]: "P" },
     });
     await setDoc(doc(fs, "inviteCodes", CODE), liveCode());
+    // Invitees must be server-marked adults (I-1); OUTSIDER is the usual invitee.
+    await setDoc(doc(fs, "profiles", OUTSIDER), { name: "Outsider", keywords: ["outsider"], photoUrl: null, adult: true });
   });
 });
 
@@ -478,6 +480,46 @@ describe("team invites", () => {
     // Not someone already on the team, nor with a made-up team name.
     await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(PLAYER)), invite()));
     await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), { ...invite(), teamName: "Other" }));
+  });
+
+  it("no invite across a block, or from a muted inviter", async () => {
+    const block = (a: string, b: string) =>
+      env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "users", a, "blocks", b), { createdAt: new Date() }));
+    // The API writes a block under both people; the rule reads the inviter's side.
+    await block(CAPTAIN, OUTSIDER);
+    await block(OUTSIDER, CAPTAIN);
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), "users", CAPTAIN, "blocks", OUTSIDER));
+      await deleteDoc(doc(ctx.firestore(), "users", OUTSIDER, "blocks", CAPTAIN));
+      await setDoc(doc(ctx.firestore(), "limits", CAPTAIN), { mutedUntil: new Date(Date.now() + 600_000), counts: {} });
+    });
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "limits", CAPTAIN)));
+    await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+  });
+
+  it("an invitee without the server's adult marker is refused, an adult is not (I-1)", async () => {
+    const MINOR = "minor-invitee";
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // no profile
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", MINOR), { name: "Minor", keywords: [], photoUrl: null }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // adult unset
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", MINOR), { name: "Minor", keywords: [], photoUrl: null, adult: false }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath(MINOR)), invite())); // adult false
+    // A rewrite of an existing invite is held to the same check.
+    await seedInvite();
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", OUTSIDER), { name: "Outsider", keywords: [], photoUrl: null }),
+    );
+    await assertFails(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), "profiles", OUTSIDER), { name: "Outsider", keywords: [], photoUrl: null, adult: true }),
+    );
+    await assertSucceeds(setDoc(doc(db(CAPTAIN), ...invitePath()), invite()));
   });
 
   it("an invite may name its team (so admins can list who's invited), but only its own", async () => {
@@ -4137,6 +4179,10 @@ describe("users/{uid}", () => {
     await assertSucceeds(setDoc(me, { messagePolicy: "everyone", readReceipts: false }, { merge: true }));
     await assertFails(setDoc(me, { agreedTerms: { version: 99 } }, { merge: true }));
     await assertFails(setDoc(me, { readReceipts: "no" }, { merge: true }));
+    // messagePolicy is one of the four values the API knows, never any other string.
+    for (const ok of ["everyone", "followers", "following", "nobody"]) await assertSucceeds(setDoc(me, { messagePolicy: ok }, { merge: true }));
+    for (const bad of ["friends", "Everyone", "", "nobody ", "everyone,nobody"]) await assertFails(setDoc(me, { messagePolicy: bad }, { merge: true }));
+    await assertFails(setDoc(me, { messagePolicy: 7 }, { merge: true }));
     await assertSucceeds(getDoc(me));
     await assertFails(getDoc(doc(db(OUTSIDER), "users", PLAYER)));
     await assertFails(setDoc(doc(db(OUTSIDER), "users", PLAYER), { displayName: "Not me" }, { merge: true }));

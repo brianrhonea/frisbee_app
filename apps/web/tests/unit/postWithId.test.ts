@@ -23,7 +23,7 @@ describe("postWithId: one id for every try of a create", () => {
 
   it("counts a 409 already_exists as done where the route allows it", async () => {
     callApi.mockRejectedValueOnce(new ApiError("That post already exists.", 409, "already_exists"));
-    await expect(postWithId(user, "/v1/x", {}, "abc123", { conflictIsSuccess: true })).resolves.toEqual({ id: "abc123" });
+    await expect(postWithId(user, "/v1/x", {}, "abc123", { conflictIsSuccess: true })).resolves.toEqual({ id: "abc123", replayed: true });
   });
 
   it("keeps a 409 an error for teams, where it is a real name clash", async () => {

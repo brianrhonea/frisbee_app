@@ -118,6 +118,12 @@ changing an environment variable).
 The variables in `.env.example`, each added twice: dev values with only
 **Preview** ticked, prod values with only **Production** ticked.
 
+Since 0.99.8 a Vercel build **fails** unless `NEXT_PUBLIC_API_BASE_URL` and
+`NEXT_PUBLIC_SITE_URL` are set to real `https://` addresses (not localhost),
+on Preview and Production both (`lib/publicUrl.ts`, checked in
+`next.config.ts`). `ALLOW_LOCAL_API=1` is for local runs only; never set it
+on Vercel.
+
 | Variable | Dev (Preview) | Prod (Production) | Sensitive |
 |---|---|---|---|
 | `API_BASE_URL`, `NEXT_PUBLIC_API_BASE_URL` | dev API URL | prod API URL | no |

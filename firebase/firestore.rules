@@ -85,6 +85,11 @@ service cloud.firestore {
     // Private profiles (PlayerProfile in lib/domain/models/player_profile.dart):
     // only people whose follow the player accepted see past the name,
     // username and photo.
+    // D-1317: only accounts the server marked as adults can be messaged, added or invited.
+    function adultProfile(u) {
+      return exists(/databases/$(database)/documents/profiles/$(u))
+        && get(/databases/$(database)/documents/profiles/$(u)).data.get('adult', false) == true;
+    }
     function profilePath(userId) {
       return /databases/$(database)/documents/profiles/$(userId);
     }
@@ -410,7 +415,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([
              'email', 'displayName', 'photoUrl', 'updatedAt', 'firstName',
              'lastName', 'messagePolicy', 'readReceipts'])
-        && (!('messagePolicy' in request.resource.data) || request.resource.data.messagePolicy is string)
+        && (!('messagePolicy' in request.resource.data) || request.resource.data.messagePolicy in ['everyone', 'followers', 'following', 'nobody'])
         && (!('readReceipts' in request.resource.data) || request.resource.data.readReceipts is bool);
 
       // Who the user blocked, or who blocked them (mine says which; see
@@ -508,6 +513,9 @@ service cloud.firestore {
         allow read, delete: if readOrAccountOk()
           && (uid() == userId || canInvite());
         allow create, update: if accountOk()
+          && notMuted()
+          && !blockedWith(userId)
+          && adultProfile(userId)
           && canInvite()
           && !hiddenTeam(team())
           && !(userId in team().memberIds)
@@ -3172,11 +3180,6 @@ service cloud.firestore {
           && (removed.hasOnly([uid()]) || resource.data.createdBy == uid());
       }
       function userDoc(u) { return /databases/$(database)/documents/users/$(u); }
-      // D-1317: only accounts the server marked as adults can be messaged or added.
-      function adultProfile(u) {
-        return exists(/databases/$(database)/documents/profiles/$(u))
-          && get(/databases/$(database)/documents/profiles/$(u)).data.get('adult', false) == true;
-      }
       function messagePolicy(u) {
         return exists(userDoc(u))
           ? get(userDoc(u)).data.get('messagePolicy', 'everyone')
