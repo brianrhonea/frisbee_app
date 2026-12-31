@@ -1,5 +1,5 @@
-// Screenshots of the chat threads on synthetic people: a team room, a group,
-// one-to-one chats in every send state and the conversation menu. Skipped
+// Screenshots of the chat threads on synthetic people: a team room, a group
+// and its "Seen by" card, one-to-one chats in every send state and the conversation menu. Skipped
 // unless asked for:
 //   flutter test test/screenshots/chats_test.dart \
 //     --dart-define=SCREENSHOTS=<out dir> [--dart-define=SHOT_THEME=dark] \
@@ -29,6 +29,7 @@ import 'package:frisbee_app/domain/models/direct_message.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/ui/chat/view_models/chat_room_viewmodel.dart';
 import 'package:frisbee_app/ui/chat/widgets/chat_room_screen.dart';
+import 'package:frisbee_app/ui/chat/widgets/seen_by_sheet.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/messages/view_models/direct_chat_viewmodel.dart';
 import 'package:frisbee_app/ui/messages/widgets/direct_chat_screen.dart';
@@ -413,7 +414,8 @@ void main() {
     queue.dispose();
   });
 
-  testWidgets('a group', skip: skip != null, (tester) async {
+  /// The group thread; [open] shows the card of who has seen the newest.
+  Future<void> group(WidgetTester tester, {required bool open}) async {
     await prepare(tester);
     final queue = _Queue();
     final dms = FakeDirectMessageRepository();
@@ -426,25 +428,46 @@ void main() {
     ];
     dms.conversations['g'] = Conversation(
       id: 'g',
-      participants: const ['jo', 'sam', 'u1'],
+      participants: const ['jo', 'sam', 'coach', 'u1'],
       isGroup: true,
       name: 'Carpool to Mile High',
-      names: const {'jo': 'Jo Park', 'sam': 'Sam Ortiz', 'u1': 'Alex Kim'},
+      names: const {
+        'jo': 'Jo Park',
+        'sam': 'Sam Ortiz',
+        'coach': 'Riley Chen',
+        'u1': 'Alex Kim',
+      },
       lastMessage: 'Bring water.',
       lastMessageAt: at(17, 58),
       lastSenderId: 'u1',
-      readAt: {'jo': at(17, 59), 'sam': at(17, 35)},
+      readAt: {'jo': at(17, 59), 'sam': at(17, open ? 59 : 35)},
       deliveredAt: {'sam': at(17, 45)},
     );
     final vm = dmView('g', dms, queue);
     await tester.pumpWidget(
       app(DirectChatScreen(viewModel: vm), dmProviders(dms, queue)),
     );
-    await capture(tester, 'group');
+    if (open) {
+      await settle(tester);
+      await tester.tap(find.byType(SeenByButton));
+    }
+    await capture(tester, open ? 'seen' : 'group');
     await tester.pumpWidget(const SizedBox());
     vm.dispose();
     queue.dispose();
-  });
+  }
+
+  testWidgets(
+    'a group',
+    skip: skip != null,
+    (tester) => group(tester, open: false),
+  );
+
+  testWidgets(
+    'a group, who has seen it',
+    skip: skip != null,
+    (tester) => group(tester, open: true),
+  );
 
   testWidgets('the conversation menu', skip: skip != null, (tester) async {
     await prepare(tester);

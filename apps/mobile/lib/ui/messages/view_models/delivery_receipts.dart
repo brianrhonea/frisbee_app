@@ -52,6 +52,8 @@ class DeliveryReceipts {
     if (last == null || c.lastSenderId.isEmpty || c.lastSenderId == uid) {
       return false;
     }
+    // Groups show no ticks, so nobody is waiting to hear.
+    if (c.isGroup) return false;
     if (c.isRequestFor(uid) || c.isDeclinedBy(uid)) return false;
     final had = c.deliveredAt[uid];
     return had == null || last.isAfter(had);

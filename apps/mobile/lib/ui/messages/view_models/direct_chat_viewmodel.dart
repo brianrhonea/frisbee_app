@@ -130,21 +130,20 @@ class DirectChatViewModel extends MessageThreadViewModel {
         : Result.error(const ReceiptsNotSavedException());
   }
 
+  /// Ticks are for one-to-one; a group says who has seen it instead.
   @override
-  bool get showsReceipts => true;
+  bool get showsReceipts => !isGroup;
 
-  /// A group always shows reads. A one-to-one shows them only while the
-  /// user sends their own here (turned on, it waits for the save), and
-  /// never for a request not yet accepted.
+  /// Reads show only while the user sends their own here (turned on, it
+  /// waits for the save), and never for a request not yet accepted.
   @override
   bool get mayShowRead =>
       !isPending &&
-      (isGroup ||
-          (_receiptsLoaded &&
-              _offLoaded &&
-              _receipts &&
-              !_offHere &&
-              _saving != false));
+      _receiptsLoaded &&
+      _offLoaded &&
+      _receipts &&
+      !_offHere &&
+      _saving != false;
 
   @override
   DeliveryState receiptOf(ChatMessage message) {
@@ -276,14 +275,45 @@ class DirectChatViewModel extends MessageThreadViewModel {
   /// "Seen by N" under a group's newest message, when it's the user's:
   /// groups always show read receipts.
   @override
-  String? receiptFor(ChatMessage message) {
+  String? receiptFor(ChatMessage message, {bool Function(String uid)? hidden}) {
     final c = _conversation;
-    if (c == null || !c.isGroup || message.authorId != uid) return null;
+    if (c == null || c.lastSenderId != uid) return null;
     if (messages.lastOrNull?.id != message.id) return null;
-    final seen = c.seenCount(uid);
-    final others = c.othersThan(uid).length;
+    return seenLabel(message, hidden: hidden);
+  }
+
+  /// "Seen by N" or "Seen by everyone" for [message], whether or not it is
+  /// still the newest; null while nobody shown has seen it.
+  @override
+  String? seenLabel(ChatMessage message, {bool Function(String uid)? hidden}) {
+    final seen = seenBy(message, hidden: hidden).length;
     if (seen == 0) return null;
+    final others = _conversation!
+        .othersThan(uid)
+        .where((p) => !(hidden?.call(p) ?? false))
+        .length;
     return seen >= others ? 'Seen by everyone' : 'Seen by $seen';
+  }
+
+  /// Current members who've read as far as [message]; someone blocked is
+  /// left out, as their messages are.
+  @override
+  List<String> seenBy(
+    ChatMessage message, {
+    bool Function(String uid)? hidden,
+  }) {
+    final c = _conversation;
+    if (c == null || !c.isGroup || message.authorId != uid) return const [];
+    // The newest is measured as the inbox does; an older one, by itself.
+    final newest =
+        messages.lastOrNull?.id == message.id && c.lastSenderId == uid;
+    final sent = newest ? c.lastMessageAt : message.createdAt;
+    if (sent == null) return const [];
+    return [
+      for (final p in c.othersThan(uid))
+        if (!(hidden?.call(p) ?? false))
+          if (c.readAt[p] case final at? when !at.isBefore(sent)) p,
+    ];
   }
 
   @override
@@ -307,8 +337,8 @@ class DirectChatViewModel extends MessageThreadViewModel {
       _dms.setTyping(conversationId, uid, typing: typing);
 
   @override
-  String typistName(String uid) =>
-      _conversation?.names[uid] ?? super.typistName(uid);
+  String memberName(String uid) =>
+      _conversation?.names[uid] ?? super.memberName(uid);
 
   @override
   Stream<List<ChatMessage>> watchMessages(int limit) =>

@@ -1,12 +1,11 @@
-// Time and ticks on direct and group messages: one tick sent, two
-// delivered, two blue read; who may see a read; the per-chat switch; and
-// telling the server a message arrived.
+// Time and ticks under one-to-one messages: one tick sent, two delivered,
+// two blue read; who may see a read; the per-chat switch; groups, which
+// have no ticks; and telling the server a message arrived.
 
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/direct_message/direct_message_repository.dart';
@@ -238,22 +237,15 @@ void main() {
   });
 
   group('a group', () {
-    test('delivered and read need everyone, whatever anyone set', () async {
+    test('no ticks, whatever anyone has or set', () async {
       await carpool();
       dms.readReceipts[testUser.uid] = false;
       final vm = chat('g-1');
       await pumpEventQueue();
-      expect(mine(vm), DeliveryState.sent);
-      others('g-1', delivered: {'jo': _after});
-      await pumpEventQueue();
-      expect(mine(vm), DeliveryState.sent);
-      // One read it, one has it.
+      expect(vm.showsReceipts, isFalse);
       others('g-1', delivered: {'sam': _after}, read: {'jo': _after});
       await pumpEventQueue();
-      expect(mine(vm), DeliveryState.delivered);
-      others('g-1', read: {'jo': _after, 'sam': _after});
-      await pumpEventQueue();
-      expect(mine(vm), DeliveryState.read);
+      expect(mine(vm), DeliveryState.sent);
       expect(vm.receiptSwitchShown, isFalse);
     });
   });
@@ -425,6 +417,21 @@ void main() {
       shell.dispose();
     });
 
+    test('not for groups, which show no ticks', () async {
+      reporter().update([
+        Conversation(
+          id: 'g-1',
+          participants: const ['a', 'u1'],
+          isGroup: true,
+          lastMessageAt: t2,
+          lastSenderId: 'a',
+        ),
+        incoming('one', at: t2),
+      ]);
+      await pumpEventQueue();
+      expect(dms.received, ['one']);
+    });
+
     test('the app frame does it for conversations nobody has open', () async {
       dms.conversations['a_u1'] = incoming('a_u1', at: t1);
       final shell = ShellViewModel(
@@ -519,6 +526,8 @@ void main() {
       }
 
       for (final c in [AppColors.light, AppColors.dark]) {
+        // "Seen by", which is a button, on the page.
+        expect(contrast(c.accent, c.background), greaterThanOrEqualTo(4.5));
         final grey = Color.alphaBlend(
           c.onAccent.withValues(alpha: onAccentMetaAlpha),
           c.accent,
@@ -536,41 +545,57 @@ void main() {
       }
     });
 
-    testWidgets('a short message has them beside it, a full line below', (
-      tester,
-    ) async {
+    /// The bubble around [text]: the nearest box with a fill.
+    Rect bubble(WidgetTester tester, String text) => tester.getRect(
+      find
+          .ancestor(of: find.text(text), matching: find.byType(DecoratedBox))
+          .first,
+    );
+    Finder metaOf(String text) => find.descendant(
+      of: find.ancestor(
+        of: find.text(text),
+        matching: find.byType(IntrinsicWidth),
+      ),
+      matching: find.byType(MessageMeta),
+    );
+
+    testWidgets('the time and ticks are the bubble\'s bottom line, however '
+        'short the message', (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      final long = ('long ' * 30).trim();
       await direct(mine: 'Ok');
+      await dms.sendMessage('a_u1', author: testUser, text: long);
       final vm = chat();
+      others('a_u1', delivered: {'a': _after});
       await tester.pumpWidget(threadApp(vm));
       await settle(tester);
-      Rect text(String t) => tester.getRect(find.text(t));
-      Rect meta(String t) => tester.getRect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text(t),
-            matching: find.byType(TextWithMeta),
-          ),
-          matching: find.byType(MessageMeta),
-        ),
-      );
-      expect(meta('Ok').left, greaterThan(text('Ok').right));
-      expect(meta('Ok').top, lessThan(text('Ok').bottom));
-
-      final long = 'w' * 90;
-      await dms.sendMessage('a_u1', author: testUser, text: long);
-      dms.emit();
-      await settle(tester);
       expect(tester.takeException(), isNull);
-      expect(meta(long).bottom, greaterThanOrEqualTo(text(long).bottom));
-      expect(meta(long).right, lessThanOrEqualTo(360));
+      for (final t in ['Ride?', 'Ok', long]) {
+        final text = tester.getRect(find.text(t));
+        final meta = tester.getRect(metaOf(t));
+        final box = bubble(tester, t);
+        expect(meta.top, greaterThanOrEqualTo(text.bottom), reason: t);
+        // At the bottom right, inside the padding.
+        expect(box.right - meta.right, closeTo(12, 1.5), reason: t);
+        expect(box.bottom - meta.bottom, closeTo(10, 1.5), reason: t);
+        expect(text.left - box.left, closeTo(12, 1.5), reason: t);
+      }
+      // A short message makes a narrow bubble, on one line of footer.
+      expect(bubble(tester, 'Ok').width, lessThan(130));
+      final time = tester.getRect(
+        find.descendant(of: metaOf('Ok'), matching: find.byType(Text)),
+      );
+      final tick = tester.getRect(
+        find.descendant(of: metaOf('Ok'), matching: ticks()).first,
+      );
+      expect(tick.left, greaterThan(time.right));
+      expect(tick.center.dy, closeTo(time.center.dy, 1.5));
     });
 
-    testWidgets('a link or right-to-left text keeps them inside and clear', (
-      tester,
-    ) async {
+    testWidgets('a link or right-to-left text keeps them underneath and '
+        'inside', (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -587,17 +612,48 @@ void main() {
       await tester.pumpWidget(threadApp(vm));
       await settle(tester);
       expect(tester.takeException(), isNull);
-      for (final box in tester.renderObjectList<RenderTextWithMeta>(
-        find.byType(TextWithMeta),
-      )) {
-        final text = box.firstChild!;
-        final meta = box.lastChild!;
-        final at = (meta.parentData! as BoxParentData).offset & meta.size;
-        expect(at.right, lessThanOrEqualTo(box.size.width + 0.01));
-        expect(at.bottom, lessThanOrEqualTo(box.size.height + 0.01));
-        // Over the text's area only past where its last line ends.
-        expect(box.size.height, greaterThanOrEqualTo(text.size.height));
+      for (final t in texts) {
+        final text = tester.getRect(find.text(t, findRichText: true));
+        final meta = tester.getRect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(t, findRichText: true),
+              matching: find.byType(IntrinsicWidth),
+            ),
+            matching: find.byType(MessageMeta),
+          ),
+        );
+        expect(meta.top, greaterThanOrEqualTo(text.bottom), reason: t);
+        expect(meta.right, lessThanOrEqualTo(320), reason: t);
       }
+    });
+
+    testWidgets('the time and ticks are a third smaller than the message, '
+        'and grow with it', (tester) async {
+      await direct(mine: 'Ok');
+      for (final scale in [1.0, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        final vm = chat();
+        await tester.pumpWidget(threadApp(vm));
+        await settle(tester);
+        final time = find.descendant(
+          of: metaOf('Ok'),
+          matching: find.byType(Text),
+        );
+        final style = tester.widget<Text>(time).style!;
+        final message = tester.widget<Text>(find.text('Ok'));
+        expect(style.fontSize, 10);
+        expect(
+          (message.style ?? message.textSpan!.style!).fontSize! * 2 / 3,
+          style.fontSize,
+        );
+        expect(
+          tester.widget<Icon>(ticks().first).size,
+          closeTo(12 * scale, 0.01),
+        );
+        await tester.pumpWidget(const SizedBox());
+      }
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
 
     testWidgets('200% text, long words, emoji, a reply, reactions and a '
@@ -697,32 +753,24 @@ void main() {
       expect(tick(), c.receiptRead);
     });
 
-    testWidgets("a group marks only the user's own, and keeps Seen by", (
+    testWidgets('a group has no ticks, and every time is beside its name', (
       tester,
     ) async {
       await carpool();
       final vm = chat('g-1');
       await tester.pumpWidget(threadApp(vm));
       await settle(tester);
-      expect(find.byType(MessageMeta), findsOneWidget);
-      expect(ticks(), findsOneWidget);
-      // The user's own time is only beside the ticks, not by their name too.
-      final mine = vm.messages.lastWhere(vm.isMine);
-      final stamp = DateFormat.jm().format(mine.createdAt!);
-      expect(find.text(stamp), findsOneWidget);
-      expect(
-        find.textContaining(stamp),
-        findsNWidgets(
-          1 +
-              vm.messages
-                  .where(
-                    (m) =>
-                        !vm.isMine(m) &&
-                        DateFormat.jm().format(m.createdAt!) == stamp,
-                  )
-                  .length,
-        ),
-      );
+      expect(find.byType(MessageMeta), findsNothing);
+      expect(ticks(), findsNothing);
+      // One time per name, the user's own included.
+      final stamps = [
+        for (final m in vm.messages) DateFormat.jm().format(m.createdAt!),
+      ];
+      for (final stamp in stamps) {
+        final times = find.textContaining(stamp);
+        expect(times, findsNWidgets(stamps.where((x) => x == stamp).length));
+        expect(tester.widget<Text>(times.first).style!.fontSize, 10);
+      }
       others('g-1', read: {'jo': _after});
       await settle(tester);
       expect(find.text('Seen by 1'), findsOneWidget);

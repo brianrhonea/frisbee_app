@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/services/api_client.dart';
 import 'package:frisbee_app/domain/models/chat.dart';
+import 'package:frisbee_app/domain/models/direct_message.dart';
 import 'package:frisbee_app/domain/models/outbox.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/ui/chat/view_models/chat_room_viewmodel.dart';
@@ -13,6 +14,7 @@ import 'package:frisbee_app/ui/chat/widgets/message_thread_view.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/meetings/view_models/meeting_chat_viewmodel.dart';
 import 'package:frisbee_app/utils/result.dart';
+import 'package:intl/intl.dart';
 
 import '../testing/fakes.dart';
 import '../testing/instant_send_harness.dart';
@@ -203,6 +205,22 @@ void main() {
     expect(box.focusNode!.hasFocus, isTrue);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byIcon(Icons.schedule), findsOneWidget);
+    // On its own line under the message, and the time by the name is small.
+    final sent = tester.getRect(find.text('On my way'));
+    final clock = tester.getRect(find.byIcon(Icons.schedule));
+    expect(clock.top, greaterThanOrEqualTo(sent.bottom));
+    expect(clock.left, closeTo(sent.left, 1));
+    expect(
+      tester
+          .widget<Text>(
+            find.textContaining(
+              DateFormat.jm().format(DateTime(2026, 10, 30, 11)),
+            ),
+          )
+          .style!
+          .fontSize,
+      10,
+    );
 
     gate.complete();
     await settle(tester);
@@ -241,6 +259,44 @@ void main() {
     room.dispose();
   });
 
+  testWidgets('a group message has the clock under it while it goes, waits '
+      'and fails as before, and fits at 200% text', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final queue = InstantSend();
+    queue.dms.conversations['g-1'] = const Conversation(
+      id: 'g-1',
+      participants: ['u1', 'jo', 'sam'],
+      isGroup: true,
+      name: 'Carpool',
+      names: {'u1': 'Me', 'jo': 'Jo Park', 'sam': 'Sam Lee'},
+    );
+    final gate = Gate();
+    queue.dms.onQueuedSend = (_) => gate.future;
+    final vm = queue.chat('g-1');
+    await tester.pumpWidget(threadApp(vm));
+    await settle(tester);
+    vm.sendInstantly('A${'very' * 30}longword');
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final text = tester.getRect(find.textContaining('longword'));
+    final clock = find.byIcon(Icons.schedule);
+    expect(tester.getRect(clock).top, greaterThanOrEqualTo(text.bottom));
+    // Twice the size, with the text.
+    expect(tester.widget<Icon>(clock).size, closeTo(24, 0.01));
+    expect(find.byIcon(Icons.check), findsNothing);
+
+    gate.complete(_refused());
+    await settle(tester);
+    expect(clock, findsNothing);
+    expect(find.text('Failed to send'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
+    queue.dispose();
+  });
+
   testWidgets('meeting chat is unchanged: the box waits for the server', (
     tester,
   ) async {
@@ -267,6 +323,9 @@ void main() {
     expect(vm.messages.single.text, 'Hello');
     expect(vm.deliveryOf(vm.messages.single), isNull);
     expect(find.byIcon(Icons.schedule), findsNothing);
+    // The time by the name keeps its size here.
+    final stamp = DateFormat.jm().format(vm.messages.single.createdAt!);
+    expect(tester.widget<Text>(find.textContaining(stamp)).style!.fontSize, 12);
     expect(find.byType(SizeTransition), findsNothing);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
