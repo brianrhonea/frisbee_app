@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.122
+
+- **Followers and following:** tap the numbers on a player's profile to see who follows them and who they follow, with the people you follow first, search and Follow buttons. Private players' lists open once they accept you.
+- **Followed by:** under a player's name, see the people you follow who follow them.
+- **Your followers:** see who you follow back, and remove a follower.
+
 ## 0.0.121
 
 - **Your profile:** opening your own profile from a post, comment or chat and going back no longer leaves a blank screen. Team links in chats, and people opened from a team or tournament, are fixed the same way.

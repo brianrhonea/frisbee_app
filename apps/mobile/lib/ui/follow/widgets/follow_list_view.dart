@@ -56,6 +56,15 @@ class _FollowListViewState extends State<FollowListView>
   }
 
   @override
+  void didUpdateWidget(FollowListView old) {
+    super.didUpdateWidget(old);
+    if (old.viewModel != vm) {
+      _search.text = vm.query;
+      vm.start();
+    }
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -293,7 +302,7 @@ class _FollowListViewState extends State<FollowListView>
       case FollowListProblem.notFound:
         return const EmptyState(
           icon: Icons.person_off_outlined,
-          title: 'No such player',
+          title: "This list isn't available.",
         );
       case FollowListProblem.offline:
       case FollowListProblem.other:

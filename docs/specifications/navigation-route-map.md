@@ -64,7 +64,8 @@ The board's N2 said "come back to the same page after sign-in". That is **not** 
 | `/join/:code` | Invite link | Root |
 | `/g/:groupId` | → `/teams/:groupId` | Redirect |
 | `/p/:postId` | → `/posts/:postId` | Redirect |
-| `/people/:uid` | Another player's profile | Over |
+| `/people/:uid` | A player's profile (your own too), over the page | Over |
+| `/people/:uid/followers`, `/people/:uid/following` | Their followers and following, two tabs of one page | Over |
 | `/rules` | → `/learn?part=rules` | Redirect |
 
 ### Home, Discover, profile

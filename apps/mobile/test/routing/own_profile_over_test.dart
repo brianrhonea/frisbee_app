@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/routing/open_link.dart';
 import 'package:frisbee_app/routing/routes.dart';
+import 'package:frisbee_app/ui/follow/widgets/follow_list_view.dart';
+import 'package:frisbee_app/ui/follow/widgets/follow_lists_screen.dart';
 import 'package:frisbee_app/ui/core/ui/linkified_text.dart';
 import 'package:frisbee_app/ui/home/widgets/home_screen.dart';
 import 'package:frisbee_app/ui/notifications/widgets/notifications_screen.dart';
@@ -50,12 +52,16 @@ void main() {
       expect(find.text('Edit profile'), findsOneWidget);
       expectOneShell();
 
-      for (final label in ['Followers', 'Following']) {
+      for (final (label, list) in [
+        ('Followers', FollowListView),
+        ('Following', FollowingBody),
+      ]) {
         await t.tap(find.text(label).last);
         await t.pumpAndSettle();
-        expect(find.byType(FollowingScreen), findsOneWidget);
+        expect(find.byType(FollowListsScreen), findsOneWidget);
+        expect(find.byType(list), findsOneWidget);
         await back(t);
-        expect(find.byType(FollowingScreen), findsNothing);
+        expect(find.byType(FollowListsScreen), findsNothing);
         expect(find.byType(PlayerProfileScreen), findsOneWidget);
         expect(find.text('Edit profile'), findsOneWidget);
         expectOneShell();
@@ -80,7 +86,11 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text(label).last);
       await t.pumpAndSettle();
-      expect(find.byType(FollowingScreen), findsOneWidget);
+      expect(find.byType(FollowListsScreen), findsOneWidget);
+      expect(
+        find.byType(label == 'Followers' ? FollowListView : FollowingBody),
+        findsOneWidget,
+      );
       await back(t);
       expect(find.byType(PlayerProfileScreen), findsOneWidget);
       expect(find.text('Edit profile'), findsOneWidget);

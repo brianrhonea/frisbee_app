@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.122 | 2026-12-31 | `feature/follow-lists-app` (followers and following lists, Followed by; needs API 0.69.0) |                     |
 | 0.0.121 | 2026-12-31 | `fix/own-profile-blank`                     |                     |
 | 0.0.120 | 2026-12-31 | chat instant send and receipts            |                     |
 | 0.0.119 | 2026-12-27 | `fix/playbook-app-hardening` (security L2/L3a/L4) |                     |

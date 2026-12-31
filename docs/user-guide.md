@@ -149,6 +149,22 @@ events**: tournaments and leagues anyone can find, by type.
 - After you follow someone, the app offers to notify you when they post.
   Change it later from **Following ▾ → Post notifications** on their
   profile.
+- **Followers and following**: on a player's profile, tap **Followers** or
+  **Following** to see the lists (on the website they open over the
+  profile, or as a page on a phone). **People you follow** are listed
+  first (on the Following list, **You both follow**), then **Everyone
+  else**. Search by name or @username (2 characters or more), and Follow,
+  unfollow or cancel a request from each row. A lock marks a private
+  account.
+- **Followed by**: under a player's name you see people you follow who
+  follow them. Tap it to open their followers.
+- **Private profiles**: you see the numbers and **Followed by**, but the
+  lists open only once they accept your follow request.
+- **Your own followers**: tap **Followers** on your profile. **You follow
+  each other** comes first, then **You don't follow them yet**. To remove
+  a follower, tap **Remove**, or ⋮ → **Remove follower** on someone you
+  don't follow. Your **Following** tab is everything you follow, teams and
+  tournaments included.
 - **Write a post**: text, up to 4 photos and 5 links. In the app, tap
   **Photos +**, then **Take photo** or **Upload photos**. Anyone signed in can
   see your posts on your profile. Optionally tag a tournament you follow, so its followers see the post too.
@@ -720,11 +736,17 @@ from the right (on a computer, as a panel; click outside to close it).
   people the room gives access to (and the team owner).
 - **Notifications** and your notification settings are visible only to
   you.
-- **Private profile**: others see only your name, @username and photo
-  until you accept their follow request.
+- **Private profile**: others see your name, @username and photo, how
+  many followers and following you have, and which people they follow
+  also follow you. Everything else, including your follower and following
+  lists, waits until you accept their follow request.
 - **Your posts** (and their photos) are public to anyone signed in to
-  Stall 10. **Who you follow** is private: others see only how many people
-  follow you and how many you follow.
+  Stall 10.
+- **Your followers and the people you follow**: with a public profile,
+  anyone signed in can see both lists. With a private profile, only
+  followers you've accepted can. The teams and tournaments you follow are
+  shown only to you. A private account can still appear by name, with a
+  lock, in other people's lists.
 - **Invite codes and links** come only from the owner and people whose
   role has **Manage members**. Anyone with a live code or link can join as a player, so share
   them only with your team. Codes stop working 45 seconds after they

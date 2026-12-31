@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../domain/models/follow.dart';
 import '../../../routing/open_link.dart';
+import '../../../routing/push_team_route.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
@@ -27,11 +28,10 @@ String followRoute(FollowTarget t) => switch (t.type) {
   FollowType.tournament => Routes.tournament(t.id, host: t.groupId),
 };
 
-/// Opens a follow's target: a team with `go` (its tab), the rest with
-/// [openPage], which pushes where it can and switches tab where pushing
-/// would stack the tabs twice (from Settings, which is over them).
+/// Opens a follow's target over the page showing, so back returns to the
+/// list: a team with [pushTeamRoute], the rest with [openPage].
 void openFollow(BuildContext context, FollowTarget t) => switch (t.type) {
-  FollowType.team => context.go(followRoute(t)),
+  FollowType.team => pushTeamRoute(context, followRoute(t)),
   FollowType.user || FollowType.tournament => openPage(context, followRoute(t)),
 };
 
