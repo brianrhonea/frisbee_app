@@ -137,7 +137,7 @@ export async function say(text: string) {
 /** The message calls made for the open conversation. */
 export const sends = () => world.calls.filter((c) => c.path === `/v1/conversations/${world.conv.id}/messages`);
 export const rows = () => [...document.querySelectorAll<HTMLElement>(".thread-body .message")];
-export const texts = () => rows().map((r) => r.querySelector(".message-text")?.textContent);
+export const texts = () => rows().map((r) => r.querySelector(".message-words")?.textContent);
 
 /** The live list gets the message with [id] (the server accepted it). */
 export function arrive(id: string, extra: Record<string, unknown> = {}) {

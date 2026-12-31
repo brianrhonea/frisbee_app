@@ -380,3 +380,25 @@
 .roster-spot-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 48px; }
 .roster-spot-text { display: grid; min-width: 0; }
 .roster-spot-text a { font-weight: 600; overflow-wrap: anywhere; }
+
+/* --- Time and ticks in the bubble (MessageStamp) and the chat's read receipts switch --- */
+/* Floated after the words: at the end of the last line when it fits, on its own line when not. */
+.messages .message-text { display: flow-root; }
+.messages .message-stamp {
+  display: inline-flex; align-items: center; gap: 3px; float: right; margin: 0.45em 0 -2px 10px;
+  font-size: var(--text-caption-size); line-height: 1; white-space: nowrap; color: var(--muted);
+}
+.messages .message.mine .message-text .message-stamp { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
+.messages .message-stamp-line { display: flow-root; margin: 0; }
+.messages .msg-status { display: inline-flex; }
+.messages .msg-ticks path, .messages .msg-ticks circle { stroke: currentColor; stroke-width: 1.5; transition: stroke 0.4s ease; }
+/* Read: blue, and a touch heavier so it isn't colour alone. */
+.messages .is-read .msg-ticks path { stroke: var(--receipt-read); stroke-width: 1.9; }
+.messages .message.mine .message-text .is-read .msg-ticks path { stroke: var(--receipt-read-on-accent); }
+.messages .msg-ticks .tick-second { animation: tick-in 0.3s var(--ease); }
+@keyframes tick-in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .messages .msg-ticks .tick-second { animation: none; } }
+.messages .conv-head { flex-wrap: wrap; }
+.messages .conv-head .post-admin { flex-wrap: wrap; justify-content: flex-end; }
+.messages .receipts-switch { justify-content: flex-start; gap: var(--space-sm); min-height: var(--target-min); padding: 0; border-top: 0; font-size: 0.88rem; }
+.messages .receipts-switch span { display: inline; }

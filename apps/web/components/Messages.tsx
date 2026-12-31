@@ -8,7 +8,10 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { isReplay } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
-import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing } from "./outgoing";
+import { FailedContent, outgoingClass, OutgoingState, PendingFiles, useOutgoing, type ThreadRow } from "./outgoing";
+import { deliveryState, readCount, shownState, type TickState } from "@/lib/messageStatus";
+import { MessageStamp } from "./MessageTicks";
+import { useChatReceipts, useReadReceipts } from "./settings/ReadReceiptsSetting";
 import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { useAuth } from "./AuthProvider";
@@ -525,6 +528,21 @@ function ConversationView({
   );
   const { rows, scrollTo } = useOutgoing<Doc<Message>>("directMessage", conv.id, { live: messages.list, shown: list, me, myName: conv.names?.[me] });
   useThreadScroll(body, list[0]?.id, scrollTo);
+  // Ticks. A group (or a tournament's chat) always shows reads. A direct one only with the member's own
+  // receipts on, for the account and this chat: off drops at once, and none show until the setting has loaded.
+  const many = group || conv.kind === "tournament";
+  const account = useReadReceipts();
+  const chat = useChatReceipts(conv.id);
+  const readsShown = many || (account.loaded && account.on && account.wanted && chat.on && chat.wanted && !info.pendingFromMe);
+  /** The clock or ticks on one of the member's own lines; null for anyone else's and a failed one. */
+  const stateOf = ({ m, job }: ThreadRow<Message>): TickState | null => {
+    if (m.authorId !== me || job?.state === "failed") return null;
+    if (job) return "sending";
+    return shownState(`${me}/${conv.id}/${m.id}`, deliveryState(conv, info.others, m.createdAt), readsShown);
+  };
+  // Groups also name how many have seen the newest message, as the app.
+  const last = rows.at(-1);
+  const seenBy = many && last && !last.job && last.m.authorId === me ? readCount(conv.readAt, info.others, last.m.createdAt) : 0;
 
   // Opening it, and each new message while open, marks it read.
   const unread = info.unread || info.requestForMe;
@@ -550,6 +568,25 @@ function ConversationView({
       <header className="thread-head conv-head">
         <h2>{info.title}</h2>
         <span className="post-admin">
+          {!many && account.loaded && (
+            <label className="switch-row receipts-switch">
+              <span>
+                Send read receipts{" "}
+                <small className="muted" id="receipts-scope">
+                  {account.wanted ? "This chat" : "Off in Settings"}
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="Send read receipts"
+                aria-describedby="receipts-scope"
+                checked={account.wanted && chat.wanted}
+                disabled={!account.wanted || chat.busy}
+                onChange={(e) => void chat.set(e.target.checked)}
+              />
+            </label>
+          )}
           <MuteButton target={{ conversationId: conv.id }} />
           {other && !blockedHere && (
             <>
@@ -584,6 +621,11 @@ function ConversationView({
       </header>
       {managing && group && <GroupPeople conv={conv} me={me} act={act} onLeft={onClose} />}
       {error && <p className="form-error thread-foot">{error}</p>}
+      {chat.error && (
+        <div className="thread-foot">
+          <ErrorNote>{chat.error}</ErrorNote>
+        </div>
+      )}
       <div className="thread-body" aria-live="polite" ref={body} onScroll={loadAtTop(messages)}>
         <OlderMessages paged={messages} />
         {messages.error ? (
@@ -599,16 +641,24 @@ function ConversationView({
           const prev = rows[i - 1]?.m;
           const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
           const failed = job?.state === "failed";
+          // The time (and on the member's own, the ticks) inside the bubble; others' only in a one-to-one chat.
+          const stamp = m.authorId === me || !many ? <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} /> : null;
           const reactions = Object.entries(
             Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
           );
           const content = (
             <>
-              {m.text && <p className="message-text">{m.text}</p>}
+              {m.text && (
+                <p className="message-text">
+                  <span className="message-words">{m.text}</span>
+                  {stamp}
+                </p>
+              )}
               {(m.attachments ?? []).map((a) => (
                 <ChatAttachment key={a.path} file={a} />
               ))}
               {job && <PendingFiles job={job} />}
+              {!m.text && stamp && <p className="message-stamp-line">{stamp}</p>}
             </>
           );
           return (
@@ -618,7 +668,7 @@ function ConversationView({
               onClick={job ? undefined : (e) => selectRow(e, m.id)}
               onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}
             >
-              {grouped && (
+              {grouped && !stamp && (
                 <span className="message-time">
                   <LocalTime iso={m.createdAt} style="time" />
                 </span>
@@ -650,7 +700,6 @@ function ConversationView({
                   </p>
                 )}
                 {job && <OutgoingState job={job} />}
-                {job && !failed && <SendingClock />}
               </div>
               {!job && (
                 <MessageActions
@@ -675,7 +724,11 @@ function ConversationView({
             </div>
           );
         })}
-        {info.seen && <p className="muted small conv-seen">Seen</p>}
+        {seenBy > 0 && (
+          <p className="muted small conv-seen" aria-live="off">
+            {seenBy >= info.others.length ? "Seen by everyone" : `Seen by ${seenBy}`}
+          </p>
+        )}
         {typing.others.length > 0 && (
           <p className="muted small conv-typing" aria-live="polite">
             {typing.others.length === 1 ? `${typing.others[0]} is typing…` : "Several people are typing…"}
