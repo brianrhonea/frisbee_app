@@ -18,8 +18,9 @@ import {
 } from "@stall10/shared";
 import type { AdultVisibility } from "../account/adult_visibility.js";
 import type { Caller } from "../auth.js";
-import { validId } from "../browse/model.js";
+import { validId as validPath } from "../browse/model.js";
 import { ApiError, fromZod } from "../errors.js";
+import { isDocId } from "../ids.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 import type { MeRepository } from "../me/repository.js";
 import type { MeService } from "../me/service.js";
@@ -37,6 +38,8 @@ export type FollowList = "followers" | "following";
 export const followPageSize = 50;
 /** Most follows one call reads to fill a page, or to search. */
 export const followScanMax = 500;
+/** Most people a search answers with: type more to narrow it. */
+export const followSearchMax = 50;
 /** Follows read at a time (each batch is checked with one batched read a kind). */
 const followBatch = 100;
 /** Faces on a "Followed by" line. */
@@ -52,6 +55,9 @@ const p = {
   follow: (follower: string, followed: string) => `users/${follower}/follows/${followKey("user", followed)}`,
   request: (owner: string, uid: string) => `profiles/${owner}/followRequests/${uid}`,
 };
+
+/** An id that can stand in a document path (Firestore refuses `__x__`). */
+const validId = (v: unknown): v is string => validPath(v) && isDocId(v);
 
 const noPlayer = () => new ApiError("not_found", "No such player.");
 
@@ -85,10 +91,17 @@ export class FollowListService {
     this.followedByIds = new TtlCache(followedByCacheMs, followedByCacheMax, now);
   }
 
-  /** [rawUid] as a player the caller has no block with, or a 404. */
+  /**
+   * [rawUid] as a player the caller has no block with, or a 404. An account
+   * the adult-only gate hides from browsing keeps its lists to itself.
+   */
   private async unblocked(caller: Caller, rawUid: unknown): Promise<string> {
     if (!validId(rawUid)) throw noPlayer();
-    if ((await this.blocks.among(caller.uid, [rawUid])).size > 0) throw noPlayer();
+    const [blocked, hidden] = await Promise.all([
+      this.blocks.among(caller.uid, [rawUid]),
+      rawUid !== caller.uid && this.adults ? this.adults.hidden([rawUid]) : new Set<string>(),
+    ]);
+    if (blocked.size > 0 || hidden.size > 0) throw noPlayer();
     return rawUid;
   }
 
@@ -228,7 +241,7 @@ export class FollowListService {
     return { cards, next: more && cards.length > 0 ? cards[cards.length - 1]!.uid : null };
   }
 
-  /** Everyone in the first [followScanMax] follows whose name or username holds [q]. */
+  /** The first [followSearchMax] people in the first [followScanMax] follows whose name or username holds [q]. */
   private async search(viewer: string, uid: string, kind: FollowList, q: string): Promise<FollowListPage> {
     const needle = fold(q);
     const matches = (profile: Data) =>
@@ -241,8 +254,9 @@ export class FollowListService {
       async (uids) => {
         found.push(...(await this.cards(viewer, uids, matches)));
       },
-      () => false,
+      () => found.length >= followSearchMax,
     );
+    found.splice(followSearchMax);
     const relations = await this.relations(viewer, found.map((c) => c.uid));
     return { mutual: [], mutualCount: 0, people: found.map((c) => ({ ...c, relation: relations.get(c.uid)! })), next: null };
   }

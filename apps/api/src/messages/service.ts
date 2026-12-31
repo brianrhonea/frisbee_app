@@ -406,9 +406,12 @@ export class ConversationService {
     const messageId = docIdParam(rawMessage);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
-      const [conv, message] = await Promise.all([tx.get(p.conv(id)), tx.get(p.message(id, messageId))]);
+      const [conv, message, blocked] = await Promise.all([tx.get(p.conv(id)), tx.get(p.message(id, messageId)), blockedInDirect(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       if (!message) throw noMessage();
+      // Clearing one is always allowed.
+      if (emoji && blocked) throw new ApiError("permission_denied", blockedMessage);
+      if (emoji && awaiting(conv, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to react.");
       const reactions = emoji ? { ...mapOf(message.reactions), [caller.uid]: emoji } : without(message.reactions, caller.uid);
       tx.update(p.message(id, messageId), { reactions });
     });
@@ -494,20 +497,27 @@ export class ConversationService {
     const { accept } = parseBody(answerRequestSchema, body);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
-      const conv = await tx.get(p.conv(id));
+      const [conv, blocked] = await Promise.all([tx.get(p.conv(id)), blockedInDirect(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       if (!awaiting(conv, caller.uid)) throw new ApiError("failed_precondition", "There's no request waiting on you here.");
+      if (accept && blocked) throw new ApiError("permission_denied", blockedMessage);
       tx.update(p.conv(id), { status: accept ? "accepted" : "declined" });
       // Declining also clears it for them, so nothing lingers.
       if (!accept) tx.merge(p.reads(caller.uid, id), { clearedAt: serverTime });
     });
   }
 
-  /** `PUT /v1/conversations/:id/typing`: marks or clears the caller's typing (the typing rule). */
+  /**
+   * `PUT /v1/conversations/:id/typing`: marks or clears the caller's typing
+   * (the typing rule). Across a block, or in a request they haven't accepted,
+   * nothing is marked and the answer is the same.
+   */
   async setTyping(caller: Caller, rawId: unknown, body: unknown): Promise<void> {
     const { typing } = parseBody(typingRequestSchema, body);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
+      const [conv, blocked] = await Promise.all([tx.get(p.conv(id)), blockedInDirect(tx, id, caller.uid)]);
+      if (typing && (!conv || blocked || unanswered(conv, caller.uid))) return;
       if (typing) tx.set(`conversations/${id}/typing/${caller.uid}`, { at: serverTime });
       else tx.delete(`conversations/${id}/typing/${caller.uid}`);
     });

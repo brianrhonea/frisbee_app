@@ -10,6 +10,9 @@ export const followListLimits = {
   followedBy: { max: 120, windowMs: 60_000 },
 };
 
+/** Who follows whom is for complete accounts only (verified email, age, Terms), unlike most reads. */
+const gated = { config: { accountGate: "reads" as const } };
+
 /** A player's followers, the people they follow, and "Followed by". */
 export function followListRoutes(app: FastifyInstance, lists: FollowListService, limiter?: MemoryRateLimiter) {
   /** The caller, counted against [bucket]; the answer (an error too) is theirs alone, so never stored. */
@@ -20,12 +23,12 @@ export function followListRoutes(app: FastifyInstance, lists: FollowListService,
     return c;
   };
   for (const kind of ["followers", "following"] satisfies FollowList[]) {
-    app.get<{ Params: { uid: string }; Querystring: Record<string, unknown> }>(`/v1/players/:uid/${kind}`, async (req, reply) => {
+    app.get<{ Params: { uid: string }; Querystring: Record<string, unknown> }>(`/v1/players/:uid/${kind}`, gated, async (req, reply) => {
       const c = caller(req, reply, req.query.q === undefined ? "list" : "search");
       return lists.list(c, req.params.uid, kind, req.query);
     });
   }
-  app.get<{ Params: { uid: string } }>("/v1/players/:uid/followed-by", async (req, reply) => {
+  app.get<{ Params: { uid: string } }>("/v1/players/:uid/followed-by", gated, async (req, reply) => {
     const c = caller(req, reply, "followedBy");
     return lists.followedBy(c, req.params.uid);
   });

@@ -279,3 +279,53 @@ describe("the writer's own readAt", () => {
     await assertSucceeds(updateDoc(ref(GROUP), { name: "New" }));
   });
 });
+
+describe("across a block, and before a request is answered", () => {
+  const message = () => doc(db(), "conversations", CONV, "messages", "m1");
+  const typing = (id = CONV) => doc(db(), "conversations", id, "typing", ME);
+  const request = (status: string) => seed(`conversations/${CONV}`, { participants: [ME, THEM], names: {}, readAt: {}, status, requestedOf: ME });
+  beforeEach(() => seed(`conversations/${CONV}/messages/m1`, { authorId: THEM, text: "yo", reactions: { [ME]: "🔥" } }));
+
+  it("reacts and types without a block", async () => {
+    await assertSucceeds(updateDoc(message(), { [`reactions.${ME}`]: "👍" }));
+    await assertSucceeds(setDoc(typing(), { at: serverTimestamp() }));
+  });
+
+  for (const [name, by, other] of BLOCKS) {
+    it(`only clears a reaction or typing mark when ${name}`, async () => {
+      await seed(`conversations/${CONV}/typing/${ME}`, { at: new Date() });
+      await block(by, other);
+      await assertFails(updateDoc(message(), { [`reactions.${ME}`]: "you can read this" }));
+      await assertFails(updateDoc(message(), { [`reactions.${ME}`]: "👍" }));
+      await assertSucceeds(updateDoc(message(), { [`reactions.${ME}`]: deleteField() }));
+      await assertFails(setDoc(typing(), { at: serverTimestamp() }));
+      await assertSucceeds(deleteDoc(typing()));
+    });
+
+    it(`declines but can't accept a request when ${name}`, async () => {
+      await request("request");
+      await block(by, other);
+      await assertFails(updateDoc(ref(), { status: "accepted" }));
+      await assertSucceeds(updateDoc(ref(), { status: "declined" }));
+    });
+  }
+
+  it("leaves groups alone", async () => {
+    await seedGroup();
+    await seed(`conversations/${GROUP}/messages/m1`, { authorId: THEM, text: "yo" });
+    await block(ME, THEM);
+    await assertSucceeds(updateDoc(doc(db(), "conversations", GROUP, "messages", "m1"), { [`reactions.${ME}`]: "👍" }));
+    await assertSucceeds(setDoc(typing(GROUP), { at: serverTimestamp() }));
+  });
+
+  it("takes no read receipt from someone who hasn't accepted, or declined", async () => {
+    await seed(`users/${ME}`, { readReceipts: true });
+    for (const status of ["request", "declined"]) {
+      await request(status);
+      await assertFails(readIt());
+    }
+    await request("request");
+    await assertSucceeds(updateDoc(ref(), { status: "accepted" }));
+    await assertSucceeds(readIt());
+  });
+});
