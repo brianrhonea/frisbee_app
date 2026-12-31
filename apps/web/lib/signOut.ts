@@ -36,8 +36,12 @@ export function useSignOut(): () => Promise<void> {
       if (!(await askConfirm(unsentQuestion(unsent)))) return;
       // Someone else signed in (another tab) while the question was up: leave them be.
       if (auth.currentUser && auth.currentUser.uid !== member) return;
-      await purgeOutbox(member);
-      await signOut(auth);
+      // Sign out even if the clean-up fails: what's left of theirs is never sent (purgeOutbox).
+      try {
+        await purgeOutbox(member);
+      } finally {
+        await signOut(auth);
+      }
       // Anything queued between the two.
       await purgeOutbox(member);
     } finally {
