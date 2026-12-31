@@ -7,6 +7,16 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.69.0 - 2026-12-31
+
+Followers and following lists (`docs/specifications/contracts/follow-lists.md`).
+
+- New `GET /v1/players/:uid/followers` and `/following` (`?after=`, `?q=`; `FollowListPage`): the people the caller also follows first, then 50 a page; search looks through up to 500 follows. A private profile the caller can't open answers 403; a block either way or no profile answers 404.
+- New `GET /v1/players/:uid/followed-by` (`FollowedBy`): up to 3 of the people the caller follows who follow this player, and how many there are. Answered for private profiles too.
+- Blocked people, deleted accounts and accounts not confirmed as adults are never listed or counted (in report mode too).
+- Per member per instance: lists 60 a minute, searches 20, `followed-by` 120.
+- No rules or index change (it uses the collection-group index on `follows.key`). Tests: `follow_lists.test.ts`, `follow_lists.emulator.test.ts`.
+
 ## 0.68.0 - 2026-12-31
 
 Delivery and read receipts for direct and group conversations.
