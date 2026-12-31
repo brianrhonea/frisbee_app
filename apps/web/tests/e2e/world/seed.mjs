@@ -27,7 +27,7 @@ async function authCall(path, body) {
   return { ok: res.ok, json: await res.json() };
 }
 
-async function user(email, name, birthDate, handle) {
+export async function user(email, name, birthDate, handle) {
   let r = await authCall("accounts:signUp", { email, password, displayName: name, returnSecureToken: true });
   let fresh = true;
   if (!r.ok) {
@@ -91,7 +91,7 @@ function enc(v) {
   if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
   return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };
 }
-async function fsSet(path, data) {
+export async function fsSet(path, data) {
   const res = await fetch(`http://${FS}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, {
     method: "PATCH",
     headers: { authorization: "Bearer owner", "content-type": "application/json" },

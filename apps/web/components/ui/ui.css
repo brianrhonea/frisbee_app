@@ -237,6 +237,7 @@ a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
 .profile-stats { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--card); overflow: hidden; }
 .profile-stats li + li { border-left: 1px solid var(--line); }
 .profile-stats li > a, .profile-stats li > div { display: grid; justify-items: center; gap: 2px; padding: var(--space-sm) var(--space-md); min-width: 4.5rem; color: var(--ink); text-decoration: none; }
+.profile-stats a b { order: -1; }
 .profile-stats b { font-family: var(--font-score); font-size: var(--text-heading3-size); font-weight: 800; line-height: 1.1; }
 .profile-stats span { color: var(--muted); font-size: var(--text-secondary-size); }
 .profile-stats a:hover { background: var(--field); }

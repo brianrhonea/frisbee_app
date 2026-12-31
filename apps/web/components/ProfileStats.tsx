@@ -51,7 +51,8 @@ export function ProfileStats({ uid, isMe, canOpen = false, posts, showPosts = tr
             {i.href ? (
               // The list opens over this page, which keeps its place.
               <Link href={i.href} scroll={i.href === "/settings/following"} aria-label={`${i.label}, ${i.value}`} onClick={() => noteListOpened(uid)}>
-                {inner}
+                {/* The word first, so the link's name "Followers, 6" holds its text in order; the number is drawn above. */}
+                <span>{i.label}</span> <b>{i.value}</b>
               </Link>
             ) : (
               <div>{inner}</div>
