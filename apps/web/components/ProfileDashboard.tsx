@@ -33,6 +33,7 @@ export function ProfileCard({
   menu,
   counts,
   stats,
+  followedBy,
   staff = false,
 }: {
   profile: PublicProfile;
@@ -44,6 +45,8 @@ export function ProfileCard({
   counts?: ReactNode;
   /** The compact Posts / Followers / Following card, to the right of the name. */
   stats?: ReactNode;
+  /** The "Followed by" line, under the details. */
+  followedBy?: ReactNode;
   /** Hylite staff (`staff/{uid}`): the badge under the name, as in the app. */
   staff?: boolean;
 }) {
@@ -86,6 +89,7 @@ export function ProfileCard({
           )}
         </div>
       )}
+      {followedBy}
       {counts && <div className="profile-counts">{counts}</div>}
     </CoverHeader>
   );

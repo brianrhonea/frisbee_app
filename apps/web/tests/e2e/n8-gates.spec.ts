@@ -21,6 +21,8 @@ const memberOnly = [
   "/tournaments/host",
   "/tournaments/t1/enter",
   "/players/u1",
+  "/players/u1/followers",
+  "/players/u1/following",
   "/payments/payouts",
 ];
 
