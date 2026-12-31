@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../routing/push_team_route.dart';
+import '../../../routing/routes.dart';
 import '../../../utils/invite_links.dart';
 
 /// Matches web addresses in plain text: http(s) links and bare
@@ -81,7 +83,14 @@ class _LinkifiedTextState extends State<LinkifiedText> {
   void _open(Uri uri) {
     final path = InviteLinks.inAppPath(uri);
     if (path != null) {
-      context.push(path);
+      // A team link opens the team as its own page over a chat: pushing
+      // its tab's page there would stack a second copy of the tabs.
+      final parts = Uri.parse(path).pathSegments;
+      if (parts.first == 'g') {
+        pushTeamRoute(context, Routes.team(parts[1]));
+      } else {
+        context.push(path);
+      }
     } else {
       launchUrl(uri, mode: LaunchMode.externalApplication);
     }
