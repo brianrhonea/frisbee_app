@@ -1,6 +1,6 @@
-// Delivery and read receipts against the unchanged rules: the API alone
-// writes conversations.deliveredAt and users.receiptsOff, and documents
-// holding them still take the app's own direct writes.
+// Delivery and read receipts: the API alone writes conversations.deliveredAt
+// and users.receiptsOff; documents holding them still take old app builds' own
+// direct writes, within the block, mute and receipt-setting checks.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";

@@ -12,7 +12,7 @@ The running version is in `GET /health` and in every response's
 Receipt privacy.
 
 - In a direct conversation where either person blocked the other, `POST /v1/conversations/:id/read` saves only the caller's own private read time (no shared `readAt` or `deliveredAt`) and `/received` writes nothing; both still answer 204. A send overtaken by a block is refused inside its transaction (403). Group and tournament chats are unchanged.
-- Firestore rules, for the app builds that still write conversations themselves (deployed separately): the preview write is refused from someone muted or suspended, and in a direct chat when either blocked the other or the other isn't marked an adult; a direct chat's `readAt` write is refused when either blocked the other or the writer's read receipts are off; your own `readAt` can only be left alone or set to the server's time.
+- Firestore rules, for the app builds that still write conversations themselves (deployed separately): the preview write is refused from someone muted or suspended, and in a direct chat when either blocked the other or the other isn't marked an adult; a direct chat's write of `readAt` alone is refused when either blocked the other or the writer's read receipts are off (the preview write still carries `readAt` with receipts off, or those builds couldn't send); your own `readAt` can only be left alone or set to the server's time.
 
 ## 0.69.0 - 2026-12-31
 
