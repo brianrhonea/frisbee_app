@@ -10,7 +10,7 @@ Owner-approved 2026-12-31 ("let's work on this feature with those mockups and le
 | Private, not an approved follower (including a pending request) | shown, plain text | shown, plain text | refused by the server |
 | Private, approved follower | shown | shown, opens Followers | open |
 | The player themselves | shown | not shown | open |
-| A block either way | the page is already refused | none | 404 |
+| A block either way | as the profile page today (it hides posts, not the page) | none (404) | 404 |
 | Signed out | unchanged: no lists, no "Followed by" | | |
 
 The server decides; a client hiding a link is not the check. Firestore rules don't change: `users/{uid}/follows` stays readable by its owner only.
@@ -25,7 +25,7 @@ Query: `after` (the cursor from `next`), `q` (search, 2-50 characters after trim
 - `mutual`: first page only (empty on later pages). The listed people the viewer also follows, by name. On the viewer's own Followers: people who follow each other. On the viewer's own Following: empty, since every row would be one.
 - `mutualCount`: how many are in `mutual`.
 - `people`: everyone else, 50 a page. Never repeats a `mutual` person.
-- `next`: cursor, or null at the end. **It is always the uid of the last person shown**, never of someone left out, so it can't reveal that a blocked or hidden person is in the list. The server reads on (up to 500 follows a call) until the page is full. A page with nobody to show has `next: null`.
+- `next`: cursor, or null at the end. **It is always the uid of the last person shown**, never of someone left out, so it can't reveal that a blocked or hidden person is in the list. The server reads on (up to 500 follows a call) until the page is full. A page with nobody to show has `next: null`. When the reading limit is hit, `next` can lead to an empty last page: that is the end, not an error.
 - `following` lists people only (`type == "user"`); teams and tournaments followed are not shown to others.
 
 `FollowPerson`: `uid`, `name`, `username` or null, `photoUrl` or null, `private`, `relation`: `self`, `following`, `requested` or `none` (the viewer's relation to them).
@@ -47,7 +47,7 @@ Errors: `404 not_found` "No such player." when there is no profile, or a block e
 - Following page: `users/{uid}/follows` where `type == "user"`, document-id order.
 - `relation` is read fresh for the rows returned.
 - `followed-by` may reuse the viewer's follow ids and the matching uids for a minute; the lists reuse nothing.
-- Search scans at most 500 follows, includes people the viewer follows, and matches name or username (contains, case and accents ignored), in one page in `people` with `mutual: []` and `next: null`.
+- Search scans at most 500 follows, includes people the viewer follows, and matches name or username (contains, case and accents ignored), in one page in `people` (`after` is ignored) with `mutual: []` and `next: null`.
 - The privacy and block checks run on every call and are never served from a cached answer. Block answers may be a minute old, as elsewhere (`BlockLookup`).
 
 ## Clients (app and website, same behaviour)
