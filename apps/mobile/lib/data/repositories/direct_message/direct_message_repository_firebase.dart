@@ -395,6 +395,45 @@ class DirectMessageRepositoryFirebase implements DirectMessageRepository {
     );
   }
 
+  @override
+  Result<String> queueMessage(
+    String id, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
+    if (hasBlockedWords(text)) {
+      return const Result.error(BlockedWordsException());
+    }
+    for (final a in attachments) {
+      if (a.tooLarge) {
+        return Result.error(
+          AttachmentTooLargeException(
+            a.name,
+            limit: maxBytesFor(a.contentType),
+          ),
+        );
+      }
+    }
+    final outbox = _outbox;
+    if (outbox == null) {
+      return Result.error(Exception("Couldn't send the message."));
+    }
+    final messageId = _messages(id).doc().id;
+    final taken = outbox.post(
+      kind: OutboxKind.directMessage,
+      id: messageId,
+      target: id,
+      label: 'Message',
+      payload: {'text': maskSwearing(text), 'replyTo': replyTo?.toMap()},
+      files: attachments,
+    );
+    return switch (taken) {
+      Ok() => Result.ok(messageId),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   /// Uploads [attachments] (`/v1/uploads`, `chat` files for this
   /// conversation and message), then `POST /v1/conversations/:id/messages`
   /// with the message's id and the ready upload ids. The server writes the

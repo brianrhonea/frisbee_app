@@ -31,6 +31,24 @@ enum ThreadStyle {
   feed,
 }
 
+/// Where one of the user's own messages stands.
+enum DeliveryState {
+  /// On its way to the server.
+  sending,
+
+  /// Held back until it can go (offline, or a try that didn't get through).
+  waiting,
+
+  /// The server has it.
+  sent,
+
+  /// Everyone else in the conversation has read it.
+  seen,
+
+  /// Turned down; the user retries or deletes it.
+  failed,
+}
+
 /// A list of messages with a composer: shared by team chat rooms and
 /// direct messages. Subclasses say where messages come from and go.
 abstract class MessageThreadViewModel extends ChangeNotifier {
@@ -101,6 +119,69 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     onChange: notifyListeners,
   );
 
+  // Instant sending ----------------------------------------------------------
+
+  /// Whether Send clears the composer and shows the message at once, with
+  /// the offline queue sending it in the background (direct and group
+  /// conversations, and team rooms). Off (meeting chat), the composer waits
+  /// for the server.
+  bool get sendsInstantly => false;
+
+  /// Whether that applies here: it needs the queue.
+  bool get instant => sendsInstantly && _outbox != null && outboxKind != null;
+
+  /// Hands a message to the queue and returns its id; threads that
+  /// [sendsInstantly] override it.
+  @protected
+  Result<String> queueMessage(
+    String text,
+    List<NewAttachment> attachments, {
+    MessageReply? replyTo,
+  }) => Result.error(Exception('Not a queued thread'));
+
+  /// Ids sent from here whose row hasn't slid in yet.
+  final _entering = <String>{};
+
+  /// Whether the row of [id] should slide in: true once.
+  bool takeEntrance(String id) => _entering.remove(id);
+
+  /// Sends [text] with the pending attachments and clears them now, when
+  /// [instant]. An error leaves everything where it was.
+  Result<void> sendInstantly(String text) {
+    if (_auth.currentUser == null) {
+      return Result.error(Exception('Not signed in'));
+    }
+    if (text.trim().isEmpty && _drafts.isEmpty) return const Result.ok(null);
+    final reply = _replyingTo;
+    // Before queueing, which redraws the thread with the new row in it.
+    final attachments = List.of(_drafts);
+    _drafts.clear();
+    _replyingTo = null;
+    final queued = queueMessage(
+      text,
+      attachments,
+      replyTo: reply == null ? null : MessageReply.of(reply),
+    );
+    switch (queued) {
+      case Error(:final error):
+        _drafts.addAll(attachments);
+        _replyingTo = reply;
+        return Result.error(error);
+      case Ok(:final value):
+        _entering.add(value);
+        _saveDraft('');
+        if (_sentTypingAt != null) {
+          _sentTypingAt = null;
+          unawaited(sendTyping(typing: false));
+        }
+        notifyListeners();
+        return const Result.ok(null);
+    }
+  }
+
+  /// Tries a message the server turned down again.
+  Future<void> retry(ChatMessage message) async => _outbox?.retry(message.id);
+
   /// Downloads an attachment and asks where to save it. False if cancelled.
   late final Command1<bool, ChatAttachment> saveAttachment;
 
@@ -126,7 +207,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
 
   /// Starts a reply to [message]: it's quoted above the composer.
   void replyTo(ChatMessage message) {
-    if (!canWrite || !canReact) return;
+    if (!canWrite || !canReact || (instant && isQueued(message))) return;
     _replyingTo = message;
     notifyListeners();
   }
@@ -206,7 +287,41 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   String? get outboxTarget => null;
 
   void _onOutbox() {
-    if (!_disposed) notifyListeners();
+    _reconcile();
+    notifyListeners();
+  }
+
+  /// Drops queued messages the server's list now has.
+  void _reconcile() {
+    final outbox = _outbox;
+    final live = _live;
+    if (!instant || outbox == null || live == null || live.isEmpty) return;
+    final pending = _pending;
+    if (pending.isEmpty) return;
+    final byId = {for (final m in live) m.id: m};
+    final gone = <String>[];
+    for (final job in pending.values) {
+      if (byId[job.id] case final m?) {
+        _keepBytes(job, m);
+        gone.add(job.id);
+      } else if (outbox.isDelivered(job.id) &&
+          live.length >= _limit &&
+          (live.first.createdAt?.isAfter(job.createdAt) ?? false)) {
+        // Arrived while away, and since pushed out of the newest page.
+        gone.add(job.id);
+      }
+    }
+    if (gone.isNotEmpty) outbox.landed(gone);
+  }
+
+  /// The photos just sent are already here: don't download them back.
+  void _keepBytes(OutboxJob job, ChatMessage m) {
+    if (m.attachments.length != job.files.length) return;
+    for (final (i, a) in m.attachments.indexed) {
+      if (_outbox?.heldBytes(job.id, i) case final bytes?) {
+        _downloads[a.path] ??= SynchronousFuture(Result.ok(bytes));
+      }
+    }
   }
 
   /// The user's messages waiting in the offline queue, by id.
@@ -215,16 +330,41 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     final target = outboxTarget;
     final outbox = _outbox;
     if (kind == null || target == null || outbox == null) return const {};
-    return {for (final j in outbox.jobsFor(kind, target)) j.id: j};
+    final jobs = sendsInstantly
+        ? outbox.threadItems(kind, target)
+        : outbox.jobsFor(kind, target);
+    return {for (final j in jobs) j.id: j};
   }
 
   /// Whether [m] is still waiting to go out (sent offline).
   bool isQueued(ChatMessage m) => _pending.containsKey(m.id);
 
+  /// Where [m] stands, for the user's own messages in threads that
+  /// [sendsInstantly]; null elsewhere.
+  DeliveryState? deliveryOf(ChatMessage m) {
+    if (!sendsInstantly || !isMine(m)) return null;
+    if (_pending[m.id] case final job?) {
+      if (job.state == OutboxState.failed) return DeliveryState.failed;
+      return _outbox!.inFlight(job.id)
+          ? DeliveryState.sending
+          : DeliveryState.waiting;
+    }
+    if (m.createdAt == null) return DeliveryState.sending;
+    return isSeenByAll(m) ? DeliveryState.seen : DeliveryState.sent;
+  }
+
+  /// Whether everyone else has read [message]; false where not shown.
+  @protected
+  bool isSeenByAll(ChatMessage message) => false;
+
   /// The line under [m]: whether it's waiting to send or was turned down,
   /// else its read receipt.
   String? statusFor(ChatMessage m) => switch (_pending[m.id]) {
     null => receiptFor(m),
+    OutboxJob(state: OutboxState.failed) when sendsInstantly =>
+      'Failed to send',
+    OutboxJob(:final id) when sendsInstantly =>
+      _outbox!.inFlight(id) ? null : 'Waiting to send',
     OutboxJob(state: OutboxState.failed) =>
       'Not sent. Open "Waiting to send" to retry.',
     OutboxJob(state: OutboxState.sending) => 'Sending…',
@@ -445,6 +585,13 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   void onMessages(List<ChatMessage> messages) {}
 
   String get uid => _auth.currentUser?.uid ?? '';
+
+  /// Leaving mid-send is normal now: nothing redraws after [dispose].
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   List<ChatMessage> get messages {
     final all = [
       for (final m in removals.visible([..._older, ...?_live]))
@@ -455,12 +602,17 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     ];
     // Sent offline: shown at the end until the real one arrives (same id).
     final pending = _pending;
+    final queued = <ChatMessage>[];
     if (pending.isNotEmpty) {
       final shown = {for (final m in all) m.id};
       final me = _auth.currentUser;
       for (final j in pending.values) {
         if (shown.contains(j.id)) continue;
         final files = j.files.length;
+        if (instant) {
+          queued.add(_queuedMessage(j, me?.label ?? ''));
+          continue;
+        }
         all.add(
           ChatMessage(
             id: j.id,
@@ -478,12 +630,35 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
       }
     }
     final after = hiddenBefore;
-    if (after == null) return all;
     return [
       for (final m in all)
-        if (m.createdAt == null || m.createdAt!.isAfter(after)) m,
+        if (after == null || m.createdAt == null || m.createdAt!.isAfter(after))
+          m,
+      // Just written here, so never hidden by a clock that's behind.
+      ...removals.visible(queued),
     ];
   }
+
+  static const _queuedPath = 'queued:';
+
+  /// A queued message as it will look: its text and its attachments.
+  ChatMessage _queuedMessage(OutboxJob job, String authorName) => ChatMessage(
+    id: job.id,
+    authorId: uid,
+    authorName: authorName,
+    text: job.preview,
+    attachments: [
+      for (final (i, f) in job.files.indexed)
+        ChatAttachment(
+          path: '$_queuedPath$i:${job.id}',
+          name: f.name,
+          contentType: contentTypeFor(f.name),
+          size: f.size,
+        ),
+    ],
+    createdAt: job.createdAt,
+    replyTo: MessageReply.fromMap(job.payload['replyTo']),
+  );
 
   /// Messages from before this are hidden (the user deleted the
   /// conversation for themselves); null hides nothing.
@@ -517,7 +692,13 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
 
   bool isMine(ChatMessage m) => m.authorId == uid;
 
-  bool canDelete(ChatMessage m) => !isQueued(m) && (isMine(m) || canModerate);
+  /// Whether [m] can be replied to, reacted to, pinned or reported: not
+  /// while it's only on this device, in threads that [sendsInstantly].
+  bool isOnServer(ChatMessage m) =>
+      m.createdAt != null && !(instant && isQueued(m));
+
+  bool canDelete(ChatMessage m) =>
+      isQueued(m) ? instant && isFailed(m) : isMine(m) || canModerate;
 
   /// Starts (or restarts) listening; call from the subclass constructor.
   @protected
@@ -529,6 +710,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
       final live = {for (final x in m) x.id};
       _older.removeWhere((x) => live.contains(x.id));
       _live = m;
+      _reconcile();
       _messageError = null;
       lookUpPeople(m.map((x) => x.authorId));
       onMessages(m);
@@ -580,6 +762,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     notifyListeners();
     final result = await fetchOlder(before, pageSize);
     _loadingMore = false;
+    if (_disposed) return;
     switch (result) {
       case Ok(:final value):
         final known = {for (final m in _older) m.id};
@@ -678,13 +861,41 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
 
   /// Attachment bytes, fetched once per attachment.
   Future<Result<Uint8List>> attachmentData(ChatAttachment a) =>
-      _downloads[a.path] ??= download(a).then((r) {
+      _downloads[a.path] ??= _fetch(a).then((r) {
         if (r is Error) _downloads.remove(a.path);
         return r;
       });
 
+  Future<Result<Uint8List>> _fetch(ChatAttachment a) {
+    final outbox = _outbox;
+    if (outbox == null || !a.path.startsWith(_queuedPath)) return download(a);
+    // "queued:<index>:<message id>": still on this device.
+    final rest = a.path.substring(_queuedPath.length);
+    final colon = rest.indexOf(':');
+    final index = int.parse(rest.substring(0, colon));
+    final id = rest.substring(colon + 1);
+    if (outbox.heldBytes(id, index) case final bytes?) {
+      return SynchronousFuture(Result.ok(bytes));
+    }
+    return outbox
+        .attachmentBytes(id, index)
+        .then<Result<Uint8List>>(
+          Result.ok,
+          onError: (Object e) => Result<Uint8List>.error(Exception('$e')),
+        );
+  }
+
+  /// A failed message is only here: deleting it drops it from the queue.
+  Future<Result<void>> _remove(ChatMessage m) async {
+    if (instant && isQueued(m)) {
+      await _outbox!.discard(m.id);
+      return const Result.ok(null);
+    }
+    return removeMessage(m);
+  }
+
   Future<Result<void>> _delete(ChatMessage m) async {
-    final result = await removeMessage(m);
+    final result = await _remove(m);
     if (result is Ok) {
       final before = _older.length;
       _older.removeWhere((o) => o.id == m.id);
@@ -824,7 +1035,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     _typingExpiry?.cancel();
     if (_sentTypingAt != null) unawaited(sendTyping(typing: false));
     _lifecycle?.dispose();
-    removals.flush(removeMessage);
+    removals.flush(_remove);
     _messageSub?.cancel();
     super.dispose();
   }

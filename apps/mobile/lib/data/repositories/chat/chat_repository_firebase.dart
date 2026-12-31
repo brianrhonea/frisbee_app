@@ -415,6 +415,51 @@ class ChatRepositoryFirebase implements ChatRepository {
     );
   }
 
+  @override
+  Result<String> queueMessage(
+    String teamId,
+    String roomId, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
+    if (hasBlockedWords(text)) {
+      return const Result.error(BlockedWordsException());
+    }
+    for (final a in attachments) {
+      if (a.tooLarge) {
+        return Result.error(
+          AttachmentTooLargeException(
+            a.name,
+            limit: maxBytesFor(a.contentType),
+          ),
+        );
+      }
+    }
+    final outbox = _outbox;
+    if (outbox == null) {
+      return Result.error(Exception("Couldn't send the message."));
+    }
+    final messageId = _messages(teamId, roomId).doc().id;
+    final taken = outbox.post(
+      kind: OutboxKind.teamChat,
+      id: messageId,
+      target: teamChatTarget(teamId, roomId),
+      label: 'Team chat message',
+      payload: {
+        'teamId': teamId,
+        'roomId': roomId,
+        'text': maskSwearing(text),
+        'replyTo': replyTo?.toMap(),
+      },
+      files: attachments,
+    );
+    return switch (taken) {
+      Ok() => Result.ok(messageId),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   /// Uploads [attachments] (`/v1/uploads`, as `chat` files for this room
   /// and message), then `POST .../messages` with the message's id and the
   /// ready upload ids. A 409 is `already_exists`, which the queue counts as

@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'reaction_fakes.dart';
+import 'package:frisbee_app/data/repositories/outbox/outbox_repository.dart';
+import 'package:frisbee_app/domain/models/outbox.dart';
+import 'package:frisbee_app/domain/models/word_filter.dart';
 import 'package:frisbee_app/data/repositories/agreement/agreement_repository.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/domain/models/calendar.dart';
@@ -1611,6 +1614,81 @@ class FakeThemeRepository extends ThemeRepository {
 }
 
 class FakeChatRepository implements ChatRepository {
+  OutboxRepository? _outbox;
+  var _queuedIds = 0;
+
+  /// The queued sends tried, by message id, in order.
+  final queuedSends = <String>[];
+
+  /// Stands in for the server on a queued send, as
+  /// [FakeDirectMessageRepository.onQueuedSend].
+  Future<Result<void>> Function(OutboxJob job)? onQueuedSend;
+
+  /// Sends [queueMessage]'s messages through [outbox].
+  set outbox(OutboxRepository outbox) {
+    _outbox = outbox;
+    outbox.register(
+      OutboxKind.teamChat,
+      OutboxHandler(
+        send: (job, files, author) async {
+          queuedSends.add(job.id);
+          final result = await onQueuedSend?.call(job);
+          if (result is Error) return result;
+          final roomId = job.payload['roomId'] as String;
+          if (messages[roomId]?.any((m) => m.id == job.id) ?? false) {
+            return const Result.ok(null);
+          }
+          _queuedAs = job.id;
+          return sendMessage(
+            job.payload['teamId'] as String,
+            roomId,
+            author: author,
+            text: job.preview,
+            attachments: files,
+            replyTo: MessageReply.fromMap(job.payload['replyTo']),
+          );
+        },
+        sent: (job) async =>
+            messages[job.payload['roomId']]?.any((m) => m.id == job.id) ??
+            false,
+      ),
+    );
+  }
+
+  /// The id the next [sendMessage] takes, for a queued one.
+  String? _queuedAs;
+
+  @override
+  Result<String> queueMessage(
+    String teamId,
+    String roomId, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
+    if (hasBlockedWords(text)) {
+      return const Result.error(BlockedWordsException());
+    }
+    final messageId = 'q${++_queuedIds}';
+    final taken = _outbox!.post(
+      kind: OutboxKind.teamChat,
+      id: messageId,
+      target: teamChatTarget(teamId, roomId),
+      label: 'Team chat message',
+      payload: {
+        'teamId': teamId,
+        'roomId': roomId,
+        'text': text,
+        'replyTo': replyTo?.toMap(),
+      },
+      files: attachments,
+    );
+    return switch (taken) {
+      Ok() => Result.ok(messageId),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   final rooms = <String, ChatRoom>{};
   final folders = <String, ChatFolder>{};
   final messages = <String, List<ChatMessage>>{};
@@ -1856,7 +1934,8 @@ class FakeChatRepository implements ChatRepository {
   }) async {
     if (sendError case final e?) return Result.error(e);
     final list = messages.putIfAbsent(roomId, () => []);
-    final id = 'm${list.length + 1}';
+    final id = _queuedAs ?? 'm${list.length + 1}';
+    _queuedAs = null;
     list.add(
       ChatMessage(
         id: id,
@@ -2419,6 +2498,75 @@ class FakeDirectMessageRepository implements DirectMessageRepository {
     olderThan(messages[id] ?? const <ChatMessage>[], before, limit),
   );
 
+  OutboxRepository? _outbox;
+  var _queuedIds = 0;
+
+  /// The queued sends tried, by message id, in order.
+  final queuedSends = <String>[];
+
+  /// Stands in for the server on a queued send; an Error refuses or fails
+  /// it, and a future that isn't done yet holds it in flight.
+  Future<Result<void>> Function(OutboxJob job)? onQueuedSend;
+
+  /// Off: a send is accepted but its message doesn't arrive yet.
+  bool echoSends = true;
+
+  /// Sends [queueMessage]'s messages through [outbox].
+  set outbox(OutboxRepository outbox) {
+    _outbox = outbox;
+    outbox.register(
+      OutboxKind.directMessage,
+      OutboxHandler(
+        send: (job, files, author) async {
+          queuedSends.add(job.id);
+          final result = await onQueuedSend?.call(job);
+          if (result is Error) return result;
+          // As the server's 409: one message per id.
+          if (!echoSends ||
+              (messages[job.target]?.any((m) => m.id == job.id) ?? false)) {
+            return const Result.ok(null);
+          }
+          _append(
+            job.target,
+            job.id,
+            author: author,
+            text: job.preview,
+            attachments: files,
+            replyTo: MessageReply.fromMap(job.payload['replyTo']),
+          );
+          return const Result.ok(null);
+        },
+        sent: (job) async =>
+            messages[job.target]?.any((m) => m.id == job.id) ?? false,
+      ),
+    );
+  }
+
+  @override
+  Result<String> queueMessage(
+    String id, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
+    if (hasBlockedWords(text)) {
+      return const Result.error(BlockedWordsException());
+    }
+    final messageId = 'q${++_queuedIds}';
+    final taken = _outbox!.post(
+      kind: OutboxKind.directMessage,
+      id: messageId,
+      target: id,
+      label: 'Message',
+      payload: {'text': text, 'replyTo': replyTo?.toMap()},
+      files: attachments,
+    );
+    return switch (taken) {
+      Ok() => Result.ok(messageId),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   @override
   Future<Result<void>> sendMessage(
     String id, {
@@ -2427,9 +2575,28 @@ class FakeDirectMessageRepository implements DirectMessageRepository {
     List<NewAttachment> attachments = const [],
     MessageReply? replyTo,
   }) async {
+    final count = messages[id]?.length ?? 0;
+    _append(
+      id,
+      'm${count + 1}',
+      author: author,
+      text: text,
+      attachments: attachments,
+      replyTo: replyTo,
+    );
+    return const Result.ok(null);
+  }
+
+  void _append(
+    String id,
+    String messageId, {
+    required AppUser author,
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
     final list = messages.putIfAbsent(id, () => []);
     final at = DateTime(2026, 10, 30, 12, list.length);
-    final messageId = 'm${list.length + 1}';
     list.add(
       ChatMessage(
         id: messageId,
@@ -2457,7 +2624,6 @@ class FakeDirectMessageRepository implements DirectMessageRepository {
       readAt: {...c.readAt, author.uid: at},
     );
     emit();
-    return const Result.ok(null);
   }
 
   @override

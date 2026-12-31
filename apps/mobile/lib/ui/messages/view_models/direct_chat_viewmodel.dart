@@ -277,6 +277,21 @@ class DirectChatViewModel extends MessageThreadViewModel {
   );
 
   @override
+  bool get sendsInstantly => true;
+
+  @override
+  Result<String> queueMessage(
+    String text,
+    List<NewAttachment> attachments, {
+    MessageReply? replyTo,
+  }) => _dms.queueMessage(
+    conversationId,
+    text: text,
+    attachments: attachments,
+    replyTo: replyTo,
+  );
+
+  @override
   Future<Result<void>> setReaction(ChatMessage message, String? emoji) =>
       _dms.setReaction(conversationId, message.id, uid, emoji);
 

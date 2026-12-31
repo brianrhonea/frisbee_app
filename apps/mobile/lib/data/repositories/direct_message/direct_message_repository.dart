@@ -97,6 +97,17 @@ abstract class DirectMessageRepository {
     MessageReply? replyTo,
   });
 
+  /// As [sendMessage], for a thread that shows the message at once: it's
+  /// checked now, handed to the offline queue (saved on the device, sent
+  /// in the background, in order) and its id returned straight away. An
+  /// error means nothing was taken.
+  Result<String> queueMessage(
+    String id, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  });
+
   /// Deletes one of the author's own messages and its attachments.
   Future<Result<void>> deleteMessage(String id, ChatMessage message);
 

@@ -203,7 +203,26 @@ class _MessageThreadViewState extends State<MessageThreadView>
   }
 
   void _send() {
-    if (!vm.send.running) vm.send.execute(_text.text);
+    if (!vm.instant) {
+      if (!vm.send.running) vm.send.execute(_text.text);
+      return;
+    }
+    if (_text.text.trim().isEmpty && vm.drafts.isEmpty) return;
+    final result = vm.sendInstantly(_text.text);
+    if (result is Error) {
+      showErrorSnackBar(context, result);
+      return;
+    }
+    // Cleared now, so nothing typed afterwards can be wiped.
+    _text.clear();
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      final duration = AppMotion.of(context, AppMotion.base);
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        _scroll.animateTo(0, duration: duration, curve: AppMotion.easing);
+      }
+    }
   }
 
   void _delete(ChatMessage m) {
@@ -227,7 +246,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
 
   void _react(ChatMessage m, String emoji) => vm.react.execute((m, emoji));
 
-  bool _canReact(ChatMessage m) => vm.canReact && m.createdAt != null;
+  bool _canReact(ChatMessage m) => vm.canReact && vm.isOnServer(m);
 
   /// Double-tap: the bubble of reactions over the message (rect on screen).
   Future<void> _quickReact(ChatMessage m, Rect rect) async {
@@ -247,7 +266,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
   }
 
   bool _canReply(ChatMessage m) =>
-      vm.canWrite && vm.canReact && m.createdAt != null;
+      vm.canWrite && vm.canReact && vm.isOnServer(m);
 
   Future<void> _actions(ChatMessage m) async {
     HapticFeedback.mediumImpact();
@@ -265,9 +284,9 @@ class _MessageThreadViewState extends State<MessageThreadView>
             vm.opensProfiles && m.authorId.isNotEmpty && !vm.isMine(m),
         canReport:
             widget.reportTarget != null &&
-            m.createdAt != null &&
+            vm.isOnServer(m) &&
             canReport(context, m.authorId),
-        pinned: widget.onTogglePin != null && m.createdAt != null
+        pinned: widget.onTogglePin != null && vm.isOnServer(m)
             ? widget.isPinned?.call(m) ?? m.isPinned
             : null,
       ),
@@ -778,7 +797,7 @@ class _MessageList extends StatelessWidget {
             _apart(m.createdAt, next.createdAt) >= const Duration(minutes: 5);
         final color = vm.nameColorOf(m.authorId);
         final onDelete = vm.canDelete(m) ? () => actions.onDelete(m) : null;
-        final canSwipeReply = vm.canWrite && vm.canReact && m.createdAt != null;
+        final canSwipeReply = vm.canWrite && vm.canReact && vm.isOnServer(m);
         final row = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -816,21 +835,23 @@ class _MessageList extends StatelessWidget {
                       canSwipeReply: canSwipeReply,
                     ),
             ),
-            if (vm.statusFor(m) case final receipt?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                child: Text(
-                  receipt,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: vm.isFailed(m)
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
+            if (vm.statusFor(m) != null || _onItsWay(vm.deliveryOf(m)))
+              _StatusLine(
+                key: ValueKey('status-${m.id}'),
+                state: vm.deliveryOf(m),
+                text: vm.statusFor(m),
+                failed: vm.isFailed(m),
               ),
           ],
         );
+        // Just sent from here: it slides up into place.
+        final entered = vm.instant
+            ? _SlideIn(
+                key: ValueKey('slide-${m.id}'),
+                animate: vm.takeEntrance(m.id),
+                child: row,
+              )
+            : row;
         // A message jumped to (a pin): found by its key, then tinted.
         return KeyedSubtree(
           key: m.id == vm.jumpTarget ? jumpKey : null,
@@ -839,12 +860,15 @@ class _MessageList extends StatelessWidget {
             color: m.id == vm.highlightedId
                 ? AppColors.of(context).accentSoft
                 : Colors.transparent,
-            child: row,
+            child: entered,
           ),
         );
       },
     );
   }
+
+  static bool _onItsWay(DeliveryState? state) =>
+      state == DeliveryState.sending || state == DeliveryState.waiting;
 
   static bool _sameDay(DateTime? a, DateTime? b) =>
       a == null || b == null || DateUtils.isSameDay(a, b);
@@ -860,6 +884,58 @@ class _MessageList extends StatelessWidget {
       1 => 'Yesterday, ${DateFormat.MMMMd().format(d)}',
       _ => DateFormat.yMMMEd().format(d),
     };
+  }
+}
+
+/// Under a message: a clock while it's on its way, and what there is to
+/// say about it.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({
+    super.key,
+    required this.state,
+    required this.text,
+    required this.failed,
+  });
+
+  final DeliveryState? state;
+  final String? text;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = failed
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (state == DeliveryState.sending || state == DeliveryState.waiting)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: Icon(
+                Icons.schedule,
+                size: 14,
+                color: color,
+                // Waiting says so in words.
+                semanticLabel: state == DeliveryState.sending
+                    ? 'Sending'
+                    : null,
+              ),
+            ),
+          if (text case final text?)
+            Flexible(
+              child: Text(
+                text,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.labelSmall?.copyWith(color: color),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -1410,17 +1486,128 @@ class _Attachments extends StatelessWidget {
       for (final a in message.attachments)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: a.isImage
-              ? _ImageAttachment(attachment: a, viewModel: viewModel)
-              : a.isVideo
-              ? _VideoAttachment(
-                  attachment: a,
-                  viewModel: viewModel,
-                  player: videoPlayer,
-                )
-              : _FileAttachment(attachment: a, viewModel: viewModel),
+          child: _Queued(
+            // Not on the server yet: nothing to open, a spinner while it
+            // goes up.
+            queued: viewModel.instant && viewModel.isQueued(message),
+            uploading:
+                viewModel.instant &&
+                viewModel.deliveryOf(message) == DeliveryState.sending,
+            child: a.isImage
+                ? _ImageAttachment(attachment: a, viewModel: viewModel)
+                : a.isVideo
+                ? _VideoAttachment(
+                    attachment: a,
+                    viewModel: viewModel,
+                    player: videoPlayer,
+                  )
+                : _FileAttachment(attachment: a, viewModel: viewModel),
+          ),
         ),
     ],
+  );
+}
+
+class _Queued extends StatelessWidget {
+  const _Queued({
+    required this.queued,
+    required this.uploading,
+    required this.child,
+  });
+
+  final bool queued;
+  final bool uploading;
+  final Widget child;
+
+  // The same shape either way, so a photo keeps its state when it arrives.
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      IgnorePointer(ignoring: queued, child: child),
+      if (uploading)
+        const SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            semanticsLabel: 'Uploading',
+          ),
+        ),
+    ],
+  );
+}
+
+/// The red "!" beside a message that failed to send.
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Failed to send. Try again',
+    onTap: onRetry,
+    excludeSemantics: true,
+    child: InkResponse(
+      onTap: onRetry,
+      radius: 24,
+      child: SizedBox.square(
+        dimension: 48,
+        child: Icon(
+          Icons.error,
+          size: 22,
+          color: Theme.of(context).colorScheme.error,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Grows a new row up into place; still when animations are off.
+class _SlideIn extends StatefulWidget {
+  const _SlideIn({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_SlideIn> createState() => _SlideInState();
+}
+
+class _SlideInState extends State<_SlideIn>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, value: 1);
+  late final _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppMotion.easing,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final duration = AppMotion.of(context, AppMotion.base);
+    if (!widget.animate || duration == Duration.zero) return;
+    _controller
+      ..duration = duration
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizeTransition(
+    sizeFactor: _curve,
+    axisAlignment: -1,
+    child: FadeTransition(opacity: _curve, child: widget.child),
   );
 }
 
@@ -1629,6 +1816,8 @@ class _FeedRow extends StatelessWidget {
                 child: body,
               ),
             ),
+            if (vm.instant && vm.isFailed(m))
+              _RetryButton(onRetry: () => vm.retry(m)),
           ],
         ),
       ),
@@ -1745,13 +1934,22 @@ class _BubbleRow extends StatelessWidget {
                 ],
               ),
             );
+            final swipe = _SwipeToReply(
+              enabled: canSwipeReply,
+              onReply: () => actions.onReply(m),
+              child: bubble,
+            );
             return Align(
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-              child: _SwipeToReply(
-                enabled: canSwipeReply,
-                onReply: () => actions.onReply(m),
-                child: bubble,
-              ),
+              child: vm.instant && vm.isFailed(m)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: swipe),
+                        _RetryButton(onRetry: () => vm.retry(m)),
+                      ],
+                    )
+                  : swipe,
             );
           },
         ),
@@ -2304,7 +2502,8 @@ class _Composer extends StatelessWidget {
         vm.recordVideo,
       ]),
       builder: (context, _) {
-        final sending = vm.send.running;
+        // An instant send never holds the composer up.
+        final sending = !vm.instant && vm.send.running;
         final wide = !ScreenSize.of(context).isMobile;
         final attach = vm.canAttach
             ? Container(
