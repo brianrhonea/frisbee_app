@@ -44,6 +44,28 @@ beforeEach(() => {
   });
 });
 
+describe("a declined request", () => {
+  it("shows the sender nothing: no delivery and no read, before or after a new message", async () => {
+    store.put(CONV, { ...conv(), status: "declined", requestedOf: "ben" });
+    for (let i = 0; i < 2; i++) {
+      tick();
+      expect((await received("ben")).statusCode).toBe(204);
+      expect((await read("ben")).statusCode).toBe(204);
+      expect(store.doc(CONV)?.readAt).not.toHaveProperty("ben");
+      expect(store.doc(CONV)?.deliveredAt ?? {}).not.toHaveProperty("ben");
+      expect(store.doc("users/ben/dmReads/amy_ben")?.readAt).toBeTruthy();
+      await send("amy");
+    }
+  });
+
+  it("still records the person who sent it", async () => {
+    store.put(CONV, { ...conv(), status: "declined", requestedOf: "ben", lastSenderId: "ben" });
+    const at = tick();
+    await received("amy");
+    expect(store.doc(CONV)?.deliveredAt).toEqual({ amy: at });
+  });
+});
+
 describe("POST /received", () => {
   it("records when the other person received it, on a conversation that had no deliveredAt", async () => {
     const at = tick();

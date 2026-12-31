@@ -63,14 +63,20 @@ function inConversation(id: string, conv: Data | null, uid: string): boolean {
 const awaiting = (conv: Data, uid: string) => (conv.status ?? "accepted") === "request" && conv.requestedOf === uid;
 
 /**
+ * A request [uid] hasn't answered, or declined: nothing they do in it may
+ * show the sender, who is never told a request was declined.
+ */
+const unanswered = (conv: Data, uid: string) => conv.requestedOf === uid && (conv.status === "request" || conv.status === "declined");
+
+/**
  * Whether conversations/{id}.deliveredAt[uid] is behind: there's a newest
  * message, someone else sent it, it's later than [uid]'s entry (or they have
- * none), and no request is waiting on them. Only then is the entry written:
+ * none), and it isn't a request they left or declined. Only then is the entry written:
  * refreshing a current one would show when they last opened it.
  */
 function undelivered(conv: Data, uid: string): boolean {
   const last = conv.lastMessageAt;
-  if (!(last instanceof Date) || conv.lastSenderId === uid || awaiting(conv, uid)) return false;
+  if (!(last instanceof Date) || conv.lastSenderId === uid || unanswered(conv, uid)) return false;
   const at = mapOf(conv.deliveredAt)[uid];
   return !(at instanceof Date && at >= last);
 }
@@ -425,7 +431,7 @@ export class ConversationService {
   /**
    * `POST /v1/conversations/:id/read`: their own read time always; the shared
    * receipt when sharesReads() says so; and deliveredAt if it's behind.
-   * Nothing shared while a request waits on them.
+   * Nothing shared from a request they haven't accepted.
    */
   async markRead(caller: Caller, rawId: unknown): Promise<void> {
     const { id } = await this.mine(caller, rawId);
@@ -433,7 +439,7 @@ export class ConversationService {
       const [conv, share] = await Promise.all([tx.get(p.conv(id)), sharesReads(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       tx.merge(p.reads(caller.uid, id), { readAt: serverTime });
-      if (awaiting(conv, caller.uid)) return;
+      if (unanswered(conv, caller.uid)) return;
       const shared: Data = {
         ...(share && { readAt: { [caller.uid]: serverTime } }),
         ...(undelivered(conv, caller.uid) && { deliveredAt: { [caller.uid]: serverTime } }),

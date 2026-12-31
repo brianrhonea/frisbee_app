@@ -11,7 +11,7 @@ The running version is in `GET /health` and in every response's
 
 Delivery and read receipts for direct and group conversations.
 
-- New `conversations/{id}.deliveredAt` (uid to server time, written only by the API; missing means none). `POST /v1/conversations/:id/received` (no body, 204) sets the caller's entry when the newest message is someone else's and later than it; otherwise it writes nothing, as while a request waits on the caller. It has its own limit (240 a minute) and doesn't count against the 120 a minute any-write limit, except when it fails.
+- New `conversations/{id}.deliveredAt` (uid to server time, written only by the API; missing means none). `POST /v1/conversations/:id/received` (no body, 204) sets the caller's entry when the newest message is someone else's and later than it; otherwise it writes nothing. A request the caller hasn't answered, or declined, shares neither delivery nor reads (before, a declined one still shared reads). It has its own limit (240 a minute) and doesn't count against the 120 a minute any-write limit, except when it fails.
 - `POST /v1/conversations/:id/read`: in a group or tournament chat (`g-` ids) the read is now always shared (`readAt`), whatever the account setting. In a direct conversation it is shared unless the account setting or the new per-conversation setting is off. It also sets `deliveredAt` when behind.
 - New `PUT /v1/conversations/:id/read-receipts` `{ on }` (204): the caller's setting for one direct conversation, in `users/{uid}.receiptsOff` (at most 1000, then 412). Group ids are 400.
 - Sending no longer sets the sender's `readAt` when their read wouldn't be shared; it does set their `deliveredAt`.
