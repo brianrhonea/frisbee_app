@@ -35,16 +35,52 @@ void openFollow(BuildContext context, FollowTarget t) => switch (t.type) {
   FollowType.user || FollowType.tournament => openPage(context, followRoute(t)),
 };
 
-class FollowingScreen extends StatefulWidget {
+class FollowingScreen extends StatelessWidget {
   const FollowingScreen({super.key, required this.viewModel});
 
   final FollowingViewModel viewModel;
 
   @override
-  State<FollowingScreen> createState() => _FollowingScreenState();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: viewModel,
+    builder: (context, _) {
+      final vm = viewModel;
+      final c = AppColors.of(context);
+      return Scaffold(
+        appBar: settingsAppBar(
+          context,
+          title: const Text('Following'),
+          actions: [
+            if (vm.loaded && vm.follows.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
+                  child: Text(
+                    '${vm.follows.length}',
+                    style: TextStyle(fontSize: 13, color: c.muted),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        body: FollowingBody(viewModel: vm),
+      );
+    },
+  );
 }
 
-class _FollowingScreenState extends State<FollowingScreen> {
+/// Everything the member follows, with each bell: [FollowingScreen]'s list,
+/// also the Following tab of their own lists.
+class FollowingBody extends StatefulWidget {
+  const FollowingBody({super.key, required this.viewModel});
+
+  final FollowingViewModel viewModel;
+
+  @override
+  State<FollowingBody> createState() => _FollowingBodyState();
+}
+
+class _FollowingBodyState extends State<FollowingBody> {
   FollowingViewModel get vm => widget.viewModel;
 
   @override
@@ -87,83 +123,65 @@ class _FollowingScreenState extends State<FollowingScreen> {
       for (final f in vm.follows) {
         (sections[_section(f.type)] ??= []).add(f);
       }
-      return Scaffold(
-        appBar: settingsAppBar(
-          context,
-          title: const Text('Following'),
-          actions: [
-            if (vm.loaded && vm.follows.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Text(
-                    '${vm.follows.length}',
-                    style: TextStyle(fontSize: 13, color: c.muted),
-                  ),
-                ),
+      return !vm.loaded
+          ? const LoadingState()
+          : vm.error != null
+          ? ErrorState(error: vm.error)
+          : vm.follows.isEmpty
+          ? EmptyState(
+              icon: Icons.people_outline,
+              title: 'Not following anyone yet',
+              message:
+                  'Follow people, teams, communities and tournaments to see '
+                  'their posts on Home.',
+              action: FilledButton.icon(
+                onPressed: () => context.go(Routes.explore()),
+                icon: const Icon(Icons.search),
+                label: const Text('Find teams and communities'),
               ),
-          ],
-        ),
-        body: !vm.loaded
-            ? const LoadingState()
-            : vm.error != null
-            ? ErrorState(error: vm.error)
-            : vm.follows.isEmpty
-            ? EmptyState(
-                icon: Icons.people_outline,
-                title: 'Not following anyone yet',
-                message:
-                    'Follow people, teams, communities and tournaments to see '
-                    'their posts on Home.',
-                action: FilledButton.icon(
-                  onPressed: () => context.go(Routes.explore()),
-                  icon: const Icon(Icons.search),
-                  label: const Text('Find teams and communities'),
-                ),
-              )
-            : ConstrainedContent(
-                maxWidth: 640,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        'Their posts show on Home. The bell means you get a '
-                        'notification for each new post.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: c.muted,
-                        ),
+            )
+          : ConstrainedContent(
+              maxWidth: 640,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'Their posts show on Home. The bell means you get a '
+                      'notification for each new post.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: c.muted,
                       ),
                     ),
-                    for (final MapEntry(key: title, value: follows)
-                        in sections.entries)
-                      SettingsGroup(
-                        title: title,
-                        children: [
-                          for (final f in follows)
-                            _FollowRow(
-                              key: ValueKey(f.key),
-                              follow: f,
-                              onOpen: () => openFollow(context, f.target),
-                              onAction: (a) => switch (a) {
-                                _FollowAction.notify => vm.setNotify.execute((
-                                  f.key,
-                                  !f.notify,
-                                )),
-                                _FollowAction.unfollow => vm.unfollow.execute(
-                                  f.key,
-                                ),
-                              },
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
+                  ),
+                  for (final MapEntry(key: title, value: follows)
+                      in sections.entries)
+                    SettingsGroup(
+                      title: title,
+                      children: [
+                        for (final f in follows)
+                          _FollowRow(
+                            key: ValueKey(f.key),
+                            follow: f,
+                            onOpen: () => openFollow(context, f.target),
+                            onAction: (a) => switch (a) {
+                              _FollowAction.notify => vm.setNotify.execute((
+                                f.key,
+                                !f.notify,
+                              )),
+                              _FollowAction.unfollow => vm.unfollow.execute(
+                                f.key,
+                              ),
+                            },
+                          ),
+                      ],
+                    ),
+                ],
               ),
-      );
+            );
     },
   );
 }
