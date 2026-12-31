@@ -25,3 +25,5 @@
 .messages .thread-body.bubbles .message.mine:not(.run-end) .message-text { border-bottom-right-radius: 6px; }
 /* The composer shrinks with a narrow card rather than pushing Send out of it. */
 .thread .chat-input-row, .thread .chat-input-row textarea { min-width: 0; }
+/* The composer's placeholder stays on one line ("Message <a long name>"). */
+.thread .chat-input-row textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

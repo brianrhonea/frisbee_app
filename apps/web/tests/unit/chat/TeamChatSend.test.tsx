@@ -138,6 +138,7 @@ beforeEach(() => {
 function noReceipts() {
   expect(screen.queryByRole("img", { name: /Sent|Delivered|Read|Seen/ })).toBeNull();
   expect(screen.queryByRole("switch")).toBeNull();
+  expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
   expect(screen.queryByText(/Seen|Delivered/)).toBeNull();
   expect(world.calls.filter((c) => c.path.includes("/received") || c.path.includes("read-receipts"))).toEqual([]);
 }

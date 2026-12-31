@@ -114,7 +114,7 @@ vi.mock("@/components/useTeamChats", () => ({ useTeamChats: () => ({ chats: [] }
 vi.mock("@/components/useUnreadChats", () => ({ useMutedRooms: () => new Set() }));
 vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (uid: string) => world.blocked.includes(uid), blockedByMe: () => false }), unblockPerson: vi.fn() }));
 vi.mock("@/components/MuteButton", () => ({ MuteButton: () => null }));
-vi.mock("@/components/Report", () => ({ ReportButton: () => null, BlockButton: () => null }));
+vi.mock("@/components/Report", () => ({ ReportButton: () => null, ReportDialog: () => null, useBlockPerson: () => ({ block: vi.fn(), busy: false }) }));
 vi.mock("@/components/ChatAttachment", () => ({ ChatAttachment: ({ file }: { file: { name: string } }) => <span>file:{file.name}</span> }));
 vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => async () => world.confirm, useNotify: () => () => undefined }));
 

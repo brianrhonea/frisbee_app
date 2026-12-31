@@ -11,7 +11,13 @@ test("sends at once, keeps the keyboard's box focused, and marks a refusal", asy
   const box = page.getByRole("textbox", { name: /^Message / });
   const send = page.getByRole("button", { name: "Send", exact: true });
   const press = () => (info.project.use.hasTouch ? send.tap() : send.click());
-  await expect(page.getByRole("switch", { name: "Send read receipts" })).toBeVisible();
+  const options = page.getByRole("button", { name: "Conversation options" });
+  await options.click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Send read receipts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Escape closed the menu, not the conversation.
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(box).toBeVisible();
 
   const stamp = `Instant ${info.project.name} ${Date.now()}`;
   await box.fill(stamp);
@@ -42,6 +48,8 @@ test("sends at once, keeps the keyboard's box focused, and marks a refusal", asy
   if (info.project.use.hasTouch) {
     const size = (await retry.boundingBox())!;
     expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    // The mark drawn inside the tap area is small.
+    expect((await retry.locator(".send-failed-mark").boundingBox())!.width).toBeLessThanOrEqual(24);
   }
 
   // Nothing wider than the screen, the header included.

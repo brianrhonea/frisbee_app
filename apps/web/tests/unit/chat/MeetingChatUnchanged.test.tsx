@@ -24,6 +24,7 @@ describe("meeting chat", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
     await act(async () => done());
     expect(box).toHaveValue("");
   });

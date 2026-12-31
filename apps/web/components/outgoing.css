@@ -7,13 +7,18 @@
 .send-failed-content { display: grid; min-width: 0; }
 .messages .send-failed-row { justify-content: flex-end; }
 .messages .send-failed-content { justify-items: end; }
+/* A 22px mark, as the app's error icon, in a button big enough to tap. */
 .send-failed-btn {
   flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--error); color: var(--on-accent); font: inherit; font-weight: 800; cursor: pointer;
+  background: transparent; color: var(--on-accent); font: inherit; cursor: pointer;
 }
-.send-failed { margin: 2px 0; }
+.send-failed-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--error); font-size: 0.95rem; font-weight: 800; line-height: 1; }
+.send-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-sm); margin: 0; }
+.messages .thread-body.bubbles .send-failed { justify-content: flex-end; }
 .send-failed b { color: var(--error); }
+.send-waiting { margin: 0 0 2px; }
 @media (pointer: coarse) {
-  .send-failed-btn { width: var(--target-min); height: var(--target-min); font-size: 1.2rem; }
-  .send-failed-delete { min-width: var(--target-min); min-height: var(--target-min); }
+  .send-failed-btn { width: var(--target-min); height: var(--target-min); }
+  /* The tap area overlaps the space around the line, so it sits close under the message. */
+  .send-failed-delete { min-width: var(--target-min); min-height: var(--target-min); margin: -12px 0; }
 }

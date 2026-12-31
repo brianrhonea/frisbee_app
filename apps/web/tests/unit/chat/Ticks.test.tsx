@@ -24,7 +24,15 @@ const conv = (patch: Record<string, unknown>) => {
   world.conv = { ...world.conv, ...patch };
   changed();
 };
-const toggle = () => screen.getByRole("switch", { name: "Send read receipts" });
+/** The conversation's "⋯" menu, opened if it isn't. */
+function openMenu() {
+  const button = screen.getByRole("button", { name: "Conversation options" });
+  if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+}
+const toggle = () => {
+  openMenu();
+  return screen.getByRole("menuitemcheckbox", { name: "Send read receipts" });
+};
 
 describe("delivery state", () => {
   const sent = at(5);
@@ -191,7 +199,7 @@ describe("the Send read receipts switch", () => {
     world.myDoc = { readReceipts: false };
     await open();
     expect(toggle()).not.toBeChecked();
-    expect(toggle()).toBeDisabled();
+    expect(toggle()).toHaveAttribute("aria-disabled", "true");
     expect(toggle()).toHaveAccessibleDescription("Off in Settings");
   });
 
@@ -214,6 +222,8 @@ describe("the Send read receipts switch", () => {
     world.myDoc = undefined;
     await open();
     expect(screen.queryByRole("switch")).toBeNull();
+    openMenu();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
   });
 });
 
@@ -246,6 +256,8 @@ describe("groups", () => {
     expect(looks()).toEqual(["Read 2"]);
     expect(screen.getByText("Seen by everyone")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
+    openMenu();
+    expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
   });
 
   it("gives the others' messages no stamp", async () => {

@@ -21,6 +21,7 @@ import { ChatComposer, MessageActions } from "../ChatComposer";
 import { MessageActionButton, useSelectedMessage } from "../MessageActionButton";
 import { NavIcon } from "../NavIcons";
 import { useBlocks } from "@/lib/moderation";
+import { CoverMenu } from "../ui/CoverMenu";
 import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing } from "../outgoing";
 import { type Doc, useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
@@ -311,7 +312,6 @@ function Thread({
   useThreadScroll(body, list[0]?.id, scrollTo);
   // The pins as their own view (the ⋯ menu), and jumping from one to its message.
   const [view, setView] = useState<"chat" | "pins">("chat");
-  const [menu, setMenu] = useState(false);
   const jump = useJumpToMessage(body, list, messages, view === "chat");
   return (
     <div className="card thread team-thread">
@@ -319,31 +319,18 @@ function Thread({
         <h2># {name}</h2>
         <span className="post-admin">
           <MuteButton target={{ teamId, roomId }} />
-          <span className="thread-menu-wrap">
-            <button
-              type="button"
-              className="icon-btn thread-more"
-              aria-label="Room options"
-              aria-expanded={menu}
-              onClick={() => setMenu((o) => !o)}
-            >
-              ⋯
-            </button>
-            {menu && (
-              <span className="thread-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenu(false);
-                    setView("pins");
-                  }}
-                >
-                  <NavIcon name="pin" size={18} /> Pinned messages{(pins.data?.length ?? 0) > 0 ? ` · ${pins.data!.length}` : ""}
-                </button>
-              </span>
-            )}
-          </span>
+          <CoverMenu
+            variant="inline"
+            label="Room options"
+            items={[
+              {
+                id: "pins",
+                label: `Pinned messages${(pins.data?.length ?? 0) > 0 ? ` · ${pins.data!.length}` : ""}`,
+                icon: <NavIcon name="pin" size={18} />,
+                onSelect: () => setView("pins"),
+              },
+            ]}
+          />
         </span>
       </header>
       <ReplacePinDialog pins={pins.data ?? []} actions={pinActions} />

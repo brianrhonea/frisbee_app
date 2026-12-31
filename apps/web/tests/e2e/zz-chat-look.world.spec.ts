@@ -109,9 +109,20 @@ for (const [view, path] of Object.entries(views)) {
       await expect(thread).toHaveClass(/bubbles/);
       await expect(thread.locator(".avatar")).toHaveCount(0);
       await expect(page.locator(".conv-head img.avatar")).toBeVisible();
+      // Own bubbles reach the right edge as the others' reach the left.
+      const card = (await thread.boundingBox())!;
+      const mine = (await thread.locator(".message.mine .message-text").first().boundingBox())!;
+      const theirs = (await thread.locator(".message:not(.mine) .message-text").first().boundingBox())!;
+      expect(Math.abs(card.x + card.width - (mine.x + mine.width) - (theirs.x - card.x))).toBeLessThanOrEqual(2);
     } else {
       await expect(thread).toHaveClass(/feed/);
       await expect(thread.locator("img.avatar").first()).toBeVisible();
+    }
+    if (view !== "team") {
+      // The header is one row: the bell and "⋯" beside the name.
+      const name = (await page.locator(".conv-head h2").boundingBox())!;
+      const more = (await page.getByRole("button", { name: "Conversation options" }).boundingBox())!;
+      expect(Math.abs(name.y + name.height / 2 - (more.y + more.height / 2))).toBeLessThanOrEqual(4);
     }
     if (view === "team") await expect(thread.locator(".message.mine .author-name b").first()).toHaveCSS("color", "rgb(229, 57, 53)");
   });

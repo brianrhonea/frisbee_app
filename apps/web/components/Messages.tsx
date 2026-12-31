@@ -22,7 +22,8 @@ import { ChatAttachment, type ChatFile } from "./ChatAttachment";
 import { ChatComposer, MessageActions } from "./ChatComposer";
 import { useSelectedMessage } from "./MessageActionButton";
 import { useBlocks, unblockPerson } from "@/lib/moderation";
-import { BlockButton, ReportButton } from "./Report";
+import { ReportButton, ReportDialog, useBlockPerson } from "./Report";
+import { CoverMenu, type CoverMenuItem } from "./ui/CoverMenu";
 import { NavIcon } from "./NavIcons";
 import { LocalTime } from "./LocalTime";
 import { openConversation } from "./MessageButton";
@@ -535,6 +536,8 @@ function ConversationView({
   // Ticks. A group (or a tournament's chat) always shows reads. A direct one only with the member's own
   // receipts on, for the account and this chat: off drops at once, and none show until the setting has loaded.
   const many = group || conv.kind === "tournament";
+  const [reporting, setReporting] = useState(false);
+  const blocking = useBlockPerson(other ?? "", info.title);
   const account = useReadReceipts();
   const chat = useChatReceipts(conv.id);
   const readsShown = many || (account.loaded && account.on && account.wanted && chat.on && chat.wanted && !info.pendingFromMe);
@@ -567,6 +570,40 @@ function ConversationView({
     }
   }
 
+  // The "⋯" menu: everything about this conversation but muting it, which has its bell.
+  const options: CoverMenuItem[] = [
+    ...(!many && account.loaded
+      ? [
+          {
+            id: "receipts",
+            label: "Send read receipts",
+            hint: account.wanted ? "This chat" : "Off in Settings",
+            checked: account.wanted && chat.wanted,
+            disabled: !account.wanted || chat.busy,
+            onSelect: () => void chat.set(!chat.wanted),
+          },
+        ]
+      : []),
+    ...(group ? [{ id: "people", label: "People", onSelect: () => setManaging((v) => !v) }] : []),
+    ...(other && !blockedHere
+      ? [
+          { id: "report", label: "Report", onSelect: () => setReporting(true) },
+          { id: "block", label: "Block", danger: true, disabled: blocking.busy, onSelect: () => void blocking.block() },
+        ]
+      : []),
+    info.inArchive
+      ? { id: "archive", label: "Unarchive", onSelect: () => void act("/archive", "PUT", { archived: false }) }
+      : { id: "archive", label: "Archive", onSelect: () => void act("/archive", "PUT", { archived: true }, onClose) },
+    {
+      id: "delete",
+      label: "Delete",
+      danger: true,
+      onSelect: async () => {
+        if (await askConfirm({ message: "Delete this conversation for you? The others keep their copy.", confirmLabel: "Delete", destructive: true })) void act("/clear", "POST", undefined, onClose);
+      },
+    },
+  ];
+
   return (
     <div className="card thread">
       <header className="thread-head conv-head">
@@ -583,57 +620,11 @@ function ConversationView({
           <h2>{info.title}</h2>
         </span>
         <span className="post-admin">
-          {!many && account.loaded && (
-            <label className="switch-row receipts-switch">
-              <span>
-                Send read receipts{" "}
-                <small className="muted" id="receipts-scope">
-                  {account.wanted ? "This chat" : "Off in Settings"}
-                </small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                aria-label="Send read receipts"
-                aria-describedby="receipts-scope"
-                checked={account.wanted && chat.wanted}
-                disabled={!account.wanted || chat.busy}
-                onChange={(e) => void chat.set(e.target.checked)}
-              />
-            </label>
-          )}
           <MuteButton target={{ conversationId: conv.id }} />
-          {other && !blockedHere && (
-            <>
-              <ReportButton target={{ kind: "user", uid: other }} authorName={info.title} label="Report" />
-              <BlockButton uid={other} name={info.title} label="Block" />
-            </>
-          )}
-          {group && (
-            <button type="button" className="text-btn" onClick={() => setManaging(!managing)} aria-expanded={managing}>
-              People
-            </button>
-          )}
-          {info.inArchive ? (
-            <button type="button" className="text-btn" onClick={() => void act("/archive", "PUT", { archived: false })}>
-              Unarchive
-            </button>
-          ) : (
-            <button type="button" className="text-btn" onClick={() => void act("/archive", "PUT", { archived: true }, onClose)}>
-              Archive
-            </button>
-          )}
-          <button
-            type="button"
-            className="text-btn danger"
-            onClick={async () => {
-              if ((await askConfirm({ message: "Delete this conversation for you? The others keep their copy.", confirmLabel: "Delete", destructive: true }))) void act("/clear", "POST", undefined, onClose);
-            }}
-          >
-            Delete
-          </button>
+          <CoverMenu variant="inline" label="Conversation options" items={options} />
         </span>
       </header>
+      {reporting && other && <ReportDialog target={{ kind: "user", uid: other }} authorName={info.title} onClose={() => setReporting(false)} />}
       {managing && group && <GroupPeople conv={conv} me={me} act={act} onLeft={onClose} />}
       {error && <p className="form-error thread-foot">{error}</p>}
       {chat.error && (

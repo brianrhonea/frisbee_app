@@ -14,6 +14,8 @@ Chat sending, receipts and the app's thread look (owner, 2026-12-31). No rules o
 
 **Thread look, as the app** (`components/thread.tsx`): team rooms and groups are a list with each sender's photo (your own too), name, @username and profile link, team role colour, runs of 5 minutes and day dividers; one-to-one chats are bubbles without names, with day dividers and the time after 15 minutes. Inbox rows and the header show photos. One `profiles/{uid}` read per person (`lib/people.ts`). Fixed: the chat header and composer no longer overflow their card on a phone.
 
+**Chat layout** (same version): your own bubbles reach the right edge; the failed "!" is a small mark in a 48 px tap area with "Failed to send" close under the message; the conversation header is one row, with the bell and a "⋯" menu (Send read receipts, People, Report, Block, Archive, Delete) that team rooms now share (`components/ui/CoverMenu.tsx`, with its keyboard behaviour); the composer's placeholder stays on one line; on phones the chat gives up the offline banner's line so the composer stays above the tab bar.
+
 The app needs the same instant send and receipts (counterpart task; the app already has the thread look).
 
 Tests: `tests/unit/chat/`, `tests/e2e/zz-chat-send.world.spec.ts`, `tests/e2e/zz-chat-look.world.spec.ts`.

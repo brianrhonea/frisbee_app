@@ -184,11 +184,8 @@
   width: fit-content; max-width: min(520px, 100%); margin: 2px 0; padding: 8px 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px;
 }
-.messages .thread-body.bubbles .message.mine { grid-template-columns: minmax(0, 1fr) 32px; }
-.messages .thread-body.bubbles .message.mine > .avatar { grid-column: 2; grid-row: 1; }
-.messages .thread-body.bubbles .message.mine .message-main { grid-column: 1; grid-row: 1; display: grid; justify-items: end; text-align: right; }
-.messages .thread-body.bubbles .message.mine.grouped .message-main { grid-column: 1; }
-.messages .thread-body.bubbles .message.mine .message-time { grid-column: 2; justify-self: start; }
+.messages .thread-body.bubbles .message.mine .message-main { display: grid; justify-items: end; text-align: right; }
+.messages .thread-body.bubbles .message.mine .message-image img { margin-left: auto; }
 .messages .thread-body.bubbles .message.mine .message-text {
   background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-radius: 14px 4px 14px 14px; text-align: left;
 }
@@ -400,12 +397,11 @@
 .messages .msg-ticks .tick-second { animation: tick-in 0.3s var(--ease); }
 @keyframes tick-in { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .messages .msg-ticks .tick-second { animation: none; } }
-.messages .conv-head { flex-wrap: wrap; }
-/* Wraps inside the card: the card's one column must not grow to the controls' full width on a phone. */
+/* A conversation's header is one row: who it is with, the bell and "⋯". */
 .messages .thread > * { min-width: 0; }
-.messages .conv-head .post-admin { flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
-.messages .receipts-switch { justify-content: flex-start; gap: var(--space-sm); min-height: var(--target-min); padding: 0; border-top: 0; font-size: 0.88rem; }
-.messages .receipts-switch span { display: inline; }
+.messages .conv-head { flex-wrap: nowrap; }
+.messages .conv-head .post-admin { flex: none; gap: var(--space-xs); }
+.messages .conv-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Who the chat is with, in its header and the inbox (the app's photos). */
 .messages .conv-who { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
@@ -415,3 +411,8 @@
 .messages .group-faces > :last-child { top: auto; left: auto; right: 0; bottom: 0; }
 /* In a group, your own message's time and ticks run on after the words. */
 .messages .thread-body.feed .message-text { width: fit-content; max-width: 100%; }
+/* On a phone the offline or "couldn't be sent" banner sits above the chat: give up its line, so the composer
+   stays clear of the tab bar. */
+@media (max-width: 860px) {
+  body:has(.offline-banner) .messages .thread { height: calc(70vh - 5rem); }
+}

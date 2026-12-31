@@ -77,7 +77,9 @@ export function FailedContent({ job, children }: { job: WebOutboxJob; children: 
   return (
     <div className="send-failed-row">
       <button type="button" className="send-failed-btn" aria-label="Failed to send. Try again" title="Try again" onClick={() => void retryOutbox(job.id)}>
-        <span aria-hidden="true">!</span>
+        <span className="send-failed-mark" aria-hidden="true">
+          !
+        </span>
       </button>
       <div className="send-failed-content">{children}</div>
     </div>
