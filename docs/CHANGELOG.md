@@ -138,6 +138,8 @@ Plain-language notes for testers are in
 
 **Instant send** (direct messages, groups, team rooms; meeting chat unchanged): Send clears the composer and shows the message at once; the offline queue saves it on the device and sends it in order per conversation. The keyboard stays open. A refused message stays in the thread with a red "!" to retry, and can be deleted.
 
+**Queue:** each conversation and team room sends on its own, in order, at most four at once; posts and comments still go one at a time. A network failure starts nothing new until the connection is found again. An accepted message that never appears in its thread (word filter, or deleted since) is let go after 10 seconds online.
+
 **Receipts** (direct and group conversations): a time on each bubble and, on your own, a clock, one tick (sent), two (delivered), two blue (read). New "Send read receipts" switch per one-to-one chat; groups always show reads. The app now marks every read through the API and reports delivery with `POST /v1/conversations/:id/received`. Needs the matching API (`received`, `read-receipts`, `deliveredAt`); against an older one, ticks stay at one grey unless read. New tokens `receiptRead` and `receiptReadOnAccent`.
 
 ## 0.0.119 — Playbook hardening (security review L2/L3a/L4)

@@ -298,7 +298,23 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   void _reconcile() {
     final outbox = _outbox;
     final live = _live;
-    if (!instant || outbox == null || live == null || live.isEmpty) return;
+    if (!instant || outbox == null || live == null) return;
+    if (live.isNotEmpty) _dropArrived(outbox, live);
+    _releaseOverdue();
+  }
+
+  Timer? _releaseTimer;
+
+  /// Lets go of accepted messages this loaded list never got.
+  void _releaseOverdue() {
+    final target = outboxTarget;
+    if (_disposed || target == null) return;
+    final wait = _outbox!.releaseOverdue(outboxKind!, target);
+    _releaseTimer?.cancel();
+    _releaseTimer = wait == null ? null : Timer(wait, _releaseOverdue);
+  }
+
+  void _dropArrived(OutboxRepository outbox, List<ChatMessage> live) {
     final pending = _pending;
     if (pending.isEmpty) return;
     final byId = {for (final m in live) m.id: m};
@@ -1050,6 +1066,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _outbox?.removeListener(_onOutbox);
+    _releaseTimer?.cancel();
     _disposed = true;
     _highlightTimer?.cancel();
     takePhoto.dispose();
