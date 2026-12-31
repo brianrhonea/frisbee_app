@@ -20,6 +20,8 @@
   --on-accent: #FFFFFF;
   --accent-soft: #EEF2FF;
   --accent-ink: #3730A3;
+  --receipt-read: #0284C7;
+  --receipt-read-on-accent: #7DD3FC;
   /* Retired dark card (UI-Q6): now a light card. */
   --board: #FFFFFF;
   --on-board: #18181B;
@@ -127,6 +129,8 @@
     --on-accent: #18181B;
     --accent-soft: #1E1B4B;
     --accent-ink: #C7D2FE;
+    --receipt-read: #38BDF8;
+    --receipt-read-on-accent: #1D4ED8;
     /* Retired dark card (UI-Q6): now a light card. */
     --board: #18181B;
     --on-board: #FAFAFA;
@@ -187,6 +191,8 @@
   --on-accent: #18181B;
   --accent-soft: #1E1B4B;
   --accent-ink: #C7D2FE;
+  --receipt-read: #38BDF8;
+  --receipt-read-on-accent: #1D4ED8;
   /* Retired dark card (UI-Q6): now a light card. */
   --board: #18181B;
   --on-board: #FAFAFA;
