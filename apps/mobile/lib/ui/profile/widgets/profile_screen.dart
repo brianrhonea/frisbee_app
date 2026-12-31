@@ -260,7 +260,11 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     return Scaffold(
       appBar: vm.editing
           ? _editBar()
-          : mobile || !vm.isMe
+          // Your own on a wide screen has no bar in its tab, but one over
+          // another page needs the way back.
+          : mobile ||
+                !vm.isMe ||
+                (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
           ? AppBar(
               title: Text(vm.isMe ? 'My profile' : 'Player profile'),
               actions: [

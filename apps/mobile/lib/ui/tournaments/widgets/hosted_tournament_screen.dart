@@ -10,6 +10,7 @@ import '../../../domain/models/tournament_live_gate.dart';
 import '../../../domain/tournament_engine/generator.dart';
 import '../../../domain/tournament_engine/league_weeks.dart';
 import '../../../routing/routes.dart';
+import '../../../routing/open_link.dart';
 import '../../../routing/push_team_route.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
@@ -1304,7 +1305,7 @@ class _DirectorCard extends StatelessWidget {
                     TextButton.icon(
                       icon: const Icon(Icons.chat_bubble_outline, size: 18),
                       label: const Text('Message'),
-                      onPressed: () => context.push(Routes.player(d.uid!)),
+                      onPressed: () => openPage(context, Routes.player(d.uid!)),
                     ),
                 ],
               ),

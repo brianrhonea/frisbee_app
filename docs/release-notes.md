@@ -10,6 +10,10 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.121
+
+- **Your profile:** opening your own profile from a post, comment or chat and going back no longer leaves a blank screen. Team links in chats, and people opened from a team or tournament, are fixed the same way.
+
 ## 0.0.120
 
 - **Sending in chats:** your message appears as soon as you tap Send and the keyboard stays open. If it can't be sent, tap the red "!" to try again.
