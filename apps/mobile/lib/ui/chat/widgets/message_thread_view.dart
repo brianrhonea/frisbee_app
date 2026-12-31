@@ -21,6 +21,8 @@ import '../../core/ui/undo_snack_bar.dart';
 import '../../core/ui/user_avatar.dart';
 import '../../videos/widgets/file_video_player.dart';
 import '../view_models/message_thread_viewmodel.dart';
+import 'message_meta.dart';
+import 'seen_by_sheet.dart';
 import 'reaction_bubble.dart';
 import '../../core/ui/skeleton.dart';
 import '../../../domain/models/moderation.dart';
@@ -203,7 +205,26 @@ class _MessageThreadViewState extends State<MessageThreadView>
   }
 
   void _send() {
-    if (!vm.send.running) vm.send.execute(_text.text);
+    if (!vm.instant) {
+      if (!vm.send.running) vm.send.execute(_text.text);
+      return;
+    }
+    if (_text.text.trim().isEmpty && vm.drafts.isEmpty) return;
+    final result = vm.sendInstantly(_text.text);
+    if (result is Error) {
+      showErrorSnackBar(context, result);
+      return;
+    }
+    // Cleared now, so nothing typed afterwards can be wiped.
+    _text.clear();
+    if (_scroll.hasClients && _scroll.offset > 0) {
+      final duration = AppMotion.of(context, AppMotion.base);
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        _scroll.animateTo(0, duration: duration, curve: AppMotion.easing);
+      }
+    }
   }
 
   void _delete(ChatMessage m) {
@@ -227,7 +248,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
 
   void _react(ChatMessage m, String emoji) => vm.react.execute((m, emoji));
 
-  bool _canReact(ChatMessage m) => vm.canReact && m.createdAt != null;
+  bool _canReact(ChatMessage m) => vm.canReact && vm.isOnServer(m);
 
   /// Double-tap: the bubble of reactions over the message (rect on screen).
   Future<void> _quickReact(ChatMessage m, Rect rect) async {
@@ -247,7 +268,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
   }
 
   bool _canReply(ChatMessage m) =>
-      vm.canWrite && vm.canReact && m.createdAt != null;
+      vm.canWrite && vm.canReact && vm.isOnServer(m);
 
   Future<void> _actions(ChatMessage m) async {
     HapticFeedback.mediumImpact();
@@ -265,9 +286,9 @@ class _MessageThreadViewState extends State<MessageThreadView>
             vm.opensProfiles && m.authorId.isNotEmpty && !vm.isMine(m),
         canReport:
             widget.reportTarget != null &&
-            m.createdAt != null &&
+            vm.isOnServer(m) &&
             canReport(context, m.authorId),
-        pinned: widget.onTogglePin != null && m.createdAt != null
+        pinned: widget.onTogglePin != null && vm.isOnServer(m)
             ? widget.isPinned?.call(m) ?? m.isPinned
             : null,
       ),
@@ -778,7 +799,7 @@ class _MessageList extends StatelessWidget {
             _apart(m.createdAt, next.createdAt) >= const Duration(minutes: 5);
         final color = vm.nameColorOf(m.authorId);
         final onDelete = vm.canDelete(m) ? () => actions.onDelete(m) : null;
-        final canSwipeReply = vm.canWrite && vm.canReact && m.createdAt != null;
+        final canSwipeReply = vm.canWrite && vm.canReact && vm.isOnServer(m);
         final row = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -816,21 +837,40 @@ class _MessageList extends StatelessWidget {
                       canSwipeReply: canSwipeReply,
                     ),
             ),
-            if (vm.statusFor(m) case final receipt?)
+            if (vm.statusFor(m, hidden: hideAuthor) case final status?)
               Padding(
+                key: ValueKey('status-${m.id}'),
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                child: Text(
-                  receipt,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: vm.isFailed(m)
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                child:
+                    !vm.isQueued(m) &&
+                        vm.seenBy(m, hidden: hideAuthor).isNotEmpty
+                    ? Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: SeenByButton(
+                          label: status,
+                          onPressed: () => showSeenBySheet(context, vm, m),
+                        ),
+                      )
+                    : Text(
+                        status,
+                        textAlign: TextAlign.end,
+                        style: AppText.caption.copyWith(
+                          color: vm.isFailed(m)
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
               ),
           ],
         );
+        // Just sent from here: it slides up into place.
+        final entered = vm.instant
+            ? _SlideIn(
+                key: ValueKey('slide-${m.id}'),
+                animate: vm.takeEntrance(m.id),
+                child: row,
+              )
+            : row;
         // A message jumped to (a pin): found by its key, then tinted.
         return KeyedSubtree(
           key: m.id == vm.jumpTarget ? jumpKey : null,
@@ -839,7 +879,7 @@ class _MessageList extends StatelessWidget {
             color: m.id == vm.highlightedId
                 ? AppColors.of(context).accentSoft
                 : Colors.transparent,
-            child: row,
+            child: entered,
           ),
         );
       },
@@ -1410,18 +1450,146 @@ class _Attachments extends StatelessWidget {
       for (final a in message.attachments)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: a.isImage
-              ? _ImageAttachment(attachment: a, viewModel: viewModel)
-              : a.isVideo
-              ? _VideoAttachment(
-                  attachment: a,
-                  viewModel: viewModel,
-                  player: videoPlayer,
-                )
-              : _FileAttachment(attachment: a, viewModel: viewModel),
+          child: _Queued(
+            // Not on the server yet: nothing to open, a spinner while it
+            // goes up.
+            queued: viewModel.instant && viewModel.isQueued(message),
+            uploading:
+                viewModel.instant &&
+                viewModel.deliveryOf(message) == DeliveryState.sending,
+            child: a.isImage
+                ? _ImageAttachment(attachment: a, viewModel: viewModel)
+                : a.isVideo
+                ? _VideoAttachment(
+                    attachment: a,
+                    viewModel: viewModel,
+                    player: videoPlayer,
+                  )
+                : _FileAttachment(attachment: a, viewModel: viewModel),
+          ),
         ),
     ],
   );
+}
+
+class _Queued extends StatelessWidget {
+  const _Queued({
+    required this.queued,
+    required this.uploading,
+    required this.child,
+  });
+
+  final bool queued;
+  final bool uploading;
+  final Widget child;
+
+  // The same shape either way, so a photo keeps its state when it arrives.
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      IgnorePointer(ignoring: queued, child: child),
+      if (uploading)
+        const SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            semanticsLabel: 'Uploading',
+          ),
+        ),
+    ],
+  );
+}
+
+/// The red "!" beside a message that failed to send.
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Failed to send. Try again',
+    onTap: onRetry,
+    excludeSemantics: true,
+    child: InkResponse(
+      onTap: onRetry,
+      radius: 24,
+      child: SizedBox.square(
+        dimension: 48,
+        child: Icon(
+          Icons.error,
+          size: 22,
+          color: Theme.of(context).colorScheme.error,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Grows a new row up into place; still when animations are off.
+class _SlideIn extends StatefulWidget {
+  const _SlideIn({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_SlideIn> createState() => _SlideInState();
+}
+
+class _SlideInState extends State<_SlideIn>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, value: 1);
+  late final _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppMotion.easing,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final duration = AppMotion.of(context, AppMotion.base);
+    if (!widget.animate || duration == Duration.zero) return;
+    _controller
+      ..duration = duration
+      ..forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizeTransition(
+    sizeFactor: _curve,
+    axisAlignment: -1,
+    child: FadeTransition(opacity: _curve, child: widget.child),
+  );
+}
+
+/// The time and ticks [m] shows under it, if any. In a one-to-one every
+/// message has its time; a group or team room has only a clock, while the
+/// user's own is on its way.
+MessageMeta? _metaFor(
+  MessageThreadViewModel vm,
+  ChatMessage m, {
+  bool onAccent = false,
+}) {
+  final state = vm.deliveryOf(m);
+  if (!vm.showsReceipts) {
+    return state == DeliveryState.sending || state == DeliveryState.waiting
+        ? MessageMeta(time: null, state: state)
+        : null;
+  }
+  return MessageMeta(time: m.createdAt, state: state, onAccent: onAccent);
 }
 
 /// Long-press (or right-click) and double-tap handling shared by both row
@@ -1526,6 +1694,17 @@ class _FeedRow extends StatelessWidget {
     final vm = viewModel;
     final name = m.authorName.isEmpty ? 'Member' : m.authorName;
     final canOpen = vm.opensProfiles && m.authorId.isNotEmpty;
+    final meta = _metaFor(vm, m);
+    final text = m.text.isEmpty
+        ? null
+        : _MessageText(
+            text: m.text,
+            style: TextStyle(
+              color: time == null ? c.muted : c.ink,
+              fontSize: messageTextSize,
+              height: 1.4,
+            ),
+          );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1558,9 +1737,21 @@ class _FeedRow extends StatelessWidget {
                     '@$handle',
                     style: TextStyle(fontSize: 12, color: c.muted),
                   ),
-                Text(
-                  time == null ? 'Sending…' : _stamp(time),
-                  style: TextStyle(fontSize: 12, color: c.muted),
+                Padding(
+                  // The smaller time is lifted onto the name's baseline.
+                  padding: EdgeInsets.only(
+                    bottom: vm.sendsInstantly
+                        ? MediaQuery.textScalerOf(context).scale(2)
+                        : 0,
+                  ),
+                  child: Text(
+                    time == null ? 'Sending…' : _stamp(time),
+                    // Meeting chat, which doesn't send this way, keeps its
+                    // own size.
+                    style: vm.sendsInstantly
+                        ? messageMetaStyle(c.muted)
+                        : TextStyle(fontSize: 12, color: c.muted),
+                  ),
                 ),
                 if (actions.isPinned?.call(m) ?? false)
                   Icon(
@@ -1572,20 +1763,15 @@ class _FeedRow extends StatelessWidget {
               ],
             ),
           ),
-        if (m.text.isNotEmpty)
-          _MessageText(
-            text: m.text,
-            style: TextStyle(
-              color: time == null ? c.muted : c.ink,
-              fontSize: 15,
-              height: 1.4,
-            ),
-          ),
+        ?text,
         if (m.event case final e?)
           if (actions.eventCard case final card?) card(m, e),
         if (m.poll case final p?)
           if (actions.pollCard case final card?) card(m, p),
         _Attachments(message: m, viewModel: vm, videoPlayer: videoPlayer),
+        // The clock, on its own line while the message is on its way.
+        if (meta != null)
+          Align(alignment: AlignmentDirectional.centerStart, child: meta),
         _ReactionChips(message: m, uid: vm.uid, onReact: actions.onReact),
       ],
     );
@@ -1629,6 +1815,8 @@ class _FeedRow extends StatelessWidget {
                 child: body,
               ),
             ),
+            if (vm.instant && vm.isFailed(m))
+              _RetryButton(onRetry: () => vm.retry(m)),
           ],
         ),
       ),
@@ -1685,6 +1873,17 @@ class _BubbleRow extends StatelessWidget {
     final ink = mine ? c.onAccent : c.ink;
     const big = Radius.circular(18);
     const small = Radius.circular(6);
+    final meta = _metaFor(vm, m, onAccent: mine && m.text.isNotEmpty);
+    final text = m.text.isEmpty
+        ? null
+        : _MessageText(
+            text: m.text,
+            style: TextStyle(
+              color: sending ? ink.withValues(alpha: 0.7) : ink,
+              fontSize: messageTextSize,
+              height: 1.4,
+            ),
+          );
     // Square the corners on the side the run continues.
     final radius = BorderRadius.only(
       topLeft: !mine && !startsRun ? small : big,
@@ -1710,7 +1909,7 @@ class _BubbleRow extends StatelessWidget {
                 children: [
                   if (m.replyTo case final r?)
                     _ReplyQuote(reply: r, onBubble: false),
-                  if (m.text.isNotEmpty)
+                  if (text != null)
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: fill,
@@ -1722,14 +1921,25 @@ class _BubbleRow extends StatelessWidget {
                           horizontal: 12,
                           vertical: 10,
                         ),
-                        child: _MessageText(
-                          text: m.text,
-                          style: TextStyle(
-                            color: sending ? ink.withValues(alpha: 0.7) : ink,
-                            fontSize: 15,
-                            height: 1.4,
-                          ),
-                        ),
+                        // The time and ticks are the bubble's bottom
+                        // line, and it's only as wide as the wider of
+                        // the two.
+                        child: meta == null
+                            ? text
+                            : IntrinsicWidth(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    text,
+                                    const SizedBox(height: 3),
+                                    Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: meta,
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
                     ),
                   _Attachments(
@@ -1737,6 +1947,12 @@ class _BubbleRow extends StatelessWidget {
                     viewModel: vm,
                     videoPlayer: videoPlayer,
                   ),
+                  // Nothing written: they go under what was sent.
+                  if (text == null && meta != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: meta,
+                    ),
                   _ReactionChips(
                     message: m,
                     uid: vm.uid,
@@ -1745,13 +1961,22 @@ class _BubbleRow extends StatelessWidget {
                 ],
               ),
             );
+            final swipe = _SwipeToReply(
+              enabled: canSwipeReply,
+              onReply: () => actions.onReply(m),
+              child: bubble,
+            );
             return Align(
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-              child: _SwipeToReply(
-                enabled: canSwipeReply,
-                onReply: () => actions.onReply(m),
-                child: bubble,
-              ),
+              child: vm.instant && vm.isFailed(m)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: swipe),
+                        _RetryButton(onRetry: () => vm.retry(m)),
+                      ],
+                    )
+                  : swipe,
             );
           },
         ),
@@ -1795,22 +2020,29 @@ class _DayDivider extends StatelessWidget {
     final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Row(
-        children: [
-          Expanded(child: Divider(color: c.border, height: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: c.muted,
+      // At large text sizes a long date wraps rather than running off.
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(child: Divider(color: c.border, height: 1)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.muted,
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(child: Divider(color: c.border, height: 1)),
-        ],
+            Expanded(child: Divider(color: c.border, height: 1)),
+          ],
+        ),
       ),
     );
   }
@@ -2304,7 +2536,8 @@ class _Composer extends StatelessWidget {
         vm.recordVideo,
       ]),
       builder: (context, _) {
-        final sending = vm.send.running;
+        // An instant send never holds the composer up.
+        final sending = !vm.instant && vm.send.running;
         final wide = !ScreenSize.of(context).isMobile;
         final attach = vm.canAttach
             ? Container(

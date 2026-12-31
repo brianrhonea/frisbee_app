@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.120 | 2026-12-31 | chat instant send and receipts            |                     |
 | 0.0.119 | 2026-12-27 | `fix/playbook-app-hardening` (security L2/L3a/L4) |                     |
 | 0.0.118 | 2026-12-25 | `feature/jan-4-release` (privacy manifest)  |                     |
 | 0.0.117 | 2026-12-25 | `feature/playbook-unified`               |                     |
@@ -132,6 +133,20 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.120 — Chat: instant send and receipts
+
+**Instant send** (direct messages, groups, team rooms; meeting chat unchanged): Send clears the composer and shows the message at once; the offline queue saves it on the device and sends it in order per conversation. The keyboard stays open. A refused message stays in the thread with a red "!" to retry, and can be deleted.
+
+**Queue:** each conversation and team room sends on its own, in order, at most four at once; posts and comments still go one at a time. A network failure starts nothing new until the connection is found again. An accepted message that never appears in its thread (word filter, or deleted since) is let go once its loaded thread has had 30 seconds online to show it.
+
+**Receipts** (one-to-one): the time and, on your own, a clock, one tick (sent), two (delivered), two blue (read) are always the bottom line of the bubble; under a photo or file with no text they sit just below it. New "Send read receipts" switch per one-to-one chat. The app marks every read through the API and reports delivery for one-to-one chats with `POST /v1/conversations/:id/received`. Needs the matching API (`received`, `read-receipts`, `deliveredAt`); against an older one, ticks stay at one grey unless read. New tokens `receiptRead` and `receiptReadOnAccent`.
+
+**Groups** (and tournament chats): no ticks and no delivery reports; groups always show reads. The time stays beside the name, and a clock sits under your message while it goes. "Seen by N" / "Seen by everyone" under your newest message opens a card listing who has seen it, live; people blocked either way are neither listed nor counted.
+
+**Size:** the time and ticks are two thirds of the message text (10 beside 15) and follow the text size, in one-to-one footers and beside the name in groups and team rooms; meeting chat is as before. A long day heading wraps at large text instead of overflowing.
+
+Chat screenshots on synthetic data: `apps/mobile/test/screenshots/chats_test.dart` (opt-in).
 
 ## 0.0.119 — Playbook hardening (security review L2/L3a/L4)
 

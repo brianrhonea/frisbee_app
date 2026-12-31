@@ -83,6 +83,17 @@ export const answerRequestSchema = z.strictObject({ accept: z.boolean() });
 /** `PUT /v1/conversations/:id/archive`. */
 export const archiveRequestSchema = z.strictObject({ archived: z.boolean() });
 
+/**
+ * `PUT /v1/conversations/:id/read-receipts`: the caller's own setting for this
+ * one direct conversation (users/{uid}.receiptsOff). Group chats always send
+ * read receipts, so a group id is refused. The account setting
+ * (users/{uid}.readReceipts) off still wins over `on: true`.
+ */
+export const conversationReadReceiptsRequestSchema = z.strictObject({ on: z.boolean() });
+
+/** Most direct conversations one account can switch read receipts off in. */
+export const receiptsOffMax = 1000;
+
 /** `PUT /v1/conversations/:id/typing`: the caller started or stopped typing (conversations/{id}/typing/{uid}). */
 export const typingRequestSchema = z.strictObject({ typing: z.boolean() });
 

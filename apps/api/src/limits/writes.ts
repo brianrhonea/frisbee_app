@@ -69,11 +69,13 @@ const reads = new Set(["GET", "HEAD", "OPTIONS"]);
  * front: a host auto-picking a 200-player draft would pass 120 a minute.
  * Their own bucket (draftLimits in drafts/routes.ts) bounds them, and every
  * call that fails (a stranger, or someone off the clock) is counted
- * against the any-write bucket after all (countFailedWrite).
+ * against the any-write bucket after all (countFailedWrite). A message
+ * delivery mark works the same way (receivedLimit in messages/routes.ts).
  */
 export const ownBucket = new Set([
   "POST /v1/tournaments/:tournamentId/divisions/:divisionId/draft/picks",
   "POST /v1/tournaments/:tournamentId/divisions/:divisionId/draft/control",
+  "POST /v1/conversations/:id/received",
 ]);
 
 /** Counts a failed exempt write against [uid]'s any-write bucket; false once it's over. */

@@ -269,6 +269,22 @@ class ChatRoomViewModel extends MessageThreadViewModel {
   );
 
   @override
+  bool get sendsInstantly => true;
+
+  @override
+  Result<String> queueMessage(
+    String text,
+    List<NewAttachment> attachments, {
+    MessageReply? replyTo,
+  }) => _chats.queueMessage(
+    teamId,
+    roomId,
+    text: text,
+    attachments: attachments,
+    replyTo: replyTo,
+  );
+
+  @override
   Future<Result<void>> setReaction(ChatMessage message, String? emoji) =>
       _chats.setReaction(teamId, roomId, message.id, uid, emoji);
 
