@@ -180,13 +180,21 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
   ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   /// How long an accepted message may stay out of its thread's list.
-  static const deliveredGrace = Duration(seconds: 10);
+  static const deliveredGrace = Duration(seconds: 30);
 
   /// Threads sending at once, at most.
   static const maxThreadsAtOnce = 4;
 
-  /// For a thread whose server list is loaded: lets go of what was
-  /// accepted over [deliveredGrace] ago and still isn't in it (removed by
+  /// Starts [deliveredGrace] again for [target]: its thread has just
+  /// loaded, so the list hasn't had its chance yet.
+  void restartGrace(OutboxKind kind, String target) {
+    for (final j in _delivered.values) {
+      if (j.kind == kind && j.target == target) _acceptedAt[j.id] = _now();
+    }
+  }
+
+  /// For a thread whose server list is loaded: lets go of what has had
+  /// [deliveredGrace] to appear in it and still hasn't (removed by
   /// the server's word filter, or deleted since), so it doesn't say
   /// "sending" for good. Returns when to ask again, or null.
   Duration? releaseOverdue(OutboxKind kind, String target) {
@@ -425,6 +433,12 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
     // (which queued that item without the app ever going offline).
     final recovered = _connectivity.recoveries != _seenRecoveries;
     _seenRecoveries = _connectivity.recoveries;
+    // Back from offline: the lists have yet to catch up.
+    if (online && !_wasOnline) {
+      for (final id in _delivered.keys) {
+        _acceptedAt[id] = _now();
+      }
+    }
     if (online && (!_wasOnline || recovered)) {
       _stalled = false;
       unawaited(drain());

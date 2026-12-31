@@ -304,11 +304,16 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   }
 
   Timer? _releaseTimer;
+  bool _graceStarted = false;
 
   /// Lets go of accepted messages this loaded list never got.
   void _releaseOverdue() {
     final target = outboxTarget;
     if (_disposed || target == null) return;
+    if (!_graceStarted) {
+      _graceStarted = true;
+      _outbox!.restartGrace(outboxKind!, target);
+    }
     final wait = _outbox!.releaseOverdue(outboxKind!, target);
     _releaseTimer?.cancel();
     _releaseTimer = wait == null ? null : Timer(wait, _releaseOverdue);

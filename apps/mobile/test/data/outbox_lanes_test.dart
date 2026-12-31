@@ -311,6 +311,9 @@ void main() {
     expect(repo.isDelivered('a1'), isTrue);
     network.add(true);
     await pumpEventQueue();
+    // Just back: the list has yet to catch up.
+    expect(ask(), OutboxRepository.deliveredGrace);
+    now = now.add(OutboxRepository.deliveredGrace);
     expect(ask(), isNull);
     expect(repo.threadItems(OutboxKind.directMessage, 'A'), isEmpty);
   });
@@ -360,22 +363,47 @@ void main() {
       env.dispose();
     });
 
-    testWidgets('reopened long after, a missing one is gone at once', (
-      tester,
-    ) async {
+    testWidgets('reopened long after, it still shows until the new list has '
+        'had its time', (tester) async {
       final env = InstantSend();
       await env.seed();
       env.dms.echoSends = false;
       final first = env.chat();
       await settle(tester);
-      first.sendInstantly('Gone');
+      first.sendInstantly('Kept');
       await settle(tester);
       first.dispose();
       env.now = env.now.add(const Duration(hours: 1));
       final again = env.chat();
       await settle(tester);
-      expect(again.messages.map((m) => m.text), isNot(contains('Gone')));
+      expect(again.messages.map((m) => m.text), contains('Kept'));
+      env.now = env.now.add(OutboxRepository.deliveredGrace);
+      await tester.pump(OutboxRepository.deliveredGrace);
+      await settle(tester);
+      expect(again.messages.map((m) => m.text), isNot(contains('Kept')));
       env.dispose(first);
+    });
+
+    testWidgets('a long spell offline does not drop it at the moment of '
+        'reconnecting', (tester) async {
+      final env = InstantSend();
+      await env.seed();
+      env.dms.echoSends = false;
+      final vm = env.chat();
+      await settle(tester);
+      vm.sendInstantly('Held');
+      await settle(tester);
+      env.goOffline();
+      await settle(tester);
+      env.now = env.now.add(const Duration(hours: 1));
+      await env.goOnline();
+      await settle(tester);
+      expect(vm.messages.map((m) => m.text), contains('Held'));
+      env.now = env.now.add(OutboxRepository.deliveredGrace);
+      await tester.pump(OutboxRepository.deliveredGrace);
+      await settle(tester);
+      expect(vm.messages.map((m) => m.text), isNot(contains('Held')));
+      env.dispose();
     });
   });
 }
