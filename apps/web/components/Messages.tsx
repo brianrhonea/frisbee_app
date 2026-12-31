@@ -4,20 +4,28 @@ import { directConversationId, groupSizeMax, mutedConversationKey, type GroupAdd
 import { where } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { isReplay } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
-import { PendingMessages } from "./PendingMessages";
+import { seenLabel, SeenByButton, SeenByCard } from "./SeenBy";
+import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing, type ThreadRow } from "./outgoing";
+import { deliveryState, readers, shownState, type TickState } from "@/lib/messageStatus";
+import { MessageStamp } from "./MessageTicks";
+import { useChatReceipts, useReadReceipts } from "./settings/ReadReceiptsSetting";
 import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
+import { AuthorFace, AuthorLine, PersonFace, ThreadBreak } from "./thread";
+import { placeInThread } from "@/lib/threadRuns";
 import { ChatAttachment, type ChatFile } from "./ChatAttachment";
 import { ChatComposer, MessageActions } from "./ChatComposer";
 import { useSelectedMessage } from "./MessageActionButton";
 import { useBlocks, unblockPerson } from "@/lib/moderation";
-import { BlockButton, ReportButton } from "./Report";
+import { ReportButton, ReportDialog, useBlockPerson } from "./Report";
+import { CoverMenu, type CoverMenuItem } from "./ui/CoverMenu";
+import { NavIcon } from "./NavIcons";
 import { LocalTime } from "./LocalTime";
 import { openConversation } from "./MessageButton";
 import { LoadMore } from "./LoadMore";
@@ -171,6 +179,8 @@ export function Messages() {
     function onKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       if (e.key !== "j" && e.key !== "k" && e.key !== "Escape") return;
+      // An open dialog (the "Seen by" card, a report, a confirmation) has the keys: Escape closes only it.
+      if (document.querySelector("dialog[open]")) return;
       const { shown, openId, go } = keys.current;
       if (e.key === "Escape") return openId && go({ c: null });
       const i = shown.findIndex(({ c }) => c.id === openId);
@@ -268,7 +278,7 @@ export function Messages() {
               <li key={c.id}>
                 <ListRow
                   href={`${pathname}?${new URLSearchParams({ ...(view !== "inbox" && { view }), c: c.id })}`}
-                  leading={<Avatar name={d.title} size={40} />}
+                  leading={isGroup(c) || c.kind === "tournament" ? <GroupFaces uids={d.others.filter((u) => !blocks.hides(u)).slice(0, 2)} names={c.names} /> : <PersonFace uid={blocks.hides(d.others[0] ?? "") ? undefined : d.others[0]} name={d.title} size={40} />}
                   title={d.title}
                   subtitle={
                     <>
@@ -523,7 +533,35 @@ function ConversationView({
   const list = (messages.list ?? []).filter(
     (m) => (Number.isNaN(hiddenBefore) || ms(m.createdAt) > hiddenBefore) && !(group && blocks.hides(m.authorId)),
   );
-  useThreadScroll(body, list[0]?.id, list[list.length - 1]?.id);
+  const { rows, scrollTo } = useOutgoing<Doc<Message>>("directMessage", conv.id, { live: messages.list, shown: list, me, myName: conv.names?.[me] });
+  const lines = rows.map((r) => r.m);
+  useThreadScroll(body, list[0]?.id, scrollTo);
+  // Ticks are for one-to-one chats only; a group (or a tournament's chat) has "Seen by" instead. Reads show
+  // only with the member's own
+  // receipts on, for the account and this chat: off drops at once, and none show until the setting has loaded.
+  const many = group || conv.kind === "tournament";
+  const [reporting, setReporting] = useState(false);
+  const blocking = useBlockPerson(other ?? "", info.title);
+  const account = useReadReceipts();
+  const chat = useChatReceipts(conv.id);
+  const readsShown = account.loaded && account.on && account.wanted && chat.on && chat.wanted && !info.pendingFromMe;
+  /** The clock or ticks on one of the member's own one-to-one lines; null for anyone else's and a failed one. */
+  const stateOf = ({ m, job }: ThreadRow<Message>): TickState | null => {
+    if (m.authorId !== me || job?.state === "failed") return null;
+    if (job) return "sending";
+    return shownState(`${me}/${conv.id}/${m.id}`, deliveryState(conv, info.others, m.createdAt), readsShown);
+  };
+  // Groups name how many have seen the member's newest message, and who, as the app.
+  const [seenFor, setSeenFor] = useState<{ id: string; at: React.CSSProperties } | null>(null);
+  const members = info.others.filter((u) => !blocks.hides(u));
+  const seenPeople = (createdAt: string | undefined) => readers(conv.readAt, members, createdAt).map((uid) => ({ uid, name: conv.names?.[uid] || "Player" }));
+  const last = rows.at(-1);
+  const seenBy = many && last && !last.job && last.m.authorId === me ? seenPeople(last.m.createdAt).length : 0;
+  // The open card stays with the message it was opened for, live.
+  const seenRow = seenFor ? rows.find((r) => r.m.id === seenFor.id) : undefined;
+  const seenList = seenRow ? seenPeople(seenRow.m.createdAt) : [];
+  // Nothing left to list (the message was deleted, or everyone listed is now hidden): don't reopen later.
+  if (seenFor && seenList.length === 0) setSeenFor(null);
 
   // Opening it, and each new message while open, marks it read.
   const unread = info.unread || info.requestForMe;
@@ -544,46 +582,69 @@ function ConversationView({
     }
   }
 
+  // The "⋯" menu: everything about this conversation but muting it, which has its bell.
+  const options: CoverMenuItem[] = [
+    ...(!many && account.loaded
+      ? [
+          {
+            id: "receipts",
+            label: "Send read receipts",
+            hint: account.wanted ? "This chat" : "Off in Settings",
+            checked: account.wanted && chat.wanted,
+            disabled: !account.wanted || chat.busy,
+            onSelect: () => void chat.set(!chat.wanted),
+          },
+        ]
+      : []),
+    ...(group ? [{ id: "people", label: "People", onSelect: () => setManaging((v) => !v) }] : []),
+    ...(other && !blockedHere
+      ? [
+          { id: "report", label: "Report", onSelect: () => setReporting(true) },
+          { id: "block", label: "Block", danger: true, disabled: blocking.busy, onSelect: () => void blocking.block() },
+        ]
+      : []),
+    info.inArchive
+      ? { id: "archive", label: "Unarchive", onSelect: () => void act("/archive", "PUT", { archived: false }) }
+      : { id: "archive", label: "Archive", onSelect: () => void act("/archive", "PUT", { archived: true }, onClose) },
+    {
+      id: "delete",
+      label: "Delete",
+      danger: true,
+      onSelect: async () => {
+        if (await askConfirm({ message: "Delete this conversation for you? The others keep their copy.", confirmLabel: "Delete", destructive: true })) void act("/clear", "POST", undefined, onClose);
+      },
+    },
+  ];
+
   return (
     <div className="card thread">
       <header className="thread-head conv-head">
-        <h2>{info.title}</h2>
+        <span className="conv-who">
+          {many ? (
+            <GroupIcon size={36} />
+          ) : !other || blockedHere ? (
+            <Avatar name={info.title} size={36} />
+          ) : (
+            <Link href={`/players/${encodeURIComponent(other)}`} className="author-face" aria-label={`${info.title}'s profile`}>
+              <PersonFace uid={other} name={info.title} size={36} />
+            </Link>
+          )}
+          <h2>{info.title}</h2>
+        </span>
         <span className="post-admin">
           <MuteButton target={{ conversationId: conv.id }} />
-          {other && !blockedHere && (
-            <>
-              <ReportButton target={{ kind: "user", uid: other }} authorName={info.title} label="Report" />
-              <BlockButton uid={other} name={info.title} label="Block" />
-            </>
-          )}
-          {group && (
-            <button type="button" className="text-btn" onClick={() => setManaging(!managing)} aria-expanded={managing}>
-              People
-            </button>
-          )}
-          {info.inArchive ? (
-            <button type="button" className="text-btn" onClick={() => void act("/archive", "PUT", { archived: false })}>
-              Unarchive
-            </button>
-          ) : (
-            <button type="button" className="text-btn" onClick={() => void act("/archive", "PUT", { archived: true }, onClose)}>
-              Archive
-            </button>
-          )}
-          <button
-            type="button"
-            className="text-btn danger"
-            onClick={async () => {
-              if ((await askConfirm({ message: "Delete this conversation for you? The others keep their copy.", confirmLabel: "Delete", destructive: true }))) void act("/clear", "POST", undefined, onClose);
-            }}
-          >
-            Delete
-          </button>
+          <CoverMenu variant="inline" label="Conversation options" items={options} />
         </span>
       </header>
+      {reporting && other && <ReportDialog target={{ kind: "user", uid: other }} authorName={info.title} onClose={() => setReporting(false)} />}
       {managing && group && <GroupPeople conv={conv} me={me} act={act} onLeft={onClose} />}
       {error && <p className="form-error thread-foot">{error}</p>}
-      <div className="thread-body" aria-live="polite" ref={body} onScroll={loadAtTop(messages)}>
+      {chat.error && (
+        <div className="thread-foot">
+          <ErrorNote>{chat.error}</ErrorNote>
+        </div>
+      )}
+      <div className={`thread-body ${many ? "feed" : "bubbles"}`} aria-live="polite" ref={body} onScroll={loadAtTop(messages)}>
         <OlderMessages paged={messages} />
         {messages.error ? (
           <ErrorNote>{messages.error}</ErrorNote>
@@ -591,48 +652,89 @@ function ConversationView({
           <p className="muted" aria-busy="true">
             Loading messages…
           </p>
-        ) : list.length === 0 ? (
+        ) : rows.length === 0 ? (
           <p className="empty">No messages yet. Say hello.</p>
-        ) : (
-          list.map((m, i) => {
-            const prev = list[i - 1];
-            const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
-            const reactions = Object.entries(
-              Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
-            );
-            return (
-              <div key={m.id} className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${selected === m.id ? " selected" : ""}`} onClick={(e) => selectRow(e, m.id)} onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
-                {grouped && (
-                  <span className="message-time">
-                    <LocalTime iso={m.createdAt} style="time" />
-                  </span>
-                )}
-                {!grouped && <Avatar name={m.authorName} size={32} />}
-                <div className="message-main">
-                  {!grouped && (
-                    <p className="message-meta">
-                      <b>{m.authorId === me ? "You" : m.authorName || "Player"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                    </p>
-                  )}
-                  {m.replyTo && (
-                    <p className="message-reply">
-                      ↪ {m.replyTo.authorName}: {m.replyTo.text}
-                    </p>
-                  )}
-                  {m.text && <p className="message-text">{m.text}</p>}
-                  {(m.attachments ?? []).map((a) => (
-                    <ChatAttachment key={a.path} file={a} />
-                  ))}
-                  {reactions.length > 0 && (
-                    <p className="message-reactions">
-                      {reactions.map(([e, n]) => (
-                        <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
-                          {e} {n}
-                        </span>
-                      ))}
-                    </p>
-                  )}
+        ) : null}
+        {rows.map(({ m, job }, i) => {
+          const place = placeInThread(lines, i);
+          const { grouped } = place;
+          const own = m.authorId === me;
+          // A tournament's chat still shows a blocked person's messages: as saved, with no listing read or profile link.
+          const who = m.authorId && blocks.hides(m.authorId) ? undefined : m.authorId;
+          const name = own ? (conv.names?.[me] ?? m.authorName) : (conv.names?.[m.authorId ?? ""] ?? m.authorName);
+          const failed = job?.state === "failed";
+          // One-to-one: the time (and on the member's own, the ticks) inside the bubble. A group's time is beside the name.
+          const stamp = many ? null : <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} />;
+          const reactions = Object.entries(
+            Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
+          );
+          const files = (
+            <>
+              {(m.attachments ?? []).map((a) => (
+                <ChatAttachment key={a.path} file={a} />
+              ))}
+              {job && <PendingFiles job={job} />}
+            </>
+          );
+          const content = (
+            <>
+              {m.text && (
+                <p className="message-text">
+                  <span className="message-words">{m.text}</span>
+                  {stamp}
+                </p>
+              )}
+              {!m.text && stamp ? (
+                <div className="message-filebox">
+                  {files}
+                  <p className="message-stamp-line">{stamp}</p>
                 </div>
+              ) : (
+                files
+              )}
+            </>
+          );
+          return (
+            <Fragment key={m.id}>
+            <ThreadBreak place={place} iso={m.createdAt} times={!many} />
+            <div
+              className={`message${grouped ? " grouped" : ""}${place.endsRun ? " run-end" : ""}${own ? " mine" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
+              onClick={job ? undefined : (e) => selectRow(e, m.id)}
+              onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}
+            >
+              {grouped && !stamp && (
+                <span className="message-time">
+                  <LocalTime iso={m.createdAt} style="time" />
+                </span>
+              )}
+              {many && !grouped && <AuthorFace uid={who} name={name} />}
+              <div className="message-main">
+                {/* Bubbles show no names; say who spoke to a screen reader. */}
+                {!many && <span className="sr-only">{own ? "You: " : `${name || "Player"}: `}</span>}
+                {m.replyTo && (
+                  <p className="message-reply">
+                    ↪ {m.replyTo.authorName}: {m.replyTo.text}
+                  </p>
+                )}
+                {many && !grouped && <AuthorLine uid={who} name={name || "Player"} iso={m.createdAt} />}
+                {job && failed ? (
+                  <FailedContent job={job}>{content}</FailedContent>
+                ) : (
+                  content
+                )}
+                {reactions.length > 0 && (
+                  <p className="message-reactions">
+                    {reactions.map(([e, n]) => (
+                      <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
+                        {e} {n}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {many && job && !failed && <SendingClock />}
+                {job && <OutgoingState job={job} />}
+              </div>
+              {!job && (
                 <MessageActions
                   path={`${base}/messages/${encodeURIComponent(m.id)}`}
                   mine={m.reactions?.[me] ?? null}
@@ -651,18 +753,19 @@ function ConversationView({
                     ) : undefined
                   }
                 />
-              </div>
-            );
-          })
-        )}
-        <PendingMessages kind="directMessage" target={conv.id} shown={list} />
-        {info.seen && <p className="muted small conv-seen">Seen</p>}
+              )}
+            </div>
+            </Fragment>
+          );
+        })}
+        {seenBy > 0 && <SeenByButton label={seenLabel(seenBy, members.length)} onOpen={(at) => setSeenFor({ id: last!.m.id, at })} />}
         {typing.others.length > 0 && (
           <p className="muted small conv-typing" aria-live="polite">
             {typing.others.length === 1 ? `${typing.others[0]} is typing…` : "Several people are typing…"}
           </p>
         )}
       </div>
+      {seenFor && seenList.length > 0 && <SeenByCard label={seenLabel(seenList.length, members.length)} people={seenList} at={seenFor.at} onClose={() => setSeenFor(null)} />}
       {blockedHere && other ? (
         <footer className="thread-foot conv-request">
           {blocks.blockedByMe(other) ? (
@@ -716,6 +819,26 @@ function ConversationView({
         </>
       )}
     </div>
+  );
+}
+
+/** A group's mark, where it has no faces to show. */
+function GroupIcon({ size }: { size: number }) {
+  return (
+    <span className="group-icon" style={{ width: size, height: size }} aria-hidden="true">
+      <NavIcon name="teams" size={Math.round(size * 0.55)} />
+    </span>
+  );
+}
+
+/** Two of a group's members, overlapping, as the app's inbox. */
+function GroupFaces({ uids, names }: { uids: string[]; names: Record<string, string> | undefined }) {
+  if (uids.length < 2) return <GroupIcon size={40} />;
+  return (
+    <span className="group-faces" aria-hidden="true">
+      <PersonFace uid={uids[1]} name={names?.[uids[1]!]} size={28} />
+      <PersonFace uid={uids[0]} name={names?.[uids[0]!]} size={28} />
+    </span>
   );
 }
 

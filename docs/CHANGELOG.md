@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.121 | 2026-12-31 | `fix/own-profile-blank`                     |                     |
 | 0.0.120 | 2026-12-31 | chat instant send and receipts            |                     |
 | 0.0.119 | 2026-12-27 | `fix/playbook-app-hardening` (security L2/L3a/L4) |                     |
 | 0.0.118 | 2026-12-25 | `feature/jan-4-release` (privacy manifest)  |                     |
@@ -133,6 +134,10 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.121 — Own profile over another page
+
+Opening your own profile over a full-screen page (your name on a post, a comment, a chat) redirected `/people/:me` to the Profile tab, which pushed a second copy of the tab shell under the same page keys: one copy went blank on the way back. `/people/:me` now shows your profile over the page, with a back arrow at every width. The same double shell is gone from a member opened from a team page over another page, a tournament organizer's Message button (both use `openPage`) and team links in messages (`pushTeamRoute`). Tests: `test/routing/own_profile_over_test.dart`. No data, rules or function changes.
 
 ## 0.0.120 — Chat: instant send and receipts
 
