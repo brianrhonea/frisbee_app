@@ -15,9 +15,7 @@ void main() {
 
   setUp(() => repo = FakeFollowRepository());
 
-  FollowListViewModel make([
-    FollowListKind kind = FollowListKind.followers,
-  ]) {
+  FollowListViewModel make([FollowListKind kind = FollowListKind.followers]) {
     final vm = FollowListViewModel(
       uid: 'p1',
       kind: kind,
@@ -177,7 +175,7 @@ void main() {
       'allowed', () async {
     Exception? error;
     repo.onList = (_, _, _, _) async =>
-        error == null ? followersPage() : Result.error(error!);
+        error == null ? followersPage() : Result.error(error);
     final vm = await started();
     error = const ApiException('unavailable', 'x');
     expect(await vm.refresh(), error);
