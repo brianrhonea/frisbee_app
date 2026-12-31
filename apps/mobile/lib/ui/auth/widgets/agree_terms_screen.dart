@@ -6,6 +6,7 @@ import '../../core/ui/error_message.dart';
 import '../view_models/agree_terms_viewmodel.dart';
 import 'auth_layout.dart';
 import 'legal_links_row.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// Read and agree to the Community Guidelines and Terms of Service, before
 /// anything else (AgreeTerms on the website).
@@ -108,7 +109,7 @@ class _AgreeTermsScreenState extends State<AgreeTermsScreen> {
             ),
             const SizedBox(height: 4),
             TextButton(
-              onPressed: busy ? null : vm.signOut.execute,
+              onPressed: busy ? null : () => signOutAsking(context, vm.signOut),
               child: const Text('Sign out'),
             ),
           ],

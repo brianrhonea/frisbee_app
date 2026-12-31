@@ -6,6 +6,7 @@ import '../../../domain/models/personal_details.dart';
 import '../../core/ui/error_message.dart';
 import '../view_models/adults_only_viewmodel.dart';
 import 'auth_layout.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// Shown instead of the app when the birth date is under 18: no form, no
 /// retry. Sign out or delete the account are the only ways on.
@@ -92,7 +93,9 @@ class AdultsOnlyScreen extends StatelessWidget {
             ],
             FilledButton(
               key: const Key('adults-only-sign-out'),
-              onPressed: busy ? null : viewModel.signOut.execute,
+              onPressed: busy
+                  ? null
+                  : () => signOutAsking(context, viewModel.signOut),
               child: const Text('Sign out'),
             ),
             const SizedBox(height: 4),

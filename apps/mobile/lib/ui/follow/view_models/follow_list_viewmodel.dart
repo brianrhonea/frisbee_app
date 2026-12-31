@@ -37,6 +37,7 @@ class FollowListViewModel extends ChangeNotifier {
   List<FollowPerson> _people = [];
   int _mutualCount = 0;
   String? _next;
+  bool _searchCapped = false;
   final _seen = <String>{};
   final _followingAtLoad = <String>{};
 
@@ -68,6 +69,9 @@ class FollowListViewModel extends ChangeNotifier {
   Object? get error => _error;
   Object? get moreError => _moreError;
   bool get isEmpty => _mutual.isEmpty && _people.isEmpty;
+
+  /// The search answered as many as it can, so there may be more.
+  bool get searchCapped => _searchCapped;
 
   /// Whether [person] followed back (was followed by the member) when the
   /// list was read: on their own followers, those rows offer Remove.
@@ -136,12 +140,14 @@ class FollowListViewModel extends ChangeNotifier {
       _people = [];
       _mutualCount = 0;
       _next = null;
+      _searchCapped = false;
       notifyListeners();
     }
+    final searched = _query;
     final result = await _follows.followList(
       uid,
       kind,
-      query: _query.isEmpty ? null : _query,
+      query: searched.isEmpty ? null : searched,
     );
     if (_disposed || generation != _generation) return null;
     switch (result) {
@@ -152,6 +158,9 @@ class FollowListViewModel extends ChangeNotifier {
         _people = _fresh(value.people);
         _mutualCount = value.mutualCount;
         _next = value.next;
+        _searchCapped =
+            searched.isNotEmpty &&
+            value.mutual.length + value.people.length == followListSearchLimit;
         _error = null;
       case Error(:final error):
         // A list that turned private or went away must not stay up.
@@ -162,6 +171,7 @@ class FollowListViewModel extends ChangeNotifier {
         _mutual = [];
         _people = [];
         _next = null;
+        _searchCapped = false;
         _error = error;
     }
     _loading = false;

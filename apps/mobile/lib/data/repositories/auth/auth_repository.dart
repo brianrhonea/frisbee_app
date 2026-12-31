@@ -108,6 +108,31 @@ abstract class AuthRepository extends ChangeNotifier {
 
   Future<Result<void>> signOut();
 
+  final _accountDeleted = <Future<void> Function(String uid)>[];
+
+  /// [listener] runs with the account's uid once [deleteAccount] has
+  /// deleted it, for what's kept on the device for that account. It isn't
+  /// called for a sign-out or a lost session.
+  void addAccountDeletedListener(Future<void> Function(String uid) listener) =>
+      _accountDeleted.add(listener);
+
+  void removeAccountDeletedListener(
+    Future<void> Function(String uid) listener,
+  ) => _accountDeleted.remove(listener);
+
+  /// For implementations: tells the listeners [uid] is deleted. One that
+  /// fails doesn't stop the others, or the deletion.
+  @protected
+  Future<void> notifyAccountDeleted(String uid) async {
+    for (final listener in List.of(_accountDeleted)) {
+      try {
+        await listener(uid).timeout(const Duration(seconds: 4));
+      } on Object catch (e) {
+        debugPrint('Clearing up after deleting the account failed: $e');
+      }
+    }
+  }
+
   /// How the user confirms it's them before deleting their account; null
   /// when signed out.
   SignInMethod? get reauthMethod;

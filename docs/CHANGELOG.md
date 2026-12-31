@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
 | 0.0.122 | 2026-12-31 | `feature/follow-lists-app` (followers and following lists, Followed by; needs API 0.69.0) |                     |
 | 0.0.121 | 2026-12-31 | `fix/own-profile-blank`                     |                     |
 | 0.0.120 | 2026-12-31 | chat instant send and receipts            |                     |
@@ -135,6 +136,18 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.123 — Sign out with unsent items
+
+- Signing out with anything still waiting or not sent asks first; agreeing
+  deletes that account's queue and attachment files, including one being
+  sent. Deleting the account clears them too. A lost session keeps them.
+- The shared confirm dialog scrolls, so it fits at large text.
+- A follow list search that returns the most it can (50) says so.
+- No data, rules, function or API changes. A new file in the app's outbox
+  folder, `discarded.json`, notes what couldn't be removed until next start.
+
+Signing out stops this phone's notifications again: `NotificationRepository` sat below `AuthRepository` in `firebaseProviders`, so the look-up before sign-out failed and was only logged. Test: `test/config/provider_order_test.dart`.
 
 ## 0.0.122 — Followers and following lists
 

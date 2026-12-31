@@ -7,6 +7,7 @@ import '../../core/ui/layout.dart' show Eyebrow, PersonAvatar;
 import '../view_models/choose_username_viewmodel.dart';
 import 'auth_layout.dart';
 import 'username_field.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// "Your name and username", before anything else, for people who signed
 /// up with Google or Apple or before usernames existed, and new accounts
@@ -171,7 +172,9 @@ class _ChooseUsernameScreenState extends State<ChooseUsernameScreen> {
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.of(context).muted,
                   ),
-                  onPressed: busy ? null : vm.signOut.execute,
+                  onPressed: busy
+                      ? null
+                      : () => signOutAsking(context, vm.signOut),
                   child: const Text('Sign out'),
                 ),
               ],
