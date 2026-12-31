@@ -175,6 +175,19 @@ for (const [view, path] of Object.entries(views)) {
     } else {
       await expect(thread.locator(".message-stamp, .msg-ticks")).toHaveCount(0);
     }
+    // A long placeholder is one line, cut with an ellipsis.
+    const placeholder = await page.locator(".thread textarea").evaluate((e) => [getComputedStyle(e).whiteSpace, getComputedStyle(e, "::placeholder").textOverflow]);
+    expect(placeholder).toEqual(["nowrap", "ellipsis"]);
     if (view === "group") await seenCard(page, info.project.name);
+    if (view === "direct" && page.viewportSize()!.width <= 860) {
+      // With the offline banner showing, the composer still sits above the tab bar.
+      await page.context().setOffline(true);
+      await expect(page.locator(".offline-banner")).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const composer = (await page.locator(".thread textarea").boundingBox())!;
+      const tabs = (await page.locator(".tab-bar").boundingBox())!;
+      expect(composer.y + composer.height).toBeLessThanOrEqual(tabs.y);
+      await page.context().setOffline(false);
+    }
   });
 }

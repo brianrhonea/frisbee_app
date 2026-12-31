@@ -52,6 +52,12 @@ describe("what is owed a receipt", () => {
 });
 
 describe("reporting", () => {
+  it("makes no call for a group or a tournament's chat", async () => {
+    use([conv({ kind: "group" }), conv({ kind: "tournament" })]);
+    await wait();
+    expect(paths()).toEqual([]);
+  });
+
   it("reports once per newest message, however often the list changes", async () => {
     const c = conv();
     const hook = use([c]);
