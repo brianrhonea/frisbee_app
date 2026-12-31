@@ -212,6 +212,7 @@ describe("who sees what", () => {
     expect((await t.followedBy("star")).posts).toBeNull();
     t.person("star", { private: true });
     t.block("star", "me");
+    t.wait(61_000); // block answers are kept a minute
     expect((await t.get("/v1/players/star/followed-by")).statusCode).toBe(404);
   });
 
