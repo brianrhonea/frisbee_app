@@ -169,12 +169,10 @@ GoRouter router(
     ),
     // A profile opened from a conversation or chat room, over it, so back
     // returns there (the Discover tab's /players/:uid would switch tabs).
+    // Your own too: sending it to the Profile tab would push a second copy
+    // of the tabs over the first, and one of the two goes blank.
     GoRoute(
       path: '/people/:uid',
-      redirect: (_, state) =>
-          state.pathParameters['uid'] == auth.currentUser?.uid
-          ? Routes.profile
-          : null,
       builder: (_, state) => playerPage(state.pathParameters['uid']!),
     ),
     // A team or group opened from a tournament, over it, so back returns
