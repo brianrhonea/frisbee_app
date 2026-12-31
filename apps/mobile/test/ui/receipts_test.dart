@@ -762,10 +762,14 @@ void main() {
       await settle(tester);
       expect(find.byType(MessageMeta), findsNothing);
       expect(ticks(), findsNothing);
-      for (final m in vm.messages) {
-        final time = find.textContaining(DateFormat.jm().format(m.createdAt!));
-        expect(time, findsWidgets);
-        expect(tester.widget<Text>(time.first).style!.fontSize, 10);
+      // One time per name, the user's own included.
+      final stamps = [
+        for (final m in vm.messages) DateFormat.jm().format(m.createdAt!),
+      ];
+      for (final stamp in stamps) {
+        final times = find.textContaining(stamp);
+        expect(times, findsNWidgets(stamps.where((x) => x == stamp).length));
+        expect(tester.widget<Text>(times.first).style!.fontSize, 10);
       }
       others('g-1', read: {'jo': _after});
       await settle(tester);

@@ -428,10 +428,15 @@ void main() {
     ];
     dms.conversations['g'] = Conversation(
       id: 'g',
-      participants: const ['jo', 'sam', 'u1'],
+      participants: const ['jo', 'sam', 'coach', 'u1'],
       isGroup: true,
       name: 'Carpool to Mile High',
-      names: const {'jo': 'Jo Park', 'sam': 'Sam Ortiz', 'u1': 'Alex Kim'},
+      names: const {
+        'jo': 'Jo Park',
+        'sam': 'Sam Ortiz',
+        'coach': 'Riley Chen',
+        'u1': 'Alex Kim',
+      },
       lastMessage: 'Bring water.',
       lastMessageAt: at(17, 58),
       lastSenderId: 'u1',
