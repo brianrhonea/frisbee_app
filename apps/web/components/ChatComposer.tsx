@@ -345,6 +345,7 @@ export function MessageActions({
   onReply,
   onDeleted,
   extra,
+  canReact = true,
   picking: pickingProp,
   onPickingChange,
 }: {
@@ -352,6 +353,8 @@ export function MessageActions({
   mine: string | null;
   canDelete: boolean;
   onReply?: () => void;
+  /** False where the server would refuse a reaction (a block, a request not accepted). */
+  canReact?: boolean;
   /** More actions before Delete, e.g. a team room's Pin (F2). */
   extra?: ReactNode;
   /** Told once the message is deleted (older pages aren't live). */
@@ -385,15 +388,17 @@ export function MessageActions({
         {onReply && (
           <MessageActionButton icon="reply" label="Reply" onClick={onReply} />
         )}
-        <MessageActionButton
-          icon="smile"
-          label="React"
-          data-reaction-toggle
-          aria-expanded={picking}
-          onClick={() => setPicking(!picking)}
-        >
-          {mine ? <span className="message-action-emoji">{mine}</span> : undefined}
-        </MessageActionButton>
+        {canReact && (
+          <MessageActionButton
+            icon="smile"
+            label="React"
+            data-reaction-toggle
+            aria-expanded={picking}
+            onClick={() => setPicking(!picking)}
+          >
+            {mine ? <span className="message-action-emoji">{mine}</span> : undefined}
+          </MessageActionButton>
+        )}
         {extra}
         {canDelete && (
           <>
@@ -409,7 +414,7 @@ export function MessageActions({
           </>
         )}
       </div>
-      {picking && (
+      {canReact && picking && (
         <ReactionBubble
           mine={mine}
           onClose={() => setPicking(false)}

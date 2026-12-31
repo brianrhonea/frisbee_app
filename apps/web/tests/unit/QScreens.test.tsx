@@ -172,7 +172,7 @@ describe("Q1 the whole player page", () => {
     expect(screen.getByText("Private profile")).toBeInTheDocument();
     expect(screen.getByText("This profile is private")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Team history" })).toBeNull();
-    expect(screen.getByText(/shares their stats, teams and posts with the people they approve/)).toBeInTheDocument();
+    expect(screen.getByText(/to see their posts, teams, stats, followers and following\. They'll get a request to accept\./)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Posts" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Sidewinders/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Follow" })).toBeInTheDocument();

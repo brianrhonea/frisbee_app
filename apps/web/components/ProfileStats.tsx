@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { followListHref, noteListOpened } from "@/lib/followList";
 import { useLiveDoc } from "@/lib/live";
 
 /** What `followCounts/{key}` holds (kept by Cloud Functions; the rules let any signed-in member read one by its key). */
@@ -24,16 +25,18 @@ export function useFollowCounts(uid: string, enabled = true): { followers: numbe
 
 /**
  * One compact card, to the right of the name in the profile header: Posts, Followers, Following (the
- * app's three SummaryTiles). On your own profile Followers and Following open the follow list
- * (/settings/following, as the app's Routes.following does); on someone else's they are plain numbers.
- * Posts is left out until its count is known.
+ * app's three SummaryTiles). Followers and Following are links when the viewer may open the lists
+ * ([canOpen]; always on your own profile) and plain numbers otherwise. Your own Following opens the
+ * settings list (/settings/following). Posts is left out until its count is known (a locked profile's comes
+ * from the server).
  */
-export function ProfileStats({ uid, isMe, posts, showPosts = true }: { uid: string; isMe: boolean; posts: number | null; showPosts?: boolean }) {
+export function ProfileStats({ uid, isMe, canOpen = false, posts, showPosts = true }: { uid: string; isMe: boolean; canOpen?: boolean; posts: number | null; showPosts?: boolean }) {
   const { followers, following } = useFollowCounts(uid);
+  const open = isMe || canOpen;
   const items: Array<{ id: string; value: string; label: string; href?: string }> = [
     ...(showPosts && posts !== null ? [{ id: "posts", value: posts >= postCountCap ? `${postCountCap}+` : String(posts), label: posts === 1 ? "Post" : "Posts" }] : []),
-    { id: "followers", value: String(followers), label: followers === 1 ? "Follower" : "Followers", href: isMe ? "/settings/following" : undefined },
-    { id: "following", value: String(following), label: "Following", href: isMe ? "/settings/following" : undefined },
+    { id: "followers", value: String(followers), label: followers === 1 ? "Follower" : "Followers", href: open ? followListHref(uid, "followers", isMe) : undefined },
+    { id: "following", value: String(following), label: "Following", href: open ? followListHref(uid, "following", isMe) : undefined },
   ];
   return (
     <ul className="profile-stats" aria-label="Profile stats">
@@ -44,7 +47,19 @@ export function ProfileStats({ uid, isMe, posts, showPosts = true }: { uid: stri
             <span>{i.label}</span>
           </>
         );
-        return <li key={i.id}>{i.href ? <Link href={i.href}>{inner}</Link> : <div>{inner}</div>}</li>;
+        return (
+          <li key={i.id}>
+            {i.href ? (
+              // The list opens over this page, which keeps its place.
+              <Link href={i.href} scroll={i.href === "/settings/following"} aria-label={`${i.label}, ${i.value}`} onClick={() => noteListOpened(uid)}>
+                {/* The word first, so the link's name "Followers, 6" holds its text in order; the number is drawn above. */}
+                <span>{i.label}</span> <b>{i.value}</b>
+              </Link>
+            ) : (
+              <div>{inner}</div>
+            )}
+          </li>
+        );
       })}
     </ul>
   );
