@@ -98,13 +98,17 @@ class FollowListPage {
 
 /// People the member follows who follow a player.
 class FollowedBy {
-  const FollowedBy({this.people = const [], this.count = 0});
+  const FollowedBy({this.people = const [], this.count = 0, this.posts});
 
   /// At most 3.
   final List<FollowPerson> people;
 
   /// All of them, including [people].
   final int count;
+
+  /// How many posts a private profile has (the API stops at 50); null on a
+  /// public one, and from an older server.
+  final int? posts;
 
   bool get isEmpty => people.isEmpty;
 
@@ -115,6 +119,10 @@ class FollowedBy {
     return FollowedBy(
       people: people,
       count: n < people.length ? people.length : n,
+      posts: switch (map['posts']) {
+        final num p when p >= 0 => p.toInt(),
+        _ => null,
+      },
     );
   }
 }

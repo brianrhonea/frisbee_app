@@ -79,7 +79,9 @@ Result<FollowListPage> ownFollowersPage() => listPage(
   ],
 );
 
-FollowedBy followedBy(List<String> names, {int? count}) => FollowedBy(
-  people: [for (final n in names) listPerson(n, n, username: n)],
-  count: count ?? names.length,
-);
+FollowedBy followedBy(List<String> names, {int? count, int? posts}) =>
+    FollowedBy(
+      people: [for (final n in names) listPerson(n, n, username: n)],
+      count: count ?? names.length,
+      posts: posts,
+    );

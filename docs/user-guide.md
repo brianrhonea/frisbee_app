@@ -737,7 +737,7 @@ from the right (on a computer, as a panel; click outside to close it).
 - **Notifications** and your notification settings are visible only to
   you.
 - **Private profile**: others see your name, @username and photo, how
-  many followers and following you have, and which people they follow
+  many posts, followers and following you have, and which people they follow
   also follow you. Everything else, including your follower and following
   lists, waits until you accept their follow request.
 - **Your posts** (and their photos) are public to anyone signed in to

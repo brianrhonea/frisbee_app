@@ -134,7 +134,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
   Future<void> _loadFollowedBy(FollowRepository follows) async {
     final result = await follows.followedBy(uid);
     if (_disposed) return;
-    if (result case Ok(:final value) when !value.isEmpty) {
+    if (result case Ok(:final value)) {
       _followedBy = value;
       notifyListeners();
     }
@@ -821,13 +821,20 @@ class PlayerProfileViewModel extends ChangeNotifier {
   /// The Posts tile's number ("50+" at the cap), or null to hide the tile:
   /// still loading, failed, no posts here, or a locked profile.
   String? get postCountLabel {
-    if (!social || locked || !_postsLoaded || _postsError != null) return null;
-    final n = _posts.length;
+    final n = _postCount;
+    if (n == null) return null;
     return n >= postCountCap ? '$postCountCap+' : '$n';
   }
 
+  /// A locked profile's posts can't be read, so the API counts them.
+  int? get _postCount {
+    if (!social) return null;
+    if (locked) return _followedBy.posts;
+    return _postsLoaded && _postsError == null ? _posts.length : null;
+  }
+
   /// "Post" or "Posts" for [postCountLabel].
-  String get postCountCaption => _posts.length == 1 ? 'Post' : 'Posts';
+  String get postCountCaption => _postCount == 1 ? 'Post' : 'Posts';
 
   int get followers => _counts.followers;
   int get following => _counts.following;

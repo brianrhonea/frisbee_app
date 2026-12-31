@@ -9,6 +9,7 @@
 // show in a count or a cursor.
 import {
   type FollowedBy,
+  followedByPostsCap,
   type FollowListPage,
   followListQuerySchema,
   followKey,
@@ -128,7 +129,7 @@ export class FollowListService {
     const uid = await this.unblocked(caller, rawUid);
     const [profile] = await this.store.getAll([p.profile(uid)], ["private"]);
     if (!profile) throw noPlayer();
-    if (uid === caller.uid) return { people: [], count: 0 };
+    if (uid === caller.uid) return { people: [], count: 0, posts: null };
     // Only the ids are reused: who of them may be shown is checked on every call.
     const ids = await this.followedByIds.get(`${caller.uid}/${uid}`, async () => {
       const follows = (await this.repo.followedUsers(caller.uid)).filter((v) => v !== uid && validId(v));
@@ -137,7 +138,9 @@ export class FollowListService {
     const cards = (await this.cards(caller.uid, ids)).sort(byName);
     const shown = cards.slice(0, followedByShown);
     const relations = await this.relations(caller.uid, shown.map((c) => c.uid));
-    return { people: shown.map((c) => ({ ...c, relation: relations.get(c.uid)! })), count: cards.length };
+    // Only how many, for the number on a private profile; a public one's are counted by the viewer.
+    const posts = profile.private === true ? (await this.queries.ids("posts", followedByPostsCap, { authorId: uid })).length : null;
+    return { people: shown.map((c) => ({ ...c, relation: relations.get(c.uid)! })), count: cards.length, posts };
   }
 
   /** The ones of [ids] whose document at [path] exists (one batched read). */

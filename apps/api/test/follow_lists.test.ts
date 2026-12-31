@@ -48,8 +48,11 @@ function setup(options: { mode?: "enforce" | "report"; users?: FakeUsers } = {})
     },
   };
   const queries: DocQueries = {
-    async ids() {
-      return [];
+    async ids(collection, limit, where = {}) {
+      return [...store.docs.entries()]
+        .filter(([path, d]) => path.startsWith(`${collection}/`) && Object.entries(where).every(([k, v]) => d[k] === v))
+        .map(([path]) => path.slice(collection.length + 1))
+        .slice(0, limit);
     },
     async fields(collection, _fields, limit, where = {}, after) {
       const out = [...store.docs.entries()]
@@ -193,6 +196,23 @@ describe("who sees what", () => {
     }
     expect(t.reads).toEqual({ followerPaths: 0, followingDocs: 0 });
     expect(await t.followedBy("star")).toMatchObject({ count: 1, people: [{ uid: "bob" }] });
+  });
+
+  it("counts a private player's posts, up to 50, and says nothing else about them", async () => {
+    t.person("star", { private: true });
+    expect((await t.followedBy("star")).posts).toBe(0);
+    t.store.put("posts/p1", { authorId: "star", text: "secret words", private: true });
+    t.store.put("posts/p2", { authorId: "bob", text: "someone else's" });
+    const res = await t.get("/v1/players/star/followed-by");
+    expect(res.json().posts).toBe(1);
+    expect(res.body).not.toContain("secret");
+    for (let i = 0; i < 60; i++) t.store.put(`posts/more${i}`, { authorId: "star" });
+    expect((await t.followedBy("star")).posts).toBe(50);
+    t.person("star");
+    expect((await t.followedBy("star")).posts).toBeNull();
+    t.person("star", { private: true });
+    t.block("star", "me");
+    expect((await t.get("/v1/players/star/followed-by")).statusCode).toBe(404);
   });
 
   it("refuses them with a follow request still pending", async () => {
@@ -383,7 +403,7 @@ describe("people left out", () => {
     report.users.minors.add("kid");
     const page = await report.list("followers", "star");
     expect([ids(page.mutual), ids(page.people)]).toEqual([[], ["ann"]]);
-    expect(await report.followedBy("star")).toEqual({ people: [], count: 0 });
+    expect(await report.followedBy("star")).toEqual({ people: [], count: 0, posts: null });
   });
 
   it.each([
@@ -401,7 +421,7 @@ describe("people left out", () => {
       expect(await s.list(kind, "star")).toEqual({ mutual: [], mutualCount: 0, people: [], next: null });
       expect((await s.list(kind, "star", "?q=Name")).people).toEqual([]);
     }
-    expect(await s.followedBy("star")).toEqual({ people: [], count: 0 });
+    expect(await s.followedBy("star")).toEqual({ people: [], count: 0, posts: null });
   });
 });
 
@@ -566,8 +586,8 @@ describe("followed by", () => {
 
   it("is empty for the viewer's own page and for a player none of their follows follow", async () => {
     t.follow("bob", "me");
-    expect(await t.followedBy("me")).toEqual({ people: [], count: 0 });
-    expect(await t.followedBy("ann")).toEqual({ people: [], count: 0 });
+    expect(await t.followedBy("me")).toEqual({ people: [], count: 0, posts: null });
+    expect(await t.followedBy("ann")).toEqual({ people: [], count: 0, posts: null });
   });
 
   it("reuses who follows for a minute, but checks who may be shown every time", async () => {

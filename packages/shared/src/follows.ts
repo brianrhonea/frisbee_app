@@ -146,4 +146,9 @@ export interface FollowedBy {
   people: FollowPerson[];
   /** All of them, including [people]. */
   count: number;
+  /** A private profile's posts, counted up to 50 (then shown as "50+"), for viewers who can't open them; null on a public one. */
+  posts: number | null;
 }
+
+/** Where [FollowedBy.posts] stops counting. */
+export const followedByPostsCap = 50;

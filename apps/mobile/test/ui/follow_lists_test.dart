@@ -86,6 +86,8 @@ void main() {
       expect(statLinks(tester), 0);
       expect(lineIsLink(tester), isFalse);
       expect(find.text('86'), findsOneWidget);
+      expect(find.text('23'), findsOneWidget);
+      expect(find.text('Posts'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Followed by jopark and alexkim'),
         findsOneWidget,
@@ -97,6 +99,19 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('private: the Posts number without a line, 50+ at the cap, '
+        'and none from an older server', (tester) async {
+      world.follows.followedByAnswers['dev'] = followedBy([], posts: 50);
+      await open(tester, ProfileCase.privateLocked);
+      expect(find.byType(FollowedByLine), findsNothing);
+      expect(find.text('50+'), findsOneWidget);
+      world.follows.followedByAnswers['dev'] = followedBy(['jopark']);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, ProfileCase.privateLocked);
+      expect(find.text('Posts'), findsNothing);
+      expect(find.text('86'), findsOneWidget);
     });
 
     testWidgets('private, asked: still plain, Request sent', (tester) async {

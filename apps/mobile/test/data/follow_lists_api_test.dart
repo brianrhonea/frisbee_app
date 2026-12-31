@@ -141,6 +141,13 @@ void main() {
     });
   });
 
+  test("followed-by's posts: a count, or null when missing or not one", () {
+    int? posts(Object? v) => FollowedBy.fromMap({'posts': v}).posts;
+    expect(posts(50), 50);
+    expect(posts(0), 0);
+    expect([posts(null), posts('3'), posts(-1)], everyElement(isNull));
+  });
+
   test('removing a follower: DELETE /v1/me/followers/:uid', () async {
     expect(await repo.removeFollower('a'), isA<Ok<void>>());
     expect(api.sent.single.method, 'DELETE');

@@ -7,7 +7,7 @@ Owner-approved 2026-12-31 ("let's work on this feature with those mockups and le
 | Viewer | Counts | "Followed by" | Lists |
 |---|---|---|---|
 | Public profile, any signed-in member | shown | shown, opens Followers | open |
-| Private, not an approved follower (including a pending request) | shown, plain text | shown, plain text | refused by the server |
+| Private, not an approved follower (including a pending request) | shown with Posts, plain text | shown, plain text | refused by the server |
 | Private, approved follower | shown | shown, opens Followers | open |
 | The player themselves | shown | not shown | open |
 | A block either way | as the profile page today (it hides posts, not the page) | none (404) | 404 |
@@ -33,7 +33,7 @@ Query: `after` (the cursor from `next`), `q` (search, 2-50 characters after trim
 Errors: `404 not_found` "No such player." when there is no profile, or a block exists either way; `403 permission_denied` "This profile is private." when private and the viewer is neither the player nor an accepted follower (never with counts or names); `400 invalid_argument` for a bad cursor or search.
 
 ### `GET /v1/players/:uid/followed-by`
-`FollowedBy`: `people` (up to 3 `FollowPerson`) and `count` (all of them, including those 3). People the viewer follows who follow this player. Also answered for a private profile the viewer can't open. 404 as above; the viewer's own uid answers `{ people: [], count: 0 }`.
+`FollowedBy`: `people` (up to 3 `FollowPerson`), `count` (all of them, including those 3) and `posts` (a private profile's number of posts, counted up to 50 and shown as "50+" from there; null on a public profile, whose posts the viewer can count). Clients show `posts` only while the profile is locked, and leave the number out when it's missing. People the viewer follows who follow this player. Also answered for a private profile the viewer can't open. 404 as above; the viewer's own uid answers `{ people: [], count: 0, posts: null }`.
 
 ### Rules for every answer
 - Left out, and never counted: anyone in a block with the viewer either way, accounts with no profile, and accounts not confirmed as adults (`AdultVisibility.notConfirmed`, which fails closed in report mode too: these are people the member didn't ask for by name, as in suggested posts).

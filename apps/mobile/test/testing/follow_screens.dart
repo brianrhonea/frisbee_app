@@ -52,7 +52,7 @@ class FollowWorld {
         'jopark',
         'alexkim',
       ], count: 8)
-      ..followedByAnswers['dev'] = followedBy(['jopark', 'alexkim'])
+      ..followedByAnswers['dev'] = followedBy(['jopark', 'alexkim'], posts: 23)
       ..onList = (uid, kind, _, _) async => switch (kind) {
         FollowListKind.following => followingPage(),
         FollowListKind.followers =>
