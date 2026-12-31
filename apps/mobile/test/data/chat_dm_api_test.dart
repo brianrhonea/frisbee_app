@@ -390,19 +390,67 @@ void main() {
       );
     });
 
-    test(
-      'a read receipt is shared through the API; a private mark is not',
-      () async {
-        final d = repo();
-        await d.markRead('c1', 'u1', shareReceipt: true);
-        expect(api.to('POST /v1/conversations/c1/read'), hasLength(1));
-        await d.markRead('c2', 'u1', shareReceipt: false);
-        // Direct, as D6 says: your own read time, nothing for the other person.
-        expect(api.to('POST /v1/conversations/c2/read'), isEmpty);
-        final doc = await db.collection('users/u1/dmReads').doc('c2').get();
-        expect(doc.data()?['readAt'], isNotNull);
-      },
-    );
+    test('every read goes through the API, whatever the settings', () async {
+      final d = repo();
+      await d.markRead('c1', 'u1');
+      expect(api.to('POST /v1/conversations/c1/read'), hasLength(1));
+      // No direct write of the private read time any more.
+      final doc = await db.collection('users/u1/dmReads').doc('c1').get();
+      expect(doc.exists, isFalse);
+    });
+
+    test('marking read clears the unread dot before the server does', () async {
+      await db.collection('conversations').doc('a_u1').set({
+        'participants': ['a', 'u1'],
+        'lastMessageAt': DateTime(2030),
+        'lastSenderId': 'a',
+      });
+      final d = repo();
+      final seen = <bool>[];
+      final sub = d
+          .watchConversations('u1')
+          .listen((c) => seen.add(c.single.isUnread('u1')));
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      expect(seen.last, isTrue);
+      await d.markRead('a_u1', 'u1', upTo: DateTime(2030));
+      await pumpEventQueue();
+      expect(seen.last, isFalse);
+    });
+
+    test('received and the per-chat switch use their routes', () async {
+      final d = repo();
+      expect(await d.markReceived('c1'), isA<Ok<void>>());
+      expect(api.to('POST /v1/conversations/c1/received'), hasLength(1));
+      await d.setConversationReadReceipts('c1', on: false);
+      final sent = api.to('PUT /v1/conversations/c1/read-receipts');
+      expect(sent, hasLength(1));
+    });
+
+    test('an API without the new routes is an error, not a crash', () async {
+      api
+        ..on(
+          'POST /v1/conversations/c1/received',
+          apiError(404, 'not_found', 'Route not found'),
+        )
+        ..on(
+          'PUT /v1/conversations/c1/read-receipts',
+          apiError(404, 'not_found', 'Route not found'),
+        );
+      final d = repo();
+      expect(await d.markReceived('c1'), isA<Error<void>>());
+      expect(
+        await d.setConversationReadReceipts('c1', on: false),
+        isA<Error<void>>(),
+      );
+    });
+
+    test('receipts turned off for a chat are read from the user', () async {
+      await db.collection('users').doc('u1').set({
+        'receiptsOff': {'c1': true, 'c2': false},
+      });
+      expect(await repo().watchReceiptsOff('u1').first, {'c1'});
+    });
 
     test('archive and clear stay direct (D6)', () async {
       final d = repo();

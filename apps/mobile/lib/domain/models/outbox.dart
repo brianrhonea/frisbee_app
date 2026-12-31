@@ -199,6 +199,7 @@ class OutboxJob {
   int get bytes => files.fold(0, (n, f) => n + f.size);
 
   OutboxJob copyWith({
+    List<OutboxFile>? files,
     Map<int, ReadyUpload>? uploads,
     OutboxState? state,
     int? attempts,
@@ -212,7 +213,7 @@ class OutboxJob {
     target: target,
     label: label,
     payload: payload,
-    files: files,
+    files: files ?? this.files,
     uploads: uploads ?? this.uploads,
     version: version,
     state: state ?? this.state,

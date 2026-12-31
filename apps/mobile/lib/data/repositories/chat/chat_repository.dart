@@ -99,6 +99,18 @@ abstract class ChatRepository {
     MessageReply? replyTo,
   });
 
+  /// As [sendMessage], for a thread that shows the message at once: it's
+  /// checked now, handed to the offline queue (saved on the device, sent
+  /// in the background, in order) and its id returned straight away. An
+  /// error means nothing was taken.
+  Result<String> queueMessage(
+    String teamId,
+    String roomId, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  });
+
   /// Sets [uid]'s reaction to message [messageId]; null takes it away.
   Future<Result<void>> setReaction(
     String teamId,

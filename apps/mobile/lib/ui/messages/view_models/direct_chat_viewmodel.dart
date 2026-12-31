@@ -10,6 +10,7 @@ import '../../../domain/models/outbox.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../chat/view_models/message_thread_viewmodel.dart';
+import '../../chat/view_models/receipts.dart';
 
 /// A private conversation with one other person.
 class DirectChatViewModel extends MessageThreadViewModel {
@@ -50,20 +51,18 @@ class DirectChatViewModel extends MessageThreadViewModel {
       }
       return _dms.renameGroup(conversationId, n);
     });
-    _receiptsSub = _dms
-        .watchReadReceipts(uid)
-        .listen(
-          (on) {
-            _receipts = on;
-            _receiptsLoaded = true;
-            _markRead();
-            notifyListeners();
-          },
-          onError: (Object _) {
-            _receiptsLoaded = true;
-            _markRead();
-          },
-        );
+    setSendReceipts = Command1<void, bool>(_setSendReceipts);
+    // Until both settings are known, no read is shown.
+    _receiptsSub = _dms.watchReadReceipts(uid).listen((on) {
+      _receipts = on;
+      _receiptsLoaded = true;
+      notifyListeners();
+    }, onError: (Object _) {});
+    _offSub = _dms.watchReceiptsOff(uid).listen((off) {
+      _offHere = off.contains(conversationId);
+      _offLoaded = true;
+      notifyListeners();
+    }, onError: (Object _) {});
     _sub = _dms
         .watchConversation(conversationId, uid: uid)
         .listen(
@@ -88,11 +87,82 @@ class DirectChatViewModel extends MessageThreadViewModel {
   final DirectMessageRepository _dms;
   late final StreamSubscription<Conversation?> _sub;
   late final StreamSubscription<bool> _receiptsSub;
+  late final StreamSubscription<Set<String>> _offSub;
 
-  /// Whether the user sends read receipts, and so sees the other
-  /// person's.
+  /// The account-wide setting.
   bool _receipts = true;
   bool _receiptsLoaded = false;
+
+  /// Whether they're off for this conversation.
+  bool _offHere = false;
+  bool _offLoaded = false;
+
+  /// The value being saved for this conversation, if one is.
+  bool? _saving;
+
+  /// Turns read receipts on or off for this conversation alone.
+  late final Command1<void, bool> setSendReceipts;
+
+  /// Whether the menu offers the switch: one-to-one, once both settings
+  /// are known.
+  bool get receiptSwitchShown =>
+      _conversation != null && !isGroup && _receiptsLoaded && _offLoaded;
+
+  /// Off for the whole account (Settings), so it can't be turned on here.
+  bool get accountReceiptsOn => _receipts;
+
+  bool get sendsReceiptsHere => _receipts && (_saving ?? !_offHere);
+
+  Future<Result<void>> _setSendReceipts(bool on) async {
+    _saving = on;
+    notifyListeners();
+    final result = await _dms.setConversationReadReceipts(
+      conversationId,
+      on: on,
+    );
+    if (result is Ok) _offHere = !on;
+    _saving = null;
+    notifyListeners();
+    // A read held back while turning off goes now.
+    _markRead();
+    return result is Ok
+        ? result
+        : Result.error(const ReceiptsNotSavedException());
+  }
+
+  @override
+  bool get showsReceipts => true;
+
+  /// A group always shows reads. A one-to-one shows them only while the
+  /// user sends their own here (turned on, it waits for the save), and
+  /// never for a request not yet accepted.
+  @override
+  bool get mayShowRead =>
+      !isPending &&
+      (isGroup ||
+          (_receiptsLoaded &&
+              _offLoaded &&
+              _receipts &&
+              !_offHere &&
+              _saving != false));
+
+  @override
+  DeliveryState receiptOf(ChatMessage message) {
+    final c = _conversation;
+    final at = message.createdAt;
+    if (c == null || at == null) return DeliveryState.sent;
+    final others = c.othersThan(uid);
+    bool has(Map<String, DateTime> times, String p) =>
+        times[p] != null && !times[p]!.isBefore(at);
+    return receiptState(
+      delivered:
+          others.isNotEmpty &&
+          others.every((p) => has(c.deliveredAt, p) || has(c.readAt, p)),
+      read: others.isNotEmpty && others.every((p) => has(c.readAt, p)),
+      receiptsApply: mayShowRead,
+    );
+  }
+
   Conversation? _conversation;
   bool _loaded = false;
   bool _marking = false;
@@ -191,39 +261,29 @@ class DirectChatViewModel extends MessageThreadViewModel {
   /// Opening the conversation reads it.
   void _markRead() {
     final c = _conversation;
-    // Wait for the setting, so a read never leaks a receipt.
-    if (!_receiptsLoaded) return;
-    if (_marking || c == null) return;
+    // While receipts are being turned off, the server may not know yet.
+    if (_marking || c == null || _saving == false) return;
     if (!c.isUnread(uid) && !c.isUnreadRequest(uid)) return;
     if (_markedUpTo != null && _markedUpTo == c.lastMessageAt) return;
     _markedUpTo = c.lastMessageAt;
     _marking = true;
+    // The server decides what the others see of it.
     _dms
-        // A request is read in private until it's accepted.
-        .markRead(
-          conversationId,
-          uid,
-          shareReceipt: _receipts && !c.isRequestFor(uid),
-        )
+        .markRead(conversationId, uid, upTo: c.lastMessageAt)
         .whenComplete(() => _marking = false);
   }
 
-  /// "Seen" under the user's newest message once the other person has
-  /// read it; only for people who send read receipts themselves.
+  /// "Seen by N" under a group's newest message, when it's the user's:
+  /// groups always show read receipts.
   @override
   String? receiptFor(ChatMessage message) {
     final c = _conversation;
-    if (!_receipts || c == null || message.authorId != uid) return null;
-    if (c.isPendingFrom(uid)) return null;
-    if (c.isGroup) {
-      if (messages.lastOrNull?.id != message.id) return null;
-      final seen = c.seenCount(uid);
-      final others = c.othersThan(uid).length;
-      if (seen == 0) return null;
-      return seen >= others ? 'Seen by everyone' : 'Seen by $seen';
-    }
+    if (c == null || !c.isGroup || message.authorId != uid) return null;
     if (messages.lastOrNull?.id != message.id) return null;
-    return c.isSeen(uid) ? 'Seen' : null;
+    final seen = c.seenCount(uid);
+    final others = c.othersThan(uid).length;
+    if (seen == 0) return null;
+    return seen >= others ? 'Seen by everyone' : 'Seen by $seen';
   }
 
   @override
@@ -277,6 +337,21 @@ class DirectChatViewModel extends MessageThreadViewModel {
   );
 
   @override
+  bool get sendsInstantly => true;
+
+  @override
+  Result<String> queueMessage(
+    String text,
+    List<NewAttachment> attachments, {
+    MessageReply? replyTo,
+  }) => _dms.queueMessage(
+    conversationId,
+    text: text,
+    attachments: attachments,
+    replyTo: replyTo,
+  );
+
+  @override
   Future<Result<void>> setReaction(ChatMessage message, String? emoji) =>
       _dms.setReaction(conversationId, message.id, uid, emoji);
 
@@ -307,6 +382,16 @@ class DirectChatViewModel extends MessageThreadViewModel {
     rename.dispose();
     _sub.cancel();
     _receiptsSub.cancel();
+    _offSub.cancel();
+    setSendReceipts.dispose();
     super.dispose();
   }
+}
+
+/// The switch for this conversation couldn't be saved.
+class ReceiptsNotSavedException implements Exception {
+  const ReceiptsNotSavedException();
+
+  @override
+  String toString() => "Couldn't save read receipts. Try again.";
 }

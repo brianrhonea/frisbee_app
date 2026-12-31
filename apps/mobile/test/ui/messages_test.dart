@@ -743,15 +743,18 @@ void main() {
       return vm;
     }
 
-    test('show Seen under my newest message once they read it', () async {
+    test('my message turns read once they read it', () async {
       final vm = await chat();
       await vm.send.execute('Ride at 6?');
       await pumpEventQueue();
+      expect(vm.deliveryOf(vm.messages.last), DeliveryState.sent);
       expect(vm.receiptFor(vm.messages.last), isNull);
 
       await dms.markRead('a_u1', 'a', shareReceipt: true);
       await pumpEventQueue();
-      expect(vm.receiptFor(vm.messages.last), 'Seen');
+      expect(vm.deliveryOf(vm.messages.last), DeliveryState.read);
+      // Ticks have replaced the "Seen" text.
+      expect(vm.receiptFor(vm.messages.last), isNull);
     });
 
     test('turned off: reads stay private and theirs are hidden', () async {
@@ -775,6 +778,7 @@ void main() {
       await dms.markRead('a_u1', 'a', shareReceipt: true);
       await pumpEventQueue();
       expect(vm.receiptFor(vm.messages.last), isNull);
+      expect(vm.deliveryOf(vm.messages.last), DeliveryState.delivered);
     });
   });
 
@@ -1189,16 +1193,17 @@ void main() {
 
     // Dragging left, from the bubble or beside it, shows the times until
     // let go.
+    // The bubble carries its own time; the drag shows the one beside it.
     for (final from in [beside, tester.getCenter(bubble)]) {
-      expect(time, findsNothing);
+      expect(time, findsOneWidget);
       final g = await tester.startGesture(from);
       await g.moveBy(const Offset(-20, 0));
       await g.moveBy(const Offset(-80, 0));
       await tester.pump();
-      expect(time, findsOneWidget);
+      expect(time, findsNWidgets(2));
       await g.up();
       await tester.pumpAndSettle();
-      expect(time, findsNothing);
+      expect(time, findsOneWidget);
       expect(vm.replyingTo, isNull);
     }
   });

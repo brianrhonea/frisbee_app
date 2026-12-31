@@ -110,6 +110,7 @@ class _DirectChatViewState extends State<DirectChatView> {
     vm.leave,
     vm.removeMember,
     vm.rename,
+    vm.setSendReceipts,
   ];
 
   @override
@@ -155,6 +156,7 @@ class _DirectChatViewState extends State<DirectChatView> {
       showSnackBar(context, 'Removed from the group.');
     }
     if (vm.rename.completed) vm.rename.clearResult();
+    if (vm.setSendReceipts.completed) vm.setSendReceipts.clearResult();
     if (vm.toggleArchived.completed) {
       vm.toggleArchived.clearResult();
       showSnackBar(
@@ -329,6 +331,9 @@ class _DirectChatViewState extends State<DirectChatView> {
                     _ChatAction.leave => _confirmLeave(),
                     _ChatAction.archive => vm.toggleArchived.execute(),
                     _ChatAction.delete => _confirmClear(),
+                    _ChatAction.receipts => vm.setSendReceipts.execute(
+                      !vm.sendsReceiptsHere,
+                    ),
                     _ChatAction.report => showReportSheet(
                       context,
                       target: PersonReport(vm.otherId!),
@@ -383,6 +388,16 @@ class _DirectChatViewState extends State<DirectChatView> {
                         ),
                       ],
                     ],
+                    if (vm.receiptSwitchShown)
+                      PopupMenuItem(
+                        value: _ChatAction.receipts,
+                        enabled:
+                            vm.accountReceiptsOn && !vm.setSendReceipts.running,
+                        child: _ReceiptsSwitch(
+                          on: vm.sendsReceiptsHere,
+                          accountOn: vm.accountReceiptsOn,
+                        ),
+                      ),
                     PopupMenuItem(
                       value: _ChatAction.archive,
                       child: ListTile(
@@ -439,6 +454,34 @@ enum _ChatAction {
   delete,
   report,
   block,
+  receipts,
+}
+
+/// "Send read receipts" for this chat, in the conversation's menu.
+class _ReceiptsSwitch extends StatelessWidget {
+  const _ReceiptsSwitch({required this.on, required this.accountOn});
+
+  final bool on;
+  final bool accountOn;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      toggled: on,
+      enabled: accountOn,
+      child: ListTile(
+        leading: const Icon(Icons.done_all),
+        title: const Text('Send read receipts'),
+        subtitle: Text(accountOn ? 'This chat' : 'Off in Settings'),
+        // The menu item takes the tap; the switch only shows the state.
+        trailing: ExcludeSemantics(
+          child: IgnorePointer(
+            child: Switch(value: on, onChanged: accountOn ? (_) {} : null),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A group's members: who started it, Remove for its creator, and Add.

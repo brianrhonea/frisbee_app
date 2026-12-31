@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -103,15 +104,49 @@ class DirectMessageRepositoryFirebase implements DirectMessageRepository {
   /// [uid]'s private records (read, archived, deleted), by conversation
   /// id.
   Stream<Map<String, ConversationPrivate>> _watchReads(String uid) =>
-      _shared.get(
-        'dmReads/$uid',
-        () => countedSnapshots(_reads(uid), 'dmReads').map(
-          (snap) => {
-            for (final d in snap.docs)
-              d.id: ConversationPrivate.fromMap(plainData(d.data())),
-          },
+      combineLatest(
+        _shared.get(
+          'dmReads/$uid',
+          () => countedSnapshots(_reads(uid), 'dmReads').map(
+            (snap) => {
+              for (final d in snap.docs)
+                d.id: ConversationPrivate.fromMap(plainData(d.data())),
+            },
+          ),
         ),
+        _marks(),
+        (saved, _) => _withReadHere(uid, saved),
       );
+
+  /// What this device has marked read, by `uid/conversation`, so the unread
+  /// dot clears before the server answers.
+  final _readHere = <String, DateTime>{};
+  final _readHereChanged = StreamController<void>.broadcast();
+
+  Stream<void> _marks() => Stream.multi((out) {
+    out.add(null);
+    final sub = _readHereChanged.stream.listen(out.add);
+    out.onCancel = sub.cancel;
+  });
+
+  Map<String, ConversationPrivate> _withReadHere(
+    String uid,
+    Map<String, ConversationPrivate> saved,
+  ) {
+    final all = Map.of(saved);
+    for (final MapEntry(:key, value: at) in _readHere.entries) {
+      if (!key.startsWith('$uid/')) continue;
+      final id = key.substring(uid.length + 1);
+      final mine = all[id] ?? const ConversationPrivate();
+      if (mine.readAt case final read? when !read.isBefore(at)) continue;
+      all[id] = ConversationPrivate(
+        readAt: at,
+        archivedAt: mine.archivedAt,
+        clearedAt: mine.clearedAt,
+      );
+    }
+    return all;
+  }
 
   CollectionReference<Map<String, dynamic>> _typing(String id) =>
       _conversations.doc(id).collection('typing');
@@ -395,6 +430,45 @@ class DirectMessageRepositoryFirebase implements DirectMessageRepository {
     );
   }
 
+  @override
+  Result<String> queueMessage(
+    String id, {
+    required String text,
+    List<NewAttachment> attachments = const [],
+    MessageReply? replyTo,
+  }) {
+    if (hasBlockedWords(text)) {
+      return const Result.error(BlockedWordsException());
+    }
+    for (final a in attachments) {
+      if (a.tooLarge) {
+        return Result.error(
+          AttachmentTooLargeException(
+            a.name,
+            limit: maxBytesFor(a.contentType),
+          ),
+        );
+      }
+    }
+    final outbox = _outbox;
+    if (outbox == null) {
+      return Result.error(Exception("Couldn't send the message."));
+    }
+    final messageId = _messages(id).doc().id;
+    final taken = outbox.post(
+      kind: OutboxKind.directMessage,
+      id: messageId,
+      target: id,
+      label: 'Message',
+      payload: {'text': maskSwearing(text), 'replyTo': replyTo?.toMap()},
+      files: attachments,
+    );
+    return switch (taken) {
+      Ok() => Result.ok(messageId),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   /// Uploads [attachments] (`/v1/uploads`, `chat` files for this
   /// conversation and message), then `POST /v1/conversations/:id/messages`
   /// with the message's id and the ready upload ids. The server writes the
@@ -450,23 +524,40 @@ class DirectMessageRepositoryFirebase implements DirectMessageRepository {
     ),
   );
 
-  /// Your own read time (`dmReads`) stays a direct write (D6). Sharing the
-  /// read receipt writes the conversation, so that goes through
-  /// `POST /v1/conversations/:id/read`, which sets both.
+  /// `POST /v1/conversations/:id/read`: the server writes your own read
+  /// time, and the receipt the others see when your settings allow.
   @override
-  Future<Result<void>> markRead(
-    String id,
-    String uid, {
-    required bool shareReceipt,
-  }) => guard(() async {
-    if (shareReceipt) {
-      await _api.required.send('POST', '${_conv(id)}/read');
-      return;
-    }
-    await _reads(uid).doc(id).set({
-      'readAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  });
+  Future<Result<void>> markRead(String id, String uid, {DateTime? upTo}) {
+    // The message's own (server) time, so a wrong device clock can't hide
+    // later messages.
+    _readHere['$uid/$id'] = upTo ?? DateTime.now();
+    _readHereChanged.add(null);
+    return guard(() => _api.required.send('POST', '${_conv(id)}/read'));
+  }
+
+  @override
+  Future<Result<void>> markReceived(String id) =>
+      guard(() => _api.required.send('POST', '${_conv(id)}/received'));
+
+  @override
+  Stream<Set<String>> watchReceiptsOff(String uid) => _db
+      .collection('users')
+      .doc(uid)
+      .snapshots()
+      .map(
+        (d) => {
+          for (final e
+              in ((d.data()?['receiptsOff'] as Map?) ?? const {}).entries)
+            if (e.value == true) '${e.key}',
+        },
+      );
+
+  @override
+  Future<Result<void>> setConversationReadReceipts(
+    String id, {
+    required bool on,
+  }) =>
+      guard(() => _api.required.put('${_conv(id)}/read-receipts', {'on': on}));
 
   @override
   Stream<bool> watchReadReceipts(String uid) => _db

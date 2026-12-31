@@ -373,9 +373,9 @@ class PrivacySettingsScreen extends StatelessWidget {
               title: 'Messages',
               footer:
                   "Read receipts show people when you've read their "
-                  "messages. Turn them off and you won't see theirs either. "
-                  "Message requests are never marked as read until you "
-                  'accept them.',
+                  "messages. Turn them off and you won't see other people's "
+                  'either. Group chats always show them. Message requests are '
+                  'never marked as read until you accept them.',
               children: [
                 ListTile(
                   leading: const SettingsIcon(Icons.forum_outlined),
