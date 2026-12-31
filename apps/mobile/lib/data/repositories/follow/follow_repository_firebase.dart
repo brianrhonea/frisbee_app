@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/follow.dart';
+import '../../../domain/models/follow_list.dart';
 import '../../../utils/result.dart';
 import '../../services/api_client.dart';
 import '../../services/firestore_utils.dart';
@@ -139,6 +140,48 @@ class FollowRepositoryFirebase implements FollowRepository {
       guard(
         () => _api.required.delete('/v1/me/follow-requests/${_enc(requester)}'),
       );
+
+  @override
+  Future<Result<FollowListPage>> followList(
+    String uid,
+    FollowListKind kind, {
+    String? after,
+    String? query,
+  }) => guard(() async {
+    final params = {'after': ?after, 'q': ?query};
+    final search = params.isEmpty
+        ? ''
+        : '?${Uri(queryParameters: params).query}';
+    return FollowListPage.fromMap(
+      await _api.required.send(
+        'GET',
+        '/v1/players/${_enc(uid)}/${kind.name}$search',
+      ),
+    );
+  });
+
+  @override
+  Future<Result<FollowedBy>> followedBy(String uid) => guard(
+    () async => FollowedBy.fromMap(
+      await _api.required.send('GET', '/v1/players/${_enc(uid)}/followed-by'),
+    ),
+  );
+
+  @override
+  Future<Result<FollowRelation>> followPerson(String uid) => guard(() async {
+    final answer = await _api.required.put('/v1/follows', {
+      'type': FollowType.user.name,
+      'targetId': uid,
+      'notify': false,
+    });
+    return answer['status'] == 'requested'
+        ? FollowRelation.requested
+        : FollowRelation.following;
+  });
+
+  @override
+  Future<Result<void>> removeFollower(String uid) =>
+      guard(() => _api.required.delete('/v1/me/followers/${_enc(uid)}'));
 
   @override
   Stream<FollowCounts> watchCounts(String key) => _shared.get(

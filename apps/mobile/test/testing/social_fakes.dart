@@ -10,6 +10,7 @@ import 'package:frisbee_app/domain/models/chat.dart';
 import 'package:frisbee_app/domain/models/direct_message.dart';
 import 'package:frisbee_app/domain/models/feed_item.dart';
 import 'package:frisbee_app/domain/models/follow.dart';
+import 'package:frisbee_app/domain/models/follow_list.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
 import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
@@ -66,6 +67,8 @@ class FakeFollowRepository implements FollowRepository {
 
   @override
   Future<Result<void>> unfollow(String uid, String key) async {
+    await actionGate?.future;
+    if (actionError case final e?) return Result.error(e);
     if (follows[uid]?.remove(key) != null) {
       _bump(key, followers: -1);
       _bump(FollowTarget.userKey(uid), following: -1);
@@ -104,6 +107,81 @@ class FakeFollowRepository implements FollowRepository {
   /// refuse it.
   final privateOwners = <String>{};
 
+  // Lists ------------------------------------------------------------------
+
+  /// Answers [followList]; by default every list is empty.
+  Future<Result<FollowListPage>> Function(
+    String uid,
+    FollowListKind kind,
+    String? after,
+    String? query,
+  )?
+  onList;
+
+  /// Every [followList] asked for.
+  final listCalls =
+      <({String uid, FollowListKind kind, String? after, String? query})>[];
+
+  /// player uid → what [followedBy] answers.
+  final followedByAnswers = <String, FollowedBy>{};
+  final followedByCalls = <String>[];
+  Exception? followedByError;
+
+  /// The signed-in member, for [followPerson] and [removeFollower].
+  String me = 'u1';
+
+  /// While set, [followPerson], [unfollow], [cancelFollowRequest] and
+  /// [removeFollower] fail with it.
+  Exception? actionError;
+
+  /// While set, those wait for it first.
+  Completer<void>? actionGate;
+
+  final removedFollowers = <String>[];
+
+  @override
+  Future<Result<FollowListPage>> followList(
+    String uid,
+    FollowListKind kind, {
+    String? after,
+    String? query,
+  }) async {
+    listCalls.add((uid: uid, kind: kind, after: after, query: query));
+    return await onList?.call(uid, kind, after, query) ??
+        const Result.ok(FollowListPage());
+  }
+
+  @override
+  Future<Result<FollowedBy>> followedBy(String uid) async {
+    followedByCalls.add(uid);
+    if (followedByError case final e?) return Result.error(e);
+    return Result.ok(followedByAnswers[uid] ?? const FollowedBy());
+  }
+
+  @override
+  Future<Result<FollowRelation>> followPerson(String uid) async {
+    await actionGate?.future;
+    if (actionError case final e?) return Result.error(e);
+    if (privateOwners.contains(uid)) {
+      requests.putIfAbsent(uid, () => {})[me] = FollowRequest(
+        uid: me,
+        name: 'Me',
+      );
+      _changed();
+      return const Result.ok(FollowRelation.requested);
+    }
+    await follow(me, FollowTarget.user(uid, uid));
+    return const Result.ok(FollowRelation.following);
+  }
+
+  @override
+  Future<Result<void>> removeFollower(String uid) async {
+    await actionGate?.future;
+    if (actionError case final e?) return Result.error(e);
+    removedFollowers.add(uid);
+    return const Result.ok(null);
+  }
+
   List<FollowRequest> _requestsOf(String owner) => [
     ...?requests[owner]?.values,
   ];
@@ -131,6 +209,8 @@ class FakeFollowRepository implements FollowRepository {
 
   @override
   Future<Result<void>> cancelFollowRequest(String uid, String owner) async {
+    await actionGate?.future;
+    if (actionError case final e?) return Result.error(e);
     requests[owner]?.remove(uid);
     _changed();
     return const Result.ok(null);

@@ -16,6 +16,7 @@ import '../../../domain/models/chat.dart';
 import '../../../domain/models/cover_presets.dart';
 import '../../../domain/models/direct_message.dart';
 import '../../../domain/models/follow.dart';
+import '../../../domain/models/follow_list.dart';
 import '../../../domain/models/player_profile.dart';
 import '../../../domain/models/roster_player.dart';
 import '../../../domain/models/stats.dart';
@@ -98,6 +99,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
           notifyListeners();
         }, onError: (Object _) {}),
       );
+      if (!isMe && _me.isNotEmpty) _loadFollowedBy(followRepository);
     }
     if (moderationRepository != null) {
       _subs.add(
@@ -120,6 +122,29 @@ class PlayerProfileViewModel extends ChangeNotifier {
 
   /// Whose profile this is.
   final String uid;
+
+  FollowedBy _followedBy = const FollowedBy();
+  bool _disposed = false;
+
+  /// People the member follows who follow this player; empty on their own
+  /// profile and whenever it can't be read (an older server).
+  FollowedBy get followedBy => _followedBy;
+
+  /// Once per page: the answer is rate limited.
+  Future<void> _loadFollowedBy(FollowRepository follows) async {
+    final result = await follows.followedBy(uid);
+    if (_disposed) return;
+    if (result case Ok(:final value) when !value.isEmpty) {
+      _followedBy = value;
+      notifyListeners();
+    }
+  }
+
+  /// Whether Followers and Following open the lists: signed in, and your
+  /// own, a public profile, or a private one that accepted you. The server
+  /// decides again.
+  bool get canOpenLists =>
+      social && _me.isNotEmpty && (isMe || (_profile != null && !locked));
 
   bool _staff = false;
 
@@ -942,6 +967,7 @@ class PlayerProfileViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _publishLater?.cancel();
     _profileSub?.cancel();
     _postsSub?.cancel();
