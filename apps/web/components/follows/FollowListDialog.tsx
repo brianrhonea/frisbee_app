@@ -91,6 +91,9 @@ function Unavailable({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The most one search answers (follow-lists.md). */
+const searchCap = 50;
+
 function FollowList({ uid, kind, name, isMe, isPrivate, onClose }: { uid: string; kind: FollowListKind; name: string; isMe: boolean; isPrivate: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const askConfirm = useConfirm();
@@ -296,6 +299,7 @@ function FollowList({ uid, kind, name, isMe, isPrivate, onClose }: { uid: string
             Couldn&apos;t load more. {list.moreError.message}
           </p>
         )}
+        {q && page.people.length >= searchCap && <p className="muted small">Showing the first {searchCap}. Type more to narrow it.</p>}
         {page.next && (
           <Button className="follow-more" loading={list.loadingMore} onClick={list.loadMore}>
             Show more

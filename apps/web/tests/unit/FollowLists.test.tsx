@@ -452,6 +452,18 @@ describe("search", () => {
     expect(within(dialog()).queryByText("Old Answer")).toBeNull();
   });
 
+  it.each([
+    [50, true],
+    [49, false],
+  ])("with %i results, says whether only the first 50 are shown", async (count, said) => {
+    const found = Array.from({ length: count }, (_, i) => person(`s${i}`, `Sam ${i}`));
+    await opened((path) => (path.includes("q=") ? listPage({ mutual: [], mutualCount: 0, people: found }) : listPage()));
+    expect(within(dialog()).queryByText(/Showing the first/)).toBeNull();
+    type("sam");
+    await wait(400);
+    expect(within(dialog()).queryByText("Showing the first 50. Type more to narrow it.") !== null).toBe(said);
+  });
+
   it("says when nobody matches", async () => {
     await opened((path) => (path.includes("q=") ? listPage({ mutual: [], mutualCount: 0, people: [] }) : listPage()));
     type("zz");
