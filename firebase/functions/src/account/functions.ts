@@ -442,6 +442,7 @@ async function leaveConversations(db: Firestore, uid: string): Promise<void> {
     const update: [FieldPath | string, unknown][] = [
       [new FieldPath("names", uid), deletedUserName],
       [new FieldPath("readAt", uid), FieldValue.delete()],
+      [new FieldPath("deliveredAt", uid), FieldValue.delete()],
     ];
     if (data.lastSenderId === uid) {
       update.push(["lastMessage", ""], ["lastSenderId", ""]);

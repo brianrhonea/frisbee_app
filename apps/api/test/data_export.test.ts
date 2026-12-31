@@ -300,6 +300,15 @@ describe("GET /v1/me/export", () => {
     }
   });
 
+  it("exports the member's own receipt settings, never a conversation's read or delivery times", async () => {
+    seed();
+    s.store.put("users/me", { readReceipts: false, receiptsOff: { me_you: true } });
+    s.store.put("conversations/me_you", { participants: ["me", "you"], names: {}, readAt: { you: new Date(now) }, deliveredAt: { you: new Date(now) } });
+    const data = (await s.get()).json() as DataExport;
+    expect(data.user).toMatchObject({ readReceipts: false, receiptsOff: { me_you: true } });
+    expect(JSON.stringify(data.conversations)).not.toMatch(/readAt|deliveredAt/);
+  });
+
   it("has their teams with their own role, their answers and roster spots only", async () => {
     seed();
     const data = (await s.get()).json() as DataExport;

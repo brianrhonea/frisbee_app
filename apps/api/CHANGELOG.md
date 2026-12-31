@@ -7,6 +7,16 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.68.0 - 2026-12-31
+
+Delivery and read receipts for direct and group conversations.
+
+- New `conversations/{id}.deliveredAt` (uid to server time, written only by the API; missing means none). `POST /v1/conversations/:id/received` (no body, 204) sets the caller's entry when the newest message is someone else's and later than it; otherwise it writes nothing, as while a request waits on the caller. It has its own limit (240 a minute) and doesn't count against the 120 a minute any-write limit, except when it fails.
+- `POST /v1/conversations/:id/read`: in a group or tournament chat (`g-` ids) the read is now always shared (`readAt`), whatever the account setting. In a direct conversation it is shared unless the account setting or the new per-conversation setting is off. It also sets `deliveredAt` when behind.
+- New `PUT /v1/conversations/:id/read-receipts` `{ on }` (204): the caller's setting for one direct conversation, in `users/{uid}.receiptsOff` (at most 1000, then 412). Group ids are 400.
+- Sending no longer sets the sender's `readAt` when their read wouldn't be shared; it does set their `deliveredAt`.
+- Account deletion removes `deliveredAt.<uid>` (Cloud Functions, `account` group). No rules or index change. Tests: `conversation_receipts.test.ts`, `conversation_receipts.emulator.test.ts`, `receipts.rules.test.ts`, the account deletion and data export tests.
+
 ## 0.67.4 - 2026-12-25
 
 Plays take requests up to 512 KiB (`playBodyLimit` on `POST /v1/teams/:teamId/plays` and `PUT .../plays/:playId`; owner, 2026-12-25) instead of the app-wide 64 KiB, now that the whiteboard is the play editor and one play carries pen strokes and animation steps. Enough for a very heavy play (100 strokes of 100 points plus 30 steps of 7 moving players, with the website rounding points to 4 decimals, about 335 KiB); the schema's theoretical maximum is several MiB and is still refused for size. A body over the limit is answered `invalid_argument` ("too large") before validation, as for every route. No schema, rules or auth change. Tests: `playbook.test.ts` (a heavy play saved by POST and PUT; an oversized one refused on both, the stored play unchanged).
