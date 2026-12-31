@@ -8,7 +8,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { isReplay } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
-import { PendingMessages } from "./PendingMessages";
+import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing } from "./outgoing";
 import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { useAuth } from "./AuthProvider";
@@ -523,7 +523,8 @@ function ConversationView({
   const list = (messages.list ?? []).filter(
     (m) => (Number.isNaN(hiddenBefore) || ms(m.createdAt) > hiddenBefore) && !(group && blocks.hides(m.authorId)),
   );
-  useThreadScroll(body, list[0]?.id, list[list.length - 1]?.id);
+  const { rows, scrollTo } = useOutgoing<Doc<Message>>("directMessage", conv.id, { live: messages.list, shown: list, me, myName: conv.names?.[me] });
+  useThreadScroll(body, list[0]?.id, scrollTo);
 
   // Opening it, and each new message while open, marks it read.
   const unread = info.unread || info.requestForMe;
@@ -591,48 +592,67 @@ function ConversationView({
           <p className="muted" aria-busy="true">
             Loading messages…
           </p>
-        ) : list.length === 0 ? (
+        ) : rows.length === 0 ? (
           <p className="empty">No messages yet. Say hello.</p>
-        ) : (
-          list.map((m, i) => {
-            const prev = list[i - 1];
-            const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
-            const reactions = Object.entries(
-              Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
-            );
-            return (
-              <div key={m.id} className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${selected === m.id ? " selected" : ""}`} onClick={(e) => selectRow(e, m.id)} onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
-                {grouped && (
-                  <span className="message-time">
-                    <LocalTime iso={m.createdAt} style="time" />
-                  </span>
+        ) : null}
+        {rows.map(({ m, job }, i) => {
+          const prev = rows[i - 1]?.m;
+          const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
+          const failed = job?.state === "failed";
+          const reactions = Object.entries(
+            Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
+          );
+          const content = (
+            <>
+              {m.text && <p className="message-text">{m.text}</p>}
+              {(m.attachments ?? []).map((a) => (
+                <ChatAttachment key={a.path} file={a} />
+              ))}
+              {job && <PendingFiles job={job} />}
+            </>
+          );
+          return (
+            <div
+              key={m.id}
+              className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
+              onClick={job ? undefined : (e) => selectRow(e, m.id)}
+              onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}
+            >
+              {grouped && (
+                <span className="message-time">
+                  <LocalTime iso={m.createdAt} style="time" />
+                </span>
+              )}
+              {!grouped && <Avatar name={m.authorName} size={32} />}
+              <div className="message-main">
+                {!grouped && (
+                  <p className="message-meta">
+                    <b>{m.authorId === me ? "You" : m.authorName || "Player"}</b> <LocalTime iso={m.createdAt} style="relative" />
+                  </p>
                 )}
-                {!grouped && <Avatar name={m.authorName} size={32} />}
-                <div className="message-main">
-                  {!grouped && (
-                    <p className="message-meta">
-                      <b>{m.authorId === me ? "You" : m.authorName || "Player"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                    </p>
-                  )}
-                  {m.replyTo && (
-                    <p className="message-reply">
-                      ↪ {m.replyTo.authorName}: {m.replyTo.text}
-                    </p>
-                  )}
-                  {m.text && <p className="message-text">{m.text}</p>}
-                  {(m.attachments ?? []).map((a) => (
-                    <ChatAttachment key={a.path} file={a} />
-                  ))}
-                  {reactions.length > 0 && (
-                    <p className="message-reactions">
-                      {reactions.map(([e, n]) => (
-                        <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
-                          {e} {n}
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                </div>
+                {m.replyTo && (
+                  <p className="message-reply">
+                    ↪ {m.replyTo.authorName}: {m.replyTo.text}
+                  </p>
+                )}
+                {job && failed ? (
+                  <FailedContent job={job}>{content}</FailedContent>
+                ) : (
+                  content
+                )}
+                {reactions.length > 0 && (
+                  <p className="message-reactions">
+                    {reactions.map(([e, n]) => (
+                      <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
+                        {e} {n}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {job && <OutgoingState job={job} />}
+                {job && !failed && <SendingClock />}
+              </div>
+              {!job && (
                 <MessageActions
                   path={`${base}/messages/${encodeURIComponent(m.id)}`}
                   mine={m.reactions?.[me] ?? null}
@@ -651,11 +671,10 @@ function ConversationView({
                     ) : undefined
                   }
                 />
-              </div>
-            );
-          })
-        )}
-        <PendingMessages kind="directMessage" target={conv.id} shown={list} />
+              )}
+            </div>
+          );
+        })}
         {info.seen && <p className="muted small conv-seen">Seen</p>}
         {typing.others.length > 0 && (
           <p className="muted small conv-typing" aria-live="polite">

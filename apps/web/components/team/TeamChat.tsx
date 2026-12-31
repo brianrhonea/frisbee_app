@@ -18,7 +18,7 @@ import { loadAtTop, OlderMessages } from "../OlderMessages";
 import { ChatComposer, MessageActions } from "../ChatComposer";
 import { MessageActionButton, useSelectedMessage } from "../MessageActionButton";
 import { NavIcon } from "../NavIcons";
-import { PendingMessages } from "../PendingMessages";
+import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing } from "../outgoing";
 import { type Doc, useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { ChatManager, type ManagedFolder, type ManagedRoom } from "./ChatManager";
@@ -298,8 +298,10 @@ function Thread({
   const messages = usePagedMessages<Message>(`teams/${teamId}/chats/${roomId}/messages`, pageSize);
   const body = useRef<HTMLDivElement>(null);
   const list = messages.list ?? [];
+  // The member's own on their way, at the end (sending, waiting or failed; no receipts in team rooms).
+  const { rows, scrollTo } = useOutgoing<Doc<Message>>("teamChat", `${teamId}/${roomId}`, { live: messages.list, shown: list, me, myName: names[me] });
   // Newest at the bottom, in view, without scrolling the page; older pages keep the reader's place.
-  useThreadScroll(body, list[0]?.id, list[list.length - 1]?.id);
+  useThreadScroll(body, list[0]?.id, scrollTo);
   // The pins as their own view (the ⋯ menu), and jumping from one to its message.
   const [view, setView] = useState<"chat" | "pins">("chat");
   const [menu, setMenu] = useState(false);
@@ -357,71 +359,89 @@ function Thread({
           <ErrorNote>{messages.error}</ErrorNote>
         ) : !messages.list ? (
           <Loading label="Loading messages…" />
-        ) : list.length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState>No messages yet.</EmptyState>
-        ) : (
-          list.map((m, i) => {
-            const prev = list[i - 1];
-            const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
-            const reactions = Object.entries(
-              Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
-            );
-            return (
-              <div
-                key={m.id}
-                data-mid={m.id}
-                className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${jump.lit === m.id ? " jumped" : ""}${selected === m.id ? " selected" : ""}`}
-                onClick={(e) => selectRow(e, m.id)}
-                onDoubleClick={m.createdAt ? () => setReacting(m.id) : undefined}>
-                {grouped && (
-                  <span className="message-time">
-                    <LocalTime iso={m.createdAt} style="time" />
-                  </span>
+        ) : null}
+        {rows.map(({ m, job }, i) => {
+          const prev = rows[i - 1]?.m;
+          const failed = job?.state === "failed";
+          const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
+          const reactions = Object.entries(
+            Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
+          );
+          return (
+            <div
+              key={m.id}
+              data-mid={m.id}
+              className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${jump.lit === m.id ? " jumped" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
+              onClick={job ? undefined : (e) => selectRow(e, m.id)}
+              onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}>
+              {grouped && (
+                <span className="message-time">
+                  <LocalTime iso={m.createdAt} style="time" />
+                </span>
+              )}
+              {!grouped && <Avatar name={m.authorName} size={32} />}
+              <div className="message-main">
+                {!grouped && (
+                  <p className="message-meta">
+                    <b>{m.authorName || "Member"}</b> <LocalTime iso={m.createdAt} style="relative" />
+                    {pinned.has(m.id) && <span className="message-pinned">Pinned</span>}
+                  </p>
                 )}
-                {!grouped && <Avatar name={m.authorName} size={32} />}
-                <div className="message-main">
-                  {!grouped && (
-                    <p className="message-meta">
-                      <b>{m.authorName || "Member"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                      {pinned.has(m.id) && <span className="message-pinned">Pinned</span>}
-                    </p>
-                  )}
-                  {m.replyTo && (
-                    <p className="message-reply">
-                      ↪ {m.replyTo.authorName}: {m.replyTo.text}
-                    </p>
-                  )}
-                  {m.text && (
-                    <p className="message-text">
-                      <MentionText text={m.text} mentions={mentions} />
-                    </p>
-                  )}
-                  {m.event?.id && <ChatEventCard teamId={teamId} eventId={m.event.id} uid={me} />}
-                  {m.poll && (
-                    <ChatPollCard
-                      teamId={teamId}
-                      roomId={roomId}
-                      messageId={m.id}
-                      authorId={m.authorId}
-                      initial={m.poll}
-                      uid={me}
-                      canManage={canPin}
-                      nameOf={nameOf}
-                    />
-                  )}
-                  {(m.attachments ?? []).map((a) => (
-                    <ChatAttachment key={a.path} file={a} />
-                  ))}
-                  {reactions.length > 0 && (
-                    <p className="message-reactions">
-                      {reactions.map(([e, n]) => (
-                        <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
-                          {e} {n}
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                </div>
+                {m.replyTo && (
+                  <p className="message-reply">
+                    ↪ {m.replyTo.authorName}: {m.replyTo.text}
+                  </p>
+                )}
+                {job && failed ? (
+                  <FailedContent job={job}>
+                    {m.text && (
+                      <p className="message-text">
+                        <MentionText text={m.text} mentions={mentions} />
+                      </p>
+                    )}
+                    <PendingFiles job={job} />
+                  </FailedContent>
+                ) : (
+                  <>
+                    {m.text && (
+                      <p className="message-text">
+                        <MentionText text={m.text} mentions={mentions} />
+                      </p>
+                    )}
+                    {job && <PendingFiles job={job} />}
+                  </>
+                )}
+                {m.event?.id && <ChatEventCard teamId={teamId} eventId={m.event.id} uid={me} />}
+                {m.poll && (
+                  <ChatPollCard
+                    teamId={teamId}
+                    roomId={roomId}
+                    messageId={m.id}
+                    authorId={m.authorId}
+                    initial={m.poll}
+                    uid={me}
+                    canManage={canPin}
+                    nameOf={nameOf}
+                  />
+                )}
+                {(m.attachments ?? []).map((a) => (
+                  <ChatAttachment key={a.path} file={a} />
+                ))}
+                {reactions.length > 0 && (
+                  <p className="message-reactions">
+                    {reactions.map(([e, n]) => (
+                      <span key={e} className={m.reactions?.[me] === e ? "mine" : ""}>
+                        {e} {n}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {job && <OutgoingState job={job} />}
+                {job && !failed && <SendingClock />}
+              </div>
+              {!job && (
                 <MessageActions
                   path={`${base}/${encodeURIComponent(m.id)}`}
                   mine={m.reactions?.[me] ?? null}
@@ -451,11 +471,10 @@ function Thread({
                     ) : undefined
                   }
                 />
-              </div>
-            );
-          })
-        )}
-        <PendingMessages kind="teamChat" target={`${teamId}/${roomId}`} shown={list} />
+              )}
+            </div>
+          );
+        })}
       </div>
       {view === "pins" ? null : canWrite ? (
         <ChatComposer
