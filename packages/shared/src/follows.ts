@@ -103,3 +103,47 @@ export interface TagTournament {
 export interface TagTournaments {
   tournaments: TagTournament[];
 }
+
+// Followers and following lists (docs/specifications/contracts/follow-lists.md).
+
+/** Shortest and longest search in a follow list, after trimming. */
+export const followListSearchMin = 2;
+export const followListSearchMax = 50;
+/** `?after=` and `?q=` of `GET /v1/players/:uid/followers` and `/following`. */
+export const followListQuerySchema = z.strictObject({
+  after: z.string().min(1).max(128).optional(),
+  q: z.string().trim().min(followListSearchMin).max(followListSearchMax).optional(),
+});
+
+/** What the signed-in member is to someone in a list. */
+export const followRelations = ["self", "following", "requested", "none"] as const;
+export type FollowRelation = (typeof followRelations)[number];
+
+/** Someone in a follow list: their card only, even when their profile is private. */
+export interface FollowPerson {
+  uid: string;
+  name: string;
+  username: string | null;
+  photoUrl: string | null;
+  private: boolean;
+  relation: FollowRelation;
+}
+
+/** A page of `GET /v1/players/:uid/followers` or `/following`. */
+export interface FollowListPage {
+  /** First page only: the ones the member also follows, by name. */
+  mutual: FollowPerson[];
+  mutualCount: number;
+  /** Everyone else (with a search: everyone who matches). */
+  people: FollowPerson[];
+  /** The uid of the last person shown, or null at the end. */
+  next: string | null;
+}
+
+/** `GET /v1/players/:uid/followed-by`: people the member follows who follow this player. */
+export interface FollowedBy {
+  /** At most 3. */
+  people: FollowPerson[];
+  /** All of them, including [people]. */
+  count: number;
+}
