@@ -22,6 +22,7 @@ import '../../core/ui/user_avatar.dart';
 import '../../videos/widgets/file_video_player.dart';
 import '../view_models/message_thread_viewmodel.dart';
 import 'message_meta.dart';
+import 'seen_by_sheet.dart';
 import 'reaction_bubble.dart';
 import '../../core/ui/skeleton.dart';
 import '../../../domain/models/moderation.dart';
@@ -836,19 +837,29 @@ class _MessageList extends StatelessWidget {
                       canSwipeReply: canSwipeReply,
                     ),
             ),
-            if (vm.statusFor(m) case final status?)
+            if (vm.statusFor(m, hidden: hideAuthor) case final status?)
               Padding(
                 key: ValueKey('status-${m.id}'),
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                child: Text(
-                  status,
-                  textAlign: TextAlign.end,
-                  style: AppText.caption.copyWith(
-                    color: vm.isFailed(m)
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                child:
+                    !vm.isQueued(m) &&
+                        vm.seenBy(m, hidden: hideAuthor).isNotEmpty
+                    ? Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: SeenByButton(
+                          label: status,
+                          onPressed: () => showSeenBySheet(context, vm, m),
+                        ),
+                      )
+                    : Text(
+                        status,
+                        textAlign: TextAlign.end,
+                        style: AppText.caption.copyWith(
+                          color: vm.isFailed(m)
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
               ),
           ],
         );
@@ -1564,9 +1575,9 @@ class _SlideInState extends State<_SlideIn>
   );
 }
 
-/// The time and ticks [m] shows, if any. In one-to-one bubbles every
-/// message has its time; in a group, the user's own do; in a team room
-/// only a clock, while theirs is on its way.
+/// The time and ticks [m] shows under it, if any. In a one-to-one every
+/// message has its time; a group or team room has only a clock, while the
+/// user's own is on its way.
 MessageMeta? _metaFor(
   MessageThreadViewModel vm,
   ChatMessage m, {
@@ -1578,7 +1589,6 @@ MessageMeta? _metaFor(
         ? MessageMeta(time: null, state: state)
         : null;
   }
-  if (vm.style != ThreadStyle.bubbles && !vm.isMine(m)) return null;
   return MessageMeta(time: m.createdAt, state: state, onAccent: onAccent);
 }
 
@@ -1691,7 +1701,7 @@ class _FeedRow extends StatelessWidget {
             text: m.text,
             style: TextStyle(
               color: time == null ? c.muted : c.ink,
-              fontSize: 15,
+              fontSize: messageTextSize,
               height: 1.4,
             ),
           );
@@ -1727,12 +1737,22 @@ class _FeedRow extends StatelessWidget {
                     '@$handle',
                     style: TextStyle(fontSize: 12, color: c.muted),
                   ),
-                // Not where the time is already beside the ticks.
-                if (meta?.time == null)
-                  Text(
-                    time == null ? 'Sending…' : _stamp(time),
-                    style: TextStyle(fontSize: 12, color: c.muted),
+                Padding(
+                  // The smaller time is lifted onto the name's baseline.
+                  padding: EdgeInsets.only(
+                    bottom: vm.sendsInstantly
+                        ? MediaQuery.textScalerOf(context).scale(2)
+                        : 0,
                   ),
+                  child: Text(
+                    time == null ? 'Sending…' : _stamp(time),
+                    // Meeting chat, which doesn't send this way, keeps its
+                    // own size.
+                    style: vm.sendsInstantly
+                        ? messageMetaStyle(c.muted)
+                        : TextStyle(fontSize: 12, color: c.muted),
+                  ),
+                ),
                 if (actions.isPinned?.call(m) ?? false)
                   Icon(
                     Icons.push_pin,
@@ -1743,16 +1763,15 @@ class _FeedRow extends StatelessWidget {
               ],
             ),
           ),
-        if (text != null)
-          if (meta == null) text else TextWithMeta(text: text, meta: meta),
+        ?text,
         if (m.event case final e?)
           if (actions.eventCard case final card?) card(m, e),
         if (m.poll case final p?)
           if (actions.pollCard case final card?) card(m, p),
         _Attachments(message: m, viewModel: vm, videoPlayer: videoPlayer),
-        // Nothing written: the time and ticks go under what was sent.
-        if (text == null && meta != null)
-          Align(alignment: Alignment.centerRight, child: meta),
+        // The clock, on its own line while the message is on its way.
+        if (meta != null)
+          Align(alignment: AlignmentDirectional.centerStart, child: meta),
         _ReactionChips(message: m, uid: vm.uid, onReact: actions.onReact),
       ],
     );
@@ -1861,7 +1880,7 @@ class _BubbleRow extends StatelessWidget {
             text: m.text,
             style: TextStyle(
               color: sending ? ink.withValues(alpha: 0.7) : ink,
-              fontSize: 15,
+              fontSize: messageTextSize,
               height: 1.4,
             ),
           );
@@ -1902,9 +1921,25 @@ class _BubbleRow extends StatelessWidget {
                           horizontal: 12,
                           vertical: 10,
                         ),
+                        // The time and ticks are the bubble's bottom
+                        // line, and it's only as wide as the wider of
+                        // the two.
                         child: meta == null
                             ? text
-                            : TextWithMeta(text: text, meta: meta),
+                            : IntrinsicWidth(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    text,
+                                    const SizedBox(height: 3),
+                                    Align(
+                                      alignment: AlignmentDirectional.centerEnd,
+                                      child: meta,
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
                     ),
                   _Attachments(
@@ -1985,22 +2020,29 @@ class _DayDivider extends StatelessWidget {
     final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Row(
-        children: [
-          Expanded(child: Divider(color: c.border, height: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: c.muted,
+      // At large text sizes a long date wraps rather than running off.
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(child: Divider(color: c.border, height: 1)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth - 40),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.muted,
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(child: Divider(color: c.border, height: 1)),
-        ],
+            Expanded(child: Divider(color: c.border, height: 1)),
+          ],
+        ),
       ),
     );
   }

@@ -279,8 +279,23 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
 
   bool get canWrite;
 
-  /// A small note under [message], e.g. "Seen"; null for none.
-  String? receiptFor(ChatMessage message) => null;
+  /// A small note under [message], e.g. "Seen by 2"; null for none. People
+  /// [hidden] says aren't shown don't count.
+  String? receiptFor(
+    ChatMessage message, {
+    bool Function(String uid)? hidden,
+  }) => null;
+
+  /// Who has seen [message], where the thread lists that: the user's own
+  /// in a group. Without anyone [hidden].
+  List<String> seenBy(
+    ChatMessage message, {
+    bool Function(String uid)? hidden,
+  }) => const [];
+
+  /// "Seen by N" for [message], newest or not; null while nobody has.
+  String? seenLabel(ChatMessage message, {bool Function(String uid)? hidden}) =>
+      null;
 
   /// Where this thread's messages wait in the offline queue; none for
   /// threads that don't queue (meeting chat).
@@ -364,7 +379,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   bool isQueued(ChatMessage m) => _pending.containsKey(m.id);
 
   /// Whether the user's messages carry ticks and every bubble its time:
-  /// direct and group conversations.
+  /// one-to-one conversations.
   bool get showsReceipts => false;
 
   /// How far [message], on the server, has got; [showsReceipts] threads
@@ -404,17 +419,18 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
 
   /// The line under [m]: whether it's waiting to send or was turned down,
   /// else its read receipt.
-  String? statusFor(ChatMessage m) => switch (_pending[m.id]) {
-    null => receiptFor(m),
-    OutboxJob(state: OutboxState.failed) when sendsInstantly =>
-      'Failed to send',
-    OutboxJob(:final id) when sendsInstantly =>
-      _outbox!.inFlight(id) ? null : 'Waiting to send',
-    OutboxJob(state: OutboxState.failed) =>
-      'Not sent. Open "Waiting to send" to retry.',
-    OutboxJob(state: OutboxState.sending) => 'Sending…',
-    _ => 'Waiting to send',
-  };
+  String? statusFor(ChatMessage m, {bool Function(String uid)? hidden}) =>
+      switch (_pending[m.id]) {
+        null => receiptFor(m, hidden: hidden),
+        OutboxJob(state: OutboxState.failed) when sendsInstantly =>
+          'Failed to send',
+        OutboxJob(:final id) when sendsInstantly =>
+          _outbox!.inFlight(id) ? null : 'Waiting to send',
+        OutboxJob(state: OutboxState.failed) =>
+          'Not sent. Open "Waiting to send" to retry.',
+        OutboxJob(state: OutboxState.sending) => 'Sending…',
+        _ => 'Waiting to send',
+      };
 
   /// Whether [m] was turned down by the server (shown in the error colour).
   bool isFailed(ChatMessage m) => _pending[m.id]?.state == OutboxState.failed;
@@ -481,9 +497,8 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
   Future<Result<void>> setReaction(ChatMessage message, String? emoji) async =>
       Result.error(Exception("Reactions aren't available here."));
 
-  /// The name to show for [uid] when they're typing.
-  @protected
-  String typistName(String uid) => _people?.cached(uid)?.name ?? 'Someone';
+  /// The name to show for [uid]: typing, or having seen a message.
+  String memberName(String uid) => _people?.cached(uid)?.name ?? 'Someone';
 
   StreamSubscription<Map<String, DateTime?>>? _typingSub;
   Map<String, DateTime?> _typingSeen = const {};
@@ -540,7 +555,7 @@ abstract class MessageThreadViewModel extends ChangeNotifier {
     final at = now();
     return [
       for (final MapEntry(key: id, value: until) in _typingUntil.entries)
-        if (until.isAfter(at)) typistName(id),
+        if (until.isAfter(at)) memberName(id),
     ];
   }
 

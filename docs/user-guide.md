@@ -248,9 +248,12 @@ something new.
   reply, and drag the conversation to the left to see every message's
   time (you can keep scrolling while you do). On a computer, point at a
   message to see its time.
-- **Seen** shows under your last message once the other person has read
-  it. Turn **Read receipts** off in Settings → Privacy; then they don't
-  see yours and you don't see theirs.
+- In a one-to-one, every message shows its time, and yours show one tick
+  when sent, two when delivered and two blue ticks once read. Turn **Read
+  receipts** off in Settings → Privacy, or for one chat from its menu;
+  then they don't see yours and you don't see theirs.
+- In a group, **Seen by** under your newest message opens a list of who
+  has read it.
 - Search shows names, @usernames and photos only, never email addresses.
 - Tap **Team chats** or **Direct messages** to fold that list away (tap
   again to open it). In the app it stays folded until you close the app;

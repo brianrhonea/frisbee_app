@@ -13,7 +13,8 @@ Firebase project; App Store builds come from `main` and use production.
 ## 0.0.120
 
 - **Sending in chats:** your message appears as soon as you tap Send and the keyboard stays open. If it can't be sent, tap the red "!" to try again.
-- **Ticks:** direct and group messages show the time, then one tick when sent, two when delivered and two blue ticks when read. You can turn read receipts off for a single chat from its menu. Group chats always show them.
+- **Ticks:** in a one-to-one chat every message has its time at the bottom of the bubble, and yours add one tick when sent, two when delivered and two blue ticks when read. You can turn read receipts off for a single chat from its menu.
+- **Groups:** no ticks. Tap "Seen by" under your newest message to see who has read it. Group chats always show this.
 
 ## 0.0.119
 
