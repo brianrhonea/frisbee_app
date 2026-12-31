@@ -162,7 +162,7 @@ describe("signing out", () => {
     button(t);
     await click("Log out");
     expect(screen.getByRole("dialog", { name: "Sign out and delete unsent messages?" })).toBeInTheDocument();
-    expect(screen.getByText("You have 1 unsent message. They'll be deleted from this device.")).toBeInTheDocument();
+    expect(screen.getByText("You have 1 unsent message. It'll be deleted from this device.")).toBeInTheDocument();
     // Destructive: the first focus is on staying.
     expect(screen.getByRole("button", { name: "Stay signed in" })).toHaveFocus();
     await click("Stay signed in");

@@ -14,7 +14,7 @@ export function unsentQuestion({ messages, total }: { messages: number; total: n
   const what = messages === total ? "message" : "item";
   return {
     title: `Sign out and delete unsent ${what}s?`,
-    message: `You have ${total} unsent ${what}${total === 1 ? "" : "s"}. They'll be deleted from this device.`,
+    message: `You have ${total} unsent ${what}${total === 1 ? ". It" : "s. They"}'ll be deleted from this device.`,
     cancelLabel: "Stay signed in",
     confirmLabel: "Sign out and delete",
     destructive: true,

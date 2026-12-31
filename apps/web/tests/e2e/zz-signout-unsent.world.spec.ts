@@ -45,7 +45,7 @@ test("asks before deleting an unsent message, and leaves nothing behind", async 
   };
   const dialog = page.getByRole("dialog", { name: "Sign out and delete unsent messages?" });
   await logOut();
-  await expect(dialog).toContainText("You have 1 unsent message. They'll be deleted from this device.");
+  await expect(dialog).toContainText("You have 1 unsent message. It'll be deleted from this device.");
   await expect(dialog.getByRole("button", { name: "Stay signed in" })).toBeFocused();
   for (const theme of ["light", "dark"] as const) {
     await switchTheme(page, theme);
