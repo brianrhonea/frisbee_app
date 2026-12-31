@@ -6,6 +6,7 @@ import {
   typingRequestSchema,
   isChatReaction,
   chatReactionRequestSchema,
+  conversationReadReceiptsRequestSchema,
   createGroupRequestSchema,
   directConversationId,
   type GroupAddedResult,
@@ -13,6 +14,7 @@ import {
   messagePreview,
   type OpenConversationResult,
   openConversationRequestSchema,
+  receiptsOffMax,
   renameGroupRequestSchema,
   type SendChatMessageResult,
   sendChatMessageRequestSchema,
@@ -24,7 +26,7 @@ import { deleteFilesUnder, filesOf, uploadedFiles } from "../hub/uploads.js";
 import { docIdParam } from "../ids.js";
 import type { MediaStorage } from "../media/storage.js";
 import { authorOf, checkNotMuted } from "../posts/author.js";
-import { type Data, type DocStore, deleteField, serverTime } from "../store.js";
+import { type Data, type DocStore, deleteField, serverTime, type Tx } from "../store.js";
 import { clip, mapOf, strings } from "../teams/access.js";
 import { blockedBetween, checkNotBlocked } from "../moderation/service.js";
 
@@ -59,6 +61,36 @@ function inConversation(id: string, conv: Data | null, uid: string): boolean {
 
 /** awaitingMe(): a request still waiting on [uid]. */
 const awaiting = (conv: Data, uid: string) => (conv.status ?? "accepted") === "request" && conv.requestedOf === uid;
+
+/**
+ * A request [uid] hasn't answered, or declined: nothing they do in it may
+ * show the sender, who is never told a request was declined.
+ */
+const unanswered = (conv: Data, uid: string) => conv.requestedOf === uid && (conv.status === "request" || conv.status === "declined");
+
+/**
+ * Whether conversations/{id}.deliveredAt[uid] is behind: there's a newest
+ * message, someone else sent it, it's later than [uid]'s entry (or they have
+ * none), and it isn't a request they left or declined. Only then is the entry written:
+ * refreshing a current one would show when they last opened it.
+ */
+function undelivered(conv: Data, uid: string): boolean {
+  const last = conv.lastMessageAt;
+  if (!(last instanceof Date) || conv.lastSenderId === uid || unanswered(conv, uid)) return false;
+  const at = mapOf(conv.deliveredAt)[uid];
+  return !(at instanceof Date && at >= last);
+}
+
+/**
+ * Whether [uid]'s reads of [id] are shared (conversations/{id}.readAt): a
+ * group's always are (every `g-` id, tournament chats too); a direct one's
+ * unless they turned receipts off for their account or for this conversation.
+ */
+async function sharesReads(tx: Tx, id: string, uid: string): Promise<boolean> {
+  if (isGroupId(id)) return true;
+  const user = await tx.get(p.user(uid));
+  return user?.readReceipts !== false && mapOf(user?.receiptsOff)[id] !== true;
+}
 
 const without = (m: unknown, key: string): Data => {
   const out = { ...mapOf(m) };
@@ -320,7 +352,11 @@ export class ConversationService {
       200,
     );
     await this.store.transact(async (tx) => {
-      const [now, existing] = await Promise.all([tx.get(p.conv(id)), tx.get(p.message(id, messageId))]);
+      const [now, existing, share] = await Promise.all([
+        tx.get(p.conv(id)),
+        tx.get(p.message(id, messageId)),
+        sharesReads(tx, id, caller.uid),
+      ]);
       if (!now || !inConversation(id, now, caller.uid)) throw noConversation();
       if (awaiting(now, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to reply.");
       if (existing) throw new ApiError("already_exists", "That message was already sent.");
@@ -332,12 +368,15 @@ export class ConversationService {
         createdAt: serverTime,
         ...(replyTo && { replyTo }),
       });
-      tx.update(p.conv(id), {
+      // A merge writes only the sender's own entry in each of the three maps.
+      tx.merge(p.conv(id), {
         lastMessage: preview,
         lastMessageAt: serverTime,
         lastSenderId: caller.uid,
-        readAt: { ...mapOf(now.readAt), [caller.uid]: serverTime },
-        names: { ...mapOf(now.names), [caller.uid]: me },
+        deliveredAt: { [caller.uid]: serverTime },
+        // Only when a read of theirs would be shared: a reply mustn't say they read.
+        ...(share && { readAt: { [caller.uid]: serverTime } }),
+        names: { [caller.uid]: me },
       });
     });
     return { id: messageId };
@@ -374,17 +413,58 @@ export class ConversationService {
     if (message) await deleteFilesUnder(this.media, `conversations/${id}/${caller.uid}/${messageId}`, filesOf(message.attachments));
   }
 
-  /** `POST /v1/conversations/:id/read`: their own read time, and the shared receipt unless they turned receipts off. */
+  /**
+   * `POST /v1/conversations/:id/received`: the caller's app or website has the
+   * newest message. Writes their deliveredAt only when it's behind.
+   */
+  async received(caller: Caller, rawId: unknown): Promise<void> {
+    const { id, conv } = await this.mine(caller, rawId);
+    // Most repeats find nothing to do: no transaction for those.
+    if (!undelivered(conv, caller.uid)) return;
+    await this.store.transact(async (tx) => {
+      const now = await tx.get(p.conv(id));
+      if (!now || !inConversation(id, now, caller.uid)) throw noConversation();
+      if (undelivered(now, caller.uid)) tx.merge(p.conv(id), { deliveredAt: { [caller.uid]: serverTime } });
+    });
+  }
+
+  /**
+   * `POST /v1/conversations/:id/read`: their own read time always; the shared
+   * receipt when sharesReads() says so; and deliveredAt if it's behind.
+   * Nothing shared from a request they haven't accepted.
+   */
   async markRead(caller: Caller, rawId: unknown): Promise<void> {
     const { id } = await this.mine(caller, rawId);
-    const receipts = (await this.store.get(p.user(caller.uid)))?.readReceipts !== false;
     await this.store.transact(async (tx) => {
-      const conv = await tx.get(p.conv(id));
+      const [conv, share] = await Promise.all([tx.get(p.conv(id)), sharesReads(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       tx.merge(p.reads(caller.uid, id), { readAt: serverTime });
-      if (receipts && !awaiting(conv, caller.uid)) {
-        tx.update(p.conv(id), { readAt: { ...mapOf(conv.readAt), [caller.uid]: serverTime } });
+      if (unanswered(conv, caller.uid)) return;
+      const shared: Data = {
+        ...(share && { readAt: { [caller.uid]: serverTime } }),
+        ...(undelivered(conv, caller.uid) && { deliveredAt: { [caller.uid]: serverTime } }),
+      };
+      if (Object.keys(shared).length) tx.merge(p.conv(id), shared);
+    });
+  }
+
+  /**
+   * `PUT /v1/conversations/:id/read-receipts`: the caller's setting for one
+   * direct conversation, kept on their own user doc (users/{uid}.receiptsOff).
+   */
+  async setReadReceipts(caller: Caller, rawId: unknown, body: unknown): Promise<void> {
+    const { on } = parseBody(conversationReadReceiptsRequestSchema, body);
+    if (isGroupId(convIdParam(rawId))) throw new ApiError("invalid_argument", "Group chats always send read receipts.");
+    const { id } = await this.mine(caller, rawId);
+    await this.store.transact(async (tx) => {
+      const off = mapOf((await tx.get(p.user(caller.uid)))?.receiptsOff);
+      if ((off[id] === true) === !on) return;
+      // A merge can't drop a key, so turning on replaces the whole map.
+      if (on) return tx.update(p.user(caller.uid), { receiptsOff: without(off, id) });
+      if (Object.keys(off).length >= receiptsOffMax) {
+        throw new ApiError("failed_precondition", "Read receipts are off in too many conversations. Turn some back on first.");
       }
+      tx.merge(p.user(caller.uid), { receiptsOff: { [id]: true } });
     });
   }
 
