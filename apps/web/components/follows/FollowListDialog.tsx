@@ -35,7 +35,7 @@ export interface FollowListDialogProps {
  * phone. The server decides who may read it (403 for a private profile the member doesn't follow).
  */
 export function FollowListDialog({ uid, kind, name, username, isMe, isPrivate, blocked = false, onClose }: FollowListDialogProps) {
-  const counts = useFollowCounts(uid);
+  const counts = useFollowCounts(uid, !blocked);
   const title = isMe ? "Your followers" : name;
   const tab = (to: FollowListKind, label: string) => (
     <Link

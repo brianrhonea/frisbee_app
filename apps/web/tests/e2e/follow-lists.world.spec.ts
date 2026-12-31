@@ -26,6 +26,7 @@ const cast = [
   ["dev", "Dev Nair", "devnair"],
   ["hugo", "Hugo Vance", "hugov"],
   ["blocker", "Lena Brandt", "lenab"],
+  ["nia", "Nia Cole", "niacole"],
 ] as const;
 
 const follow = (who: { token: string }, target: Person) => api(who, "PUT", "/v1/follows", { type: "user", targetId: target.uid });
@@ -62,10 +63,17 @@ test.beforeAll(async () => {
   await follow(riley, { uid: w.users.ada.uid } as Person);
   await api(ada, "PUT", "/v1/follows", { type: "user", targetId: w.users.ben.uid });
   await unfollow(ada, w.users.cam.uid);
+  // Nia is private and has accepted Ada, who therefore sees her lists.
+  const nia = people.nia!;
+  await api(nia, "PUT", "/v1/me/profile/privacy", { private: true });
+  await follow(ada, nia);
+  await api(nia, "POST", `/v1/me/follow-requests/${w.users.ada.uid}/accept`).catch(() => undefined);
+  await follow(sam, nia);
+  await api(nia, "POST", `/v1/me/follow-requests/${sam.uid}/accept`).catch(() => undefined);
   await follow(blocker, maya);
   await api(blocker, "PUT", `/v1/me/blocks/${w.users.ada.uid}`);
   // Cloud Functions keep these counts in production; there is no functions emulator here.
-  const counts: Array<[string, number, number]> = [[maya.uid, 6, 3], [dev.uid, 2, 0], [w.users.ada.uid, 3, 4], [blocker.uid, 0, 1]];
+  const counts: Array<[string, number, number]> = [[maya.uid, 6, 3], [dev.uid, 2, 0], [w.users.ada.uid, 3, 4], [blocker.uid, 0, 1], [nia.uid, 2, 0]];
   for (const [uid, followers, following] of counts) await seed.fsSet(`followCounts/user_${uid}`, { followers, following });
   // Enough posts for the profile to scroll.
   const mayaPosts = (await api(maya, "GET", `/v1/players/${maya.uid}`)).posts.length;
@@ -215,6 +223,18 @@ test("a private player: plain counts and line, the notice before and after askin
   await expect(dialog.getByText("Dev's followers and following are only shown to people they approve.")).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole("listitem")).toHaveCount(0);
   await check(page, "private-refused");
+});
+
+test("a private player who accepted you: links, and the list opens", async ({ page }) => {
+  const { nia } = people;
+  await openMember(page, `/players/${nia!.uid}`);
+  await stats(page).getByRole("link", { name: "Followers, 2" }).click({ timeout: 30_000 });
+  const dialog = page.getByRole("dialog", { name: "Nia Cole, followers" });
+  // Sam, whom Ada follows, and Ada herself (no button on her own row).
+  await expect(dialog.getByRole("button", { name: "Following Sam Ortiz" })).toBeVisible({ timeout: 30_000 });
+  await expect(dialog.locator(".follow-row", { hasText: "Ada Rivers" })).toBeVisible();
+  await expect(dialog.locator(".follow-row", { hasText: "Ada Rivers" }).getByRole("button")).toHaveCount(0);
+  await check(page, "private-approved");
 });
 
 test("blocked: the list address says it isn't available, with a way back", async ({ page }) => {
