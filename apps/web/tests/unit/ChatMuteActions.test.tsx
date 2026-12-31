@@ -16,7 +16,7 @@ vi.mock("@/lib/outbox", () => ({ submitOutbox: vi.fn(), queuedNotice: () => "" }
 vi.mock("@/lib/drafts", () => ({ loadDraft: () => "", saveDraft: vi.fn() }));
 vi.mock("@/components/Mentions", () => ({ MentionMenu: () => null, suggestionsAt: () => null }));
 let confirmYes = true;
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => () => Promise.resolve(confirmYes) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => () => Promise.resolve(confirmYes) }));
 
 import { MuteButton } from "@/components/MuteButton";
 import { MessageActions } from "@/components/ChatComposer";

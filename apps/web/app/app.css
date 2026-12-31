@@ -89,7 +89,7 @@
   line-height: 1; text-align: center;
 }
 .event-date b { font-family: var(--font-score); font-size: 1.7rem; font-weight: 800; line-height: 0.9; }
-.event-date small { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.event-date small { font-size: var(--text-caption-size); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
 .event-row p { margin: var(--space-xs) 0 0; }
 
 /* Profile and team headers */
@@ -548,7 +548,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 /* The face is site.css's .wordmark (Barlow Condensed 800 italic). */
 .wordmark { flex: none; font-size: 30px; gap: 10px; }
 .top-tagline {
-  flex: none; width: 150px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
+  flex: none; width: 150px; font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--muted); white-space: nowrap;
 }
 .top-search {
@@ -582,7 +582,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   background: var(--card); border-right: 1px solid var(--line);
 }
 .side-label {
-  margin: 0 0 var(--space-sm); padding: 0 var(--space-md); font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em;
+  margin: 0 0 var(--space-sm); padding: 0 var(--space-md); font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--muted);
 }
 .side-tabs { display: grid; gap: 2px; }
@@ -627,7 +627,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 /* The "+" tile in the strip and sidebar; teams there are TeamLogo (components/ui). */
 .team-tile {
   display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px;
-  font-size: 11px; font-weight: 800; letter-spacing: 0.02em; background: var(--accent-soft); color: var(--accent-ink);
+  font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.02em; background: var(--accent-soft); color: var(--accent-ink);
 }
 .side-more { padding: 2px 10px; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
 .side-more:hover { text-decoration: underline; }
@@ -673,7 +673,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   .side-nav .side-label, .side-create span, .side-nav .side-teams, .side-foot, .account-name { display: none; }
   .nav-item {
     flex-direction: column; gap: var(--space-xs); width: 60px; padding: var(--space-sm) 2px;
-    font-size: 11px; font-weight: 600; text-align: center; justify-content: center;
+    font-size: var(--text-caption-size); font-weight: 600; text-align: center; justify-content: center;
   }
   .nav-item span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-item.active { font-weight: 700; }
@@ -710,7 +710,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
   }
   .tab-item {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 0;
-    border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 600; min-width: 0;
+    border-radius: 10px; color: var(--muted); text-decoration: none; font-size: var(--text-caption-size); font-weight: 600; min-width: 0;
   }
   .tab-item span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab-item svg { width: 22px; height: 22px; }
@@ -748,7 +748,7 @@ dialog.dialog > * { max-height: calc(100vh - 32px); overflow-y: auto; }
 .icon-wrap { position: relative; display: inline-grid; place-items: center; }
 .count-badge {
   position: absolute; top: -6px; right: -9px; min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: var(--radius-pill); background: var(--amber); color: var(--on-amber); font-size: 11px; font-weight: 800;
+  border-radius: var(--radius-pill); background: var(--amber); color: var(--on-amber); font-size: var(--text-caption-size); font-weight: 800;
   display: grid; place-items: center; line-height: 1; box-sizing: border-box;
 }
 .form-ok { color: var(--success); font-size: 0.9rem; }
@@ -1116,7 +1116,7 @@ a.person:hover span { text-decoration: underline; }
 .message.grouped .message-main { grid-column: 2; }
 /* Each message's time, beside it on hover (the app shows them with a swipe). */
 .message-time {
-  grid-column: 1; align-self: center; justify-self: end; font-size: 0.62rem; color: var(--muted);
+  grid-column: 1; align-self: center; justify-self: end; font-size: var(--text-caption-size); color: var(--muted);
   white-space: nowrap; opacity: 0; transition: opacity var(--dur-fast) var(--ease);
 }
 .message:hover .message-time, .message:focus-within .message-time { opacity: 1; }
@@ -1233,7 +1233,7 @@ a.play-card:hover { border-color: var(--accent); }
 .segmented { justify-self: start; }
 .rankings-filters { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
 .rankings-filter { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
-.rankings-filter-label { font-weight: 800; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rankings-filter-label { font-weight: 800; font-size: var(--text-caption-size); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .rankings-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .rankings-table th {
   text-align: left; font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.04em;
@@ -1356,7 +1356,7 @@ button.person-row:hover { background: var(--field); }
 .date-list .event-row small { color: var(--muted); font-size: 0.8rem; }
 .date-list .event-date { min-height: 48px; padding: 5px 0; border-radius: 10px; background: var(--field); color: var(--ink); }
 .date-list .event-date b { font-size: 1.45rem; }
-.date-list .event-date small { color: var(--accent-ink); font-size: 0.64rem; font-weight: 800; }
+.date-list .event-date small { color: var(--accent-ink); font-size: var(--text-caption-size); font-weight: 800; }
 .pickup-card {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-md);
   text-decoration: none; background: var(--accent-soft); border-color: var(--line); color: var(--ink);
@@ -1367,7 +1367,7 @@ button.person-row:hover { background: var(--field); }
 .pickup-card:hover svg { transform: translateX(3px); }
 /* Sign-up and Learn prompts: a turf-tinted card (navy is only for live and today). */
 .promo-card { display: grid; gap: var(--space-sm); justify-items: start; background: var(--accent-soft); border-color: var(--line); color: var(--accent-ink); }
-.promo-card small { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+.promo-card small { font-size: var(--text-caption-size); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
 .promo-card b { font-size: 1.35rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; color: var(--ink); }
 .side-note { margin: 0; text-align: center; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
 .promo-card p { margin: 0 0 var(--space-xs); font-size: 0.9rem; color: var(--ink-soft); }
@@ -1393,7 +1393,7 @@ button.person-row:hover { background: var(--field); }
   background: none; color: var(--ink); font: inherit; cursor: pointer;
 }
 .week-day:hover { background: var(--field); }
-.week-day small { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.week-day small { font-size: var(--text-caption-size); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .week-day b {
   display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-control);
   font-family: var(--font-score); font-size: 1.3rem; font-weight: 800; border: 2px solid transparent;
@@ -1794,7 +1794,7 @@ dialog.dialog:has(.invite-dialog) { width: min(100% - 32px, 560px); }
 /* Phones: invitations and the next event above the feed (and not again beside it). */
 .huddle-phone { display: none; }
 .next-event { display: grid; gap: 2px; text-decoration: none; color: var(--ink); background: var(--accent-soft); border-color: var(--line); }
-.next-event small { color: var(--accent); font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.next-event small { color: var(--accent); font-size: var(--text-caption-size); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
 @media (max-width: 760px) {
   .huddle-phone { display: grid; gap: var(--space-md); }
   .huddle-phone:empty { display: none; }

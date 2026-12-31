@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // the new format (the helper's wording is shared with the app); other divisions get only the old wording.
 const ask = vi.fn();
 const run = vi.fn();
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => ask }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => ask }));
 vi.mock("@/components/tournaments/useTournament", async () => {
   const actual = await vi.importActual<typeof import("@/components/tournaments/useTournament")>("@/components/tournaments/useTournament");
   return { ...actual, useAction: () => ({ busy: false, error: null, run }) };

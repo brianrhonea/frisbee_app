@@ -56,7 +56,7 @@
 .video-row .video-play { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
 .video-row .video-play::after { left: 11px; top: 8px; border-width: 7px 0 7px 11px; }
 .video-row .video-thumb-file { padding: 4px; }
-.video-row .video-badge { font-size: 0.68rem; padding: 1px 6px; }
+.video-row .video-badge { font-size: var(--text-caption-size); padding: 1px 6px; }
 .video-row h3 { margin: 2px 0; font-size: 0.98rem; font-weight: 800; }
 .video-row .video-card-body { min-width: 0; }
 .video-row .video-move { grid-column: 1 / -1; }

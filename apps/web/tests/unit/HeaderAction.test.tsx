@@ -39,7 +39,7 @@ vi.mock("@/components/drafts/data", async () => {
 vi.mock("@/components/payments/Payments", () => ({ PayOnline: () => null, PayoutsCard: () => null, HostPaymentControls: () => null, isPaidOnline: () => false }));
 vi.mock("@/components/FollowButton", () => ({ FollowButton: () => null }));
 vi.mock("@/components/ShareButton", () => ({ ShareButton: () => null, tournamentUrl: (id: string) => `https://site.test/tournaments/${id}` }));
-vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mockResolvedValue(false) }));
+vi.mock("@/components/ui/ConfirmDialog", () => ({ useNotify: () => () => undefined, useConfirm: () => vi.fn().mockResolvedValue(false) }));
 vi.mock("@/components/tournaments/TournamentChats", () => ({ inChats: () => false, inCaptainsChannel: () => false, useOpenChat: () => ({ busy: false, error: "", open: vi.fn() }), OrganizerChats: () => null, TeamChatButton: () => null }));
 vi.mock("@/components/tournaments/TournamentNews", () => ({ TournamentNews: () => <p>news</p> }));
 vi.mock("@/components/tournaments/TournamentGames", () => ({

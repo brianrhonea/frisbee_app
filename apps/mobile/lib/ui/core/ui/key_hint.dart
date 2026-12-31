@@ -42,7 +42,7 @@ class KeyHint extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: c.muted,
           height: 1.3,

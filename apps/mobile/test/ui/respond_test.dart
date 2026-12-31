@@ -439,6 +439,40 @@ void main() {
       expect(find.text('Fee to pay'), findsOneWidget);
     });
 
+    testWidgets('every step fits at text scale 2.0', (tester) async {
+      seed(entry: EntryStatus.invited);
+      final vm = open();
+      tester.view.physicalSize = const Size(390, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: 2,
+            maxScaleFactor: 2,
+            child: child!,
+          ),
+          home: RespondScreen(viewModel: vm),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Respond to the invite'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'step 1');
+      await tester.ensureVisible(find.byKey(const Key('respond-accept')));
+      await tester.tap(find.byKey(const Key('respond-accept')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'step 2');
+      await tester.ensureVisible(find.byKey(const Key('roster-later')));
+      await tester.tap(find.byKey(const Key('roster-later')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'step 3');
+      await tester.ensureVisible(find.byKey(const Key('pay-later')));
+      await tester.tap(find.byKey(const Key('pay-later')));
+      await tester.pumpAndSettle();
+      expect(find.text('Request confirmed!'), findsOneWidget);
+    });
+
     testWidgets('Decline asks first, then says so', (tester) async {
       seed(entry: EntryStatus.invited);
       final vm = open();

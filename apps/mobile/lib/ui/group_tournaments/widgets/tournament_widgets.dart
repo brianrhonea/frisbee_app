@@ -426,7 +426,7 @@ class StandingsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final head = TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.5,
       color: c.muted,

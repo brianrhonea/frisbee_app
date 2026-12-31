@@ -92,6 +92,14 @@ export function assertStartupEnvironment(env: Env = process.env): string {
       throw new StartupConfigError(`STRIPE_SECRET_KEY is a test key but FIREBASE_PROJECT_ID is ${PROD_PROJECT_ID}: production needs a live key (or no Stripe key, to leave payments off).`);
     }
   }
+  // The production project never runs report-only: that mode lets writes by
+  // under-18, unverified or Terms-less accounts through (SEC-2). Deploy-time
+  // checks can be bypassed (a hand-edited service, a rollback to an old
+  // service.yaml), so the API itself refuses. Emulated runs are exempt.
+  if (projectId === PROD_PROJECT_ID && !emulated && mode !== "enforce") {
+    throw new StartupConfigError(`ACCOUNT_GATE_MODE must be enforce when FIREBASE_PROJECT_ID is ${PROD_PROJECT_ID}: report-only mode lets incomplete accounts write.`);
+  }
+
   return projectId;
 }
 

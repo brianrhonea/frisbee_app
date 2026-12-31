@@ -14,7 +14,7 @@ import { MessageActionButton } from "./MessageActionButton";
 import { blockPerson, loadBlocks } from "@/lib/moderation";
 import { useAuth } from "./AuthProvider";
 import { Dialog } from "./Dialog";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useConfirm, useNotify } from "@/components/ui/ConfirmDialog";
 import { ErrorNote } from "@/components/StatusViews";
 
 /** What the report is about, as the dialog names it. */
@@ -166,6 +166,7 @@ export function ReportButton({
 /** Block [uid] after asking: the action behind [BlockButton], for a menu item. [onDone] once they're blocked. */
 export function useBlockPerson(uid: string, name: string, onDone?: () => void) {
   const askConfirm = useConfirm();
+  const notify = useNotify();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   async function block() {
@@ -179,7 +180,7 @@ export function useBlockPerson(uid: string, name: string, onDone?: () => void) {
       await blockPerson(user, uid);
       onDone?.();
     } catch (e) {
-      alert(problem(e));
+      notify(problem(e));
     } finally {
       setBusy(false);
     }

@@ -1,12 +1,13 @@
 // Media: type sniffing, image compression (sharp), the transcode module
 // (ffmpeg arguments, the status machine, the job runner with a fake
 // ffmpeg), and the upload endpoints against fakes.
+import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { acceptedImageTypes, acceptedVideoTypes, isUnsafeImage, mediaStandard, type SafeSearch, unsafeImageMessage } from "@stall10/shared";
 import sharp from "sharp";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.js";
-import { compressImage, UnreadableImage } from "../src/media/image.js";
+import { compressImage, ImageBusy, ImageTooLarge, imageTooLargeMessage, ImageUnavailable, loaderTimeoutMs, maxWaiting, run, UnreadableImage, withDecodeSlot } from "../src/media/image.js";
 import { mediaFolder } from "../src/media/service.js";
 import { sniffMediaType } from "../src/media/sniff.js";
 import { nextStatus, posterArgs, runTranscodeJob, transcodeArgs } from "../src/media/transcode.js";
@@ -18,6 +19,17 @@ const bytes = (...parts: Array<string | number[]>) =>
 const ftyp = (major: string, ...compatible: string[]) => {
   const body = bytes("ftyp", major.padEnd(4), [0, 0, 0, 0], ...compatible.map((c) => c.padEnd(4)));
   return Buffer.concat([Buffer.from([0, 0, 0, body.length + 4]), body, Buffer.alloc(32)]);
+};
+
+/**
+ * A HEIF whose header sharp reads (format "heif", real dimensions) but whose pixels it can't decode:
+ * stands in for an iPhone HEVC photo, which only the HEIC decoder can read.
+ */
+const undecodableHeif = async (width = 64, height = 48) => {
+  const a = await sharp({ create: { width, height, channels: 3, background: "#3366cc" } }).heif({ compression: "av1" }).toBuffer();
+  a.write("heic", a.indexOf("avif"), "latin1"); // the major brand, so it sniffs as image/heic
+  for (let i = a.length - 40; i < a.length; i++) a[i] ^= 0xff;
+  return a;
 };
 
 const samples: Record<string, Buffer> = {
@@ -102,16 +114,280 @@ describe("compressImage", () => {
   });
 
   it("needs a decoder for HEIC that sharp can't read, and uses it", async () => {
-    const heic = samples["image/heic"];
+    const heic = await undecodableHeif();
     await expect(compressImage(heic, "image/heic")).rejects.toBeInstanceOf(UnreadableImage);
     const png = await solid(100, 80).png().toBuffer();
     const { image } = await compressImage(heic, "image/heic", { heic: { toPng: async () => png } });
     expect([image.contentType, image.width, image.height]).toEqual(["image/jpeg", 100, 80]);
   });
 
+  it("never calls the HEIC decoder for garbage that only looks like a HEIC (P2-A)", async () => {
+    const calls: number[] = [];
+    const heic = { toPng: async () => (calls.push(1), solid(10, 10).png().toBuffer()) };
+    await expect(compressImage(samples["image/heic"], "image/heic", { heic })).rejects.toBeInstanceOf(UnreadableImage);
+    await expect(compressImage(samples["image/heif"], "image/heif", { heic })).rejects.toBeInstanceOf(UnreadableImage);
+    expect(calls).toEqual([]);
+  });
+
+  it("never calls the HEIC decoder when the bytes are another format (P2-A)", async () => {
+    const calls: number[] = [];
+    const heic = { toPng: async () => (calls.push(1), solid(10, 10).png().toBuffer()) };
+    await expect(compressImage(await solid(20, 20).png().toBuffer(), "image/heic", { heic })).rejects.toBeInstanceOf(UnreadableImage);
+    expect(calls).toEqual([]);
+  });
+
+  it("never calls the HEIC decoder for an oversized HEIC header (P2-A)", async () => {
+    const calls: number[] = [];
+    const heic = { toPng: async () => (calls.push(1), solid(10, 10).png().toBuffer()) };
+    await expect(compressImage(await undecodableHeif(10_001, 16), "image/heic", { heic })).rejects.toBeInstanceOf(ImageTooLarge);
+    expect(calls).toEqual([]);
+  });
+
+  describe("HEIC decoder failures (P2-C)", () => {
+    const heic = () => undecodableHeif();
+    const errno = (code: string) => Object.assign(new Error(`spawn ffmpeg ${code}`), { code });
+
+    it.each(["ENOENT", "EAGAIN", "EMFILE", "ENOSPC", "ENOMEM"])("%s is retryable, not a rejected photo", async (code) => {
+      const err = compressImage(await heic(), "image/heic", { heic: { toPng: async () => Promise.reject(errno(code)) } });
+      await expect(err).rejects.toBeInstanceOf(ImageUnavailable);
+      await expect(err).rejects.not.toBeInstanceOf(UnreadableImage);
+    });
+
+    it("a decoder timeout is retryable", async () => {
+      const hung = { toPng: () => run(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], 200).then(() => Buffer.alloc(0)) };
+      await expect(compressImage(await heic(), "image/heic", { heic: hung })).rejects.toBeInstanceOf(ImageUnavailable);
+    });
+
+    it("a decoder exiting non-zero rejects the photo", async () => {
+      const bad = { toPng: () => run(process.execPath, ["-e", "process.exit(1)"], 5000).then(() => Buffer.alloc(0)) };
+      await expect(compressImage(await heic(), "image/heic", { heic: bad })).rejects.toBeInstanceOf(UnreadableImage);
+    });
+
+    it("the ffmpeg decoder maps a missing binary to retryable and a bad exit to unreadable", async () => {
+      const { ffmpegHeicDecoder } = await import("../src/media/image.js");
+      await expect(ffmpegHeicDecoder("definitely-not-a-binary-xyz").toPng(Buffer.from("x"))).rejects.toBeInstanceOf(ImageUnavailable);
+      await expect(ffmpegHeicDecoder(process.execPath).toPng(Buffer.from("x"))).rejects.toBeInstanceOf(UnreadableImage);
+    });
+  });
+
+  describe("colour spaces and bit depths (P1-A)", () => {
+    const accepted = async (input: Buffer, type: "image/jpeg" | "image/png") => compressImage(input, type);
+
+    it("accepts a 1-channel greyscale PNG and JPEG", async () => {
+      const grey = (w: number, h: number) => sharp(Buffer.alloc(w * h, 128), { raw: { width: w, height: h, channels: 1 } }).toColourspace("b-w");
+      const png = await grey(64, 48).png().toBuffer();
+      expect((await sharp(png).metadata()).channels).toBe(1);
+      const a = await accepted(png, "image/png");
+      expect([a.image.contentType, a.image.width, a.image.height]).toEqual(["image/jpeg", 64, 48]);
+      const jpg = await grey(64, 48).jpeg().toBuffer();
+      expect((await sharp(jpg).metadata()).space).toBe("b-w");
+      expect((await accepted(jpg, "image/jpeg")).image.width).toBe(64);
+    });
+
+    it("keeps a grey+alpha PNG with transparency as PNG", async () => {
+      const raw = Buffer.alloc(32 * 32 * 2);
+      for (let i = 0; i < raw.length; i += 2) {
+        raw[i] = 100;
+        raw[i + 1] = i < raw.length / 2 ? 0 : 255;
+      }
+      const png = await sharp(raw, { raw: { width: 32, height: 32, channels: 2 } }).toColourspace("b-w").png().toBuffer();
+      expect((await sharp(png).metadata()).channels).toBe(2);
+      const a = await accepted(png, "image/png");
+      expect([a.image.contentType, a.image.width, a.image.height]).toEqual(["image/png", 32, 32]);
+      const out = await sharp(a.image.data).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      expect(out.info.channels).toBe(4);
+      expect(out.data[3]).toBe(0);
+      expect(out.data[out.data.length - 1]).toBe(255);
+    });
+
+    it("accepts a 16-bit RGBA PNG with its dimensions and alpha", async () => {
+      const w = 40;
+      const h = 30;
+      const raw = Buffer.alloc(w * h * 4);
+      for (let p = 0; p < w * h; p++) raw.set([200, 100, 50, p < (w * h) / 2 ? 0 : 255], p * 4);
+      const png = await sharp(raw, { raw: { width: w, height: h, channels: 4 } }).toColourspace("rgb16").png().toBuffer();
+      expect((await sharp(png).metadata()).depth).toBe("ushort");
+      const a = await accepted(png, "image/png");
+      expect([a.image.contentType, a.image.width, a.image.height]).toEqual(["image/png", w, h]);
+      expect((await sharp(a.image.data).metadata()).depth).toBe("uchar");
+      const out = await sharp(a.image.data).ensureAlpha().raw().toBuffer();
+      expect(out[3]).toBe(0);
+      expect(out[out.length - 1]).toBe(255);
+    });
+
+    it("accepts a CMYK JPEG", async () => {
+      const jpg = await sharp({ create: { width: 48, height: 32, channels: 3, background: "#cc6633" } })
+        .toColourspace("cmyk")
+        .jpeg()
+        .toBuffer();
+      expect((await sharp(jpg).metadata()).space).toBe("cmyk");
+      const a = await accepted(jpg, "image/jpeg");
+      expect([a.image.contentType, a.image.width, a.image.height]).toEqual(["image/jpeg", 48, 32]);
+    });
+
+    it("accepts a palette PNG with transparency", async () => {
+      const png = await sharp({ create: { width: 30, height: 30, channels: 4, background: { r: 200, g: 10, b: 10, alpha: 0.5 } } })
+        .png({ palette: true })
+        .toBuffer();
+      expect((await sharp(png).metadata()).isPalette).toBe(true);
+      const a = await accepted(png, "image/png");
+      expect([a.image.contentType, a.image.width, a.image.height]).toEqual(["image/png", 30, 30]);
+    });
+  });
+
   it("treats a failing HEIC decoder as an unreadable photo", async () => {
     const broken = { toPng: async () => Promise.reject(new Error("ffmpeg exited 1")) };
-    await expect(compressImage(samples["image/heic"], "image/heic", { heic: broken })).rejects.toBeInstanceOf(UnreadableImage);
+    await expect(compressImage(await undecodableHeif(), "image/heic", { heic: broken })).rejects.toBeInstanceOf(UnreadableImage);
+  });
+
+  describe("size limits (P1-1: decompression bombs)", () => {
+    it("refuses a side over 10000 px from the header, before decoding", async () => {
+      const wide = await solid(10_001, 10).png().toBuffer();
+      expect(wide.length).toBeLessThan(100_000);
+      await expect(compressImage(wide, "image/png")).rejects.toBeInstanceOf(ImageTooLarge);
+      await expect(compressImage(await solid(10, 10_001).png().toBuffer(), "image/png")).rejects.toBeInstanceOf(ImageTooLarge);
+    });
+
+    it("refuses over 26 megapixels even with both sides under 10000 px", async () => {
+      const big = await solid(6500, 6500).png().toBuffer();
+      expect(big.length).toBeLessThan(1_000_000);
+      await expect(compressImage(big, "image/png")).rejects.toBeInstanceOf(ImageTooLarge);
+    });
+
+    it("takes the default iPhone photo (5712x4284, 24.5 MP) and exactly 26 MP (5200x5000), as JPEG and PNG", async () => {
+      const iphone = await solid(5712, 4284).jpeg().toBuffer();
+      expect((await compressImage(iphone, "image/jpeg")).image.width).toBe(1920);
+      expect((await compressImage(await solid(5712, 4284).png().toBuffer(), "image/png")).image.width).toBe(1920);
+      expect((await compressImage(await solid(5200, 5000).png().toBuffer(), "image/png")).image.width).toBe(1920);
+    });
+
+    it("takes a 5712x4284 HEIC decoded to PNG by the decoder", async () => {
+      const png = await solid(5712, 4284).png().toBuffer();
+      const { image } = await compressImage(await undecodableHeif(), "image/heic", { heic: { toPng: async () => png } });
+      expect(image.width).toBe(1920);
+    });
+
+    it("refuses just over 26 MP (5100x5100), as JPEG and PNG", async () => {
+      await expect(compressImage(await solid(5100, 5100).png().toBuffer(), "image/png")).rejects.toBeInstanceOf(ImageTooLarge);
+      await expect(compressImage(await solid(5100, 5100).jpeg().toBuffer(), "image/jpeg")).rejects.toBeInstanceOf(ImageTooLarge);
+    });
+
+    it("refuses a HEIC that decodes to just over 26 MP", async () => {
+      const png = await solid(5100, 5100).png().toBuffer();
+      await expect(compressImage(await undecodableHeif(), "image/heic", { heic: { toPng: async () => png } })).rejects.toBeInstanceOf(ImageTooLarge);
+    });
+
+    it("an oversized image is an UnreadableImage too, so callers refuse it as a 4xx", async () => {
+      await expect(compressImage(await solid(10_001, 10).png().toBuffer(), "image/png")).rejects.toBeInstanceOf(UnreadableImage);
+    });
+
+    it("still takes a large normal photo and a wide panorama under the limits", async () => {
+      expect((await compressImage(await solid(6000, 4000).jpeg().toBuffer(), "image/jpeg")).image.width).toBe(1920);
+      expect((await compressImage(await solid(9_000, 1000).jpeg().toBuffer(), "image/jpeg")).image.width).toBe(1920);
+    });
+
+    it("refuses a HEIC that decodes to an oversized picture", async () => {
+      const png = await solid(10_001, 10).png().toBuffer();
+      await expect(compressImage(await undecodableHeif(), "image/heic", { heic: { toPng: async () => png } })).rejects.toBeInstanceOf(ImageTooLarge);
+    });
+  });
+
+  it("the too-large message is plain, valid UTF-8 text", async () => {
+    expect(imageTooLargeMessage).toBe("That photo is too large to use. Try one under 26 megapixels (about 5000 x 5000).");
+    expect(imageTooLargeMessage).not.toContain("\ufffd");
+    expect(imageTooLargeMessage).toMatch(/^[\x20-\x7e]+$/);
+    const read = (await import("node:fs")).readFileSync(new URL("../src/media/image.ts", import.meta.url));
+    expect(() => new TextDecoder("utf-8", { fatal: true }).decode(read)).not.toThrow();
+  });
+
+  it("refuses bytes whose header isn't the sniffed type", async () => {
+    await expect(compressImage(await solid(20, 20).png().toBuffer(), "image/jpeg")).rejects.toBeInstanceOf(UnreadableImage);
+    await expect(compressImage(await solid(20, 20).jpeg().toBuffer(), "image/png")).rejects.toBeInstanceOf(UnreadableImage);
+  });
+
+  it("an encoding failure is an UnreadableImage, so the upload is refused for good (M-5)", async () => {
+    // A truncated PNG passes the header check and fails while its pixels are read.
+    const full = await sharp(randomBytes(400 * 400 * 3), { raw: { width: 400, height: 400, channels: 3 } }).png().toBuffer();
+    await expect(compressImage(full.subarray(0, Math.floor(full.length / 2)), "image/png")).rejects.toBeInstanceOf(UnreadableImage);
+  });
+
+  describe("the decode slot (M-2/M-3)", () => {
+    const hold = () => {
+      let open!: () => void;
+      const gate = new Promise<void>((r) => (open = r));
+      return { gate, open };
+    };
+
+    it("runs one decode at a time and reads inside the slot, not while waiting", async () => {
+      const first = hold();
+      const events: string[] = [];
+      const a = withDecodeSlot(async () => {
+        events.push("a start");
+        await first.gate;
+        events.push("a end");
+      });
+      const png = await solid(40, 40).png().toBuffer();
+      const b = compressImage(async () => {
+        events.push("b load");
+        return png;
+      }, "image/png");
+      await new Promise((r) => setTimeout(r, 50));
+      expect(events).toEqual(["a start"]);
+      first.open();
+      await a;
+      expect((await b).image.width).toBe(40);
+      expect(events).toEqual(["a start", "a end", "b load"]);
+    });
+
+    it("refuses with ImageBusy once 8 are waiting, and recovers", async () => {
+      const g = hold();
+      const slots = Array.from({ length: 1 + maxWaiting }, () => withDecodeSlot(() => g.gate));
+      expect(maxWaiting).toBe(8);
+      await expect(withDecodeSlot(async () => 1)).rejects.toBeInstanceOf(ImageBusy);
+      await expect(withDecodeSlot(async () => 1)).rejects.toThrow("Photos are busy right now. Try again in a moment.");
+      g.open();
+      await Promise.all(slots);
+      await expect(withDecodeSlot(async () => 2)).resolves.toBe(2);
+    });
+
+    describe("a loader that never resolves (P2-B)", () => {
+      afterEach(() => vi.useRealTimers());
+
+      it("times out after 30 s with ImageUnavailable, freeing the slot for the next decode", async () => {
+        vi.useFakeTimers();
+        expect(loaderTimeoutMs).toBe(30_000);
+        const stuck = compressImage(() => new Promise<Buffer>(() => undefined), "image/png");
+        const stuckResult = expect(stuck).rejects.toBeInstanceOf(ImageUnavailable);
+        const png = await solid(40, 40).png().toBuffer();
+        const next = compressImage(async () => png, "image/png");
+        await vi.advanceTimersByTimeAsync(29_999);
+        let settled = false;
+        void next.then(() => (settled = true));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await stuckResult;
+        vi.useRealTimers();
+        expect((await next).image.width).toBe(40);
+        await expect(withDecodeSlot(async () => 4)).resolves.toBe(4);
+      });
+    });
+
+    it("a failing loader frees the slot", async () => {
+      await expect(compressImage(async () => Promise.reject(new Error("x")), "image/png")).rejects.toThrow("x");
+      await expect(withDecodeSlot(async () => 3)).resolves.toBe(3);
+    });
+  });
+
+  it("run() rejects as soon as the process exits, with its stderr", async () => {
+    await expect(run(process.execPath, ["-e", "console.error('boom');process.exit(3)"], 5000)).rejects.toThrow(/exited 3/);
+  });
+
+  it("run() kills a process that outlives its timeout", async () => {
+    const started = Date.now();
+    await expect(run(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], 300)).rejects.toThrow(/timed out/);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    await expect(run(process.execPath, ["-e", "0"], 5000)).resolves.toBeUndefined();
   });
 
   it("refuses bytes that aren't an image", async () => {
@@ -739,6 +1015,264 @@ describe("mediaFolder: the app's Storage layout, so storage.rules apply", () => 
     expect(() => mediaFolder("u1", "teamVideo", "t1/x", "v1", "up")).toThrow("Invalid id.");
     expect(() => mediaFolder("u1", "chat", "teams/../chats/r1", "m1", "up")).toThrow("Invalid id.");
     expect(() => mediaFolder("u1", "chat", "users/u2", "m1", "up")).toThrow("Say which chat this is for.");
+  });
+});
+
+describe("complete: oversized images and parallel completes (P1-1)", () => {
+  const now = Date.UTC(2026, 10, 20, 12);
+  let storage: FakeMediaStorage;
+  let store: FakeStore;
+  let checks: number;
+  let gate: Promise<void>;
+  let fail: boolean;
+  const app = () =>
+    buildApp({
+      verifier: new FakeVerifier(),
+      users: new FakeUsers(),
+      teams: new FakeTeamRepository(),
+      store,
+      media: storage,
+      images: {
+        safeSearch: async () => {
+          checks++;
+          await gate;
+          if (fail) throw new Error("vision down");
+          return { adult: "VERY_UNLIKELY", racy: "UNLIKELY", violence: "UNLIKELY" };
+        },
+      },
+      now: () => now,
+    });
+  const make = async (a: ReturnType<typeof app>, data: Buffer) => {
+    const call = (url: string) => a.inject({ method: "POST", url, payload: {}, headers: { authorization: "Bearer token:u1" } });
+    const res = await a.inject({
+      method: "POST",
+      url: "/v1/uploads",
+      payload: { purpose: "post", itemId: "i1", contentType: "image/png", size: data.length },
+      headers: { authorization: "Bearer token:u1" },
+    });
+    const { id } = res.json();
+    storage.files.set(`uploads/raw/u1/${id}`, { data });
+    return { id: id as string, complete: () => call(`/v1/uploads/${id}/complete`) };
+  };
+
+  beforeEach(() => {
+    store = new FakeStore(() => now);
+    storage = new FakeMediaStorage();
+    checks = 0;
+    gate = Promise.resolve();
+    fail = false;
+  });
+
+  it("refuses an oversized image with a 400, marks it failed and deletes the raw file", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 13_000, height: 20, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    const res = await complete();
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("invalid_argument");
+    expect(res.json().error.message).toMatch(/too large/);
+    expect(checks).toBe(0);
+    expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "failed" });
+    expect(storage.files.has(`uploads/raw/u1/${id}`)).toBe(false);
+  });
+
+  it("accepts a normal photo", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    const res = await complete();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id, status: "ready" });
+  });
+
+  it("parallel completes decode once: the others get a 409", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { complete } = await make(a, data);
+    let open!: () => void;
+    gate = new Promise<void>((r) => (open = r));
+    const all = Array.from({ length: 6 }, () => complete());
+    await new Promise((r) => setTimeout(r, 400));
+    open();
+    const codes = (await Promise.all(all)).map((r) => r.statusCode).sort();
+    expect(checks).toBe(1);
+    expect(codes).toEqual([200, 409, 409, 409, 409, 409]);
+    // After it is done, completing again answers the saved result.
+    expect((await complete()).json().status).toBe("ready");
+    expect(checks).toBe(1);
+  });
+
+  it("a release clears only the claim its own request holds (M-4)", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    let open!: () => void;
+    gate = new Promise<void>((r) => (open = r));
+    fail = true;
+    const first = complete();
+    await new Promise((r) => setTimeout(r, 400));
+    const mine = store.doc(`uploads/${id}`)?.decodeClaim as { until: Date; id: string };
+    expect(typeof mine.id).toBe("string");
+    expect(mine.until.getTime()).toBeGreaterThan(now);
+    // The claim is taken over by another request (this one's lapsed).
+    const theirs = { until: new Date(now + 60_000), id: "another-request" };
+    store.put(`uploads/${id}`, { ...store.doc(`uploads/${id}`)!, decodeClaim: theirs });
+    open();
+    expect((await first).statusCode).toBe(503);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toEqual(theirs);
+    // And a new complete is refused while that claim stands.
+    gate = Promise.resolve();
+    expect((await complete()).statusCode).toBe(409);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toEqual(theirs);
+  });
+
+  it("takes over an expired claim, and a held claim by the same owner is renewed", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    store.put(`uploads/${id}`, { ...store.doc(`uploads/${id}`)!, decodeClaim: { until: new Date(now - 1), id: "crashed" } });
+    expect((await complete()).statusCode).toBe(200);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+  });
+
+  it("a full decode queue answers 503 unavailable, leaves the upload pending, and reads nothing", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    let open!: () => void;
+    const g = new Promise<void>((r) => (open = r));
+    const slots = Array.from({ length: 1 + maxWaiting }, () => withDecodeSlot(() => g));
+    const reads: string[] = [];
+    const read = storage.read.bind(storage);
+    storage.read = async (path, bytes, generation) => {
+      if (bytes == null) reads.push(path);
+      return read(path, bytes, generation);
+    };
+    const res = await complete();
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error?.message ?? res.json().message).toContain("Photos are busy right now. Try again in a moment.");
+    expect(reads).toEqual([]);
+    expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "pending" });
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+    open();
+    await Promise.all(slots);
+  });
+
+  it("the raw file is read inside the decode slot: a waiting complete has read nothing", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    let open!: () => void;
+    const g = new Promise<void>((r) => (open = r));
+    const holder = withDecodeSlot(() => g);
+    const reads: string[] = [];
+    const read = storage.read.bind(storage);
+    storage.read = async (path, bytes, generation) => {
+      if (bytes == null) reads.push(path);
+      return read(path, bytes, generation);
+    };
+    const waiting = complete();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(reads).toEqual([]);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+    open();
+    await holder;
+    expect((await waiting).statusCode).toBe(200);
+    expect(reads).toEqual([`uploads/raw/u1/${id}`]);
+  });
+
+  describe("infrastructure failures leave the upload pending (P2-B, P2-C)", () => {
+    const heicApp = (toPng: () => Promise<Buffer>) =>
+      buildApp({
+        verifier: new FakeVerifier(),
+        users: new FakeUsers(),
+        teams: new FakeTeamRepository(),
+        store,
+        media: storage,
+        heic: { toPng },
+        now: () => now,
+      });
+    const makeHeic = async (a: ReturnType<typeof heicApp>) => {
+      const data = await undecodableHeif();
+      const res = await a.inject({
+        method: "POST",
+        url: "/v1/uploads",
+        payload: { purpose: "post", itemId: "i1", contentType: "image/heic", size: data.length },
+        headers: { authorization: "Bearer token:u1" },
+      });
+      const { id } = res.json();
+      storage.files.set(`uploads/raw/u1/${id}`, { data });
+      return { id: id as string, complete: () => a.inject({ method: "POST", url: `/v1/uploads/${id}/complete`, payload: {}, headers: { authorization: "Bearer token:u1" } }) };
+    };
+
+    it("a decoder that can't run (ENOENT) answers 503 and leaves the upload pending", async () => {
+      const a = heicApp(async () => Promise.reject(Object.assign(new Error("spawn ffmpeg ENOENT"), { code: "ENOENT" })));
+      const { id, complete } = await makeHeic(a);
+      const res = await complete();
+      expect(res.statusCode).toBe(503);
+      expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "pending" });
+      expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+      expect(storage.files.has(`uploads/raw/u1/${id}`)).toBe(true);
+    });
+
+    it("a decoder timeout answers 503 and leaves the upload pending", async () => {
+      const a = heicApp(() => run(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], 200).then(() => Buffer.alloc(0)));
+      const { id, complete } = await makeHeic(a);
+      expect((await complete()).statusCode).toBe(503);
+      expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "pending" });
+    });
+
+    it("a decoder exiting 1 rejects the upload for good", async () => {
+      const a = heicApp(() => run(process.execPath, ["-e", "process.exit(1)"], 5000).then(() => Buffer.alloc(0)));
+      const { id, complete } = await makeHeic(a);
+      expect((await complete()).statusCode).toBe(400);
+      expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "failed" });
+      expect(storage.files.has(`uploads/raw/u1/${id}`)).toBe(false);
+    });
+
+    it("a raw read that never returns answers 503 after 30 s, leaves the upload pending, and frees the slot", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const a = app();
+        const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+        const { id, complete } = await make(a, data);
+        const read = storage.read.bind(storage);
+        let hang = true;
+        let started = false;
+        storage.read = async (path, bytes, generation) => {
+          if (hang && bytes == null) {
+            started = true;
+            return new Promise<Buffer>(() => undefined);
+          }
+          return read(path, bytes, generation);
+        };
+        const first = complete();
+        // Until the loader is running (slot held, 30 s timer set), advancing the clock would fire nothing.
+        for (let i = 0; i < 200 && !started; i++) await new Promise((r) => setImmediate(r));
+        expect(started).toBe(true);
+        await vi.advanceTimersByTimeAsync(30_001);
+        const res = await first;
+        expect(res.statusCode).toBe(503);
+        expect(store.doc(`uploads/${id}`)).toMatchObject({ status: "pending" });
+        expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+        hang = false;
+        expect((await complete()).statusCode).toBe(200);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it("releases the claim when processing fails after it, so the user can retry", async () => {
+    const a = app();
+    const data = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+    const { id, complete } = await make(a, data);
+    fail = true;
+    expect((await complete()).statusCode).toBe(503);
+    expect(store.doc(`uploads/${id}`)?.decodeClaim).toBeUndefined();
+    fail = false;
+    expect((await complete()).statusCode).toBe(200);
+    expect(checks).toBe(2);
   });
 });
 

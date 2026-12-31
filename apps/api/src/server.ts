@@ -94,8 +94,8 @@ const app = buildApp({
     credentialChecked = true;
   },
   verifier: {
-    async verifyIdToken(token) {
-      const t = await auth.verifyIdToken(token);
+    async verifyIdToken(token, checkRevoked) {
+      const t = await auth.verifyIdToken(token, checkRevoked === true);
       return {
         uid: t.uid,
         name: t.name as string | undefined,

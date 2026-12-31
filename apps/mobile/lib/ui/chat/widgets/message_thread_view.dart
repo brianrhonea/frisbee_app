@@ -1120,7 +1120,7 @@ class _TimeSlide extends StatelessWidget {
                     child: Text(
                       DateFormat.jm().format(t),
                       maxLines: 1,
-                      style: TextStyle(fontSize: 11.5, color: c.muted),
+                      style: TextStyle(fontSize: 12, color: c.muted),
                     ),
                   ),
                 ),
@@ -1775,7 +1775,7 @@ class _TimeLabel extends StatelessWidget {
         DateFormat.jm().format(time),
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: c.muted,
         ),
@@ -1803,7 +1803,7 @@ class _DayDivider extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: c.muted,
               ),

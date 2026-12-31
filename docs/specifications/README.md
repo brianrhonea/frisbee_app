@@ -12,7 +12,6 @@ copies are for reading, searching and linking from the repository.
 | `markdown/ui-updated/` | Markdown conversions of `UI-updated/` |
 | `markdown/assets/` | The 5 concept images extracted from `UI-updated/` |
 | [`conflicts.md`](conflicts.md) | Conflicting requirements and how each is resolved or what needs deciding |
-| [`readiness-assessment.md`](readiness-assessment.md) | Feature readiness against the January 4 beta and January 18 public release |
 | [`development-plan.md`](development-plan.md) | Proposed plan to reach both dates, **awaiting approval** |
 | [`release-audit.md`](release-audit.md) | Consolidated seven-agent audit (2026-11-25): bugs, security, tests, UI, infra, issue proposals, sprints, parallel lanes |
 | [`audit/`](audit/) | The seven individual audit reports, with full file:line evidence, and the UI Implementation Guide |

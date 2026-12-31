@@ -30,7 +30,6 @@ class ActivityPicker extends StatelessWidget {
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
                 visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 labelPadding: const EdgeInsets.only(right: 4),
                 avatar: Icon(
                   workoutIcon(a),

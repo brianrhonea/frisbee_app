@@ -10,7 +10,7 @@ import { rolesInOrder, useTeamHub } from "./TeamContext";
 import type { TeamEventDoc } from "./TeamSchedule";
 import { fromLocalInput, toLocalInput } from "@/lib/dates";
 import type { Repeat as RepeatRule } from "@stall10/shared";
-import { useConfirm } from "../ui/ConfirmDialog";
+import { useConfirm, useNotify } from "../ui/ConfirmDialog";
 import { newEventId, postNewEvent } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
 import { findOverlap, overlapMessage, type Span } from "@/lib/overlap";
@@ -34,6 +34,7 @@ export function TeamEventEditor({
 }) {
   const { user } = useAuth();
   const askConfirm = useConfirm();
+  const notify = useNotify();
   const { teamId, viewer, privateGroup } = useTeamHub();
   // A new event may be shared on the member's profile, except in a private
   // group or a team whose public page is off (canShare).
@@ -113,7 +114,7 @@ export function TeamEventEditor({
           })
         : await postNewEvent(user, base, body, eventId.current);
       if (canShare && share.on && !(await shareEvent(user, teamId, res.id, share.message, null, sharePostId.current))) {
-        window.alert("Event created, but it couldn't be shared. Try posting it.");
+        notify("Event created, but it couldn't be shared. Try posting it.");
       }
       onDone(res.id);
     } catch (err) {

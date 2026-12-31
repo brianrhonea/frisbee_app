@@ -91,7 +91,7 @@ class ToolTile extends StatelessWidget {
                         label,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           fontWeight: selected
                               ? FontWeight.w700
                               : FontWeight.w600,

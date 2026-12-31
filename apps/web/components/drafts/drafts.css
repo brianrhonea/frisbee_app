@@ -50,7 +50,7 @@
   font-size: 0.9rem; font-weight: 600; border-bottom: 0;
 }
 .draft-picks li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.draft-cap { margin-left: 6px; font-size: 0.7rem; font-weight: 800; text-decoration: none; color: var(--accent); }
+.draft-cap { margin-left: 6px; font-size: var(--text-caption-size); font-weight: 800; text-decoration: none; color: var(--accent); }
 .draft-skill { font-family: var(--font-score); font-weight: 800; font-size: 1.05rem; line-height: 1; }
 
 /* The banner: navy while the draft runs, amber on the viewer's own pick. */

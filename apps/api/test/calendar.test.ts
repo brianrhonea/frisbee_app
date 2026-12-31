@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import type { BrowseRepository } from "../src/browse/repository.js";
 import type { CalendarRepository } from "../src/calendar/repository.js";
-import type { RateLimiter } from "../src/limits/limiter.js";
+import { FirestoreRateLimiter, type RateLimiter } from "../src/limits/limiter.js";
 import type { Data } from "../src/store.js";
 import { FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
@@ -93,9 +93,9 @@ const week = "from=2026-11-13T00:00:00.000Z&to=2026-11-20T00:00:00.000Z";
 let s: ReturnType<typeof setup>;
 beforeEach(() => {
   s = setup();
-  s.store.put("profiles/me", { name: "Mia Member", username: "mia" });
-  s.store.put("profiles/pat", { name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p" });
-  s.store.put("profiles/sam", { name: "Sam Sub" });
+  s.store.put("profiles/me", { adult: true, name: "Mia Member", username: "mia" });
+  s.store.put("profiles/pat", { adult: true, name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p" });
+  s.store.put("profiles/sam", { adult: true, name: "Sam Sub" });
 });
 
 async function newCalendar(name = "Training", uid = "me"): Promise<string> {
@@ -169,6 +169,23 @@ describe("calendars", () => {
 });
 
 describe("invites", () => {
+  it("refuses a blocked pair (the API stores a block both ways), a muted owner and a non-adult invitee; a normal invite works", async () => {
+    const id = await newCalendar();
+    s.store.put("users/me/blocks/pat", { createdAt: new Date(now) });
+    s.store.put("users/pat/blocks/me", { createdAt: new Date(now) });
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(403);
+    s.store.docs.delete("users/me/blocks/pat");
+    s.store.docs.delete("users/pat/blocks/me");
+    s.store.put("limits/me", { mutedUntil: new Date(now + 60_000) });
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(429);
+    s.store.docs.delete("limits/me");
+    s.store.put("profiles/kid", { name: "Kid" });
+    expect((await invite(id, "kid", "edit")).statusCode).toBe(403);
+    expect(s.store.doc(`users/pat/calendarInvites/${id}`)).toBeUndefined();
+    expect(s.store.doc(`users/kid/calendarInvites/${id}`)).toBeUndefined();
+    expect((await invite(id, "pat", "edit")).statusCode).toBe(204);
+  });
+
   it("shows the calendar only after the invitee accepts", async () => {
     const id = await newCalendar();
     await s.call("POST", `/v1/calendars/${id}/events`, event);
@@ -199,7 +216,7 @@ describe("invites", () => {
     const owner = (await s.call("GET", "/v1/me/calendars")).json().calendars.find((c: { id: string }) => c.id === id);
     expect(owner.pending).toEqual([{ uid: "pat", name: "Pat Player", username: "pat", photoUrl: "https://lh3.googleusercontent.com/a/p", role: "edit" }]);
     // 3a-F: a profile photo that isn't ours or Google's is not passed on.
-    s.store.put("profiles/pat", { name: "Pat Player", username: "pat", photoUrl: "https://tracker.example/p.gif" });
+    s.store.put("profiles/pat", { adult: true, name: "Pat Player", username: "pat", photoUrl: "https://tracker.example/p.gif" });
     const again = (await s.call("GET", "/v1/me/calendars")).json().calendars.find((c: { id: string }) => c.id === id);
     expect(again.pending[0].photoUrl).toBeNull();
 
@@ -674,7 +691,7 @@ describe("a calendars/{uid} document someone else made (a squat) is never My cal
   });
 
   it("fails the chain: inviting the victim to the squatted calendar, and accepting, do nothing", async () => {
-    s.store.put("profiles/pat", { name: "Pat Player" });
+    s.store.put("profiles/pat", { adult: true, name: "Pat Player" });
     const invite = await s.call("POST", "/v1/calendars/pat/invites", { uid: "pat", role: "edit" }, "me");
     expect(invite.statusCode).toBe(400);
     // Even a hand-made pending invite can't be accepted into a calendar named for the accepter's uid.
@@ -913,5 +930,56 @@ describe("moving an event to another calendar (PATCH with calendarId)", () => {
     expect(again.statusCode).toBe(404);
     expect(at(id, e)!.title).toBe("Renamed");
     expect(at("me", e)).toBeUndefined();
+  });
+});
+
+describe("feed link abuse (unauthenticated write amplification)", () => {
+  const token = () => Array.from({ length: 32 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+  const fetchFrom = (ip: string, t: string, headers: Record<string, string> = {}) =>
+    s.app.inject({ method: "GET", url: `/v1/ical/${t}.ics`, remoteAddress: ip, headers });
+
+  it("200 random tokens from one address create a bounded number of limiter docs, then get 429", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 200; i++) codes.push((await fetchFrom("203.0.113.7", token())).statusCode);
+    expect(s.limiter.keys.length).toBeLessThanOrEqual(100);
+    expect(s.limiter.keys.length).toBeGreaterThan(0);
+    expect(codes.slice(0, 100).every((c) => c === 404)).toBe(true);
+    expect(codes.slice(100).every((c) => c === 429)).toBe(true);
+    // Later requests are still refused before any Firestore call.
+    const before = s.limiter.keys.length;
+    expect((await fetchFrom("203.0.113.7", token())).statusCode).toBe(429);
+    expect(s.limiter.keys.length).toBe(before);
+  });
+
+  it("a spoofed X-Forwarded-For doesn't buy a fresh bucket, and another address is unaffected", async () => {
+    for (let i = 0; i < 100; i++) await fetchFrom("203.0.113.8", token());
+    expect((await fetchFrom("203.0.113.8", token(), { "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200)}` })).statusCode).toBe(429);
+    expect((await fetchFrom("203.0.113.9", token())).statusCode).toBe(404);
+  });
+
+  it("a real feed link still works from an address under its limit", async () => {
+    const made = (await s.call("POST", "/v1/me/calendar-feed")).json();
+    expect((await fetchFrom("203.0.113.10", new URL(made.url).pathname.replace(/^\/v1\/ical\/|\.ics$/g, ""))).statusCode).toBe(200);
+  });
+
+  it("answers 429, not 500, when the limiter's transaction fails on contention; other failures stay errors", async () => {
+    const run = async (err: unknown) => {
+      const db = { doc: () => ({}), runTransaction: async () => { throw err; } } as never;
+      const store = new FakeStore(() => now);
+      const app = buildApp({
+        verifier: new FakeVerifier(),
+        users: new FakeUsers(),
+        teams: new FakeTeamRepository(),
+        store,
+        calendar: new FakeCalendar(store),
+        browse: { repo: {} as BrowseRepository, limiter: new FirestoreRateLimiter(db), imageUrl: (p) => p },
+        publicUrl: "https://api.stall10.test",
+        now: () => now,
+      });
+      return (await app.inject({ method: "GET", url: `/v1/ical/${token()}.ics`, remoteAddress: "203.0.113.11" })).statusCode;
+    };
+    expect(await run(Object.assign(new Error("10 ABORTED: Too much contention on these documents."), { code: 10 }))).toBe(429);
+    expect(await run(new Error("Too much contention on these documents. Please try again."))).toBe(429);
+    expect(await run(Object.assign(new Error("permission denied"), { code: 7 }))).toBe(500);
   });
 });

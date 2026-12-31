@@ -6,7 +6,7 @@
 import { accountGateMessages, adultOnlyMessage, termsVersion } from "@stall10/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { FakeCipher, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
+import { FakeCipher, FakeMediaStorage, FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.js";
 
 const now = Date.UTC(2026, 10, 20, 12);
 const adult = {
@@ -28,6 +28,7 @@ function setup() {
     teams: new FakeTeamRepository(),
     store,
     personal: cipher,
+    media: new FakeMediaStorage(),
     now: () => now,
     writeLimits: false,
   });
@@ -60,6 +61,9 @@ const writes: Array<[string, "PUT" | "POST" | "PATCH" | "DELETE", string]> = [
   ["a tournament", "POST", "/v1/tournaments"],
   ["a block", "PUT", "/v1/me/blocks/u2"],
   ["a calendar", "POST", "/v1/me/calendars"],
+  ["an upload", "POST", "/v1/uploads"],
+  ["an upload completion", "POST", "/v1/uploads/up1/complete"],
+  ["an upload deletion", "DELETE", "/v1/uploads/up1"],
   ["a team deletion", "DELETE", "/v1/teams/t1"],
 ];
 

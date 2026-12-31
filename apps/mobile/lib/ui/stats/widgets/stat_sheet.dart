@@ -162,7 +162,7 @@ class _StatSheetTableState extends State<StatSheetTable> {
     final heading = WidgetStatePropertyAll(c.field);
     final headingText = TextStyle(
       fontFamily: appFont,
-      fontSize: 11.5,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.4,
       color: c.muted,

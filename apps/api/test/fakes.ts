@@ -15,9 +15,11 @@ import { AlreadyExists, type Data, type DocStore, deleteField, serverTime, type 
  * "oldterms:" (agreed an older Terms version).
  */
 export class FakeVerifier implements TokenVerifier {
-  async verifyIdToken(token: string): Promise<Caller> {
+  async verifyIdToken(token: string, checkRevoked?: boolean): Promise<Caller> {
     const [kind, uid, name] = token.split(":");
-    const known = ["token", "staff", "fresh", "unverified", "noage", "noterms", "bare", "oldterms"];
+    // "revokedstaff": a staff token whose account was disabled or signed out: valid until checkRevoked looks.
+    if (kind === "revokedstaff" && checkRevoked) throw new Error("id-token-revoked");
+    const known = ["token", "staff", "revokedstaff", "fresh", "unverified", "noage", "noterms", "bare", "oldterms"];
     if (!kind || !known.includes(kind) || !uid) throw new Error("bad token");
     // "fresh": signed in just now (auth_time in the future of any test clock).
     return {
@@ -27,7 +29,7 @@ export class FakeVerifier implements TokenVerifier {
       emailVerified: kind !== "unverified" && kind !== "bare",
       ...(kind !== "noage" && kind !== "bare" && { ageOk: true }),
       ...(kind !== "noterms" && kind !== "bare" && { terms: kind === "oldterms" ? termsVersion - 1 : termsVersion }),
-      ...(kind === "staff" && { staff: true }),
+      ...((kind === "staff" || kind === "revokedstaff") && { staff: true }),
       ...(kind === "fresh" && { authTime: 9_999_999_999 }),
     };
   }

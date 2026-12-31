@@ -21,7 +21,7 @@ import { MemberImage } from "./MemberImage";
 import Link from "next/link";
 import { PostCard } from "./PostCard";
 import { DashboardLayout, ProfileCard, StatTiles, TeamList } from "./ProfileDashboard";
-import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useConfirm, useNotify } from "@/components/ui/ConfirmDialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { RosterSpots } from "./RosterSpots";
@@ -182,6 +182,7 @@ export function MediaGrid({ posts, first }: { posts: ProfilePage["posts"]; first
 /** The page for one player once loaded (exported for the component tests). */
 export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePage; locked: boolean }) {
   const askConfirm = useConfirm();
+  const notify = useNotify();
   const { posts } = page;
   // The cover just saved from the editor (the page's copy is as of when it loaded); the id is the default design's seed.
   const [savedCover, setSavedCover] = useState<{ headerUrl?: string; coverPreset?: string } | null>(null);
@@ -269,7 +270,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
               <Button
                 onClick={async () => {
                   if ((await askConfirm({ title: `Unblock ${first}?`, message: "You'll see each other's posts and can follow and message again.", confirmLabel: "Unblock" }))) {
-                    void unblockPerson(user, uid).catch((e) => alert((e as Error).message));
+                    void unblockPerson(user, uid).catch((e) => notify((e as Error).message));
                   }
                 }}
               >

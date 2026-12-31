@@ -859,7 +859,7 @@ class _Timeline extends StatelessWidget {
                         foregroundColor: c.accent,
                         backgroundColor: Colors.transparent,
                         side: BorderSide(color: c.accent),
-                        minimumSize: const Size(0, 40),
+                        minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -912,7 +912,7 @@ class _Timeline extends StatelessWidget {
                     Text(
                       'STEP $captionStep NOTE',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
                         color: c.muted,

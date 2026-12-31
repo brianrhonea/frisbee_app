@@ -97,7 +97,10 @@ export default defineConfig({
     {
       name: "routes",
       testMatch: /routes\.spec\.ts/,
-      dependencies: widths.map((w) => w.name),
+      // A failing width project marks this project "did not run". It must follow the width projects in a full run
+      // (the tournament-header-action spec holds the same stub port in one of them), so for a run on its own use
+      // E2E_ROUTES_ALONE=1 pnpm exec playwright test --project=routes (no dependencies, so it always runs).
+      dependencies: process.env.E2E_ROUTES_ALONE === "1" ? [] : widths.map((w) => w.name),
       use: { ...devices["Desktop Chrome"], viewport: { width: 1024, height: 768 } },
     },
     ...motion,

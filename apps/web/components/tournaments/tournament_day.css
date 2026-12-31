@@ -6,7 +6,7 @@
 .tournament-day .muted { color: var(--board-muted); }
 .tournament-day-when {
   display: inline-flex; align-items: center; gap: 6px;
-  color: var(--board-muted); font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--board-muted); font-size: var(--text-caption-size); font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
 }
 .tournament-day-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
 .tournament-day-name { color: var(--on-board); font-weight: 700; text-decoration: none; }
@@ -22,7 +22,7 @@
 /* A game being played (F1): LIVE NOW and the running score from the team's side. */
 .tournament-day-live {
   display: inline-flex; align-items: center; gap: 6px;
-  color: var(--on-board); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em;
+  color: var(--on-board); font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.08em;
 }
 .tournament-day-headline { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
 .tournament-day-headline .tournament-day-vs { min-width: 0; overflow-wrap: anywhere; }

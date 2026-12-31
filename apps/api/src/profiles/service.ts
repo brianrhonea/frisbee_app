@@ -173,7 +173,9 @@ export class ProfileService {
   /** Who may start a conversation with them (users/{uid}.messagePolicy; default everyone). */
   async messagePolicy(caller: Caller): Promise<{ messagePolicy: MessagePolicy }> {
     const v = (await this.store.get(p.user(caller.uid)))?.messagePolicy;
-    return { messagePolicy: messagePolicies.includes(v as MessagePolicy) ? (v as MessagePolicy) : "everyone" };
+    // Unset is everyone; an unknown value is enforced as nobody (messages/service.ts policyOf), so show that.
+    if (v === undefined || v === null) return { messagePolicy: "everyone" };
+    return { messagePolicy: messagePolicies.includes(v as MessagePolicy) ? (v as MessagePolicy) : "nobody" };
   }
 
   /** Sets it on their own users doc, as the app's Settings does (merge). */

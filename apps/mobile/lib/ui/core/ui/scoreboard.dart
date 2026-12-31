@@ -138,7 +138,7 @@ class SectionHeader extends StatelessWidget {
               style: TextButton.styleFrom(
                 foregroundColor: c.accent,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size(44, 36),
+                minimumSize: const Size(48, 48),
                 textStyle: const TextStyle(
                   fontFamily: appFont,
                   fontSize: 13,

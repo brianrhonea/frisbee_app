@@ -91,7 +91,7 @@ class TournamentDayCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: c.onFeature,
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
                   ),
@@ -143,7 +143,7 @@ class TournamentDayCard extends StatelessWidget {
                         'LIVE NOW',
                         style: TextStyle(
                           color: c.onFeature,
-                          fontSize: 10.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
                         ),
@@ -158,7 +158,7 @@ class TournamentDayCard extends StatelessWidget {
                         .toUpperCase(),
                     style: TextStyle(
                       color: c.onFeatureMuted,
-                      fontSize: 10.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.8,
                     ),

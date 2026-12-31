@@ -1,13 +1,13 @@
 import { expect, test as setup } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { seedWorld } from "./world/seed.mjs";
+import { loadSeed } from "./world/loadSeed";
 
 // Seeds the synthetic world (emulators only) and signs Ada in through the real sign-in form,
 // saving the browser state, IndexedDB included, for the signed-in projects.
 setup("seed the world and sign Ada in", async ({ page }) => {
   setup.setTimeout(180_000);
-  const w = await seedWorld();
+  const w = await (await loadSeed()).seedWorld();
   mkdirSync("review/web/.auth", { recursive: true });
   writeFileSync("review/web/.auth/world.json", JSON.stringify(w));
   await page.goto("/sign-in");

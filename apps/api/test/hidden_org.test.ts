@@ -103,6 +103,7 @@ describe("joining, requests, invites, codes and links", () => {
     store.put("users/new/teamInvites/hy1", { teamId: "hy1", teamName: "Hylite", kind: "organization", invitedBy: "owner", invitedByName: "O", createdAt: new Date(now) });
     expect((await call("POST", "/v1/me/team-invites/hy1/accept", "new", {})).statusCode).toBe(404);
     unchanged();
+    store.put("profiles/new", { adult: true, name: "New" });
     expect((await call("POST", "/v1/teams/plain1/invites", "owner", { uid: "new" })).statusCode).toBe(200);
   });
 

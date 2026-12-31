@@ -168,6 +168,12 @@ describe("join requests", () => {
     expect(s.store.doc(R)).toEqual({ name: "Nia", createdAt: new Date(now) });
   });
 
+  it("turns away a suspended caller", async () => {
+    s.store.put("limits/new", { suspended: true });
+    expect((await s.call("POST", "/v1/teams/t1/join-requests", "new", {})).statusCode).toBe(403);
+    expect(s.store.doc(R)).toBeUndefined();
+  });
+
   it("turns away a muted caller", async () => {
     s.store.put("limits/new", { mutedUntil: new Date(now + 60_000) });
     expect((await s.call("POST", "/v1/teams/t1/join-requests", "new", {})).statusCode).toBe(429);
@@ -240,7 +246,34 @@ describe("join requests", () => {
 
 describe("invites (teamInvites, acceptInvite)", () => {
   const I = "users/new/teamInvites/t1";
-  beforeEach(() => s.store.put(T, seedTeam()));
+  beforeEach(() => {
+    s.store.put(T, seedTeam());
+    for (const u of ["new", "new2", "new3", "p1"]) s.store.put(`profiles/${u}`, { adult: true, name: u });
+  });
+
+  it("refuses a suspended inviter (403) and writes no invite", async () => {
+    s.store.put("limits/mgr", { suspended: true });
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "new" })).statusCode).toBe(403);
+    expect(s.store.doc(I)).toBeUndefined();
+  });
+
+  it("refuses a blocked pair (the API stores a block both ways), a muted inviter and a non-adult invitee; a normal invite works", async () => {
+    // Blocks are stored both ways (moderation service), so either side blocking writes both docs.
+    s.store.put("users/mgr/blocks/new", { createdAt: new Date(now) });
+    s.store.put("users/new/blocks/mgr", { createdAt: new Date(now) });
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "new" })).statusCode).toBe(403);
+    s.store.docs.delete("users/mgr/blocks/new");
+    s.store.docs.delete("users/new/blocks/mgr");
+    s.store.put("limits/mgr", { mutedUntil: new Date(now + 60_000) });
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "new" })).statusCode).toBe(429);
+    s.store.docs.delete("limits/mgr");
+    s.store.put("profiles/minor", { name: "Minor" });
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "minor" })).statusCode).toBe(403);
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "ghost" })).statusCode).toBe(403);
+    expect(s.store.doc(I)).toBeUndefined();
+    expect((await s.call("POST", "/v1/teams/t1/invites", "mgr", { uid: "new" })).statusCode).toBe(200);
+    expect(s.store.doc(I)).toBeDefined();
+  });
 
   it("a manageMembers admin invites someone, named from the Auth record", async () => {
     s.users.records.set("mgr", { name: "Max Real" });
@@ -1029,6 +1062,7 @@ describe("club teams are for players 16 and over", () => {
 
   describe("invites", () => {
     it("anyone may be invited (their age is private), and the check is at accept", async () => {
+      s.store.put("profiles/kid", { adult: true, name: "Kid" });
       expect((await s.call("POST", "/v1/teams/t1/invites", "owner", { uid: "kid" })).statusCode).toBe(200);
       await born("kid", turns16Tomorrow);
       const res = await s.call("POST", "/v1/me/team-invites/t1/accept", "kid", {});

@@ -180,6 +180,6 @@ These came out of the code check and will cause rejections or wrong answers:
 - [ ] Age rating questionnaires (§5).
 
 **Build**
-- [ ] Version `1.0.0` (or chosen) in `pubspec.yaml`, prod flavor, built with `--dart-define-from-file=secrets.local.json`.
+- [ ] Version `1.0.0` (or chosen) in `pubspec.yaml`, prod flavor, built with `--dart-define-from-file=secrets.prod.local.json` (never `secrets.local.json`, which is dev).
 - [ ] TestFlight / internal-testing pass on a real phone.
 - [ ] Planned soon: tournament links open the app (board task LNK1).

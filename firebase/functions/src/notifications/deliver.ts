@@ -47,8 +47,16 @@ export async function deliver(
   );
 }
 
+/** Whether either of [a] and [b] has blocked the other (users/{x}/blocks/{y}). */
+async function blockedPair(db: Firestore, a: string, b: string): Promise<boolean> {
+  const [x, y] = await Promise.all([db.doc(`users/${a}/blocks/${b}`).get(), db.doc(`users/${b}/blocks/${a}`).get()]);
+  return x.exists || y.exists;
+}
+
 async function deliverTo(db: Firestore, messaging: Messaging, uid: string, notice: Notice) {
   const user = db.collection("users").doc(uid);
+  // Nothing from someone this person blocked or who blocked them (the API writes a block under both people).
+  if (notice.actorId && notice.actorId !== uid && (await blockedPair(db, uid, notice.actorId))) return;
   const prefs = ((await user.collection("settings").doc("notifications").get()).data() ?? {}) as Prefs;
   // An @mention of the member reaches them in a room they muted.
   if (!wants(prefs, notice.category, notice.teamId, notice.ignoresRoomMute ? undefined : notice.roomId, notice.conversationId)) return;

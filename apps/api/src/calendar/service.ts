@@ -35,6 +35,7 @@ import type { Caller, UserLookup } from "../auth.js";
 import { ApiError, fromZod, parseBody } from "../errors.js";
 import { docIdParam, sameIdOnly } from "../ids.js";
 import { checkNotMuted, nameMax, text } from "../posts/author.js";
+import { checkNotBlocked } from "../moderation/service.js";
 import { type Data, type DocStore, serverTime } from "../store.js";
 import type { CalendarRepository } from "./repository.js";
 import { clip } from "../teams/access.js";
@@ -339,8 +340,11 @@ export class CalendarService {
     if (uid === caller.uid) throw new ApiError("invalid_argument", "This calendar is already yours.");
     // A calendar whose id is the invitee's uid would stand in for their My calendar.
     if (uid === cal.id) throw new ApiError("invalid_argument", "That calendar can't be shared with them.");
+    await checkNotBlocked(this.store, caller.uid, uid);
     await checkNotMuted(this.store, caller.uid, this.now());
-    if (!(await this.person(uid))) throw new ApiError("not_found", "That player doesn't have a Hylite profile.");
+    const invitee = await this.store.get(p.profile(uid));
+    if (!invitee) throw new ApiError("not_found", "That player doesn't have a Hylite profile.");
+    if (invitee.adult !== true) throw new ApiError("permission_denied", "You can't invite that player.");
     await this.store.transact(async (tx) => {
       const d = await tx.get(p.calendar(cal.id));
       const now = d && parse(cal.id, d);

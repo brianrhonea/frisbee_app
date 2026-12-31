@@ -24,6 +24,7 @@ import 'package:frisbee_app/utils/result.dart';
 
 import '../testing/fakes.dart';
 import '../testing/voice_fakes.dart';
+import '../ui_harness/harness.dart';
 
 void main() {
   // u1 is signed in (testUser).
@@ -714,6 +715,25 @@ void main() {
     await tester.pump();
     expect(vm.selectedId, 'caps');
     expect(find.text('No messages yet'), findsOneWidget);
+  });
+
+  testWidgets('the room rows fit at text scale 2.0', (tester) async {
+    joinAs(TeamRole.captain);
+    final vm = ChatListViewModel(
+      teamId: 't1',
+      teamRepository: teams,
+      chatRepository: chats,
+      authRepository: auth,
+      voiceRepository: voice,
+    );
+    addTearDown(vm.dispose);
+    await expectNoOverflowWithLargeText(
+      tester,
+      withRepos(ChatTab(viewModel: vm)),
+      width: 390,
+      height: 800,
+    );
+    expect(find.text('captains'), findsWidgets);
   });
 
   testWidgets('press and hold a room to mute it: no unread dot, a bell-off '

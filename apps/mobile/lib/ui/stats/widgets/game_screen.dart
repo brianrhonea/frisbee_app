@@ -386,10 +386,7 @@ class UndoBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
+          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
           onPressed: vm.canUndo ? vm.undo : null,
           icon: const Icon(Icons.undo, size: 18),
           label: const Text('Undo last'),
@@ -416,7 +413,7 @@ class _Scoreboard extends StatelessWidget {
       color: c.onFeature,
     );
     final soft = TextStyle(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.8,
       color: c.onFeatureMuted,
@@ -710,7 +707,7 @@ class _LineupCard extends StatelessWidget {
                       child: Text(
                         l.side?.short ?? '•',
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
