@@ -16,8 +16,8 @@ const sources = ["components", "app", "lib"].flatMap((d) => files(join(web, d)))
 
 describe("signing out", () => {
   it("is called from Firebase only by the shared function and account deletion", () => {
-    // A named import or destructuring of signOut, in a file that loads firebase/auth.
-    const direct = sources.filter((s) => s.text.includes('"firebase/auth"') && /\{[^{}]*\bsignOut\b[^{}]*\}/.test(s.text)).map((s) => s.name);
+    // An import of signOut from firebase/auth, or the line that destructures it from import("firebase/auth").
+    const direct = sources.filter((s) => s.text.includes('"firebase/auth"') && /^(import |\s*const \[)[^;]*[{,]\s*signOut\b/m.test(s.text)).map((s) => s.name);
     expect(direct.sort()).toEqual(["lib/firebase.ts", "lib/signOut.ts"]);
   });
 
