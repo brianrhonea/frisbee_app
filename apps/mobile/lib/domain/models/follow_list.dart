@@ -12,6 +12,9 @@ enum FollowRelation { self, following, requested, none }
 const followListSearchMin = 2;
 const followListSearchMax = 50;
 
+/// The most people one search answers with.
+const followListSearchLimit = 50;
+
 /// Someone in a follow list: their card only, even when they're private.
 class FollowPerson {
   const FollowPerson({

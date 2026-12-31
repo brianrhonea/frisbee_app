@@ -183,6 +183,7 @@ class _FollowListViewState extends State<FollowListView>
                   SliverList.list(
                     children: [_More(key: ValueKey(next), viewModel: vm)],
                   ),
+                if (vm.searchCapped) _capped(),
               ],
               const SliverPadding(
                 padding: EdgeInsets.only(bottom: AppSpace.xl),
@@ -265,6 +266,23 @@ class _FollowListViewState extends State<FollowListView>
       ),
     ];
   }
+
+  /// Under a search's results when it answered as many as it can.
+  Widget _capped() => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.pageEdge,
+      AppSpace.md,
+      AppSpace.pageEdge,
+      0,
+    ),
+    sliver: SliverToBoxAdapter(
+      child: Text(
+        'Showing the first $followListSearchLimit. Type more to narrow it.',
+        textAlign: TextAlign.center,
+        style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
+      ),
+    ),
+  );
 
   Widget _fill(Widget child) =>
       SliverFillRemaining(hasScrollBody: false, child: child);

@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.123
+
+- **Signing out with something unsent:** you're asked first, "Sign out and delete unsent messages?". **Stay signed in** keeps them; **Sign out and delete** removes them from the phone.
+- **Deleting your account** also removes anything still waiting to send.
+- **Searching followers or following:** a search shows up to 50 people and tells you to type more when there may be others.
+
 ## 0.0.122
 
 - **Followers and following:** tap the numbers on a player's profile to see who follows them and who they follow, with the people you follow first, search and Follow buttons. Private players' lists open once they accept you.

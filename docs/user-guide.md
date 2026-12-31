@@ -153,9 +153,10 @@ events**: tournaments and leagues anyone can find, by type.
   **Following** to see the lists (on the website they open over the
   profile, or as a page on a phone). **People you follow** are listed
   first (on the Following list, **You both follow**), then **Everyone
-  else**. Search by name or @username (2 characters or more), and Follow,
-  unfollow or cancel a request from each row. A lock marks a private
-  account.
+  else**. Search by name or @username (2 characters or more); a search
+  shows up to 50 people, so type more if the one you want isn't there.
+  Follow, unfollow or cancel a request from each row. A lock marks a
+  private account.
 - **Followed by**: under a player's name you see people you follow who
   follow them. Tap it to open their followers.
 - **Private profiles**: you see the numbers and **Followed by**, but the
@@ -288,8 +289,13 @@ even if you close the app in between, and it's never posted twice.
 - Messages still waiting show at the end of the chat as **Waiting to
   send**. If one can't be sent (say you've left that chat), it says
   **Not sent**: **Try again** or **Discard** it. The rest still go.
-- Things wait for the account that sent them: sign out and they wait
-  until you sign back in.
+- Things wait for the account that queued them. If you **sign out** while
+  anything is still waiting or not sent, you're asked first: **Stay signed
+  in** keeps it, **Sign out and delete** removes it (and its attachments)
+  from that device for good. Deleting your account removes it too. If
+  your sign-in simply ends (it expired, say), nothing is deleted: it goes
+  when you sign back in. Another account on the same device never sees or
+  sends it.
 - Likes, reactions, RSVPs and edits need a connection.
 
 ### Teams

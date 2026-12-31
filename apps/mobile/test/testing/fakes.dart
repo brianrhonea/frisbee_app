@@ -250,12 +250,18 @@ class FakeAuthRepository extends AuthRepository {
   Future<Result<void>> signOut() => _run(() => setUser(null));
 
   @override
-  Future<Result<void>> deleteAccount() => _run(() {
-    if (!reauthenticated) throw Exception('Sign in again first.');
+  Future<Result<void>> deleteAccount() async {
+    if (nextError != null) return _run(() {});
+    if (!reauthenticated) {
+      return Result.error(Exception('Sign in again first.'));
+    }
     deleted = true;
-    _signedOutNotice = 'Account deleted successfully';
-    setUser(null);
-  });
+    if (currentUser?.uid case final uid?) await notifyAccountDeleted(uid);
+    return _run(() {
+      _signedOutNotice = 'Account deleted successfully';
+      setUser(null);
+    });
+  }
 
   /// What [exportData] answers; set an exception to fail it.
   Object exportResult = '{\n  "format": "stall10-data-export"\n}';

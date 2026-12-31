@@ -5,6 +5,7 @@ import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
 import '../../settings/widgets/settings_widgets.dart';
 import '../view_models/personal_details_viewmodel.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// Countries offered first (as on the website); others by their ISO code.
 const _countries = {
@@ -525,7 +526,7 @@ class _PersonalFormState extends State<_PersonalForm> {
                     const SizedBox(height: 4),
                     TextButton(
                       style: TextButton.styleFrom(foregroundColor: c.muted),
-                      onPressed: () => vm.signOut.execute(),
+                      onPressed: () => signOutAsking(context, vm.signOut),
                       child: const Text('Sign out'),
                     ),
                   ],
