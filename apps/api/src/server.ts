@@ -14,6 +14,7 @@ import { FirestoreCalendarRepository } from "./calendar/repository.js";
 import { FirestoreMeRepository } from "./me/repository.js";
 import { FirestoreReactorQueries } from "./reactions/reactor_queries.js";
 import { FirestoreSuggestedQueries } from "./me/suggested_repository.js";
+import { FirestoreFollowerQueries } from "./follows/list_queries.js";
 import { FirestoreExportRepository } from "./export/repository.js";
 import { buildApp, trustHops } from "./app.js";
 import { parseCorsOrigins } from "./cors.js";
@@ -149,7 +150,7 @@ const app = buildApp({
   teams: new FirestoreTeamRepository(db),
   reactorQueries: new FirestoreReactorQueries(db),
   cursorSecret: webServerKey,
-  me: { repo: new FirestoreMeRepository(db), imageUrl, suggested: new FirestoreSuggestedQueries(db) },
+  me: { repo: new FirestoreMeRepository(db), imageUrl, suggested: new FirestoreSuggestedQueries(db), followers: new FirestoreFollowerQueries(db) },
   exports: new FirestoreExportRepository(db),
   calendar: new FirestoreCalendarRepository(db),
   publicUrl: process.env.PUBLIC_API_URL || undefined,
