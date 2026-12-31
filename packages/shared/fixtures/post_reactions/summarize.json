@@ -1,0 +1,211 @@
+{
+  "about": "A parent document's reactionCounts as everyone sees them: only whole counts above 0 of known types, the total, and the most used types (up to 3, ties in picker order).",
+  "cases": [
+    {
+      "name": "nothing",
+      "input": null,
+      "counts": {},
+      "total": 0,
+      "top": []
+    },
+    {
+      "name": "empty",
+      "input": {},
+      "counts": {},
+      "total": 0,
+      "top": []
+    },
+    {
+      "name": "not a map",
+      "input": "like",
+      "counts": {},
+      "total": 0,
+      "top": []
+    },
+    {
+      "name": "a list",
+      "input": [
+        1,
+        2
+      ],
+      "counts": {},
+      "total": 0,
+      "top": []
+    },
+    {
+      "name": "one type",
+      "input": {
+        "like": 3
+      },
+      "counts": {
+        "like": 3
+      },
+      "total": 3,
+      "top": [
+        "like"
+      ]
+    },
+    {
+      "name": "all six",
+      "input": {
+        "like": 6,
+        "love": 5,
+        "fire": 4,
+        "clap": 3,
+        "haha": 2,
+        "wow": 1
+      },
+      "counts": {
+        "like": 6,
+        "love": 5,
+        "fire": 4,
+        "clap": 3,
+        "haha": 2,
+        "wow": 1
+      },
+      "total": 21,
+      "top": [
+        "like",
+        "love",
+        "fire"
+      ]
+    },
+    {
+      "name": "ties go in picker order",
+      "input": {
+        "wow": 2,
+        "fire": 2,
+        "like": 2,
+        "clap": 2
+      },
+      "counts": {
+        "like": 2,
+        "fire": 2,
+        "clap": 2,
+        "wow": 2
+      },
+      "total": 8,
+      "top": [
+        "like",
+        "fire",
+        "clap"
+      ]
+    },
+    {
+      "name": "most first",
+      "input": {
+        "like": 1,
+        "fire": 9,
+        "love": 4
+      },
+      "counts": {
+        "like": 1,
+        "love": 4,
+        "fire": 9
+      },
+      "total": 14,
+      "top": [
+        "fire",
+        "love",
+        "like"
+      ]
+    },
+    {
+      "name": "zero dropped",
+      "input": {
+        "like": 0,
+        "fire": 2
+      },
+      "counts": {
+        "fire": 2
+      },
+      "total": 2,
+      "top": [
+        "fire"
+      ]
+    },
+    {
+      "name": "negative dropped",
+      "input": {
+        "like": -3,
+        "fire": 2
+      },
+      "counts": {
+        "fire": 2
+      },
+      "total": 2,
+      "top": [
+        "fire"
+      ]
+    },
+    {
+      "name": "fraction dropped",
+      "input": {
+        "like": 1.5,
+        "fire": 2
+      },
+      "counts": {
+        "fire": 2
+      },
+      "total": 2,
+      "top": [
+        "fire"
+      ]
+    },
+    {
+      "name": "text dropped",
+      "input": {
+        "like": "3",
+        "fire": 2
+      },
+      "counts": {
+        "fire": 2
+      },
+      "total": 2,
+      "top": [
+        "fire"
+      ]
+    },
+    {
+      "name": "null dropped",
+      "input": {
+        "like": null,
+        "fire": 2
+      },
+      "counts": {
+        "fire": 2
+      },
+      "total": 2,
+      "top": [
+        "fire"
+      ]
+    },
+    {
+      "name": "unknown type dropped",
+      "input": {
+        "bogus": 4,
+        "like": 1
+      },
+      "counts": {
+        "like": 1
+      },
+      "total": 1,
+      "top": [
+        "like"
+      ]
+    },
+    {
+      "name": "a big count",
+      "input": {
+        "like": 20000
+      },
+      "counts": {
+        "like": 20000
+      },
+      "total": 20000,
+      "top": [
+        "like"
+      ]
+    }
+  ]
+}

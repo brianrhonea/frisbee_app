@@ -1,0 +1,228 @@
+{
+  "keywords": [
+    {
+      "name": "Pat Lee",
+      "username": "pat_lee",
+      "keywords": [
+        "p",
+        "pa",
+        "pat",
+        "l",
+        "le",
+        "lee",
+        "pat_",
+        "pat_l",
+        "pat_le",
+        "pat_lee"
+      ]
+    },
+    {
+      "name": "Pat Lee",
+      "username": null,
+      "keywords": [
+        "p",
+        "pa",
+        "pat",
+        "l",
+        "le",
+        "lee"
+      ]
+    },
+    {
+      "name": "Ana María",
+      "username": "ana.maria",
+      "keywords": [
+        "a",
+        "an",
+        "ana",
+        "m",
+        "ma",
+        "mar",
+        "marí",
+        "maría",
+        "mari",
+        "maria",
+        "ana.",
+        "ana.m",
+        "ana.ma",
+        "ana.mar",
+        "ana.mari",
+        "ana.maria"
+      ]
+    },
+    {
+      "name": "X",
+      "username": "averyveryverylongname",
+      "keywords": [
+        "x",
+        "a",
+        "av",
+        "ave",
+        "aver",
+        "avery",
+        "averyv",
+        "averyve",
+        "averyver",
+        "averyvery",
+        "averyveryv",
+        "averyveryve",
+        "averyveryver",
+        "averyveryvery",
+        "averyveryveryl",
+        "averyveryverylo",
+        "averyveryverylon",
+        "averyveryverylong",
+        "averyveryverylongn",
+        "averyveryverylongna",
+        "averyveryverylongnam"
+      ]
+    }
+  ],
+  "usernames": [
+    {
+      "input": " @Pat_Lee ",
+      "normalized": "pat_lee",
+      "problem": null
+    },
+    {
+      "input": "ab",
+      "normalized": "ab",
+      "problem": "At least 3 characters"
+    },
+    {
+      "input": "abcdefghijklmnopqrstu",
+      "normalized": "abcdefghijklmnopqrstu",
+      "problem": "At most 20 characters"
+    },
+    {
+      "input": "pat lee",
+      "normalized": "pat lee",
+      "problem": "Use only letters, numbers, _ and ."
+    },
+    {
+      "input": ".pat",
+      "normalized": ".pat",
+      "problem": "Periods can't be first, last or doubled"
+    },
+    {
+      "input": "pat.",
+      "normalized": "pat.",
+      "problem": "Periods can't be first, last or doubled"
+    },
+    {
+      "input": "p..at",
+      "normalized": "p..at",
+      "problem": "Periods can't be first, last or doubled"
+    },
+    {
+      "input": "Admin",
+      "normalized": "admin",
+      "problem": "That username is reserved"
+    },
+    {
+      "input": "ok.name_1",
+      "normalized": "ok.name_1",
+      "problem": null
+    }
+  ],
+  "displayNames": [
+    {
+      "name": null,
+      "first": "",
+      "last": "",
+      "missing": true,
+      "suggestion": ""
+    },
+    {
+      "name": "",
+      "first": "",
+      "last": "",
+      "missing": true,
+      "suggestion": ""
+    },
+    {
+      "name": "   ",
+      "first": "",
+      "last": "",
+      "missing": true,
+      "suggestion": ""
+    },
+    {
+      "name": "Pat Lee",
+      "first": "Pat",
+      "last": "Lee",
+      "missing": false,
+      "suggestion": "pat.lee"
+    },
+    {
+      "name": "  Pat   Lee  ",
+      "first": "Pat",
+      "last": "Lee",
+      "missing": false,
+      "suggestion": "pat.lee"
+    },
+    {
+      "name": "Mary Ann Smith",
+      "first": "Mary",
+      "last": "Ann Smith",
+      "missing": false,
+      "suggestion": "mary.ann.smith"
+    },
+    {
+      "name": "Cher",
+      "first": "Cher",
+      "last": "",
+      "missing": false,
+      "suggestion": "cher"
+    },
+    {
+      "name": "Ana María López",
+      "first": "Ana",
+      "last": "María López",
+      "missing": false,
+      "suggestion": "ana.mar.a.l.pez"
+    },
+    {
+      "name": "pat@privaterelay.appleid.com",
+      "first": "",
+      "last": "",
+      "missing": true,
+      "suggestion": "pat.privaterelay.app"
+    },
+    {
+      "name": "Bartholomew-Maximilian-Fitzgerald-Wolfe Jr",
+      "first": "Bartholomew-Maximilian-Fitzger",
+      "last": "Jr",
+      "missing": false,
+      "suggestion": "bartholomew.maximili"
+    },
+    {
+      "name": "X Averyveryverylongsurnamethatgoesonandon",
+      "first": "X",
+      "last": "Averyveryverylongsurnamethatgo",
+      "missing": false,
+      "suggestion": "x.averyveryverylongs"
+    },
+    {
+      "name": "李 小龙",
+      "first": "李",
+      "last": "小龙",
+      "missing": false,
+      "suggestion": ""
+    },
+    {
+      "name": "O'Brien, Seán",
+      "first": "O'Brien,",
+      "last": "Seán",
+      "missing": false,
+      "suggestion": "o.brien.se.n"
+    },
+    {
+      "name": "admin",
+      "first": "admin",
+      "last": "",
+      "missing": false,
+      "suggestion": ""
+    }
+  ]
+}

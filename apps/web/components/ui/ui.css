@@ -1,0 +1,490 @@
+/* Shared components (Sprint 2 C1-C4): StatusPill, Button, SegmentedTabs,
+   FilterChips, Avatar, TeamLogo, AvatarStack. Semantic tokens only, so light,
+   dark and system follow site.css. Parity with the app's StatusPill, AppButton,
+   SegmentedTabs, FilterChip, Avatar, TeamLogo, AvatarStack. */
+
+/* --- StatusPill ----------------------------------------------------------- */
+.ui-pill {
+  display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; max-width: 100%;
+  padding: 3px 10px; border-radius: var(--radius-pill); white-space: nowrap;
+  background: var(--field); color: var(--ink-soft);
+  font-size: var(--text-caption-size); font-weight: 700; line-height: 16px;
+}
+.ui-pill-icon { display: inline-grid; place-items: center; flex: none; }
+.ui-pill-neutral { background: var(--field); color: var(--ink-soft); }
+.ui-pill-accent { background: var(--accent-soft); color: var(--accent-ink); }
+.ui-pill-success { background: var(--success-soft); color: var(--success); }
+.ui-pill-attention { background: var(--disc-soft); color: var(--disc-ink); }
+.ui-pill-live { background: var(--live-soft); color: var(--live-ink); }
+.ui-pill-error { background: var(--error-soft); color: var(--error); }
+
+/* --- SegmentedTabs and FilterChips ------------------------------------------
+   One scrolling bar of 48 px targets (the button) that draw a smaller face
+   (.ui-face). The bar scrolls sideways instead of wrapping, so it holds up at
+   large text and narrow widths. Selection is a filled indigo face (--chip-on)
+   with heavier text, plus aria-selected / aria-checked / aria-pressed. */
+.ui-tabs {
+  display: flex; align-items: center; gap: var(--space-xs); min-width: 0; max-width: 100%;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+/* A fade at the end that has more (set by the component while the bar overflows). */
+.ui-tabs[data-edges="end"] { mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.ui-tabs[data-edges="start"] { mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.ui-tabs[data-edges="both"] { mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.ui-tabs::-webkit-scrollbar { display: none; }
+.ui-tabs > button {
+  flex: none; display: inline-flex; align-items: center; min-height: 48px; padding: 0; border: 0; background: none;
+  color: var(--muted); font: inherit; font-size: var(--text-secondary-size); font-weight: 600; line-height: 20px; cursor: pointer;
+}
+.ui-tabs > button:disabled { opacity: 0.45; cursor: default; }
+.ui-face {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-lg); border-radius: var(--radius-pill);
+  white-space: nowrap; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.ui-tabs > button:hover:not(:disabled) { color: var(--ink); }
+/* One ring on the face, not the 48 px target. */
+.ui-tabs > button:focus-visible { outline: none; }
+.ui-tabs > button:focus-visible .ui-face { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Segmented: a track with the selected segment filled. */
+.ui-tabs-segmented { width: fit-content; padding: 0 var(--space-xs); gap: 0; background: var(--field); border: 1px solid var(--line); border-radius: var(--radius-pill); }
+.ui-tabs-segmented .ui-face { margin: var(--space-xs) 0; }
+.ui-tabs-segmented > button[aria-selected="true"] { color: var(--on-chip-on); font-weight: 700; }
+/* The pointer left over the selected tab must not turn its label to ink on the indigo fill (contrast). */
+.ui-tabs-segmented > button[aria-selected="true"]:hover:not(:disabled) { color: var(--on-chip-on); }
+.ui-tabs-segmented > button[aria-selected="true"] .ui-face { background: var(--chip-on); }
+
+/* Underline: a line under the tabs, the selected one in accent. */
+.ui-tabs-underline {
+  gap: 0; padding-inline: var(--space-xs); margin-inline: calc(-1 * var(--space-xs));
+  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat;
+}
+.ui-tabs-underline > button { min-height: 48px; border-bottom: 2px solid transparent; font-weight: 700; }
+.ui-tabs-underline .ui-face { min-height: 44px; padding: 0 14px; border-radius: var(--radius-control); }
+.ui-tabs-underline > button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.ui-tabs-underline > button:focus-visible .ui-face { outline-offset: -2px; }
+
+/* Chips: outlined, filled indigo when on. */
+.ui-chips { gap: var(--space-sm); padding-inline: var(--space-xs); margin-inline: calc(-1 * var(--space-xs)); }
+.ui-chips .ui-face { min-height: 36px; margin: 6px 0; padding: 0 14px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); }
+.ui-chips > button:hover:not(:disabled) .ui-face { border-color: var(--accent); }
+.ui-chips > button[aria-pressed="true"] .ui-face, .ui-chips > button[aria-checked="true"] .ui-face {
+  background: var(--chip-on); border-color: var(--chip-on); color: var(--on-chip-on); font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) { .ui-face { transition: none; } }
+
+/* --- Avatar, TeamLogo, AvatarStack -------------------------------------------
+   .avatar (person) is in app.css with its hooks; this is the team logo, the
+   stack's "+N" and the image fit. One tone per kind, from tokens. */
+.ui-logo {
+  display: inline-grid; place-items: center; flex: none; line-height: 1; overflow: hidden; object-fit: cover;
+  font-family: var(--font-score); font-weight: 800; letter-spacing: 0.01em; box-sizing: border-box;
+}
+.ui-logo-team, .ui-logo-community, .ui-logo-organization { border-radius: 27%; }
+.ui-logo-team { background: var(--team); color: var(--on-media); }
+.ui-logo-community { border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+.ui-logo-organization { border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
+img.ui-logo { background: var(--field); }
+/* The light team blue is for dark text; the logo's light initials need a deeper blue in dark mode. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ui-logo-team { background: color-mix(in srgb, var(--team) 50%, var(--board)); }
+}
+:root[data-theme="dark"] .ui-logo-team { background: color-mix(in srgb, var(--team) 50%, var(--board)); }
+
+.avatar-stack-more {
+  display: inline-grid; place-items: center; flex: none; box-sizing: content-box; border-radius: 50%;
+  border: 2px solid var(--card); background: var(--field); color: var(--ink-soft); font-weight: 800; line-height: 1; white-space: nowrap;
+}
+.avatar svg { display: block; }
+
+/* --- DateBadge (outside the team hub, whose own .date-tile rules still win) -- */
+.ui-date.date-tile {
+  display: grid; place-items: center; align-content: center; gap: 1px; flex: none; width: 48px; height: 50px;
+  border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-ink); line-height: 1;
+}
+.ui-date.date-tile small { font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.ui-date.date-tile b { font-family: var(--font-score); font-weight: 800; font-size: 1.55rem; letter-spacing: -0.01em; }
+
+/* --- CalendarBlock: month over day over weekday, as wide as its widest word so nothing is clipped ------ */
+.ui-cal {
+  display: inline-grid; justify-items: center; align-content: center; flex: none; width: max-content; text-align: center; line-height: 1;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line-2); white-space: nowrap;
+}
+.ui-cal small { font-weight: 800; text-transform: uppercase; }
+.ui-cal b { font-family: var(--font-score); font-weight: 800; }
+.ui-cal .ui-cal-month { color: var(--accent); letter-spacing: 0.08em; }
+.ui-cal .ui-cal-weekday { color: var(--muted); letter-spacing: 0.04em; }
+.ui-cal-small { min-width: 64px; gap: 2px; padding: 6px 8px; border-radius: var(--radius-control); }
+.ui-cal-small small { font-size: 0.75rem; }
+.ui-cal-small b { font-size: 2rem; }
+.ui-cal-large { min-width: 84px; gap: 3px; padding: 10px 12px; border-radius: var(--radius); }
+.ui-cal-large small { font-size: 0.8125rem; }
+.ui-cal-large b { font-size: 2.75rem; }
+
+/* --- EventCard ------------------------------------------------------------ */
+.ui-event {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap;
+  padding: var(--space-md) var(--space-lg); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+}
+.ui-event-main { display: flex; align-items: center; gap: var(--space-md); flex: 1 1 220px; min-width: 0; min-height: 48px; color: inherit; text-decoration: none; }
+a.ui-event-main:hover .ui-event-title { text-decoration: underline; }
+.ui-event-body { display: grid; gap: 2px; min-width: 0; }
+.ui-event-title { font-size: var(--text-body-size); overflow-wrap: anywhere; }
+.ui-event-meta { color: var(--muted); font-size: var(--text-secondary-size); }
+.ui-event-pills { display: inline-flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.ui-event-selected { background: var(--accent-soft); border-color: var(--accent); }
+.ui-event-cancelled .ui-event-title { text-decoration: line-through; color: var(--muted); }
+
+/* Chat, Explore and video links: a grey date tile (accent only while the event needs an answer) and the 3-way RSVP. */
+.ui-event-quiet .ui-date.date-tile { width: 56px; height: 60px; background: var(--field); color: var(--ink); }
+.ui-event-quiet .ui-date.date-tile b { font-size: 1.75rem; }
+.ui-event-quiet.ui-event-needs .ui-date.date-tile { background: var(--accent-soft); color: var(--accent-ink); }
+.ui-rsvp { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; min-height: 48px; box-sizing: border-box; background: var(--field); border-radius: 12px; }
+.ui-rsvp button {
+  min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer;
+}
+.ui-rsvp button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--card); color: var(--ink); }
+.ui-rsvp button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 2px var(--accent); }
+.ui-rsvp-large { min-height: 56px; }
+.ui-rsvp-large button { min-height: 48px; }
+.ui-rsvp-count { font-weight: 400; color: var(--muted); }
+.ui-rsvp button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-rsvp button:disabled { opacity: 0.6; cursor: default; }
+
+/* --- CoverHeader ------------------------------------------------------------ */
+.ui-cover { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+/* 3:1 at any width, at most 220px tall (wider pages show a centred, shorter strip of the photo: object-fit cover). */
+.ui-cover-photo { position: relative; aspect-ratio: 3 / 1; max-height: 220px; width: 100%; background: linear-gradient(135deg, var(--accent-soft), var(--field)); }
+/* The default band (no cover photo), from tokens only: an accent wash into the band colour, a faint diagonal pattern, and the initials as a watermark. */
+.ui-cover-default {
+  position: relative; overflow: hidden;
+  background:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent) 0 2px, transparent 2px 18px),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, var(--card)), var(--field));
+}
+.ui-cover-default[data-initials]::after {
+  content: attr(data-initials); position: absolute; right: var(--space-lg); bottom: -0.18em; line-height: 1;
+  font-family: var(--font-score); font-weight: 800; font-size: 140px; letter-spacing: 0.02em; color: color-mix(in srgb, var(--accent) 16%, transparent); pointer-events: none;
+}
+.ui-cover-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ui-cover-body {
+  display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-lg); padding: 0 var(--space-lg) var(--space-lg);
+}
+/* 120px on a phone, growing with the screen; half of it overlaps the cover, the rest sits below. A ring in the page background colour. */
+.ui-cover-avatar { --pa: clamp(120px, 10vw, 160px); position: relative; z-index: 1; grid-row: 1 / span 2; margin-top: calc(var(--pa) * -0.5); align-self: start; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px var(--bg); width: fit-content; }
+.ui-cover-avatar .profile-avatar > .avatar, .ui-cover-avatar .profile-avatar-btn > .avatar { width: var(--pa) !important; height: var(--pa) !important; font-size: calc(var(--pa) * 0.42) !important; }
+.ui-cover-actions { grid-column: 2; justify-self: end; display: flex; gap: var(--space-sm); padding-top: var(--space-md); min-height: 48px; }
+/* The name and the stats card side by side; the card drops under the name when there is no room. */
+.ui-cover-id { grid-column: 1 / -1; margin-top: var(--space-sm); min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-md); }
+.ui-cover-text { flex: 1 1 14rem; min-width: 0; }
+.ui-cover-stats { flex: 0 1 auto; max-width: 100%; }
+.ui-cover-title { margin: 0; font-size: var(--text-heading3-size); font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.ui-cover-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--text-secondary-size); }
+.ui-cover-extra { grid-column: 1 / -1; margin-top: var(--space-md); }
+
+/* Variants (CoverHeader variant="team" | "profile"): a taller cover, a bigger picture half over its edge with a solid 6px ring in the
+   card colour, the name at 44px and the buttons on the name row. The picture size is --cover-pa; the default look is untouched. */
+.ui-cover--team { --cover-h: 240px; --cover-pa: 152px; --cover-radius: 32px; }
+.ui-cover--profile { --cover-h: 300px; --cover-pa: 184px; --cover-radius: 50%; }
+.ui-cover--team, .ui-cover--profile { border-radius: var(--radius-card); }
+.ui-cover--team .ui-cover-photo, .ui-cover--profile .ui-cover-photo { aspect-ratio: auto; height: var(--cover-h); max-height: none; }
+.ui-cover--team .ui-cover-body, .ui-cover--profile .ui-cover-body {
+  grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-xl); padding: 0 var(--space-xxl) var(--space-xl);
+}
+.ui-cover--team .ui-cover-avatar, .ui-cover--profile .ui-cover-avatar {
+  --pa: var(--cover-pa); grid-column: 1; grid-row: 1; background: var(--card); box-shadow: 0 0 0 6px var(--card); border-radius: var(--cover-radius);
+}
+.ui-cover--team .ui-cover-avatar .ui-logo { width: var(--pa) !important; height: var(--pa) !important; font-size: calc(var(--pa) * 0.42) !important; border-radius: var(--cover-radius) !important; }
+.ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 2; grid-row: 1; margin-top: 0; padding-top: var(--space-lg); }
+.ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: var(--space-lg); min-height: 0; }
+.ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2.75rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; }
+.ui-cover--team .ui-cover-sub, .ui-cover--profile .ui-cover-sub { margin-top: var(--space-xs); font-size: 15px; color: var(--ink-soft); }
+/* Team: the logo spans the name row and the meta row, so the meta line sits in the name column beside the logo. */
+.ui-cover--team .ui-cover-avatar { grid-row: 1 / span 2; }
+.ui-cover--team .ui-cover-extra { grid-column: 2; grid-row: 2; margin-top: var(--space-sm); }
+/* Profile: the about text on the left, the counts at the lower right. */
+.ui-cover-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-lg) var(--space-xl); margin-top: var(--space-lg); }
+.ui-cover-foot > .ui-cover-extra { flex: 1 1 22rem; min-width: 0; margin-top: 0; }
+.ui-cover-foot > .ui-cover-stats { margin-left: auto; }
+.ui-cover--profile .profile-stats { border-radius: var(--radius); }
+.ui-cover--profile .profile-stats li > a, .ui-cover--profile .profile-stats li > div { padding: var(--space-md) 22px; }
+.ui-cover--profile .profile-stats b { font-size: 30px; }
+.ui-cover--profile .bio { font-size: 17px; }
+@media (max-width: 900px) {
+  /* A name beside the 152px logo wraps badly at 44px here: 36px (the 560px rule below takes it to 32px). */
+  .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2.25rem; }
+  /* The buttons drop under the name, in a row. */
+  .ui-cover--team .ui-cover-actions, .ui-cover--profile .ui-cover-actions { grid-column: 1 / -1; grid-row: 2; justify-self: start; justify-content: flex-start; padding-top: var(--space-md); }
+  .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 2 / -1; }
+  .ui-cover--team .ui-cover-avatar { grid-row: 1 / span 2; }
+  .ui-cover--team .ui-cover-actions { grid-row: 3; }
+  .ui-cover--team .ui-cover-extra { grid-column: 2 / -1; }
+}
+@media (max-width: 560px) {
+  .ui-cover--team { --cover-h: 150px; --cover-pa: 112px; --cover-radius: 26px; }
+  .ui-cover--profile { --cover-h: 180px; --cover-pa: 128px; }
+  .ui-cover--team .ui-cover-body, .ui-cover--profile .ui-cover-body { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding: 0 var(--space-lg) var(--space-lg); }
+  .ui-cover--team .ui-cover-id, .ui-cover--profile .ui-cover-id { grid-column: 1; grid-row: 2; padding-top: var(--space-md); }
+  .ui-cover--team .ui-cover-avatar { grid-row: 1; }
+  .ui-cover--team .ui-cover-extra { grid-column: 1; grid-row: 3; }
+  .ui-cover--team .ui-cover-actions { grid-row: 4; }
+  .ui-cover--profile .ui-cover-actions { grid-row: 3; }
+  .ui-cover--team .ui-cover-title, .ui-cover--profile .ui-cover-title { font-size: 2rem; }
+  .ui-cover-foot > .ui-cover-stats { margin-left: 0; }
+}
+/* Profile header: the stats card, the avatar button and its camera, "Change cover", the inline edit form. */
+.profile-stats { list-style: none; margin: 0; padding: 0; display: flex; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--card); overflow: hidden; }
+.profile-stats li + li { border-left: 1px solid var(--line); }
+.profile-stats li > a, .profile-stats li > div { display: grid; justify-items: center; gap: 2px; padding: var(--space-sm) var(--space-md); min-width: 4.5rem; color: var(--ink); text-decoration: none; }
+.profile-stats b { font-family: var(--font-score); font-size: var(--text-heading3-size); font-weight: 800; line-height: 1.1; }
+.profile-stats span { color: var(--muted); font-size: var(--text-secondary-size); }
+.profile-stats a:hover { background: var(--field); }
+.profile-stats a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.profile-avatar { position: relative; display: inline-block; line-height: 0; border-radius: 50%; }
+.profile-avatar-btn { padding: 0; border: 0; background: none; cursor: zoom-in; color: inherit; }
+.profile-avatar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-avatar-camera, .ui-cover-action button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; }
+.profile-avatar-camera { position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; border-radius: 50%; }
+.profile-avatar-camera:hover, .ui-cover-action button:hover { background: var(--field); }
+.profile-avatar-camera:focus-visible, .ui-cover-action button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-cover-action { position: absolute; right: var(--space-sm); bottom: var(--space-sm); z-index: 2; display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: flex-end; }
+.ui-cover-action button { min-height: 44px; padding: 0 var(--space-md); border-radius: var(--radius-control); }
+.ui-cover-identity { display: grid; gap: var(--space-sm); }
+.profile-edit-more { display: grid; gap: var(--space-md); border-top: 1px solid var(--line); padding-top: var(--space-md); }
+.profile-edit-more h2 { margin: 0; font-size: var(--text-body-size); font-weight: 800; }
+.profile-edit-grid { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+.profile-edit-note { color: var(--muted); font-size: var(--text-secondary-size); margin: 0; }
+.profile-edit-handle { display: grid; gap: 2px; }
+.profile-edit-handle b { font-weight: 600; }
+.profile-edit-error { margin: 0; }
+.profile-edit-pictures { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* --- Edit profile (ProfileEditor): a sticky bar, then three cards in a centred column ------------------- */
+.pe-bar {
+  position: sticky; top: 64px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-lg);
+  padding: var(--space-md) var(--space-xxl); background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.pe-bar-text { flex: 1 1 240px; min-width: 0; }
+.pe-bar-text h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.pe-bar-text p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.pe-body { width: 100%; max-width: 880px; margin: 0 auto; padding: 28px var(--space-xxl) 56px; box-sizing: border-box; display: grid; gap: 20px; }
+.pe-card { display: grid; gap: 20px; padding: 24px 28px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.pe-card h2 { margin: 0; font-size: 19px; font-weight: 800; }
+.pe-sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.pe-photos { padding: 0; gap: 0; overflow: hidden; }
+.pe .pe-cover { position: relative; aspect-ratio: auto; max-height: none; height: 200px; overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), var(--field)); }
+.pe .pe-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pe-cover .ui-cover-action button { min-height: 44px; }
+.pe-photo-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; padding: 0 28px 24px; }
+.pe-photo { flex: none; margin-top: -66px; border-radius: 50%; box-shadow: 0 0 0 6px var(--card); background: var(--card); line-height: 0; position: relative; }
+.pe-photo .avatar { width: 132px !important; height: 132px !important; font-size: 52px !important; }
+.pe-photo-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pe-photo-actions .btn { min-height: 44px; }
+.pe .btn.pe-danger { color: var(--error); }
+.pe .ui-field > label, .pe .pe-label { font-weight: 600; font-size: var(--text-body-size); }
+.pe .ui-field { gap: 8px; }
+.pe-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); }
+.pe-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pe-readonly {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); min-height: 48px; padding: 0 14px;
+  border-radius: var(--radius-control); background: var(--field); color: var(--ink-soft);
+}
+.pe-readonly-note { color: var(--muted); font-size: 13px; }
+.pe-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.pe-radios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 520px; }
+.pe-radio {
+  min-height: 44px; border-radius: var(--radius-control); border: 1px solid var(--line-2); background: none; color: var(--ink-soft);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.pe-radio:hover { background: var(--field); }
+.pe-radio.on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+.pe-radio:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pe-note { margin: 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 599px) {
+  .pe-bar { top: 56px; padding: var(--space-md) var(--space-lg); }
+  .pe-body { padding: var(--space-lg) var(--space-lg) var(--space-xxxl); }
+  .pe-card { padding: var(--space-lg); }
+  .pe-photo-row { padding: 0 var(--space-lg) var(--space-lg); }
+  .pe-radios { max-width: none; }
+}
+
+/* The cover cropper dialog: a 3:1 frame, the desktop strip guide, the zoom row. */
+dialog.dialog:has(.cropper) { width: min(100% - 32px, 46rem); }
+.cropper { display: grid; gap: var(--space-md); }
+.cropper-frame { position: relative; aspect-ratio: 3 / 1; width: 100%; overflow: hidden; border-radius: var(--radius-control); background: #000; touch-action: none; cursor: grab; user-select: none; }
+.cropper-frame:active { cursor: grabbing; }
+.cropper-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cropper-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.cropper-dim { position: absolute; left: 0; right: 0; background: rgb(0 0 0 / 0.45); pointer-events: none; }
+.cropper-strip { position: absolute; left: 0; right: 0; border-block: 2px dashed #fff; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.cropper-strip span { margin-bottom: 2px; padding: 0 var(--space-sm); border-radius: var(--radius-control); background: rgb(0 0 0 / 0.6); color: #fff; font-size: var(--text-secondary-size); }
+.cropper-note { margin: 0; }
+.cropper-zoom { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: var(--space-sm); }
+.cropper-zoom input[type="range"] { width: 100%; accent-color: var(--accent); }
+.cropper-warn { margin: 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-control); background: var(--accent-soft); font-weight: 600; }
+
+/* The profile photo viewer: full screen, dark. */
+dialog.dialog:has(.ui-viewer) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; background: rgb(0 0 0 / 0.92); color: #fff; }
+dialog.dialog:has(.ui-viewer)::backdrop { background: rgb(0 0 0 / 0.92); }
+dialog.dialog > .ui-viewer { position: absolute; inset: 0; max-height: none; overflow: hidden; }
+.ui-viewer-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
+.ui-viewer-stage.zoomed { cursor: grab; }
+.ui-viewer-stage.dragging { cursor: grabbing; }
+.ui-viewer-img { max-width: 92%; max-height: 92%; object-fit: contain; transform-origin: center; will-change: transform; border-radius: var(--radius-control); }
+.ui-viewer-bar { position: absolute; left: 50%; bottom: var(--space-lg); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); border-radius: 999px; background: rgb(0 0 0 / 0.6); }
+.ui-viewer-level { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.ui-viewer-btn { color: #fff; background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.3); }
+.ui-viewer-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: rgb(255 255 255 / 0.25); }
+.ui-viewer-btn:disabled, .ui-viewer-btn[aria-disabled="true"] { opacity: 0.4; }
+.ui-viewer-btn[aria-disabled="true"] { cursor: default; }
+.ui-viewer-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ui-viewer-close { position: absolute; top: var(--space-md); right: var(--space-md); }
+
+/* Gallery mode of the viewer: counter, previous/next, a placeholder for a photo whose link isn't known yet. */
+.ui-viewer-btn { min-width: 44px; min-height: 44px; }
+.ui-viewer-count { position: absolute; top: var(--space-md); left: 50%; transform: translateX(-50%); padding: var(--space-xs) var(--space-md); border-radius: 999px; background: rgb(0 0 0 / 0.6); font-variant-numeric: tabular-nums; }
+.ui-viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); }
+.ui-viewer-nav.prev { left: var(--space-md); }
+.ui-viewer-nav.next { right: var(--space-md); }
+.ui-viewer-failed { margin: 0; padding: var(--space-lg); color: var(--on-media); text-align: center; }
+.ui-viewer-wait { width: min(92%, 420px); aspect-ratio: 4 / 5; border-radius: var(--radius-photo); background: var(--photo-placeholder); opacity: 0.5; }
+/* The "…" menu over the cover's top right (CoverMenu): a solid card-coloured disc so it reads on any photo, a 48px target. */
+.ui-cover-menu { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 3; display: flex; align-items: center; gap: var(--space-sm); }
+.ui-cover-menu-btn {
+  display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; cursor: pointer;
+  color: var(--ink); background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line);
+}
+.ui-cover-menu-btn:hover { background: var(--field); }
+.ui-cover-menu-btn:focus-visible, .ui-cover-menu-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-cover-menu-status { padding: var(--space-xs) var(--space-md); border-radius: var(--radius-control); background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: var(--text-secondary-size); }
+.ui-cover-menu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); min-width: 160px; display: grid; padding: 6px;
+  border-radius: var(--radius-control); background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+.ui-cover-menu-list button {
+  min-height: 44px; text-align: left; padding: var(--space-sm) var(--space-md); border-radius: 8px; border: 0; background: none;
+  color: var(--ink); font: inherit; cursor: pointer;
+}
+.ui-cover-menu-list button:hover { background: var(--field); }
+.ui-cover-menu-list button.danger { font-weight: 700; }
+
+/* --- SummaryTiles ------------------------------------------------------------- */
+.ui-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-md); }
+.ui-tile-face {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 72px; padding: var(--space-md) var(--space-sm);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); text-decoration: none; text-align: center;
+}
+a.ui-tile-face:hover { border-color: var(--line-2); }
+.ui-tile-value { font-family: var(--font-score); font-weight: 800; font-size: var(--text-heading3-size); line-height: 1; font-variant-numeric: tabular-nums; }
+.ui-tile-label { color: var(--muted); font-size: var(--text-secondary-size); overflow-wrap: anywhere; min-width: 0; }
+.ui-tile-face { min-width: 0; }
+/* Under about 360 px three tiles no longer fit side by side. */
+@media (max-width: 360px) { .ui-tiles { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* --- ListRow ------------------------------------------------------------------ */
+.ui-row { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; border-bottom: 1px solid var(--line); }
+.ui-row-main { display: flex; align-items: center; gap: var(--space-md); flex: 1; min-width: 0; min-height: 56px; padding: var(--space-sm) 0; color: inherit; text-decoration: none; text-align: left; font: inherit; background: none; border: 0; }
+.ui-row-action { cursor: pointer; }
+.ui-row-action:hover .ui-row-title { text-decoration: underline; }
+.ui-row-lead { flex: none; display: inline-flex; }
+.ui-row-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.ui-row-title { font-weight: 600; overflow-wrap: anywhere; }
+.ui-row-sub { color: var(--muted); font-size: var(--text-secondary-size); overflow-wrap: anywhere; }
+.ui-row-meta { flex: none; color: var(--muted); font-size: var(--text-caption-size); }
+.ui-row-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.ui-row-unread .ui-row-title { font-weight: 800; }
+.ui-row-muted .ui-row-title { color: var(--muted); }
+.ui-row-selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ui-row-trailing { flex: none; display: inline-flex; align-items: center; gap: var(--space-sm); }
+.ui-row-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* --- EmptyState, ErrorState, LoadingState ---------------------------------------- */
+.ui-empty { display: grid; gap: var(--space-sm); justify-items: center; }
+.ui-empty-title { color: var(--ink); font-size: var(--text-body-size); }
+.ui-empty.ui-empty-quiet { border: 0; background: none; padding: var(--space-sm) 0; justify-items: start; text-align: left; font-size: var(--text-secondary-size); }
+.ui-loading { display: flex; align-items: center; gap: var(--space-sm); }
+.ui-spinner { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: btn-spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ui-spinner { animation: none; border-top-color: var(--line-2); } }
+.ui-error {
+  display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-control); background: var(--error-soft); color: var(--error); font-size: var(--text-secondary-size);
+}
+.ui-error-icon { flex: none; }
+.ui-error-text { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.ui-error .btn { background: var(--card); color: var(--ink); }
+
+/* --- TextField, SearchField ------------------------------------------------------- */
+.ui-field { display: grid; gap: var(--space-xs); }
+.ui-field > label { font-weight: 600; font-size: var(--text-secondary-size); }
+.ui-field-hint { color: var(--muted); font-size: var(--text-caption-size); }
+.ui-field input, .ui-field textarea {
+  width: 100%; box-sizing: border-box; min-height: 48px; padding: 10px var(--space-md); border: 1px solid var(--line-2); border-radius: var(--radius-control);
+  background: var(--card); color: var(--ink); font: inherit;
+}
+.ui-field textarea { min-height: 96px; resize: vertical; }
+.ui-field input:focus-visible, .ui-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.ui-field-error input, .ui-field-error textarea { border-color: var(--error); }
+.ui-field-error-text { margin: 0; color: var(--error); font-size: var(--text-secondary-size); }
+/* The input is the whole pill, so its own focus ring is the pill's (a keyboard user's ring is on the focused element). */
+.ui-search { position: relative; display: flex; min-width: 0; max-width: 100%; align-items: center; min-height: 48px; color: var(--muted); }
+.ui-search > svg { position: absolute; left: var(--space-md); top: 50%; transform: translateY(-50%); pointer-events: none; }
+.ui-search input {
+  flex: 1; width: 100%; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0 44px 0 calc(var(--space-md) + 18px + var(--space-sm));
+  border: 1px solid var(--line-2); border-radius: var(--radius-pill); background: var(--card); color: var(--ink); font: inherit;
+}
+.ui-search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.ui-search .ui-search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.ui-search-clear { position: relative; display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+/* A 48 px hit area around the 36 px button. */
+.ui-search-clear::after { content: ""; position: absolute; inset: -6px; }
+.ui-search input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.ui-search-clear:hover { background: var(--field); color: var(--ink); }
+.ui-search-clear:focus-visible { outline: 2px solid var(--accent); }
+
+/* --- ConfirmDialog -------------------------------------------------------------------- */
+.confirm-dialog { display: grid; gap: var(--space-md); }
+.confirm-message { white-space: pre-line; color: var(--ink-soft); }
+.confirm-message p { margin: 0; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: var(--space-sm); flex-wrap: wrap; }
+
+/* --- CoverDesignPicker --------------------------------------------------------- */
+dialog.dialog:has(.cover-design-dialog) { width: min(100% - 32px, 640px); }
+.cover-design-group { margin: 0 0 var(--space-lg); }
+.cover-design-heading { margin: 0 0 var(--space-sm); font-size: var(--text-secondary-size); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.cover-design-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
+@media (min-width: 520px) { .cover-design-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cover-design-tile {
+  position: relative; display: block; width: 100%; aspect-ratio: 3 / 1; min-height: 48px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--line); border-radius: var(--radius-control); background-color: var(--field);
+}
+.cover-design-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-design-tile:hover { border-color: var(--line-2); }
+.cover-design-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cover-design-tile.on { border-color: var(--accent); }
+/* The name sits on a solid card-coloured chip so it reads on any picture, in both themes. */
+.cover-design-name {
+  position: absolute; left: var(--space-xs); bottom: var(--space-xs); max-width: calc(100% - 2 * var(--space-xs)); padding: 1px var(--space-sm);
+  border-radius: 999px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink); font-size: 12px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cover-design-check {
+  position: absolute; top: var(--space-xs); right: var(--space-xs); display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 800; line-height: 1;
+}
+.cover-design-foot { display: flex; justify-content: flex-end; }
+
+/* --- Notices (useNotify: the alert replacement) --------------------------------- */
+.ui-notices {
+  position: fixed; z-index: 120; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: var(--space-sm); width: min(520px, calc(100vw - 2 * var(--space-md)));
+}
+@media (max-width: 599px) { .ui-notices { bottom: calc(var(--tabbar-h, 64px) + var(--space-md) + env(safe-area-inset-bottom, 0px)); } }
+.ui-notice {
+  display: flex; align-items: flex-start; gap: var(--space-md); padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-control); background: var(--error-soft); color: var(--error); border: 1px solid var(--error);
+  font-size: var(--text-secondary-size); box-shadow: var(--shadow-card, 0 4px 16px rgba(0, 0, 0, 0.18));
+}
+.ui-notice > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ui-notice-close { flex: none; min-width: 44px; min-height: 44px; margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) 0; background: none; border: 0; color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; border-radius: var(--radius-control); }
+.ui-notice-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

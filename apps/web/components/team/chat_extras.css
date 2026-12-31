@@ -1,0 +1,156 @@
+/* Pins and event cards in team rooms (redesign F2, F3). */
+
+.pinned-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pinned-strip:hover { background: var(--field); }
+.pinned-strip .pinned-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pinned-strip .pinned-text b { font-size: var(--text-caption-size); letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
+.pinned-strip .pinned-text span { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pinned-error { margin: 6px 18px; }
+
+.pins-dialog { width: min(520px, calc(100vw - 32px)); max-height: min(80vh, 720px); overflow-y: auto; }
+.pins-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.pins-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.pins-list li { padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; justify-items: start; }
+.pin-meta { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.pin-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.message-pinned {
+  display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 8px; border-radius: var(--radius-pill);
+  background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 700;
+}
+
+.chat-event-card {
+  margin-top: 4px;
+  max-width: 480px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  display: grid;
+  gap: 10px;
+}
+.chat-event-card.gone { color: var(--muted); font-size: 14px; }
+/* A shared event is the shared EventCard (components/ui/EventCard.tsx), only sized for the thread. */
+.chat-event-embed { margin-top: 4px; max-width: 480px; }
+
+.share-event-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.share-event-list button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.share-event-list button:hover { border-color: var(--accent); }
+.share-event-list span { display: flex; flex-direction: column; min-width: 0; }
+.share-event-list small { color: var(--muted); font-size: 12px; }
+
+.attach-menu { position: relative; }
+.attach-menu-list {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  display: grid;
+}
+.attach-menu-list button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.attach-menu-list button:hover { background: var(--field); }
+
+/* Polls (F33): the card reuses .chat-event-card and the event poll's .poll-option rows. */
+.chat-poll-card { gap: 8px; }
+.chat-poll-head { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chat-poll-head b { font-size: var(--text-caption-size); letter-spacing: 0.5px; text-transform: uppercase; color: var(--accent); }
+.chat-poll-question { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.chat-poll-options { display: grid; }
+.chat-poll-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.chat-poll-foot small { flex: 1; font-size: 12px; color: var(--muted); }
+.chat-poll-voters { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.chat-poll-voters li { display: grid; gap: 2px; }
+.chat-poll-voters span { color: var(--muted); }
+.chat-poll-form { display: grid; gap: 10px; }
+.chat-poll-form h2 { margin: 0; font-size: 1.1rem; }
+.chat-poll-form label { display: grid; gap: 4px; }
+.chat-poll-form label.switch-row { display: flex; align-items: center; gap: 8px; }
+.chat-poll-form .input-row { display: flex; gap: 8px; align-items: center; }
+.chat-poll-form .input-row input { flex: 1; min-width: 0; }
+.chat-poll-form p { margin: 0; }
+
+/* Pinned messages as their own view (PinnedView), cards that jump to the message. */
+.pinned-view { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 18px; }
+.pinned-view-head { display: grid; gap: 4px; margin-bottom: 12px; justify-items: start; }
+.pinned-view-head h3 { margin: 0; font-size: 1.05rem; }
+.pinned-view-head small { font-weight: 600; margin-left: 6px; }
+.pin-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pin-card { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+.pin-card-open {
+  display: grid; gap: 8px; width: 100%; text-align: left; padding: 14px 16px 12px; border: 0; background: none;
+  color: inherit; font: inherit; cursor: pointer; border-radius: 14px;
+}
+.pin-card-open:hover { background: var(--field); }
+.pin-card-meta { display: flex; align-items: center; gap: 8px; padding-right: 56px; min-width: 0; }
+.pin-card-meta small { white-space: nowrap; }
+.pin-avatar {
+  width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+  background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 13px;
+}
+.pin-card-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 12; -webkit-box-orient: vertical; overflow: hidden; }
+.pin-card-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.pin-file { padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); font-size: 13px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-card-go { font-size: 12px; font-weight: 700; color: var(--accent); }
+.pin-card-unpin { position: absolute; top: 12px; right: 14px; }
+@media (max-width: 560px) {
+  .pinned-view { padding: 10px 12px 14px; }
+  .pin-card-open { padding: 12px 14px 10px; }
+}
+/* A message jumped to from a pin, tinted for a moment. */
+.message.jumped { background: var(--accent-soft); border-radius: 10px; transition: background var(--dur-base) var(--ease); }
+/* The room's ⋯ menu in the thread header (Pinned messages). */
+.thread-menu-wrap { position: relative; display: inline-flex; }
+.thread-more { font-size: 1.2rem; line-height: 1; padding: 2px 8px; }
+.thread-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 210px; display: grid; padding: 4px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+}
+.thread-menu button { text-align: left; padding: 9px 12px; border: 0; background: none; border-radius: 8px; font: inherit; color: var(--ink); cursor: pointer; }
+.thread-menu button:hover, .thread-menu button:focus-visible { background: var(--field); }
+/* A team room: a column, so the pinned view or a note can sit between the
+   header and the messages without shifting a grid's rows. */
+.thread.team-thread { display: flex; flex-direction: column; }
+.team-thread > * { flex: none; }
+.team-thread > .thread-body, .team-thread > .pinned-view { flex: 1 1 auto; min-height: 0; }
+.team-thread > .thread-body[hidden] { display: none; }

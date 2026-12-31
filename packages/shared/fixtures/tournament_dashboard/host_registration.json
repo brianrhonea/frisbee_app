@@ -1,0 +1,2280 @@
+{
+  "about": "divisionFill, teamChecklist, hostCounts, needsYouRegistration, recentActivity (tournament_dashboard.ts). Generated from the TypeScript implementation; the Dart port tests against the same file. Times are UTC ISO strings.",
+  "divisionFill": [
+    {
+      "name": "d1",
+      "division": {
+        "id": "d1",
+        "division": "mixed",
+        "level": "club",
+        "maxTeams": 3,
+        "minRoster": null
+      },
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": {
+        "accepted": 3,
+        "capacity": 3,
+        "applied": 1,
+        "waitlist": 1,
+        "full": true
+      }
+    },
+    {
+      "name": "d2",
+      "division": {
+        "id": "d2",
+        "division": "women",
+        "level": "club",
+        "maxTeams": 2,
+        "minRoster": 5
+      },
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": {
+        "accepted": 2,
+        "capacity": 2,
+        "applied": 1,
+        "waitlist": 0,
+        "full": true
+      }
+    }
+  ],
+  "teamChecklist": [
+    {
+      "name": "roster at the default minimum (7)",
+      "entry": {
+        "roster": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6"
+        ],
+        "captainIds": [
+          "u1"
+        ]
+      },
+      "division": {
+        "id": "d1",
+        "division": "mixed",
+        "level": "club",
+        "maxTeams": 3,
+        "minRoster": null
+      },
+      "expected": {
+        "rosterCount": 7,
+        "rosterMin": 7,
+        "rosterReady": true,
+        "captains": 1
+      }
+    },
+    {
+      "name": "roster one short",
+      "entry": {
+        "roster": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5"
+        ],
+        "captainIds": [
+          "u1",
+          "u2"
+        ]
+      },
+      "division": {
+        "id": "d1",
+        "division": "mixed",
+        "level": "club",
+        "maxTeams": 3,
+        "minRoster": null
+      },
+      "expected": {
+        "rosterCount": 6,
+        "rosterMin": 7,
+        "rosterReady": false,
+        "captains": 2
+      }
+    },
+    {
+      "name": "no roster, no captains",
+      "entry": {
+        "roster": null,
+        "captainIds": []
+      },
+      "division": {
+        "id": "d1",
+        "division": "mixed",
+        "level": "club",
+        "maxTeams": 3,
+        "minRoster": null
+      },
+      "expected": {
+        "rosterCount": 0,
+        "rosterMin": 7,
+        "rosterReady": false,
+        "captains": 0
+      }
+    },
+    {
+      "name": "division's own minimum",
+      "entry": {
+        "roster": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4"
+        ],
+        "captainIds": [
+          "u1"
+        ]
+      },
+      "division": {
+        "id": "d2",
+        "division": "women",
+        "level": "club",
+        "maxTeams": 2,
+        "minRoster": 5
+      },
+      "expected": {
+        "rosterCount": 5,
+        "rosterMin": 5,
+        "rosterReady": true,
+        "captains": 1
+      }
+    },
+    {
+      "name": "captains missing field",
+      "entry": {
+        "roster": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8"
+        ]
+      },
+      "division": {
+        "id": "d1",
+        "division": "mixed",
+        "level": "club",
+        "maxTeams": 3,
+        "minRoster": null
+      },
+      "expected": {
+        "rosterCount": 9,
+        "rosterMin": 7,
+        "rosterReady": true,
+        "captains": 0
+      }
+    }
+  ],
+  "hostCounts": [
+    {
+      "name": "both divisions",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        },
+        {
+          "id": "d2",
+          "division": "women",
+          "level": "club",
+          "maxTeams": 2,
+          "minRoster": 5
+        }
+      ],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": {
+        "accepted": 5,
+        "capacity": 5,
+        "toReview": 2,
+        "waitlist": 1,
+        "rostersReady": 2,
+        "rostersTotal": 5
+      }
+    },
+    {
+      "name": "no entries",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        },
+        {
+          "id": "d2",
+          "division": "women",
+          "level": "club",
+          "maxTeams": 2,
+          "minRoster": 5
+        }
+      ],
+      "entries": [],
+      "expected": {
+        "accepted": 0,
+        "capacity": 5,
+        "toReview": 0,
+        "waitlist": 0,
+        "rostersReady": 0,
+        "rostersTotal": 0
+      }
+    },
+    {
+      "name": "no divisions",
+      "divisions": [],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": {
+        "accepted": 0,
+        "capacity": 0,
+        "toReview": 0,
+        "waitlist": 0,
+        "rostersReady": 0,
+        "rostersTotal": 0
+      }
+    },
+    {
+      "name": "first division only",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        }
+      ],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": {
+        "accepted": 3,
+        "capacity": 3,
+        "toReview": 1,
+        "waitlist": 1,
+        "rostersReady": 1,
+        "rostersTotal": 3
+      }
+    }
+  ],
+  "needsYouRegistration": [
+    {
+      "name": "applications with room and one full division",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        },
+        {
+          "id": "d2",
+          "division": "women",
+          "level": "club",
+          "maxTeams": 2,
+          "minRoster": 5
+        }
+      ],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "divisionLabel": "Club Mixed",
+          "canAccept": false,
+          "reason": "Club Mixed is full (3 of 3)."
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "divisionLabel": "Club Women",
+          "canAccept": false,
+          "reason": "Club Women is full (2 of 2)."
+        }
+      ]
+    },
+    {
+      "name": "nothing applied",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        },
+        {
+          "id": "d2",
+          "division": "women",
+          "level": "club",
+          "maxTeams": 2,
+          "minRoster": 5
+        }
+      ],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "all full",
+      "divisions": [
+        {
+          "id": "d1",
+          "division": "mixed",
+          "level": "club",
+          "maxTeams": 3,
+          "minRoster": null
+        },
+        {
+          "id": "d2",
+          "division": "women",
+          "level": "club",
+          "maxTeams": 2,
+          "minRoster": 5
+        }
+      ],
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "divisionLabel": "Club Mixed",
+          "canAccept": false,
+          "reason": "Club Mixed is full (3 of 3)."
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "divisionLabel": "Club Women",
+          "canAccept": false,
+          "reason": "Club Women is full (2 of 2)."
+        }
+      ]
+    }
+  ],
+  "recentActivity": [
+    {
+      "name": "newest first, limit 5",
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "limit": 5,
+      "expected": [
+        {
+          "kind": "applied",
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "at": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "kind": "waitlisted",
+          "teamId": "e",
+          "teamName": "Team e",
+          "at": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "kind": "applied",
+          "teamId": "d",
+          "teamName": "Team d",
+          "at": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "at": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "at": "2026-12-02T12:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "limit 0",
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "limit": 0,
+      "expected": []
+    },
+    {
+      "name": "limit beyond the rows",
+      "entries": [
+        {
+          "teamId": "a",
+          "teamName": "Team a",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1",
+            "u2"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "p8",
+            "p9"
+          ],
+          "updatedAt": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "teamId": "b",
+          "teamName": "Team b",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "teamId": "c",
+          "teamName": "Team c",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": null,
+          "updatedAt": "2026-12-02T09:00:00.000Z"
+        },
+        {
+          "teamId": "d",
+          "teamName": "Team d",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "teamId": "e",
+          "teamName": "Team e",
+          "divisionId": "d1",
+          "status": "waitlisted",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "teamId": "f",
+          "teamName": "Team f",
+          "divisionId": "d1",
+          "status": "withdrawn",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "g",
+          "teamName": "Team g",
+          "divisionId": "d1",
+          "status": "declined",
+          "captainIds": [
+            "u1"
+          ]
+        },
+        {
+          "teamId": "h",
+          "teamName": "Team h",
+          "divisionId": "d1",
+          "status": "invited",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z"
+        },
+        {
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "updatedAt": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "divisionId": "d2",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3"
+          ],
+          "updatedAt": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "divisionId": "d2",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "teamId": "x",
+          "teamName": "Team x",
+          "divisionId": "gone",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "limit": 50,
+      "expected": [
+        {
+          "kind": "applied",
+          "teamId": "w3",
+          "teamName": "Team w3",
+          "at": "2026-12-03T11:00:00.000Z"
+        },
+        {
+          "kind": "waitlisted",
+          "teamId": "e",
+          "teamName": "Team e",
+          "at": "2026-12-03T10:00:00.000Z"
+        },
+        {
+          "kind": "applied",
+          "teamId": "d",
+          "teamName": "Team d",
+          "at": "2026-12-03T09:00:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "w2",
+          "teamName": "Team w2",
+          "at": "2026-12-02T12:30:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "w1",
+          "teamName": "Team w1",
+          "at": "2026-12-02T12:00:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "b",
+          "teamName": "Team b",
+          "at": "2026-12-02T11:00:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "a",
+          "teamName": "Team a",
+          "at": "2026-12-02T10:00:00.000Z"
+        },
+        {
+          "kind": "accepted",
+          "teamId": "c",
+          "teamName": "Team c",
+          "at": "2026-12-02T09:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "roster last write: only the roster row",
+      "entries": [
+        {
+          "teamId": "r",
+          "teamName": "Team r",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "rosterSetAt": "2026-12-04T10:00:00.000Z",
+          "updatedAt": "2026-12-04T10:00:00.000Z"
+        }
+      ],
+      "limit": 10,
+      "expected": [
+        {
+          "kind": "rosterNamed",
+          "teamId": "r",
+          "teamName": "Team r",
+          "at": "2026-12-04T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "roster named, then status changed later: both rows",
+      "entries": [
+        {
+          "teamId": "r",
+          "teamName": "Team r",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "roster": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "rosterSetAt": "2026-12-04T10:00:00.000Z",
+          "updatedAt": "2026-12-04T11:00:00.000Z"
+        }
+      ],
+      "limit": 10,
+      "expected": [
+        {
+          "kind": "accepted",
+          "teamId": "r",
+          "teamName": "Team r",
+          "at": "2026-12-04T11:00:00.000Z"
+        },
+        {
+          "kind": "rosterNamed",
+          "teamId": "r",
+          "teamName": "Team r",
+          "at": "2026-12-04T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "accepted invite",
+      "entries": [
+        {
+          "teamId": "i",
+          "teamName": "Team i",
+          "divisionId": "d1",
+          "status": "accepted",
+          "captainIds": [
+            "u1"
+          ],
+          "replyBy": "2026-12-09T00:00:00.000Z",
+          "updatedAt": "2026-12-04T11:00:00.000Z"
+        }
+      ],
+      "limit": 10,
+      "expected": [
+        {
+          "kind": "inviteAccepted",
+          "teamId": "i",
+          "teamName": "Team i",
+          "at": "2026-12-04T11:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "ties by team name",
+      "entries": [
+        {
+          "teamId": "z",
+          "teamName": "Zed",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-04T11:00:00.000Z"
+        },
+        {
+          "teamId": "y",
+          "teamName": "Alpha",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ],
+          "updatedAt": "2026-12-04T11:00:00.000Z"
+        }
+      ],
+      "limit": 10,
+      "expected": [
+        {
+          "kind": "applied",
+          "teamId": "y",
+          "teamName": "Alpha",
+          "at": "2026-12-04T11:00:00.000Z"
+        },
+        {
+          "kind": "applied",
+          "teamId": "z",
+          "teamName": "Zed",
+          "at": "2026-12-04T11:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "no updatedAt: no row",
+      "entries": [
+        {
+          "teamId": "n",
+          "teamName": "Team n",
+          "divisionId": "d1",
+          "status": "applied",
+          "captainIds": [
+            "u1"
+          ]
+        }
+      ],
+      "limit": 10,
+      "expected": []
+    }
+  ]
+}

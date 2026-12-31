@@ -1,0 +1,45 @@
+/* --- Playbook list and the play editor's pen (Playbook.tsx, PlayEditor.tsx).
+   Cards on the site tokens, turf (--accent) for what's selected. */
+.team-hub .playbook-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.team-hub .playbook-bar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* The editor's header, notes and pen row. */
+.team-hub .play-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.team-hub .play-title { display: grid; gap: 2px; min-width: 0; }
+.team-hub .play-title > * { margin: 0; overflow-wrap: anywhere; }
+.team-hub .play-note { margin: 0; }
+.team-hub .play-field.tool-select .field-el { cursor: grab; }
+.team-hub .play-field.tool-pen, .team-hub .play-field.tool-pen .field-el { cursor: crosshair; }
+.team-hub .play-pens { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.team-hub .pen-colors { display: flex; gap: 8px; }
+.team-hub .pen-dot {
+  width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 2px solid var(--line-2); box-shadow: inset 0 0 0 2px var(--card);
+}
+.team-hub .pen-dot.on { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--card), 0 0 0 2px var(--accent); }
+.team-hub .pen-dot.white { background: var(--play-pen-white); }
+.team-hub .pen-dot.ink { background: var(--play-pen-ink); }
+.team-hub .pen-dot.turf { background: var(--play-pen-turf); }
+.team-hub .pen-dot.amber { background: var(--play-pen-amber); }
+.team-hub .pen-dot:focus-visible, .team-hub .play-tool:focus-visible, .team-hub .play-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Tool icons the editor didn't have before: the pen shows its colour. */
+.team-hub .play-tool-icon.select { background: none; border: 2px solid var(--ink-soft); border-radius: 2px; transform: rotate(45deg); width: 8px; height: 8px; }
+.team-hub .play-tool-icon.pen { border: 1px solid var(--line-2); }
+.team-hub .play-tool-icon.pen.white { background: var(--play-pen-white); }
+.team-hub .play-tool-icon.pen.ink { background: var(--play-pen-ink); }
+.team-hub .play-tool-icon.pen.turf { background: var(--play-pen-turf); }
+.team-hub .play-tool-icon.pen.amber { background: var(--play-pen-amber); }
+
+/* The blank field card on the list. */
+.team-hub .board-blank { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+.team-hub .board-blank .field { border-radius: 12px; }
+.team-hub .board-blank-text { display: grid; gap: 8px; justify-items: start; }
+.team-hub .board-blank-text > * { margin: 0; }
+@media (max-width: 640px) { .team-hub .board-blank { grid-template-columns: minmax(0, 1fr); } }
+
+/* Save and discard dialogs. */
+.play-dialog { display: grid; gap: 12px; }
+.play-dialog > *, .play-dialog form > * { margin: 0; }
+.play-dialog form { display: grid; gap: 12px; }
+.play-dialog label { display: grid; gap: 6px; font-weight: 600; font-size: 0.88rem; color: var(--ink-soft); }

@@ -1,0 +1,1778 @@
+{
+ "about": "Pinned before FMT1 (baseline 9a55c187): a sha256 of every generated game for team counts 2 to 24 (and the rows themselves for pool placement with 8 teams in 2 pools, 12 in 3, and the three FMT1 changes: 6 in 1, 10 in 2, 16 in 4, as they were). Written once from the TypeScript engine, not by the app tests. FMT1 changes only poolsPlacement with 6 teams in 1 pool, 10 in 2 and 16 in 4: tournament_formats_fmt1.test.ts checks every other case is identical.",
+ "cases": [
+  {
+   "format": "roundRobin",
+   "teams": 2,
+   "pools": 1,
+   "games": 1,
+   "hash": "1c6b51615438ef13628bf8d77e814afc016c9138f58606ee9d4178e0976d349d"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 3,
+   "pools": 1,
+   "games": 3,
+   "hash": "dd9d15f45a2135a823bc94d4ac213e9b524c66f446939d656477ff606cafda42"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 4,
+   "pools": 1,
+   "games": 6,
+   "hash": "d50e52411e1290977deed2134bf2ca77d2cc8731066c211581ba67657c6dba7c"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 5,
+   "pools": 1,
+   "games": 10,
+   "hash": "4134d1d98b1c478b3dffc23b8850e846748e0b51ade231bec1e368bc224a50f9"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 6,
+   "pools": 1,
+   "games": 15,
+   "hash": "550eb2ea09c628567b3488d2ee7ff98003f22a392420f8dea2fed172feeb6907"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 7,
+   "pools": 1,
+   "games": 21,
+   "hash": "4dcd11b50ab096751b43f21c9789f7c0d1007d3652ceddcf5606fdc1d50e4597"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 8,
+   "pools": 1,
+   "games": 28,
+   "hash": "422b56f64986c1066ae0a08c2f3f620805557823da36f4ef7458b140f9de0d80"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 9,
+   "pools": 1,
+   "games": 36,
+   "hash": "147ec23d2afe913a74439692aeb5d91d1f6c0d467592f8acf8e4b9338612a1b7"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 10,
+   "pools": 1,
+   "games": 45,
+   "hash": "3ba12e5bda3121fc6900cc3a2ee98801cfdfaa2d85721284de8af88167298f60"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 11,
+   "pools": 1,
+   "games": 55,
+   "hash": "9051ff23bc8b9407688da619a156cc3e238222fca3127274b91be94a14fdcebe"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 12,
+   "pools": 1,
+   "games": 66,
+   "hash": "2e0d0d06a305399d058777e65e1241dd425597d654616a4dbfdfa43ed4d9118a"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 13,
+   "pools": 1,
+   "games": 78,
+   "hash": "0f6cadf17b421e5d657caf5c3b9fdee0208d9e1618df7172c2edd098092feb55"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 14,
+   "pools": 1,
+   "games": 91,
+   "hash": "5f291deb2856de9aa70de0553a4c96c4a81898d7dd37b9fdc904da940da971db"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 15,
+   "pools": 1,
+   "games": 105,
+   "hash": "764701ec80b5b3110a9a96896ff8ca8dffcaa7415ec983435e8cfc185522f65e"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 16,
+   "pools": 1,
+   "games": 120,
+   "hash": "0920a5f6829fea38a89cea5b9a8caca0ccc68d9c2a25b62213d76b73881f6ee5"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 17,
+   "pools": 1,
+   "games": 136,
+   "hash": "61a2f4f21159131ee3b47cf57a814374448724ea2d375006e5813483a96eafa7"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 18,
+   "pools": 1,
+   "games": 153,
+   "hash": "7af33ebfd417e8e55951e9f031fcc871e97c1006422efc6bfd9549e72777a780"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 19,
+   "pools": 1,
+   "games": 171,
+   "hash": "57568a22c824c6082f05222125e2f1c11578732c9297f7adc7e89bfd53733028"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 20,
+   "pools": 1,
+   "games": 190,
+   "hash": "4604e0935b01b94b419c4b83974152fba57b58d2885cd94eabcaa6a96df8d357"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 21,
+   "pools": 1,
+   "games": 210,
+   "hash": "4283fc051cce79b35be738fbe99ea52a64c24f61fddcd9c1365618a13deb6834"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 22,
+   "pools": 1,
+   "games": 231,
+   "hash": "486eb5d5281087dd2d3f28dc756bd0515b13da3f98cb69ce204ad8ff4dc4b2d3"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 23,
+   "pools": 1,
+   "games": 253,
+   "hash": "f6bb36f99c1cadcb2d22414a1cb4f43975cf2bc8a0b2171c510b59017ef7ab43"
+  },
+  {
+   "format": "roundRobin",
+   "teams": 24,
+   "pools": 1,
+   "games": 276,
+   "hash": "450ded90d87085ebd731ddabd2bc5bf69a35bfb9ba1dce1f48fc962921c81493"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 2,
+   "pools": 1,
+   "games": 2,
+   "hash": "c6405c320927d9269575220fcc37d05ea1e994bfb3bca0fc87f9073dd0c16c10"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 3,
+   "pools": 1,
+   "games": 5,
+   "hash": "fab52545e7b335c0a3f5018d2c0a27796f68b07c61c8387b5594f20eb483b291"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 4,
+   "pools": 1,
+   "games": 9,
+   "hash": "5f0f3f5a929e6703880acb8cb2ad2d712b01dd149b97163d174c1c59a895fc5e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 4,
+   "pools": 2,
+   "games": 5,
+   "hash": "be0215004eba9c63e3b18ec7893ed9eb96eff8e0b904e475a47a3001f2192d5b"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 5,
+   "pools": 1,
+   "games": 14,
+   "hash": "05d95c419065353ad20d9243ef4a0abe377535ce5f09f333458b5ffa16794c98"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 5,
+   "pools": 2,
+   "games": 8,
+   "hash": "ad5a246f94ec9c9d9d66e9a2b9c80657a3a18ea8c6ec27c49897aa6a5fc7d64b"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 6,
+   "pools": 1,
+   "games": 20,
+   "hash": "647beeda5ba8938fb0e942b6a07533ea335d5e582b7a9895f4bfe25abfe976df"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 6,
+   "pools": 2,
+   "games": 11,
+   "hash": "77a4540ac6f64dbc20d253f389e63a124cda1e17d177bd9f1f990910cd6bd067"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 6,
+   "pools": 3,
+   "games": 8,
+   "hash": "07484e224ac0eeeedbb7b53900588f1fe85accae84c68f612753c096db742aa7"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 7,
+   "pools": 1,
+   "games": 27,
+   "hash": "7974c567c6a6ddd7ff066cebabd468d9c77b8c51b93828af1264d5fef75ad05a"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 7,
+   "pools": 2,
+   "games": 15,
+   "hash": "2d67326215d9ef02c694fd0edca60b63dd2022a36a697873283aeadac9e8c04e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 7,
+   "pools": 3,
+   "games": 11,
+   "hash": "d3673111343116c74856fbfaea4bf3bdebcc8f480add1efa3937859e0c072f8a"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 8,
+   "pools": 1,
+   "games": 35,
+   "hash": "0a705f56d4ca0179a5c1722643ed1002e87c11d7b205baf5ffe0fff08a772c0e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 8,
+   "pools": 2,
+   "games": 19,
+   "hash": "999466ec5e07b9b905f7184e1a391c74437f1ee562f73974ff379c38388401ee"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 8,
+   "pools": 3,
+   "games": 14,
+   "hash": "4e7a6dcf1fd0e2b461b2e936dfce548e6b501080a4aa2e643b2521c48c5a7c96"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 8,
+   "pools": 4,
+   "games": 11,
+   "hash": "695f19d436cb99e01091573baeea5dd59ce1e27388c59b892af988fa378fb9ad"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 9,
+   "pools": 1,
+   "games": 44,
+   "hash": "46815135867f46f48d36fe2df7392f32750863b7f3032c98d4497fb9c8316b5c"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 9,
+   "pools": 2,
+   "games": 24,
+   "hash": "0e8a3111d5abead2a059b48876d002930b806e550add11b90eb7cefa4f9224f3"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 9,
+   "pools": 3,
+   "games": 17,
+   "hash": "5f29cf3f478aa22c1d80f677c8bcb79953c8647fe114fa4bb2b1704fd3c8fe3d"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 9,
+   "pools": 4,
+   "games": 14,
+   "hash": "e168f254a5056eec2e204fc159c89a61c46ea9552bd368d95ade798ee17e410e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 10,
+   "pools": 1,
+   "games": 54,
+   "hash": "d17e0e774964d0a5ddbf4c9acfdca851be702a0b1cad0cfce695f67e9bdc19c9"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 10,
+   "pools": 2,
+   "games": 29,
+   "hash": "e8cdce1fe79dc530027f06366c2e0df73591a03ff190c833231d049f5d0a1982"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 10,
+   "pools": 3,
+   "games": 21,
+   "hash": "3274004ac3fce403793c338c2f01fad810de85c1a6c5d9bba18a1026a7389926"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 10,
+   "pools": 4,
+   "games": 17,
+   "hash": "dbf513df0109160f7991a422693494a77cb5c841dafe26ae22052b1a4df269f5"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 11,
+   "pools": 1,
+   "games": 65,
+   "hash": "7f8242abd8bb9e214424b78054397cefca2cc3ac1487f8a60e2a93a51bfd6704"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 11,
+   "pools": 2,
+   "games": 35,
+   "hash": "76b2dcd557d15cf87be493914d773e74b6d43ce6ae8ec833b26f7abe73069e86"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 11,
+   "pools": 3,
+   "games": 25,
+   "hash": "e8f2ffe9120f12c81a51660b57b4e86466929ca5174f474311b0eea118f703a5"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 11,
+   "pools": 4,
+   "games": 20,
+   "hash": "3b2115b7381d675428f21ebf9471327c37b228a45cbe70b22a497d1a9cf7450e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 12,
+   "pools": 1,
+   "games": 77,
+   "hash": "b908161639c3c0388bd4f4b796d93f7621c6fca230308b5bf23171b66815e1e0"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 12,
+   "pools": 2,
+   "games": 41,
+   "hash": "951029620e2f2c4e83dfd5aaa727b53f896e8781f1aea980b724c1e8b78cd564"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 12,
+   "pools": 3,
+   "games": 29,
+   "hash": "e09611e5ef2e16ef418cc28478a429b656c800a99cefbf668ddeb9625445a203"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 12,
+   "pools": 4,
+   "games": 23,
+   "hash": "4617ffb066e384455a03ca649a832025a2d5f4186488c635d3d540e35f4ccdaf"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 13,
+   "pools": 1,
+   "games": 90,
+   "hash": "4010d5f42c076d74c80489db1da0724d240835ede5c16c6d9d438132240529b2"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 13,
+   "pools": 2,
+   "games": 48,
+   "hash": "c3e9923163af63bd094fa1b4ca3ab79c870d4cd1c0fe6a5d7c511167b350597d"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 13,
+   "pools": 3,
+   "games": 34,
+   "hash": "2b9bdb326d376ea8274c1f829c19a50302bb4f1457eedaba539b47cb4bf264fb"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 13,
+   "pools": 4,
+   "games": 27,
+   "hash": "d14fb4f03211d2c6087389b79dea884b0cdac998f4c2f4f06adaf41f011945a3"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 14,
+   "pools": 1,
+   "games": 104,
+   "hash": "64de82b8d5d4dedef8d08f43e4561acd494cf40f67488ae3ba93dcbd15bf4cf8"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 14,
+   "pools": 2,
+   "games": 55,
+   "hash": "447cfa10ba64a0057d4321d5ee4585802a0b979d203e0ef7283f7b940e50fef5"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 14,
+   "pools": 3,
+   "games": 39,
+   "hash": "dc18a75ccbb78f67a1bdd07f0cea8ab7a5fb093b1654917f8f38b1b61c833e71"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 14,
+   "pools": 4,
+   "games": 31,
+   "hash": "6dae8ce4bf11789039b5272053e8d13b7d18359a5e11b169347dcb343f0b65ee"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 15,
+   "pools": 1,
+   "games": 119,
+   "hash": "fb8fe31211c6c0e0f1f9bdb886b4d0e5a7e540cb8ab0fa9da1310090786e2d4e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 15,
+   "pools": 2,
+   "games": 63,
+   "hash": "a921d66035e7ad01c3bbd4849f8fe7bb2dc0e78de26139122e3ea1d7fdbea9b3"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 15,
+   "pools": 3,
+   "games": 44,
+   "hash": "cb7ee1cd229ffd46d9bd917694bcfd5703a7ead3934aef3338e0a99856ea493d"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 15,
+   "pools": 4,
+   "games": 35,
+   "hash": "6dee4153f56e971f094211ff95e7a5c0caab8a63719659a2e166b647cc1b7e34"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 16,
+   "pools": 1,
+   "games": 135,
+   "hash": "47633f7f4ddc9f6817485a34d2dc79ee614d3ae80fb5ff9c20c16a7dd2526f3f"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 16,
+   "pools": 2,
+   "games": 71,
+   "hash": "7418ba9c0c9a8ccf3c3b5423b47aa27505a9aa4cc7a7e46c2335c009ef5de8fd"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 16,
+   "pools": 3,
+   "games": 50,
+   "hash": "745a9b7eff7bd5e9a1cdd89be60b45831057a2e5354ac125f78507020290952f"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 16,
+   "pools": 4,
+   "games": 39,
+   "hash": "688b59fe140145f9bc7627f510f1b1c897f584da775ca8ecfdfe4054bd90edf7"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 17,
+   "pools": 1,
+   "games": 152,
+   "hash": "f1654d26cd43952e2e9cdc6cdc774f158c208ba44dcc43551e0ced8e530fde22"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 17,
+   "pools": 2,
+   "games": 80,
+   "hash": "85986a0536c7c6e8328856553dab5c2430d386c93acf65eae2464fe55198150e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 17,
+   "pools": 3,
+   "games": 56,
+   "hash": "72bd8a2f7fef514fd5e54401ef10d040662fa689cc8882dc36a576a8b0d58df0"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 17,
+   "pools": 4,
+   "games": 44,
+   "hash": "f9d2fc62710fe94ef7bb071e85bb9ceae34ced013385d1fb4993527b0470f6b8"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 18,
+   "pools": 1,
+   "games": 170,
+   "hash": "09761a12d617d38a4ade47098cf5bb6bbca49e4a870c2d1ef67f234cc8ee644e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 18,
+   "pools": 2,
+   "games": 89,
+   "hash": "5adb8feac2ba9282742d96546c29d92a1cbc7c8b00e454b21e42557d13dada3f"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 18,
+   "pools": 3,
+   "games": 62,
+   "hash": "d61af5c1cc1952e5dc1503f78378c9ae6c472e592ed8fddfb813f066af66a579"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 18,
+   "pools": 4,
+   "games": 49,
+   "hash": "ef2419f95e20b93063b254b26f55dee76250b1b6d3719a809d20bb9ccf632530"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 19,
+   "pools": 1,
+   "games": 189,
+   "hash": "33deb9dbf5472a824f225525e836cfeddf2745f36fb5a0542480a41651b7c5b7"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 19,
+   "pools": 2,
+   "games": 99,
+   "hash": "534a834a6f0691ce05d2ddd9b3314f15b504e0b560c7c9482410ec69768c3afb"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 19,
+   "pools": 3,
+   "games": 69,
+   "hash": "633598e9ce6bc4da6febe97b31d2e79f8c20cf2b3f0d2c4c2d5dc928b290250c"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 19,
+   "pools": 4,
+   "games": 54,
+   "hash": "6feadf6f1f9902a3d12a6b6d86b0cc8088a6a50379aa07d134b8e4069b2f917e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 20,
+   "pools": 1,
+   "games": 209,
+   "hash": "7a70512294e997d1eb604ba4864cc0a480d9a923f72624dad9cca303746f8921"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 20,
+   "pools": 2,
+   "games": 109,
+   "hash": "d8b2ebd10cfd21da598b3253bd0d9837f68a51f079c19e703b152d4d083bb9a8"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 20,
+   "pools": 3,
+   "games": 76,
+   "hash": "4eadc952fd443014a70cc5ec208c432707c7d98b00c050444197f0aee51c2480"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 20,
+   "pools": 4,
+   "games": 59,
+   "hash": "5d75a27cd7be83d00f653eae4bf611061873a1abd5a07fb014fd773356bf4d1e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 21,
+   "pools": 1,
+   "games": 230,
+   "hash": "276eb87b14930fe6dcc381afcf31fef0a0e739380e0cd16e569ed8396ac8493e"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 21,
+   "pools": 2,
+   "games": 120,
+   "hash": "ce731d9e793c2807e4d9a99a4846bb063cbd996d931ede22f7f4d6d724dac26d"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 21,
+   "pools": 3,
+   "games": 83,
+   "hash": "7a79351039f3a06fea07d714fd6c28bc4b967b588e7487c6e92d8ba660406a60"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 21,
+   "pools": 4,
+   "games": 65,
+   "hash": "52a17bcf8582151e4bdace56c0ad2d69c1af03d3552a4d068d0fa57338b8e000"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 22,
+   "pools": 1,
+   "games": 252,
+   "hash": "b81fc1266ddbd5ceb7ec157a6bf7ea7d1e3bc71488bec570d14bb69949e69a75"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 22,
+   "pools": 2,
+   "games": 131,
+   "hash": "d36b9d00a606c31ef7f1fe6597e0dfb5a21808fa2bfea80c80728ebc52c91ee6"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 22,
+   "pools": 3,
+   "games": 91,
+   "hash": "014550bf1b5bfcd437cf163fdfb7689d8d67f8537454637775bc36bd7a902edb"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 22,
+   "pools": 4,
+   "games": 71,
+   "hash": "c04f239767f7662a64a8f7da6f1cf3be7aed4ef26d97ad5d01d3148a7dbb1c87"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 23,
+   "pools": 1,
+   "games": 275,
+   "hash": "616bc30fc7609f6ecc8143c0b4654a3150b872d5af1d648bb7acb40f8dc03cb0"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 23,
+   "pools": 2,
+   "games": 143,
+   "hash": "1b2945b03bf6eaeeb0409af695883643c4672fe009f974f9ff0542d9ce50de41"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 23,
+   "pools": 3,
+   "games": 99,
+   "hash": "62b96d89e97258a823bd0d9695a6575bdbe29132056052e1a6a9e4c15fe0fe30"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 23,
+   "pools": 4,
+   "games": 77,
+   "hash": "5217b7b24e366320faa3a2d5380a837d7d24d6da94428a2aaeafee89aac7a400"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 24,
+   "pools": 1,
+   "games": 299,
+   "hash": "e223aa85a015526de5810b42ec7fa99ffa92bd1f3a88c0af4924a77caa3780fe"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 24,
+   "pools": 2,
+   "games": 155,
+   "hash": "6365ec32786d0102c40a5342ffeb7f21fdd2283a3e14814a1edd56b058b88245"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 24,
+   "pools": 3,
+   "games": 107,
+   "hash": "e70f8e830da06a7e1279e57e24e641ca4b3fb8414a9c598be9c2922d6333e0a6"
+  },
+  {
+   "format": "poolsSingleElim",
+   "teams": 24,
+   "pools": 4,
+   "games": 83,
+   "hash": "714471f3b097bd2c5ac90860b7bcb57add6bce67aa4f8e979edbcc5ecbbe5370"
+  },
+  {
+   "format": "singleElim",
+   "teams": 2,
+   "pools": 1,
+   "games": 1,
+   "hash": "dfbbbd361e8a831f9333293fd8a2badcc45db40079f6cd1f3aef9cf6c65a9822"
+  },
+  {
+   "format": "singleElim",
+   "teams": 3,
+   "pools": 1,
+   "games": 2,
+   "hash": "adce3951010875ae592dfd77adee89151ade15d07f36523ec07c174128f6ad52"
+  },
+  {
+   "format": "singleElim",
+   "teams": 4,
+   "pools": 1,
+   "games": 3,
+   "hash": "e59f08d4ef72e21e5a4b9d49827ca11d3e7cf552ba5a0671b0e4a5a68669b51e"
+  },
+  {
+   "format": "singleElim",
+   "teams": 5,
+   "pools": 1,
+   "games": 4,
+   "hash": "07f1230501eb10362ad81ca24edd6023cb77ae2b1d6a709f348c66d9fb9f4523"
+  },
+  {
+   "format": "singleElim",
+   "teams": 6,
+   "pools": 1,
+   "games": 5,
+   "hash": "c61808d443ded12af1a239df4ebc2b0f7943c176824df14291b7a3d1fca933ac"
+  },
+  {
+   "format": "singleElim",
+   "teams": 7,
+   "pools": 1,
+   "games": 6,
+   "hash": "4fe547713c77e9c7f91a6720c12a70310a915a4909bb8b1f6ef43d5581259ef4"
+  },
+  {
+   "format": "singleElim",
+   "teams": 8,
+   "pools": 1,
+   "games": 7,
+   "hash": "83e3b2d51cae99af89b98a8cce7fd864d77b75d6807a43588ca2f74d040943ab"
+  },
+  {
+   "format": "singleElim",
+   "teams": 9,
+   "pools": 1,
+   "games": 8,
+   "hash": "ec92b7a35fac1ac765e4149f2fccff7b0fa38924362ed453c491572264b66a3a"
+  },
+  {
+   "format": "singleElim",
+   "teams": 10,
+   "pools": 1,
+   "games": 9,
+   "hash": "a728eaf72a6a7e5e55a2ae65bc3f29c12cc8825d4c1f218aafca43a5dd95cf6d"
+  },
+  {
+   "format": "singleElim",
+   "teams": 11,
+   "pools": 1,
+   "games": 10,
+   "hash": "361931af94d5cd597645d1e0856f19f889ed4765a150e5265ae0b3d343c9568e"
+  },
+  {
+   "format": "singleElim",
+   "teams": 12,
+   "pools": 1,
+   "games": 11,
+   "hash": "b5108ac6b52d5ba6adcef790dd1031604a14a611efcab89bf1ff411e63850394"
+  },
+  {
+   "format": "singleElim",
+   "teams": 13,
+   "pools": 1,
+   "games": 12,
+   "hash": "8b31b9836fd5b62134d62d672543dc296dc5d73edc567e03aac284161653ed64"
+  },
+  {
+   "format": "singleElim",
+   "teams": 14,
+   "pools": 1,
+   "games": 13,
+   "hash": "9fb0aef93719994e11086964481c56099132210418365cfcffc9688ad542885a"
+  },
+  {
+   "format": "singleElim",
+   "teams": 15,
+   "pools": 1,
+   "games": 14,
+   "hash": "c9d8865a646e2639763c1351e1e8bb2db90cf28513dcad31e97f8ec367cd0f65"
+  },
+  {
+   "format": "singleElim",
+   "teams": 16,
+   "pools": 1,
+   "games": 15,
+   "hash": "3aa1d5d9124b27c054fb7bc4a99d2b6914d79b0fd8e8582a54162b80178cbe42"
+  },
+  {
+   "format": "singleElim",
+   "teams": 17,
+   "pools": 1,
+   "games": 16,
+   "hash": "29cc6171766c3381b3211847fefecd334feb1039bcfe0af5b79dff1f31f5055e"
+  },
+  {
+   "format": "singleElim",
+   "teams": 18,
+   "pools": 1,
+   "games": 17,
+   "hash": "144ef12197c03e577cd7ae304f9fa789d9dcc7edc59b3e15e874a38cf17b60ac"
+  },
+  {
+   "format": "singleElim",
+   "teams": 19,
+   "pools": 1,
+   "games": 18,
+   "hash": "39327e3829dd2120b07318a90898f23ce0115a6f267451364627de69997ad9b9"
+  },
+  {
+   "format": "singleElim",
+   "teams": 20,
+   "pools": 1,
+   "games": 19,
+   "hash": "bae052d70a2b4091fabdeec1e0f4e4258d59500b6c95430465e9a624c3ffa055"
+  },
+  {
+   "format": "singleElim",
+   "teams": 21,
+   "pools": 1,
+   "games": 20,
+   "hash": "49826ba4e6325be5d310e9de53500ee6d3ea08c6e22d7d2e8d60c875e3326f43"
+  },
+  {
+   "format": "singleElim",
+   "teams": 22,
+   "pools": 1,
+   "games": 21,
+   "hash": "a2e63d7363b7c91f94969f66eddc4ef78dea5e043a54e6a0d7bb5355192f11e1"
+  },
+  {
+   "format": "singleElim",
+   "teams": 23,
+   "pools": 1,
+   "games": 22,
+   "hash": "dc4546394e969fdc7e2b086e87e1236eed7ba82686407af87bba7b578d651ff3"
+  },
+  {
+   "format": "singleElim",
+   "teams": 24,
+   "pools": 1,
+   "games": 23,
+   "hash": "8b3e48561918d2a227bba654f463b0531deb4e5987b0d34400e5e61bdb8b123b"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 2,
+   "pools": 1,
+   "games": 3,
+   "hash": "096a4f5932e3edd76574cacd55b398b9046f96c827c51e25183b984ab2e90c1d"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 3,
+   "pools": 1,
+   "games": 5,
+   "hash": "d334cf860c664b09ef6cf49e3b2261b1407306cb8c6080505c75f71d02f1f7f4"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 4,
+   "pools": 1,
+   "games": 7,
+   "hash": "c4682d0f31a8ee309c52bed3caef2b552081447e917929166730a17953bfcb48"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 5,
+   "pools": 1,
+   "games": 9,
+   "hash": "c595bc303c1838a25cf8bf4ca0697927643d23c4fa613e763d51f8c19468a294"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 6,
+   "pools": 1,
+   "games": 11,
+   "hash": "400ee002dbc2c94e0d3fd76dde35dbf082e0bc7a3b9976f2ba81dfd55df469b3"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 7,
+   "pools": 1,
+   "games": 13,
+   "hash": "9b5ccb9fff5d95fef120aed5999f07ed13d3f492739d5fae008b77c672da70e7"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 8,
+   "pools": 1,
+   "games": 15,
+   "hash": "b24e8ac8b0623f582d7be4f492824ed57bbc0aa98f4604a47b47273a31ebe90b"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 9,
+   "pools": 1,
+   "games": 17,
+   "hash": "ec300f759352b999d0e2fad11857bcf66f087eaacbcab77ca9939c822cf26a5e"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 10,
+   "pools": 1,
+   "games": 19,
+   "hash": "c932188d437caf0e830dbce0989bc7d917b134865904caec01ef8fd8c5c349cb"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 11,
+   "pools": 1,
+   "games": 21,
+   "hash": "be10a17610e67d9478379a63a4b861393bbdf7065ce35173b6a6f1395dd43b16"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 12,
+   "pools": 1,
+   "games": 23,
+   "hash": "d652eb4121efab0e2ebacd3433362622ea46b89f16685df04cb863335eff2cd4"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 13,
+   "pools": 1,
+   "games": 25,
+   "hash": "8294da80310cb2ccde1d4e3ff1d18432e7c9fcb53a9eefab03674b549b91a60c"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 14,
+   "pools": 1,
+   "games": 27,
+   "hash": "d6053a810ef0092062e8ba9b8f6c705fbeb8b922ed5047399e3c36b4b86c1cf2"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 15,
+   "pools": 1,
+   "games": 29,
+   "hash": "b4f46388bb179d43bb557b3247cb438f9a1a86541d423859d01b07977d47ee44"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 16,
+   "pools": 1,
+   "games": 31,
+   "hash": "30c47cdf6cb3b74bdb538cf7219bbaf0c00d0a0394ea8cf2b77b15b575c6934b"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 17,
+   "pools": 1,
+   "games": 33,
+   "hash": "f5ecb24af0065d016054cc7321bb136b5bd82594616ac8e1c9f6baa4b9e0d28a"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 18,
+   "pools": 1,
+   "games": 35,
+   "hash": "b79e5d6c16457d5abc2ee5fbb40347c98cfd625080a445b086fed07689633d41"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 19,
+   "pools": 1,
+   "games": 37,
+   "hash": "c0b869a4bd96a9bae8115665e909b15ad59cf93e2be8a99fda10ddf6e024f09e"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 20,
+   "pools": 1,
+   "games": 39,
+   "hash": "ee0fd1fb33150bcbcdcd9dbf3fdd0354b2edaea13bec9011fb4607cb5fa2fc48"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 21,
+   "pools": 1,
+   "games": 41,
+   "hash": "58265201fc037732fafa3bc6ad96aebc94e1ea39d64f30c99e203721c366e24f"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 22,
+   "pools": 1,
+   "games": 43,
+   "hash": "1761a313d5eca763d4afb4929576342337095fa3f56cb8230305e5c0c6e9cf3d"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 23,
+   "pools": 1,
+   "games": 45,
+   "hash": "5216183aebf38298fa2e138604c0281f94b23e4c7407fff48ede9e22c886d13c"
+  },
+  {
+   "format": "doubleElim",
+   "teams": 24,
+   "pools": 1,
+   "games": 47,
+   "hash": "d9b4fdd1118935e91c3dc6af6c8801f5fa00b134f8b215af19f72e0027f0521c"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 2,
+   "pools": 1,
+   "games": 1,
+   "hash": "f10d3e1f9dbfe65a4cd0f94632d2f81091414e172a401119f7e36c0f624d629a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 3,
+   "pools": 1,
+   "games": 2,
+   "hash": "6d2543878facc92cf900bb96b56d814bb961438ccd3427271327a2ec46e86a4a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 4,
+   "pools": 1,
+   "games": 4,
+   "hash": "7af46508788c0158b000dfe00667c94f24615b69614595520b85312254fb28b6"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 4,
+   "pools": 2,
+   "games": 6,
+   "hash": "5cce56c45947a904cd3c9a474d63660fdac05e02258d999bbe3760f2a13150cc"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 5,
+   "pools": 1,
+   "games": 5,
+   "hash": "c35d525d870ac21aa1acba1e5d6eb61255d1b6c5bc945dc72ebf3e63d1f6195b"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 5,
+   "pools": 2,
+   "games": 9,
+   "hash": "f472331ac13517a768504622e80565a9f75152fbbc01a8612a4c45a363114510"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 6,
+   "pools": 1,
+   "games": 7,
+   "hash": "5757ecba5ccb53188b8b878221aa6e0e1bd8bf6612c183db1e637c7a21d01353",
+   "rows": [
+    "[\"g001\",0,\"crossover\",1,\"Crossover\",null,1,\"2026-07-10T17:00:00.000\",\"t4\",\"t5\",null,null,false,null]",
+    "[\"g002\",1,\"crossover\",1,\"Crossover\",null,2,\"2026-07-10T17:00:00.000\",\"t3\",\"t6\",null,null,false,null]",
+    "[\"g003\",2,\"winners\",2,\"Semifinal\",null,1,\"2026-07-10T17:45:00.000\",\"t1\",null,null,{\"type\":\"winner\",\"game\":\"g001\"},false,null]",
+    "[\"g004\",3,\"winners\",2,\"Semifinal\",null,1,\"2026-07-11T08:00:00.000\",\"t2\",null,null,{\"type\":\"winner\",\"game\":\"g002\"},false,null]",
+    "[\"g005\",4,\"winners\",3,\"Final\",null,1,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g003\"},{\"type\":\"winner\",\"game\":\"g004\"},false,1]",
+    "[\"g006\",5,\"placement\",3,\"3rd place\",null,1,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g003\"},{\"type\":\"loser\",\"game\":\"g004\"},false,3]",
+    "[\"g007\",6,\"placement\",3,\"5th place\",null,2,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g001\"},{\"type\":\"loser\",\"game\":\"g002\"},false,5]"
+   ]
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 6,
+   "pools": 2,
+   "games": 13,
+   "hash": "6f746799ab9c6c96a59f57e2017f78100fe6c1193890d3ab07536393937b4411"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 6,
+   "pools": 3,
+   "games": 10,
+   "hash": "0c5f3ca6ea36347616ecdf44229dd958863325e722ce606a01ed8cdbf18bdadd"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 7,
+   "pools": 1,
+   "games": 9,
+   "hash": "47f75ca86d122c9e1e14d5ef0f088228035f0104bff6e56e72636c4e65c89514"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 7,
+   "pools": 2,
+   "games": 18,
+   "hash": "424c7f1cf42386eafe9599ea7bb65c2f7c835b3c4751f814bb64cdf3f6c85db8"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 7,
+   "pools": 3,
+   "games": 14,
+   "hash": "fd464f6d7bbfe0a5d11bdc4f135a780a9a65583c4e9b6be80da9051a6115bcf8"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 8,
+   "pools": 1,
+   "games": 12,
+   "hash": "004b758ec0a340e966c1c3f781ccfc898aff840f56559c80f0c9e05dec9728fd"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 8,
+   "pools": 2,
+   "games": 24,
+   "hash": "2dc22eefb1978e1344d450ba2921629ee602c23778ec37387b1bc18bef75ed70",
+   "rows": [
+    "[\"g001\",0,\"pool\",1,\"Pool A · Round 1\",\"A\",1,\"2026-07-10T17:00:00.000\",\"t1\",\"t8\",null,null,false,null]",
+    "[\"g002\",1,\"pool\",1,\"Pool A · Round 1\",\"A\",2,\"2026-07-10T17:00:00.000\",\"t4\",\"t5\",null,null,false,null]",
+    "[\"g003\",2,\"pool\",1,\"Pool B · Round 1\",\"B\",3,\"2026-07-10T17:00:00.000\",\"t2\",\"t7\",null,null,false,null]",
+    "[\"g004\",3,\"pool\",1,\"Pool B · Round 1\",\"B\",4,\"2026-07-10T17:00:00.000\",\"t3\",\"t6\",null,null,false,null]",
+    "[\"g005\",4,\"pool\",2,\"Pool A · Round 2\",\"A\",1,\"2026-07-10T17:45:00.000\",\"t1\",\"t5\",null,null,false,null]",
+    "[\"g006\",5,\"pool\",2,\"Pool A · Round 2\",\"A\",2,\"2026-07-10T17:45:00.000\",\"t8\",\"t4\",null,null,false,null]",
+    "[\"g007\",6,\"pool\",2,\"Pool B · Round 2\",\"B\",3,\"2026-07-10T17:45:00.000\",\"t2\",\"t6\",null,null,false,null]",
+    "[\"g008\",7,\"pool\",2,\"Pool B · Round 2\",\"B\",4,\"2026-07-10T17:45:00.000\",\"t7\",\"t3\",null,null,false,null]",
+    "[\"g009\",8,\"pool\",3,\"Pool A · Round 3\",\"A\",1,\"2026-07-11T08:00:00.000\",\"t1\",\"t4\",null,null,false,null]",
+    "[\"g010\",9,\"pool\",3,\"Pool A · Round 3\",\"A\",2,\"2026-07-11T08:00:00.000\",\"t5\",\"t8\",null,null,false,null]",
+    "[\"g011\",10,\"pool\",3,\"Pool B · Round 3\",\"B\",3,\"2026-07-11T08:00:00.000\",\"t2\",\"t3\",null,null,false,null]",
+    "[\"g012\",11,\"pool\",3,\"Pool B · Round 3\",\"B\",4,\"2026-07-11T08:00:00.000\",\"t6\",\"t7\",null,null,false,null]",
+    "[\"g013\",12,\"winners\",1,\"Quarterfinal\",null,1,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":4},false,null]",
+    "[\"g014\",13,\"winners\",1,\"Quarterfinal\",null,2,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":3},false,null]",
+    "[\"g015\",14,\"winners\",1,\"Quarterfinal\",null,3,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":4},false,null]",
+    "[\"g016\",15,\"winners\",1,\"Quarterfinal\",null,4,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":3},false,null]",
+    "[\"g017\",16,\"winners\",2,\"Semifinal\",null,1,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g013\"},{\"type\":\"winner\",\"game\":\"g014\"},false,null]",
+    "[\"g018\",17,\"winners\",2,\"Semifinal\",null,2,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g015\"},{\"type\":\"winner\",\"game\":\"g016\"},false,null]",
+    "[\"g019\",18,\"placement\",2,\"5th–8th semifinal\",null,3,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g013\"},{\"type\":\"loser\",\"game\":\"g014\"},false,null]",
+    "[\"g020\",19,\"placement\",2,\"5th–8th semifinal\",null,4,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g015\"},{\"type\":\"loser\",\"game\":\"g016\"},false,null]",
+    "[\"g021\",20,\"winners\",3,\"Final\",null,1,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g017\"},{\"type\":\"winner\",\"game\":\"g018\"},false,1]",
+    "[\"g022\",21,\"placement\",3,\"3rd place\",null,2,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g017\"},{\"type\":\"loser\",\"game\":\"g018\"},false,3]",
+    "[\"g023\",22,\"placement\",3,\"5th place\",null,3,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g019\"},{\"type\":\"winner\",\"game\":\"g020\"},false,5]",
+    "[\"g024\",23,\"placement\",3,\"7th place\",null,4,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g019\"},{\"type\":\"loser\",\"game\":\"g020\"},false,7]"
+   ]
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 8,
+   "pools": 3,
+   "games": 19,
+   "hash": "d735c054334c58aace80eb9e410992a1128f323f7818900ad87c50e0f455d2a3"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 8,
+   "pools": 4,
+   "games": 16,
+   "hash": "cef76f78851e12400ad1892b17fc1a3e3f05b1d460de0553dbc00c385ba78616"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 9,
+   "pools": 1,
+   "games": 13,
+   "hash": "bcb4e2dcfce8b47bbf0560ff3c27676a0f24e9ef51442be4252e48cbdd72ad41"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 9,
+   "pools": 2,
+   "games": 29,
+   "hash": "e5f911178fe1888512028ba76c4d08061cc5d08401cc0960de75b65a65e8013c"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 9,
+   "pools": 3,
+   "games": 22,
+   "hash": "7a5cacca548717a484aac31cf669c3334f403818fbf787172fb874fcc9b59c31"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 9,
+   "pools": 4,
+   "games": 19,
+   "hash": "f485506e18faabdbe29074ec700de752b87520701e8107e9f3fa10423a425746"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 10,
+   "pools": 1,
+   "games": 15,
+   "hash": "8bf1e894d6c2a108e3abe8309d78e21591895eb0f46c1eb57cfff402ca0a3811"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 10,
+   "pools": 2,
+   "games": 35,
+   "hash": "0ea2f57b3ed52957deaddd1e95e54ed8216f82858cd9651bedaaa8db232e879f",
+   "rows": [
+    "[\"g001\",0,\"pool\",1,\"Pool A · Round 1\",\"A\",1,\"2026-07-10T17:00:00.000\",\"t4\",\"t9\",null,null,false,null]",
+    "[\"g002\",1,\"pool\",1,\"Pool A · Round 1\",\"A\",2,\"2026-07-10T17:00:00.000\",\"t5\",\"t8\",null,null,false,null]",
+    "[\"g003\",2,\"pool\",1,\"Pool B · Round 1\",\"B\",3,\"2026-07-10T17:00:00.000\",\"t3\",\"t10\",null,null,false,null]",
+    "[\"g004\",3,\"pool\",1,\"Pool B · Round 1\",\"B\",4,\"2026-07-10T17:00:00.000\",\"t6\",\"t7\",null,null,false,null]",
+    "[\"g005\",4,\"pool\",2,\"Pool A · Round 2\",\"A\",1,\"2026-07-10T17:45:00.000\",\"t1\",\"t9\",null,null,false,null]",
+    "[\"g006\",5,\"pool\",2,\"Pool A · Round 2\",\"A\",2,\"2026-07-10T17:45:00.000\",\"t4\",\"t5\",null,null,false,null]",
+    "[\"g007\",6,\"pool\",2,\"Pool B · Round 2\",\"B\",3,\"2026-07-10T17:45:00.000\",\"t2\",\"t10\",null,null,false,null]",
+    "[\"g008\",7,\"pool\",2,\"Pool B · Round 2\",\"B\",4,\"2026-07-10T17:45:00.000\",\"t3\",\"t6\",null,null,false,null]",
+    "[\"g009\",8,\"pool\",3,\"Pool A · Round 3\",\"A\",1,\"2026-07-10T18:30:00.000\",\"t1\",\"t8\",null,null,false,null]",
+    "[\"g010\",9,\"pool\",3,\"Pool A · Round 3\",\"A\",2,\"2026-07-10T18:30:00.000\",\"t9\",\"t5\",null,null,false,null]",
+    "[\"g011\",10,\"pool\",3,\"Pool B · Round 3\",\"B\",3,\"2026-07-10T18:30:00.000\",\"t2\",\"t7\",null,null,false,null]",
+    "[\"g012\",11,\"pool\",3,\"Pool B · Round 3\",\"B\",4,\"2026-07-10T18:30:00.000\",\"t10\",\"t6\",null,null,false,null]",
+    "[\"g013\",12,\"pool\",4,\"Pool A · Round 4\",\"A\",1,\"2026-07-11T08:00:00.000\",\"t1\",\"t5\",null,null,false,null]",
+    "[\"g014\",13,\"pool\",4,\"Pool A · Round 4\",\"A\",2,\"2026-07-11T08:00:00.000\",\"t8\",\"t4\",null,null,false,null]",
+    "[\"g015\",14,\"pool\",4,\"Pool B · Round 4\",\"B\",3,\"2026-07-11T08:00:00.000\",\"t2\",\"t6\",null,null,false,null]",
+    "[\"g016\",15,\"pool\",4,\"Pool B · Round 4\",\"B\",4,\"2026-07-11T08:00:00.000\",\"t7\",\"t3\",null,null,false,null]",
+    "[\"g017\",16,\"pool\",5,\"Pool A · Round 5\",\"A\",1,\"2026-07-11T08:45:00.000\",\"t1\",\"t4\",null,null,false,null]",
+    "[\"g018\",17,\"pool\",5,\"Pool A · Round 5\",\"A\",2,\"2026-07-11T08:45:00.000\",\"t8\",\"t9\",null,null,false,null]",
+    "[\"g019\",18,\"pool\",5,\"Pool B · Round 5\",\"B\",3,\"2026-07-11T08:45:00.000\",\"t2\",\"t3\",null,null,false,null]",
+    "[\"g020\",19,\"pool\",5,\"Pool B · Round 5\",\"B\",4,\"2026-07-11T08:45:00.000\",\"t7\",\"t10\",null,null,false,null]",
+    "[\"g021\",20,\"crossover\",1,\"Crossover\",null,1,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":4},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":5},false,null]",
+    "[\"g022\",21,\"crossover\",1,\"Crossover\",null,2,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":4},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":5},false,null]",
+    "[\"g024\",22,\"winners\",2,\"Quarterfinal\",null,3,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":3},false,null]",
+    "[\"g023\",23,\"winners\",2,\"Quarterfinal\",null,1,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":1},{\"type\":\"winner\",\"game\":\"g021\"},false,null]",
+    "[\"g025\",24,\"winners\",2,\"Quarterfinal\",null,1,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":1},{\"type\":\"winner\",\"game\":\"g022\"},false,null]",
+    "[\"g026\",25,\"winners\",2,\"Quarterfinal\",null,2,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":3},false,null]",
+    "[\"g027\",26,\"winners\",3,\"Semifinal\",null,3,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g023\"},{\"type\":\"winner\",\"game\":\"g024\"},false,null]",
+    "[\"g029\",27,\"placement\",3,\"5th–8th semifinal\",null,4,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g023\"},{\"type\":\"loser\",\"game\":\"g024\"},false,null]",
+    "[\"g028\",28,\"winners\",3,\"Semifinal\",null,1,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g025\"},{\"type\":\"winner\",\"game\":\"g026\"},false,null]",
+    "[\"g030\",29,\"placement\",3,\"5th–8th semifinal\",null,2,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g025\"},{\"type\":\"loser\",\"game\":\"g026\"},false,null]",
+    "[\"g035\",30,\"placement\",4,\"9th place\",null,3,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g021\"},{\"type\":\"loser\",\"game\":\"g022\"},false,9]",
+    "[\"g031\",31,\"winners\",4,\"Final\",null,1,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g027\"},{\"type\":\"winner\",\"game\":\"g028\"},false,1]",
+    "[\"g032\",32,\"placement\",4,\"3rd place\",null,2,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g027\"},{\"type\":\"loser\",\"game\":\"g028\"},false,3]",
+    "[\"g033\",33,\"placement\",4,\"5th place\",null,3,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g029\"},{\"type\":\"winner\",\"game\":\"g030\"},false,5]",
+    "[\"g034\",34,\"placement\",4,\"7th place\",null,4,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g029\"},{\"type\":\"loser\",\"game\":\"g030\"},false,7]"
+   ]
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 10,
+   "pools": 3,
+   "games": 27,
+   "hash": "35e938e098c7a0c3b4afeb733c6fd281abb068669fd93848673adab9f509c634"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 10,
+   "pools": 4,
+   "games": 23,
+   "hash": "c2049fd2f71cb38d05969ba92b018a3f6129aa07444404cad8650148e327395d"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 11,
+   "pools": 1,
+   "games": 17,
+   "hash": "dc6a93150b1b48033772b6870e677aad60941c08aa82c5bede6ebb5a9a5ee015"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 11,
+   "pools": 2,
+   "games": 42,
+   "hash": "340dd58571dc9c91bddb1971fd5763ce33e959e20b50d90e4ba69adbd55d5377"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 11,
+   "pools": 3,
+   "games": 32,
+   "hash": "d95860e98ed8ed012590c66d72093e187026b71c31451c75e4e207ff28fd3c49"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 11,
+   "pools": 4,
+   "games": 27,
+   "hash": "8a25bcf68de2e22f0bd0888077858ad87423b5f3d82321a71e5729217d33a8e8"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 12,
+   "pools": 1,
+   "games": 20,
+   "hash": "eff2b08243e2e15bbef45ffbc04922fdfb2b7c1a6cef6128271d225b7155a64d"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 12,
+   "pools": 2,
+   "games": 50,
+   "hash": "b4c991bb838d7f3d8d504860dc58da68211ef27757658c35a4a5b97305c199c6"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 12,
+   "pools": 3,
+   "games": 38,
+   "hash": "29d9d7ea51c2467d4a70ff12a7aa1e8ecc923e022e0a2cb2a8174dc0a7af8be5",
+   "rows": [
+    "[\"g001\",0,\"pool\",1,\"Pool A · Round 1\",\"A\",1,\"2026-07-10T17:00:00.000\",\"t1\",\"t12\",null,null,false,null]",
+    "[\"g002\",1,\"pool\",1,\"Pool A · Round 1\",\"A\",2,\"2026-07-10T17:00:00.000\",\"t6\",\"t7\",null,null,false,null]",
+    "[\"g003\",2,\"pool\",1,\"Pool B · Round 1\",\"B\",3,\"2026-07-10T17:00:00.000\",\"t2\",\"t11\",null,null,false,null]",
+    "[\"g004\",3,\"pool\",1,\"Pool B · Round 1\",\"B\",4,\"2026-07-10T17:00:00.000\",\"t5\",\"t8\",null,null,false,null]",
+    "[\"g005\",4,\"pool\",1,\"Pool C · Round 1\",\"C\",1,\"2026-07-10T17:45:00.000\",\"t3\",\"t10\",null,null,false,null]",
+    "[\"g006\",5,\"pool\",1,\"Pool C · Round 1\",\"C\",2,\"2026-07-10T17:45:00.000\",\"t4\",\"t9\",null,null,false,null]",
+    "[\"g007\",6,\"pool\",2,\"Pool A · Round 2\",\"A\",3,\"2026-07-10T17:45:00.000\",\"t1\",\"t7\",null,null,false,null]",
+    "[\"g008\",7,\"pool\",2,\"Pool A · Round 2\",\"A\",4,\"2026-07-10T17:45:00.000\",\"t12\",\"t6\",null,null,false,null]",
+    "[\"g009\",8,\"pool\",2,\"Pool B · Round 2\",\"B\",1,\"2026-07-10T18:30:00.000\",\"t2\",\"t8\",null,null,false,null]",
+    "[\"g010\",9,\"pool\",2,\"Pool B · Round 2\",\"B\",2,\"2026-07-10T18:30:00.000\",\"t11\",\"t5\",null,null,false,null]",
+    "[\"g011\",10,\"pool\",2,\"Pool C · Round 2\",\"C\",3,\"2026-07-10T18:30:00.000\",\"t3\",\"t9\",null,null,false,null]",
+    "[\"g012\",11,\"pool\",2,\"Pool C · Round 2\",\"C\",4,\"2026-07-10T18:30:00.000\",\"t10\",\"t4\",null,null,false,null]",
+    "[\"g013\",12,\"pool\",3,\"Pool A · Round 3\",\"A\",1,\"2026-07-10T19:15:00.000\",\"t1\",\"t6\",null,null,false,null]",
+    "[\"g014\",13,\"pool\",3,\"Pool A · Round 3\",\"A\",1,\"2026-07-11T08:00:00.000\",\"t7\",\"t12\",null,null,false,null]",
+    "[\"g015\",14,\"pool\",3,\"Pool B · Round 3\",\"B\",2,\"2026-07-11T08:00:00.000\",\"t2\",\"t5\",null,null,false,null]",
+    "[\"g016\",15,\"pool\",3,\"Pool B · Round 3\",\"B\",3,\"2026-07-11T08:00:00.000\",\"t8\",\"t11\",null,null,false,null]",
+    "[\"g017\",16,\"pool\",3,\"Pool C · Round 3\",\"C\",4,\"2026-07-11T08:00:00.000\",\"t3\",\"t4\",null,null,false,null]",
+    "[\"g018\",17,\"pool\",3,\"Pool C · Round 3\",\"C\",1,\"2026-07-11T08:45:00.000\",\"t9\",\"t10\",null,null,false,null]",
+    "[\"g020\",18,\"crossover\",1,\"Crossover\",null,2,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":4},false,null]",
+    "[\"g022\",19,\"crossover\",1,\"Crossover\",null,3,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":4},false,null]",
+    "[\"g019\",20,\"crossover\",1,\"Crossover\",null,1,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":3},{\"type\":\"pool\",\"pool\":\"C\",\"rank\":3},false,null]",
+    "[\"g021\",21,\"crossover\",1,\"Crossover\",null,2,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":3},{\"type\":\"pool\",\"pool\":\"C\",\"rank\":4},false,null]",
+    "[\"g024\",22,\"winners\",2,\"Quarterfinal\",null,3,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"C\",\"rank\":2},{\"type\":\"winner\",\"game\":\"g020\"},false,null]",
+    "[\"g026\",23,\"winners\",2,\"Quarterfinal\",null,4,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"C\",\"rank\":1},{\"type\":\"winner\",\"game\":\"g022\"},false,null]",
+    "[\"g023\",24,\"winners\",2,\"Quarterfinal\",null,1,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":1},{\"type\":\"winner\",\"game\":\"g019\"},false,null]",
+    "[\"g025\",25,\"winners\",2,\"Quarterfinal\",null,2,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":1},{\"type\":\"winner\",\"game\":\"g021\"},false,null]",
+    "[\"g027\",26,\"winners\",3,\"Semifinal\",null,1,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g023\"},{\"type\":\"winner\",\"game\":\"g024\"},false,null]",
+    "[\"g028\",27,\"winners\",3,\"Semifinal\",null,2,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g025\"},{\"type\":\"winner\",\"game\":\"g026\"},false,null]",
+    "[\"g029\",28,\"placement\",3,\"5th–8th semifinal\",null,3,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g023\"},{\"type\":\"loser\",\"game\":\"g024\"},false,null]",
+    "[\"g030\",29,\"placement\",3,\"5th–8th semifinal\",null,4,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g025\"},{\"type\":\"loser\",\"game\":\"g026\"},false,null]",
+    "[\"g031\",30,\"placement\",3,\"9th–12th semifinal\",null,1,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g019\"},{\"type\":\"loser\",\"game\":\"g020\"},false,null]",
+    "[\"g032\",31,\"placement\",3,\"9th–12th semifinal\",null,2,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g021\"},{\"type\":\"loser\",\"game\":\"g022\"},false,null]",
+    "[\"g033\",32,\"winners\",4,\"Final\",null,3,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g027\"},{\"type\":\"winner\",\"game\":\"g028\"},false,1]",
+    "[\"g034\",33,\"placement\",4,\"3rd place\",null,4,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g027\"},{\"type\":\"loser\",\"game\":\"g028\"},false,3]",
+    "[\"g035\",34,\"placement\",4,\"5th place\",null,1,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g029\"},{\"type\":\"winner\",\"game\":\"g030\"},false,5]",
+    "[\"g036\",35,\"placement\",4,\"7th place\",null,2,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g029\"},{\"type\":\"loser\",\"game\":\"g030\"},false,7]",
+    "[\"g037\",36,\"placement\",4,\"9th place\",null,3,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g031\"},{\"type\":\"winner\",\"game\":\"g032\"},false,9]",
+    "[\"g038\",37,\"placement\",4,\"11th place\",null,4,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g031\"},{\"type\":\"loser\",\"game\":\"g032\"},false,11]"
+   ]
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 12,
+   "pools": 4,
+   "games": 32,
+   "hash": "e10efce28d197c1ca4092e3b5643ebeaa068c0636a85c76b3b760394498eec8a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 13,
+   "pools": 1,
+   "games": 22,
+   "hash": "d4c4c32092d219962403807687e2cb6ba2d1e9a4c3dd6c0044ee49af6db1e280"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 13,
+   "pools": 2,
+   "games": 58,
+   "hash": "3fcbd8f6e330849703dff6b9d246b8149f11113034126348f0ae1cfc6ec20b4c"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 13,
+   "pools": 3,
+   "games": 44,
+   "hash": "79e2f9956e8bae0d5e207cf4934d4414e474eaddce3292c69bb2a9517ca201ec"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 13,
+   "pools": 4,
+   "games": 37,
+   "hash": "05fa6de4f67b32e351a92cac4ef8da8c571c02911569473c4d65272c9f1046c9"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 14,
+   "pools": 1,
+   "games": 25,
+   "hash": "29873caade6ecf9be451aca6d8f87a1b096f97094267bc2581885de6f0f96e70"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 14,
+   "pools": 2,
+   "games": 67,
+   "hash": "6c6ba9ea7837546843165a37fa97980ac99be1616e09c337bd37be379021669a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 14,
+   "pools": 3,
+   "games": 51,
+   "hash": "2057e67b023f7948bf338ce6d3c7fde2a04361cbb8675a3dac96f02ab37d7706"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 14,
+   "pools": 4,
+   "games": 43,
+   "hash": "551698c23218b6dda0ab35d1cdb68b750220af024b0d61e995b074a981d04e47"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 15,
+   "pools": 1,
+   "games": 28,
+   "hash": "eb6c7be998427e0c6b5e5a65961a91ca9dbe89ca3ba9ca7b1df141f1e1b8d898"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 15,
+   "pools": 2,
+   "games": 77,
+   "hash": "d1241454611d51ad267d69407d0cbac137b79aa7d879ad19c8f641e83de1ad12"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 15,
+   "pools": 3,
+   "games": 58,
+   "hash": "1415be4703d4788bca88191685c7609f191ab9338f98dca6315a830d5e6dc9e3"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 15,
+   "pools": 4,
+   "games": 49,
+   "hash": "05fdaa52fc5376bfa0cfc14ed6b99b1049368bae99110c3baf2bdb686887d101"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 16,
+   "pools": 1,
+   "games": 32,
+   "hash": "d09443fe35848b404ce0a2b20bf862d3a6fc654c190569c15d961677c162869b"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 16,
+   "pools": 2,
+   "games": 88,
+   "hash": "9a09f58806e0eabeaf0ca9d36753516f92d4eb40bad73670130faa9bc685559f"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 16,
+   "pools": 3,
+   "games": 67,
+   "hash": "d3dfcf2bceddcb9a89e2c8af7757fa2931e611f04fd9b4e6d1b1a409135c8ce3"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 16,
+   "pools": 4,
+   "games": 56,
+   "hash": "05408ae4bc0a67a86f3186a03579952c7078b457c98856a1f13bb92db38a8a05",
+   "rows": [
+    "[\"g001\",0,\"pool\",1,\"Pool A · Round 1\",\"A\",1,\"2026-07-10T17:00:00.000\",\"t1\",\"t16\",null,null,false,null]",
+    "[\"g002\",1,\"pool\",1,\"Pool A · Round 1\",\"A\",2,\"2026-07-10T17:00:00.000\",\"t8\",\"t9\",null,null,false,null]",
+    "[\"g003\",2,\"pool\",1,\"Pool B · Round 1\",\"B\",3,\"2026-07-10T17:00:00.000\",\"t2\",\"t15\",null,null,false,null]",
+    "[\"g004\",3,\"pool\",1,\"Pool B · Round 1\",\"B\",4,\"2026-07-10T17:00:00.000\",\"t7\",\"t10\",null,null,false,null]",
+    "[\"g005\",4,\"pool\",1,\"Pool C · Round 1\",\"C\",1,\"2026-07-10T17:45:00.000\",\"t3\",\"t14\",null,null,false,null]",
+    "[\"g006\",5,\"pool\",1,\"Pool C · Round 1\",\"C\",2,\"2026-07-10T17:45:00.000\",\"t6\",\"t11\",null,null,false,null]",
+    "[\"g007\",6,\"pool\",1,\"Pool D · Round 1\",\"D\",3,\"2026-07-10T17:45:00.000\",\"t4\",\"t13\",null,null,false,null]",
+    "[\"g008\",7,\"pool\",1,\"Pool D · Round 1\",\"D\",4,\"2026-07-10T17:45:00.000\",\"t5\",\"t12\",null,null,false,null]",
+    "[\"g009\",8,\"pool\",2,\"Pool A · Round 2\",\"A\",1,\"2026-07-10T18:30:00.000\",\"t1\",\"t9\",null,null,false,null]",
+    "[\"g010\",9,\"pool\",2,\"Pool A · Round 2\",\"A\",2,\"2026-07-10T18:30:00.000\",\"t16\",\"t8\",null,null,false,null]",
+    "[\"g011\",10,\"pool\",2,\"Pool B · Round 2\",\"B\",3,\"2026-07-10T18:30:00.000\",\"t2\",\"t10\",null,null,false,null]",
+    "[\"g012\",11,\"pool\",2,\"Pool B · Round 2\",\"B\",4,\"2026-07-10T18:30:00.000\",\"t15\",\"t7\",null,null,false,null]",
+    "[\"g013\",12,\"pool\",2,\"Pool C · Round 2\",\"C\",1,\"2026-07-10T19:15:00.000\",\"t3\",\"t11\",null,null,false,null]",
+    "[\"g014\",13,\"pool\",2,\"Pool C · Round 2\",\"C\",2,\"2026-07-10T19:15:00.000\",\"t14\",\"t6\",null,null,false,null]",
+    "[\"g015\",14,\"pool\",2,\"Pool D · Round 2\",\"D\",3,\"2026-07-10T19:15:00.000\",\"t4\",\"t12\",null,null,false,null]",
+    "[\"g016\",15,\"pool\",2,\"Pool D · Round 2\",\"D\",4,\"2026-07-10T19:15:00.000\",\"t13\",\"t5\",null,null,false,null]",
+    "[\"g017\",16,\"pool\",3,\"Pool A · Round 3\",\"A\",1,\"2026-07-10T20:00:00.000\",\"t1\",\"t8\",null,null,false,null]",
+    "[\"g018\",17,\"pool\",3,\"Pool A · Round 3\",\"A\",2,\"2026-07-10T20:00:00.000\",\"t9\",\"t16\",null,null,false,null]",
+    "[\"g019\",18,\"pool\",3,\"Pool B · Round 3\",\"B\",3,\"2026-07-10T20:00:00.000\",\"t2\",\"t7\",null,null,false,null]",
+    "[\"g020\",19,\"pool\",3,\"Pool B · Round 3\",\"B\",1,\"2026-07-11T08:00:00.000\",\"t10\",\"t15\",null,null,false,null]",
+    "[\"g021\",20,\"pool\",3,\"Pool C · Round 3\",\"C\",2,\"2026-07-11T08:00:00.000\",\"t3\",\"t6\",null,null,false,null]",
+    "[\"g022\",21,\"pool\",3,\"Pool C · Round 3\",\"C\",3,\"2026-07-11T08:00:00.000\",\"t11\",\"t14\",null,null,false,null]",
+    "[\"g023\",22,\"pool\",3,\"Pool D · Round 3\",\"D\",4,\"2026-07-11T08:00:00.000\",\"t4\",\"t5\",null,null,false,null]",
+    "[\"g024\",23,\"pool\",3,\"Pool D · Round 3\",\"D\",1,\"2026-07-11T08:45:00.000\",\"t12\",\"t13\",null,null,false,null]",
+    "[\"g029\",24,\"winners\",1,\"Round 1\",null,2,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"C\",\"rank\":4},false,null]",
+    "[\"g030\",25,\"winners\",1,\"Round 1\",null,3,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"C\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":3},false,null]",
+    "[\"g031\",26,\"winners\",1,\"Round 1\",null,4,\"2026-07-11T08:45:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"C\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"B\",\"rank\":4},false,null]",
+    "[\"g025\",27,\"winners\",1,\"Round 1\",null,1,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"D\",\"rank\":4},false,null]",
+    "[\"g026\",28,\"winners\",1,\"Round 1\",null,2,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"D\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":3},false,null]",
+    "[\"g027\",29,\"winners\",1,\"Round 1\",null,3,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"D\",\"rank\":1},{\"type\":\"pool\",\"pool\":\"A\",\"rank\":4},false,null]",
+    "[\"g028\",30,\"winners\",1,\"Round 1\",null,4,\"2026-07-11T09:30:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"A\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"D\",\"rank\":3},false,null]",
+    "[\"g032\",31,\"winners\",1,\"Round 1\",null,1,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"pool\",\"pool\":\"B\",\"rank\":2},{\"type\":\"pool\",\"pool\":\"C\",\"rank\":3},false,null]",
+    "[\"g033\",32,\"winners\",2,\"Quarterfinal\",null,2,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g025\"},{\"type\":\"winner\",\"game\":\"g026\"},false,null]",
+    "[\"g034\",33,\"winners\",2,\"Quarterfinal\",null,3,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g027\"},{\"type\":\"winner\",\"game\":\"g028\"},false,null]",
+    "[\"g035\",34,\"winners\",2,\"Quarterfinal\",null,4,\"2026-07-11T10:15:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g029\"},{\"type\":\"winner\",\"game\":\"g030\"},false,null]",
+    "[\"g036\",35,\"winners\",2,\"Quarterfinal\",null,1,\"2026-07-11T11:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g031\"},{\"type\":\"winner\",\"game\":\"g032\"},false,null]",
+    "[\"g037\",36,\"placement\",2,\"9th–16th quarterfinal\",null,2,\"2026-07-11T11:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g025\"},{\"type\":\"loser\",\"game\":\"g026\"},false,null]",
+    "[\"g038\",37,\"placement\",2,\"9th–16th quarterfinal\",null,3,\"2026-07-11T11:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g027\"},{\"type\":\"loser\",\"game\":\"g028\"},false,null]",
+    "[\"g039\",38,\"placement\",2,\"9th–16th quarterfinal\",null,1,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g029\"},{\"type\":\"loser\",\"game\":\"g030\"},false,null]",
+    "[\"g040\",39,\"placement\",2,\"9th–16th quarterfinal\",null,2,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g031\"},{\"type\":\"loser\",\"game\":\"g032\"},false,null]",
+    "[\"g041\",40,\"winners\",3,\"Semifinal\",null,3,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g033\"},{\"type\":\"winner\",\"game\":\"g034\"},false,null]",
+    "[\"g042\",41,\"winners\",3,\"Semifinal\",null,4,\"2026-07-12T09:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g035\"},{\"type\":\"winner\",\"game\":\"g036\"},false,null]",
+    "[\"g043\",42,\"placement\",3,\"5th–8th semifinal\",null,1,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g033\"},{\"type\":\"loser\",\"game\":\"g034\"},false,null]",
+    "[\"g044\",43,\"placement\",3,\"5th–8th semifinal\",null,2,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g035\"},{\"type\":\"loser\",\"game\":\"g036\"},false,null]",
+    "[\"g045\",44,\"placement\",3,\"9th–12th semifinal\",null,3,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g037\"},{\"type\":\"winner\",\"game\":\"g038\"},false,null]",
+    "[\"g046\",45,\"placement\",3,\"9th–12th semifinal\",null,4,\"2026-07-12T09:45:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g039\"},{\"type\":\"winner\",\"game\":\"g040\"},false,null]",
+    "[\"g047\",46,\"placement\",3,\"13th–16th semifinal\",null,1,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g037\"},{\"type\":\"loser\",\"game\":\"g038\"},false,null]",
+    "[\"g048\",47,\"placement\",3,\"13th–16th semifinal\",null,2,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g039\"},{\"type\":\"loser\",\"game\":\"g040\"},false,null]",
+    "[\"g049\",48,\"winners\",4,\"Final\",null,3,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g041\"},{\"type\":\"winner\",\"game\":\"g042\"},false,1]",
+    "[\"g050\",49,\"placement\",4,\"3rd place\",null,4,\"2026-07-12T10:30:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g041\"},{\"type\":\"loser\",\"game\":\"g042\"},false,3]",
+    "[\"g051\",50,\"placement\",4,\"5th place\",null,1,\"2026-07-12T11:15:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g043\"},{\"type\":\"winner\",\"game\":\"g044\"},false,5]",
+    "[\"g052\",51,\"placement\",4,\"7th place\",null,2,\"2026-07-12T11:15:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g043\"},{\"type\":\"loser\",\"game\":\"g044\"},false,7]",
+    "[\"g053\",52,\"placement\",4,\"9th place\",null,3,\"2026-07-12T11:15:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g045\"},{\"type\":\"winner\",\"game\":\"g046\"},false,9]",
+    "[\"g054\",53,\"placement\",4,\"11th place\",null,4,\"2026-07-12T11:15:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g045\"},{\"type\":\"loser\",\"game\":\"g046\"},false,11]",
+    "[\"g055\",54,\"placement\",4,\"13th place\",null,1,\"2026-07-12T12:00:00.000\",null,null,{\"type\":\"winner\",\"game\":\"g047\"},{\"type\":\"winner\",\"game\":\"g048\"},false,13]",
+    "[\"g056\",55,\"placement\",4,\"15th place\",null,2,\"2026-07-12T12:00:00.000\",null,null,{\"type\":\"loser\",\"game\":\"g047\"},{\"type\":\"loser\",\"game\":\"g048\"},false,15]"
+   ]
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 17,
+   "pools": 1,
+   "games": 33,
+   "hash": "07721f4c58f1e53dffc11dbcf56bbf4ccf1d74b3a62c1fc4f7751b7b71c16ecd"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 17,
+   "pools": 2,
+   "games": 97,
+   "hash": "f985e6baf9913750b3287f2903f80debe6bf721aa05c863589c7102edba1fb16"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 17,
+   "pools": 3,
+   "games": 73,
+   "hash": "24d03894a6036b13f7af2f3914b516d60ad4429ca883f24f6037648c8f330ae5"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 17,
+   "pools": 4,
+   "games": 61,
+   "hash": "0f662a8ce774102511fcd58e007f2268eb1e3c6fda223eaabd223b47e3933a55"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 18,
+   "pools": 1,
+   "games": 35,
+   "hash": "fe9be7a526bd9c34f75a92225c840331a75ceb5f2e3161e8e6ab002e8536740a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 18,
+   "pools": 2,
+   "games": 107,
+   "hash": "8c8aeb337b5de42537cbfcd137e9ae69a3f908f11b6a900c689949b535bb72f3"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 18,
+   "pools": 3,
+   "games": 80,
+   "hash": "6408fcccb2d87285945f6cd016fb78a16b4b2d1da5faf2d4e4f8d3a1e040cf2a"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 18,
+   "pools": 4,
+   "games": 67,
+   "hash": "68005c3bbd2f74fb170dfb9f61ba83b2db53630f7c18ccf30dd74fd24bac7a63"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 19,
+   "pools": 1,
+   "games": 37,
+   "hash": "998e58d4cadcd4b50544d72adf3cc5bc88df22f6a23710794ccbfb28a049ddc8"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 19,
+   "pools": 2,
+   "games": 118,
+   "hash": "30fb00daae2e494c90e69f9f427475801a5af2d93e9e2bc04f99eb660ce0b2b6"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 19,
+   "pools": 3,
+   "games": 88,
+   "hash": "8f1eb9dc9683803fc51485c1a9c9dd2c87efd7c31bdc0e9c1c7995b8600abfd0"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 19,
+   "pools": 4,
+   "games": 73,
+   "hash": "01ca0ea0907a3aeb43878273f6582ba63938103fdf24b6f79a4ccb14a1addf2d"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 20,
+   "pools": 1,
+   "games": 40,
+   "hash": "2907a964b76c528173f58b4209744c359542bc1c2cc0b5863bc066209acd181f"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 20,
+   "pools": 2,
+   "games": 130,
+   "hash": "edb3d3f291047a48ef1a9bab9e9b276ece20a6348fa11dbae8e201cbdc00b736"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 20,
+   "pools": 3,
+   "games": 97,
+   "hash": "bcbe329515dc38897aeec46431f0d64c247b01f315c68c011e18ad7481f250b4"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 20,
+   "pools": 4,
+   "games": 80,
+   "hash": "eff316dfbe4d59fd6439a1fa49f1f5628db06899b9d67a321b6ceb0ddd8a2725"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 21,
+   "pools": 1,
+   "games": 42,
+   "hash": "81a43a2ee022d5e8df391e31351731fc18a7fd677c163bce32219be483940fd8"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 21,
+   "pools": 2,
+   "games": 142,
+   "hash": "9662c3adf9de6e732db1c7b567cc632a4e496d7121ec44babdf91d46d42ef9c6"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 21,
+   "pools": 3,
+   "games": 105,
+   "hash": "ed77d925ca1d497cbd2f17e37778e1e665e9da9db761e9f27789775b4a8b69f2"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 21,
+   "pools": 4,
+   "games": 87,
+   "hash": "50fedcc7dbde1341e2a15241f5969e30f4d49e0dd3fa164efdb2352982055f90"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 22,
+   "pools": 1,
+   "games": 45,
+   "hash": "d6e90723b2d1b13e8c10746941c59de59f1ce4fd9551d06a107e18e1ec4040b2"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 22,
+   "pools": 2,
+   "games": 155,
+   "hash": "7d23a73b427db704f69f3b674054617646c5bf7eec55be76476f7f8c9a37708e"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 22,
+   "pools": 3,
+   "games": 115,
+   "hash": "dcb1a051a97bd61763a555afc69c1e61a9862cc182561c16f7ef54219b4f5c1d"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 22,
+   "pools": 4,
+   "games": 95,
+   "hash": "612201b541d24e40e95bdfd7f4acabbed1e181ca4fb2e863cc75fbf8e10a8557"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 23,
+   "pools": 1,
+   "games": 48,
+   "hash": "6f5062997f5f878de2013c38e6c52d2a76854f412836f76dd00c7f5030dcfd5e"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 23,
+   "pools": 2,
+   "games": 169,
+   "hash": "bc14d8998adf59c433df66d394fc03c4d26eb8fcd84bcb968e95804595ea83a2"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 23,
+   "pools": 3,
+   "games": 125,
+   "hash": "8213b8bcdbb7d221b8fd2cdaa492274531773ebad40cc50ac2332e88d1bd4acf"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 23,
+   "pools": 4,
+   "games": 103,
+   "hash": "be846e25ae3d49bb238ec8cfcf08815e523149ce5ffa1e1bde78ec1633aa9ace"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 24,
+   "pools": 1,
+   "games": 52,
+   "hash": "adc44eb8db594bbdfcf3a4d09ddea12f8e8eb8c6ff5ce0ab7870c3dbd5aabca6"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 24,
+   "pools": 2,
+   "games": 184,
+   "hash": "be11d108486994bd7057eb520ccfc94e060e0bbcfb407a3e0a08d974db0b69ab"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 24,
+   "pools": 3,
+   "games": 136,
+   "hash": "725ccd9c1fa24b727bc8f49f799d303231472165820cb68626f089a1cb5cfa44"
+  },
+  {
+   "format": "poolsPlacement",
+   "teams": 24,
+   "pools": 4,
+   "games": 112,
+   "hash": "8bb75249a3649a3428c3367c0ce6605e6b422ed398b8fdfe4c934167824c6659"
+  }
+ ]
+}

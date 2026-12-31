@@ -1,0 +1,638 @@
+{
+  "about": "The Home feed as shown: the main feed in order with one suggested item after every N main items; suggestions already in the main feed or repeated are dropped; leftover suggestions come after the main feed only once it has ended.",
+  "cases": [
+    {
+      "name": "one after every 5 by default",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "m9",
+        "m10",
+        "m11",
+        "m12"
+      ],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "every": null,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m6"
+        },
+        {
+          "suggested": false,
+          "item": "m7"
+        },
+        {
+          "suggested": false,
+          "item": "m8"
+        },
+        {
+          "suggested": false,
+          "item": "m9"
+        },
+        {
+          "suggested": false,
+          "item": "m10"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": false,
+          "item": "m11"
+        },
+        {
+          "suggested": false,
+          "item": "m12"
+        }
+      ]
+    },
+    {
+      "name": "an empty feed, ended: every suggestion",
+      "main": [],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "every": null,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": true,
+          "item": "s3"
+        }
+      ]
+    },
+    {
+      "name": "an empty feed, not ended: none yet",
+      "main": [],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "every": null,
+      "mainEnded": false,
+      "result": []
+    },
+    {
+      "name": "leftovers wait for the end",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5",
+        "m6"
+      ],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "every": null,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m6"
+        }
+      ]
+    },
+    {
+      "name": "leftovers follow once ended",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5",
+        "m6"
+      ],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3",
+        "s4"
+      ],
+      "every": null,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m6"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": true,
+          "item": "s3"
+        },
+        {
+          "suggested": true,
+          "item": "s4"
+        }
+      ]
+    },
+    {
+      "name": "no suggestions",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7"
+      ],
+      "suggested": [],
+      "every": null,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": false,
+          "item": "m6"
+        },
+        {
+          "suggested": false,
+          "item": "m7"
+        }
+      ]
+    },
+    {
+      "name": "a suggestion already in the feed is dropped",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      "suggested": [
+        "m2",
+        "s1"
+      ],
+      "every": null,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        }
+      ]
+    },
+    {
+      "name": "a repeated suggestion shows once",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "m9",
+        "m10"
+      ],
+      "suggested": [
+        "s1",
+        "s1",
+        "s2",
+        "s1"
+      ],
+      "every": null,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m6"
+        },
+        {
+          "suggested": false,
+          "item": "m7"
+        },
+        {
+          "suggested": false,
+          "item": "m8"
+        },
+        {
+          "suggested": false,
+          "item": "m9"
+        },
+        {
+          "suggested": false,
+          "item": "m10"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        }
+      ]
+    },
+    {
+      "name": "every 2",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "every": 2,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        }
+      ]
+    },
+    {
+      "name": "every 1",
+      "main": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "suggested": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5"
+      ],
+      "every": 1,
+      "mainEnded": true,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": true,
+          "item": "s3"
+        },
+        {
+          "suggested": true,
+          "item": "s4"
+        },
+        {
+          "suggested": true,
+          "item": "s5"
+        }
+      ]
+    },
+    {
+      "name": "every 0 counts as 1",
+      "main": [
+        "m1",
+        "m2",
+        "m3"
+      ],
+      "suggested": [
+        "s1",
+        "s2"
+      ],
+      "every": 0,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        }
+      ]
+    },
+    {
+      "name": "a negative every counts as 1",
+      "main": [
+        "m1",
+        "m2"
+      ],
+      "suggested": [
+        "s1",
+        "s2"
+      ],
+      "every": -4,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": true,
+          "item": "s2"
+        }
+      ]
+    },
+    {
+      "name": "exactly every items",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      "suggested": [
+        "s1",
+        "s2"
+      ],
+      "every": null,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        },
+        {
+          "suggested": false,
+          "item": "m5"
+        },
+        {
+          "suggested": true,
+          "item": "s1"
+        }
+      ]
+    },
+    {
+      "name": "one short of every",
+      "main": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "suggested": [
+        "s1",
+        "s2"
+      ],
+      "every": null,
+      "mainEnded": false,
+      "result": [
+        {
+          "suggested": false,
+          "item": "m1"
+        },
+        {
+          "suggested": false,
+          "item": "m2"
+        },
+        {
+          "suggested": false,
+          "item": "m3"
+        },
+        {
+          "suggested": false,
+          "item": "m4"
+        }
+      ]
+    }
+  ]
+}

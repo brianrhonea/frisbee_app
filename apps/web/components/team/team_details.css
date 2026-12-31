@@ -1,0 +1,4 @@
+/* Team settings: the division and level, read-only after creation. */
+.team-fixed-details { margin: 0; display: grid; gap: 2px; }
+.team-fixed-details dt { font-weight: 700; margin-top: 6px; }
+.team-fixed-details dd { margin: 0; }

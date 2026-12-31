@@ -1,0 +1,10 @@
+/* The team schedule's meetings and its New event / New meeting buttons. */
+.schedule-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* A live meeting: its row is navy (live/today), the words bold. */
+.schedule-meeting-live {
+  font-weight: 700;
+}

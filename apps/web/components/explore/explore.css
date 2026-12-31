@@ -1,0 +1,86 @@
+/* Explore: search with filter chips, then tournaments, rankings, results and shortcuts. */
+.explore { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.explore-search-form { display: flex; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-md); }
+.explore-search-form .ui-search { flex: 1 1 auto; min-width: 0; }
+.explore-search-form .btn { flex: none; }
+.explore-rows { list-style: none; margin: 0; padding: 0; }
+.explore-rows .ui-row:last-child { border-bottom: 0; }
+.explore-chips { margin-bottom: 12px; }
+.explore-results { display: grid; gap: 8px; }
+.explore-hint { text-align: center; padding: 14px 0; margin: 0; }
+.explore-heading {
+  margin: 10px 0 2px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+}
+.explore-list { gap: 8px; }
+.explore-list .row-card { box-shadow: none; }
+.explore-card-link { font-weight: 600; font-size: 0.9rem; text-decoration: none; }
+.explore-card-link:hover { text-decoration: underline; }
+
+.explore-results-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.explore-results-list li + li { border-top: 1px solid var(--line); }
+.explore-result { display: grid; gap: 2px; padding: 10px 0; color: inherit; text-decoration: none; }
+.explore-result:hover > b { text-decoration: underline; }
+.explore-champion { font-size: 0.9rem; }
+
+.explore-eyebrow, .explore-divisions { margin: 12px 0 6px; }
+.explore-eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.explore-divisions { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.explore-division {
+  flex: none; border: 1px solid var(--line); background: var(--field); color: var(--ink-soft);
+  font: inherit; font-size: 0.82rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+}
+.explore-division.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+.explore-ranks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.explore-ranks li {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 40px; gap: 8px; align-items: center;
+  padding: 6px; border-radius: 8px;
+}
+.explore-ranks li.mine { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.explore-ranks a { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--ink); }
+.explore-ranks a:hover { text-decoration: underline; }
+.explore-rank { font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.explore-rank.top { color: var(--ink); }
+.explore-num { font-variant-numeric: tabular-nums; text-align: right; font-size: 0.88rem; }
+.explore-player { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.explore-player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Discover: the visitor's note under the chips, and the Coming up section (the old Events page). */
+.explore-people-note { margin: 0 0 10px; }
+.explore-coming { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; scroll-margin-top: 80px; }
+.explore-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.explore-section-head .section-title, .explore-section-head p { margin: 0; }
+
+/* Restyle (Turf & Disc): search and chips, Live now on the scoreboard navy. */
+.explore-heading { font-weight: 800; }
+.explore-division { background: var(--card); border-color: var(--line-2); color: var(--ink); }
+.explore-division.on { background: var(--chip-on); color: var(--on-chip-on); border-color: var(--chip-on); }
+.explore-ranks li { border-radius: 10px; }
+.explore-rank { font-family: var(--font-score); font-size: 1.2rem; font-variant-numeric: normal; }
+.explore-card-link { color: var(--accent); font-weight: 700; }
+.explore-coming > .section-title, .explore-section-head .section-title { font-size: 1.15rem; }
+.explore-live { background: var(--board); color: var(--on-board); border-color: var(--line); }
+.explore-live .card-title { display: flex; align-items: center; gap: 8px; color: var(--on-board); }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 30%, transparent); }
+.explore-live .row-card { background: var(--board-2); border-color: transparent; color: var(--on-board); }
+.explore-live .row-card:hover { border-color: var(--board-muted); }
+.explore-live .row-card small { color: var(--board-muted); }
+.explore-live .event-date { background: var(--board); color: var(--on-board); }
+/* Live now's games being played (F1): "nameA 9–7 nameB · Field 3", up to three. */
+.explore-live-event { display: grid; gap: 6px; }
+.explore-live-games { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.explore-live-games li {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 8px 10px; border-radius: 10px; background: var(--board-2); color: var(--on-board); font-size: 0.88rem;
+}
+.explore-live-games li small { color: var(--board-muted); white-space: nowrap; flex: none; }
+.explore-live-name { flex: 1 1 0; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explore-live-a { text-align: right; }
+.explore-live-score { flex: none; font-family: var(--font-score); font-size: 1.25rem; font-weight: 800; line-height: 1; }
+.live-dot.live-dot-small { width: 7px; height: 7px; box-shadow: none; }
+.explore-live-games li.explore-live-more { background: none; padding: 0 10px; color: var(--board-muted); }
+
+/* Discover's entry to Learn (Learn lives under Discover). */
+.learn-entry { margin-bottom: var(--space-lg); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 0 var(--space-lg); }
+.learn-entry .ui-row { border-bottom: 0; }
+.learn-entry-go { color: var(--accent-ink); font-weight: 700; font-size: var(--text-secondary-size); white-space: nowrap; }
+@media (max-width: 599px) { .learn-entry-go { display: none; } }

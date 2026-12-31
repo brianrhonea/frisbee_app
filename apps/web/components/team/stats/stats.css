@@ -1,0 +1,161 @@
+/* Team stats: the tracker, game rows, tables. On the site's tokens
+   (site.css): turf for good plays and wins, ink for bad ones, navy for
+   the live scoreboard, red only for a game in progress, amber only for
+   the armed (yours to finish) action. Big numbers in Barlow. */
+.st-game-row, .game-list li.st-game-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 0 10px 0 0; }
+.st-game-link { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: inherit; text-decoration: none; min-width: 0; }
+.st-game-link > span:first-child { flex: 1; display: grid; min-width: 0; }
+.st-game-link:hover b { text-decoration: underline; }
+.st-score { font-family: var(--font-score); font-weight: 800; font-size: 1.4rem; line-height: 1; }
+.st-score-lost { color: var(--muted); }
+.st-badge { font-size: 0.75rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+.st-win { color: var(--success); background: var(--success-soft); }
+.st-loss, .st-tie { color: var(--ink-soft); background: var(--field); }
+.st-live { color: var(--live-ink); background: var(--live-soft); }
+.st-danger { color: var(--ink-soft); }
+.st-pos { color: var(--success); }
+.st-neg { color: var(--ink); }
+.st-rounds { counter-reset: round; }
+.st-rounds > li { counter-increment: round; }
+.st-rounds > li::before { content: "R" counter(round); color: var(--muted); font-size: 0.85rem; padding-left: 12px; min-width: 28px; }
+
+.st-season { display: grid; gap: 12px; }
+.st-season > * { margin: 0; }
+.st-season-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.st-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.st-numbers > div { display: grid; gap: 2px; }
+.st-numbers b { font-family: var(--font-score); font-weight: 800; font-size: 2.2rem; line-height: 1; }
+.st-numbers small { color: var(--muted); font-size: 0.78rem; }
+.st-record { font-family: var(--font-score); font-weight: 800; }
+.st-leaders { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.st-leaders li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.st-leaders li:first-child { border-top: 0; }
+.st-leaders li > span:nth-child(2) { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-leaders .st-rank { width: 20px; font-family: var(--font-score); font-weight: 800; font-size: 1.1rem; color: var(--muted); }
+.st-leaders b { font-family: var(--font-score); font-weight: 800; font-size: 1.3rem; }
+
+.st-new, .st-subcard { display: grid; gap: 12px; }
+.st-subcard { border-color: var(--accent); }
+.st-eff { grid-template-columns: repeat(2, 1fr); }
+.st-eff .tile { place-items: start; padding: 12px 14px; background: var(--card); }
+.st-eff .tile b { font-family: var(--font-score); font-weight: 800; font-size: 2rem; color: var(--ink); line-height: 1; }
+.st-eff .tile small { white-space: normal; }
+.st-sheet th, .st-sheet td { white-space: nowrap; }
+.st-pin { position: sticky; left: 0; background: var(--card); z-index: 1; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.st-sort { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.st-sheet td.st-pos, .st-sheet td.st-neg { font-weight: 700; }
+.st-sheet td.num { font-family: var(--font-score); font-weight: 700; font-size: 1.05rem; }
+
+.st-game-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.st-game-head .card-title, .st-game-head p { margin: 0; }
+.st-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.st-row > .st-big { flex: 1 1 0; }
+.st-big { min-height: 56px; font-weight: 700; justify-content: center; text-align: center; }
+.st-wide { width: 100%; justify-content: center; }
+.st-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.st-center { text-align: center; }
+.st-plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+ul.st-chips.st-plain { display: flex; }
+
+/* The live scoreboard: navy, white Barlow scores. */
+.st-scoreboard { display: grid; gap: 10px; background: var(--board); color: var(--on-board); border-color: var(--line); }
+.st-scoreboard small { color: var(--board-muted); }
+.st-scoreboard .pill { background: var(--board-2); color: var(--on-board); border: 0; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.st-scoreboard .text-btn { color: var(--on-board); }
+.st-scoreboard .btn { background: var(--board-2); color: var(--on-board); border-color: transparent; }
+.st-scoreboard .segmented { background: var(--board-2); border-color: transparent; }
+.st-scoreboard .segmented button { color: var(--board-muted); }
+.st-scoreboard .segmented button.on { background: var(--accent); color: var(--on-accent); }
+.st-score-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; text-align: center; gap: 8px; }
+.st-team { display: grid; justify-items: center; min-width: 0; }
+.st-team b { font-family: var(--font-score); font-size: 3.4rem; font-weight: 800; line-height: 1; }
+.st-mid { display: grid; gap: 4px; justify-items: center; }
+.st-sides { display: flex; }
+.st-sides button { flex: 1; }
+.st-banner { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--field); }
+/* The next tap is the keeper's to do: amber. */
+.st-armed { background: var(--disc-soft); color: var(--disc-ink); font-weight: 700; }
+.st-chain { margin: 6px 0 0; overflow-x: auto; white-space: nowrap; }
+.st-linebar b { flex: 1; }
+
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.st-tile {
+  position: relative; display: grid; gap: 4px; justify-items: center; align-content: center; min-height: 96px; padding: 10px 6px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; cursor: pointer;
+  touch-action: manipulation;
+}
+.st-tile b { font-family: var(--font-score); font-size: 1.7rem; font-weight: 800; line-height: 1; }
+.st-tile span { font-size: 0.9rem; line-height: 1.15; overflow: hidden; text-align: center; overflow-wrap: anywhere; }
+.st-tile:hover { border-color: var(--accent); }
+.st-tile.holding { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.st-tile.idle { opacity: 0.55; }
+.st-key { position: absolute; top: 6px; left: 8px; font-size: var(--text-caption-size); opacity: 0.6; }
+.st-dock { position: sticky; bottom: 8px; z-index: 2; display: grid; gap: 8px; box-shadow: var(--shadow); }
+.st-undo .btn { flex: none; }
+.st-count { font-family: var(--font-score); font-size: 1.6rem; }
+.st-good { border-color: var(--accent); color: var(--accent-ink); background: var(--card); }
+.st-bad { border-color: var(--line-2); color: var(--ink); background: var(--card); }
+.st-good.solid { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.st-bad.solid { background: var(--chip-on); color: var(--on-chip-on); border-color: var(--chip-on); }
+.st-big.armed { border-width: 3px; border-color: var(--disc); }
+
+.st-chips, .st-chooser { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-chip {
+  border: 1px solid var(--line); background: var(--field); color: var(--ink); font: inherit; font-size: 0.9rem;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
+}
+li.st-chip { cursor: default; }
+.st-chip b { color: var(--muted); margin-right: 2px; }
+.st-chip.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.st-chip.on b { color: inherit; }
+.st-chip:disabled { opacity: 0.45; cursor: default; }
+.st-paid { cursor: pointer; border: 1px solid var(--line); }
+.st-actions { white-space: nowrap; text-align: right; }
+.st-actions .text-btn + .text-btn { margin-left: 10px; }
+
+.st-clock { margin: 0; text-align: center; font-family: var(--font-score); font-size: 3.6rem; font-weight: 800; line-height: 1; }
+.st-clock.running { color: var(--accent); }
+.st-timeout-team { flex: 1; display: grid; justify-items: center; gap: 4px; }
+.st-dots { display: flex; gap: 4px; }
+.st-dots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent); }
+.st-dots i.on { background: var(--accent); }
+
+.st-point summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+.st-point summary::-webkit-details-marker { display: none; }
+.st-point summary > span:nth-child(2) { flex: 1; display: grid; }
+.st-side { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--accent-soft); color: var(--accent-ink); }
+.st-side-defense { background: var(--field); border: 1px solid var(--line); }
+.st-plays { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.st-play { display: flex; gap: 10px; align-items: baseline; }
+.st-tag { flex: none; width: 96px; font-size: var(--text-caption-size); font-weight: 800; letter-spacing: 0.04em; padding: 3px 6px; border-radius: 6px; background: var(--field); }
+.st-tag-goal, .st-tag-d, .st-tag-catch { color: var(--accent-ink); background: var(--accent-soft); }
+.st-tag-bad, .st-tag-beat { color: var(--ink); background: var(--field); }
+.st-tag-pull, .st-tag-timeout { color: var(--muted); background: var(--field); }
+.st-tag-muted { color: var(--muted); }
+.st-possession { list-style: none; font-style: italic; padding-left: 4px; }
+.st-halftime { text-align: center; font-weight: 800; color: var(--accent); margin: 4px 0; }
+.st-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin: 0; }
+.st-keys div { display: flex; gap: 8px; align-items: baseline; }
+.st-keys dt { margin: 0; }
+.st-keys dd { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.st-game kbd, .st-keys kbd { font: inherit; font-size: 0.8em; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); }
+
+@media (max-width: 560px) {
+  .st-team b { font-size: 2rem; }
+  .st-grid { grid-template-columns: repeat(4, 1fr); }
+  .st-tile { min-height: 84px; }
+  .st-key { display: none; }
+}
+
+/* A tracked tournament: the at-a-glance numbers, underlined tabs. */
+.card.st-glance { padding: 16px 18px; }
+.st-tile-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+/* Line and roster chips: turf for who's picked. */
+.st-chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+li.st-chip { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+/* Roster players: Barlow jersey numbers, the viewer's own row in turf. */
+.st-jersey { font-family: var(--font-score); font-weight: 800; font-size: 1.15rem; }
+tr.st-you td { background: var(--accent-soft); color: var(--accent-ink); }
+.st-paid { margin: 0; background: var(--field); color: var(--ink-soft); }
+.st-paid.on { background: var(--success-soft); color: var(--success); box-shadow: inset 0 0 0 2px var(--success); }

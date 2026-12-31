@@ -1,0 +1,6 @@
+// Debug-dev build of the dev app (see docs/specifications/app-flavors.md).
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug-dev.xcconfig"
+#include "Generated.xcconfig"
+// Gitignored; copy Secrets.example.xcconfig. See CLAUDE.md.
+#include? "Secrets.xcconfig"
+APP_DISPLAY_NAME = Hylite Dev

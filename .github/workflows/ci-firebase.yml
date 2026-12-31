@@ -1,0 +1,51 @@
+# Checks firebase/functions (unit tests, Firestore and Storage rules tests,
+# server tests on the emulator) when Firebase or the shared package change.
+# The rules and server tests need the Firestore/Storage emulators (Java 21
+# plus firebase-tools).
+
+name: CI (Firebase)
+
+on:
+  push:
+    branches: [development, main, "feature/jan-4-release"]
+    paths:
+      - "firebase/**"
+      - "packages/shared/**"
+      - ".github/workflows/ci-firebase.yml"
+  pull_request:
+    paths:
+      - "firebase/**"
+      - "packages/shared/**"
+      - ".github/workflows/ci-firebase.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-firebase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firebase/functions
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: firebase/functions/package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install -g firebase-tools@15.8.0
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:rules
+      - run: npm run test:server

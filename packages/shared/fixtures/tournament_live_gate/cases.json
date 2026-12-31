@@ -1,0 +1,716 @@
+{
+  "about": "Live gate (effectiveFirstGameAt, isTournamentLive, gameStartAt, canScoreGame, firstGameAtOf, inLiveWindow in tournaments.ts). Generated from the TypeScript implementation; the Dart port (tournament_live_gate) tests against the same file. earlyMs 0 and lateMs 24 h are in `limits`. Times are UTC ISO strings; a tournament's startsOn is the host's local midnight as an instant.",
+  "limits": {
+    "earlyMs": 0,
+    "lateMs": 86400000
+  },
+  "cases": [
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "scheduledNoFirst",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T08:00:00.000Z"
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "scheduledNoFirst: 1ms before first game",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "scheduledNoFirst: at first game",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "scheduledNoFirst: after first game",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "scheduledNoFirst: at start of day",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "scheduledNoFirst: before start of day",
+      "tournament": {
+        "status": "scheduled",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "liveWithFirst",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T15:00:00.000Z"
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveWithFirst: 1ms before first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveWithFirst: at first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveWithFirst: after first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveWithFirst: at start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveWithFirst: before start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "liveLegacyNoField",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T08:00:00.000Z"
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveLegacyNoField: 1ms before first game",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveLegacyNoField: at first game",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveLegacyNoField: after first game",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveLegacyNoField: at start of day",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveLegacyNoField: before start of day",
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "liveNullFirst",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T08:00:00.000Z"
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNullFirst: 1ms before first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNullFirst: at first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNullFirst: after first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNullFirst: at start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNullFirst: before start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "liveNothing",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "expected": null
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNothing: 1ms before first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNothing: at first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNothing: after first game",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNothing: at start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "liveNothing: before start of day",
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "effectiveFirstGameAt",
+      "name": "finished",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T15:00:00.000Z"
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "finished: 1ms before first game",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "finished: at first game",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "finished: after first game",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T20:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "finished: at start of day",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "isTournamentLive",
+      "name": "finished: before start of day",
+      "tournament": {
+        "status": "finished",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "gameStartAt",
+      "name": "timed game, event first game earlier",
+      "game": {
+        "startsAt": "2026-12-12T17:00:00.000Z"
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T17:00:00.000Z"
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "timed game, event first game earlier @2026-12-12T16:59:59.999Z",
+      "game": {
+        "startsAt": "2026-12-12T17:00:00.000Z"
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T16:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "timed game, event first game earlier @2026-12-12T17:00:00.000Z",
+      "game": {
+        "startsAt": "2026-12-12T17:00:00.000Z"
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T17:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "timed game, event first game earlier @2026-12-12T17:00:00.001Z",
+      "game": {
+        "startsAt": "2026-12-12T17:00:00.000Z"
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T17:00:00.001Z",
+      "expected": true
+    },
+    {
+      "fn": "gameStartAt",
+      "name": "untimed game falls back to event first game",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T15:00:00.000Z"
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game falls back to event first game @2026-12-12T14:59:59.999Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game falls back to event first game @2026-12-12T15:00:00.000Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game falls back to event first game @2026-12-12T15:00:00.001Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": "2026-12-12T15:00:00.000Z",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T15:00:00.001Z",
+      "expected": true
+    },
+    {
+      "fn": "gameStartAt",
+      "name": "untimed game, legacy event: start of day",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "expected": "2026-12-12T08:00:00.000Z"
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game, legacy event: start of day @2026-12-12T07:59:59.999Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T07:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game, legacy event: start of day @2026-12-12T08:00:00.000Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game, legacy event: start of day @2026-12-12T08:00:00.001Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "startsOn": "2026-12-12T08:00:00.000Z"
+      },
+      "now": "2026-12-12T08:00:00.001Z",
+      "expected": true
+    },
+    {
+      "fn": "gameStartAt",
+      "name": "untimed game, nothing known",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "expected": null
+    },
+    {
+      "fn": "canScoreGame",
+      "name": "untimed game, nothing known @2026-12-12T15:00:00.000Z",
+      "game": {
+        "startsAt": null
+      },
+      "tournament": {
+        "status": "live",
+        "firstGameAt": null,
+        "startsOn": null
+      },
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "firstGameAtOf",
+      "name": "earliest of several",
+      "games": [
+        {
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        },
+        {
+          "startsAt": "2026-12-12T15:00:00.000Z"
+        },
+        {
+          "startsAt": "2026-12-13T15:00:00.000Z"
+        }
+      ],
+      "startsOn": "2026-12-12T08:00:00.000Z",
+      "expected": "2026-12-12T15:00:00.000Z"
+    },
+    {
+      "fn": "firstGameAtOf",
+      "name": "ignores untimed games",
+      "games": [
+        {
+          "startsAt": null
+        },
+        {
+          "startsAt": "2026-12-12T17:00:00.000Z"
+        }
+      ],
+      "startsOn": "2026-12-12T08:00:00.000Z",
+      "expected": "2026-12-12T17:00:00.000Z"
+    },
+    {
+      "fn": "firstGameAtOf",
+      "name": "none timed: start of day",
+      "games": [
+        {
+          "startsAt": null
+        },
+        {
+          "startsAt": null
+        }
+      ],
+      "startsOn": "2026-12-12T08:00:00.000Z",
+      "expected": "2026-12-12T08:00:00.000Z"
+    },
+    {
+      "fn": "firstGameAtOf",
+      "name": "none timed, no start date",
+      "games": [
+        {
+          "startsAt": null
+        }
+      ],
+      "startsOn": null,
+      "expected": null
+    },
+    {
+      "fn": "firstGameAtOf",
+      "name": "no games",
+      "games": [],
+      "startsOn": "2026-12-12T08:00:00.000Z",
+      "expected": null
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "early boundary: 1ms before the game starts",
+      "startsAt": "2026-12-12T17:00:00.000Z",
+      "fallbackStart": null,
+      "now": "2026-12-12T16:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "early boundary: at the start (earlyMs is 0)",
+      "startsAt": "2026-12-12T17:00:00.000Z",
+      "fallbackStart": null,
+      "now": "2026-12-12T17:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "2 hours before no longer works",
+      "startsAt": "2026-12-12T17:00:00.000Z",
+      "fallbackStart": null,
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "late boundary: lateMs after",
+      "startsAt": "2026-12-12T17:00:00.000Z",
+      "fallbackStart": null,
+      "now": "2026-12-13T17:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "late boundary: 1ms past",
+      "startsAt": "2026-12-12T17:00:00.000Z",
+      "fallbackStart": null,
+      "now": "2026-12-13T17:00:00.001Z",
+      "expected": false
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "untimed game before the event's first game",
+      "startsAt": null,
+      "fallbackStart": "2026-12-12T15:00:00.000Z",
+      "now": "2026-12-12T14:59:59.999Z",
+      "expected": false
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "untimed game at the event's first game",
+      "startsAt": null,
+      "fallbackStart": "2026-12-12T15:00:00.000Z",
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "untimed game two days on (no end of its own)",
+      "startsAt": null,
+      "fallbackStart": "2026-12-12T15:00:00.000Z",
+      "now": "2026-12-14T15:00:00.000Z",
+      "expected": true
+    },
+    {
+      "fn": "inLiveWindow",
+      "name": "untimed game, no event start known",
+      "startsAt": null,
+      "fallbackStart": null,
+      "now": "2026-12-12T15:00:00.000Z",
+      "expected": false
+    }
+  ]
+}

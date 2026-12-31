@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
+
+// Cover cards (COV-2/4/6): Discover search results and My teams at 375 and 1280 px, light and dark, saved to
+// review/web/cover-cards/. Needs the world (emulators + API, tests/e2e/world/start.md); it skips when the
+// seeded member has no team to find. Not run in the lane that wrote it (no emulators there).
+test.setTimeout(180_000);
+
+const sizes = [
+  { width: 375, height: 812 },
+  { width: 1280, height: 900 },
+];
+
+for (const size of sizes) {
+  test(`Discover search results show cover cards at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openMember(page, "/explore?q=team", "light");
+    const cards = page.locator(".explore-results .cover-card");
+    await cards.first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    test.skip((await cards.count()) === 0, "the seed has no team or community matching the search");
+
+    // The strip is decoration and its height is the card's from the first paint.
+    const strip = cards.first().locator(".cover-strip");
+    await expect(strip).toHaveAttribute("aria-hidden", "true");
+    const box = await strip.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(56);
+    expect(box!.height).toBeLessThanOrEqual(72);
+    // The card is one tap target of at least 48 px.
+    expect((await cards.first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+    for (const theme of ["light", "dark"] as const) {
+      await switchTheme(page, theme);
+      await page.waitForTimeout(300);
+      await page.locator(".explore-results").screenshot({ path: `../../review/web/cover-cards/discover_${size.width}_${theme}.png` });
+    }
+    expect(describeViolations(await axeViolations(page))).toEqual([]);
+  });
+
+  test(`My teams shows cover cards at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openMember(page, "/teams", "light");
+    const cards = page.locator(".cover-card");
+    await cards.first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+    test.skip((await cards.count()) === 0, "the seeded member is on no team");
+
+    // Linked teams inside a community stay plain rows.
+    await expect(page.locator(".team-list.nested .cover-card")).toHaveCount(0);
+
+    for (const theme of ["light", "dark"] as const) {
+      await switchTheme(page, theme);
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `../../review/web/cover-cards/my-teams_${size.width}_${theme}.png`, fullPage: true });
+    }
+    expect(describeViolations(await axeViolations(page))).toEqual([]);
+  });
+}

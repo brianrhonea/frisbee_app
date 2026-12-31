@@ -1,0 +1,1792 @@
+{
+  "about": "primaryAction (tournament_dashboard.ts): the one action under the event info. Generated from the TypeScript implementation; it reproduces today's conditions (website YourTeams / ReserveSpot / NotEligible / PlayerSignups, app canApply / cannotRegister / canReserve / myActiveEntry / event_guide). The Dart port tests against the same file.",
+  "cases": [
+    {
+      "name": "signed out, registration open: log in",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": false,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "logIn",
+        "others": []
+      }
+    },
+    {
+      "name": "signed out, registration closed: nothing",
+      "input": {
+        "tournament": {
+          "status": "seeding",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": false,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "closed",
+        "others": []
+      }
+    },
+    {
+      "name": "signed out, invite-only: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "inviteOnly",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": false,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "inviteOnly",
+        "others": []
+      }
+    },
+    {
+      "name": "no team to enter, teams event: nothing to do",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "nothingToDo",
+        "others": []
+      }
+    },
+    {
+      "name": "admin of a fitting team: apply",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "two teams, one fits: apply with the fitting one",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          },
+          {
+            "id": "b",
+            "name": "Kestrel",
+            "division": "open",
+            "level": "college"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "one team that fits no division: not eligible",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "b",
+            "name": "Kestrel",
+            "division": "open",
+            "level": "college"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "notEligible",
+        "reasons": [
+          "College Open · this event has Club Mixed, Club Women"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "two teams, none fit: reasons lead with team names",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "b",
+            "name": "Kestrel",
+            "division": "open",
+            "level": "college"
+          },
+          {
+            "id": "c",
+            "name": "Heron",
+            "division": "masters",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "notEligible",
+        "reasons": [
+          "Kestrel: College Open · this event has Club Mixed, Club Women",
+          "Heron: Club Masters · this event has Club Mixed, Club Women"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "registration closed: nothing",
+      "input": {
+        "tournament": {
+          "status": "scheduled",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "closed",
+        "others": []
+      }
+    },
+    {
+      "name": "draft event: nothing",
+      "input": {
+        "tournament": {
+          "status": "draft",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "draft",
+        "others": []
+      }
+    },
+    {
+      "name": "invite-only event, no invite: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "inviteOnly",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "inviteOnly",
+        "others": []
+      }
+    },
+    {
+      "name": "no divisions yet: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "noDivisions",
+        "others": []
+      }
+    },
+    {
+      "name": "invited team: respond",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "inviteOnly",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "invited",
+            "captainIds": [
+              "u1"
+            ],
+            "replyBy": "2026-12-05T00:00:00.000Z"
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "respond",
+        "teamId": "a",
+        "teamName": "Team a",
+        "replyBy": "2026-12-05T00:00:00.000Z",
+        "others": []
+      }
+    },
+    {
+      "name": "invited team, reply-by passed: expired, no button",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "invited",
+            "captainIds": [
+              "u1"
+            ],
+            "replyBy": "2026-11-30T00:00:00.000Z"
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "inviteExpired",
+        "others": []
+      }
+    },
+    {
+      "name": "invited and another team could apply: respond wins",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          },
+          {
+            "id": "c",
+            "name": "Heron",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "invited",
+            "captainIds": [
+              "u1"
+            ],
+            "replyBy": null
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "respond",
+        "teamId": "a",
+        "teamName": "Team a",
+        "replyBy": null,
+        "others": []
+      }
+    },
+    {
+      "name": "invite while registration is closed: nothing",
+      "input": {
+        "tournament": {
+          "status": "seeding",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "invited",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "closed",
+        "others": []
+      }
+    },
+    {
+      "name": "team applied: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "applied",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "entered",
+        "others": []
+      }
+    },
+    {
+      "name": "team accepted, another team could apply: nothing (one active entry)",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          },
+          {
+            "id": "c",
+            "name": "Heron",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "accepted",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "entered",
+        "others": []
+      }
+    },
+    {
+      "name": "team waitlisted: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "waitlisted",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "entered",
+        "others": []
+      }
+    },
+    {
+      "name": "player on an entered team (not an admin): nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "accepted",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z",
+        "myTeamIds": [
+          "a"
+        ]
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "entered",
+        "others": []
+      }
+    },
+    {
+      "name": "team withdrew: can apply again",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "withdrawn",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "team declined: not offered again",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "declined",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "nothingToDo",
+        "others": []
+      }
+    },
+    {
+      "name": "organiser who runs a fitting team gets the same: apply",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "host",
+            "name": "Host Team",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "host"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "players event, no signup: sign up",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "signUp",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, withdrawn signup: sign up",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": "withdrawn",
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "signUp",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, applied signup: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": "applied",
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "signedUp",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, accepted signup: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": "accepted",
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "signedUp",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, declined signup: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": "declined",
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "signedUp",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, closed: nothing",
+      "input": {
+        "tournament": {
+          "status": "seeding",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "closed",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, invite-only: nothing",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "inviteOnly",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "inviteOnly",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, signed out: log in",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": false,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "logIn",
+        "others": []
+      }
+    },
+    {
+      "name": "players event, admin of a team is not offered a team entry (takes no teams)",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": false,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "signUp",
+        "others": []
+      }
+    },
+    {
+      "name": "mixed event, no team, no signup: sign up, reserve behind it",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": true,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "signUp",
+        "others": [
+          "reserve"
+        ]
+      }
+    },
+    {
+      "name": "mixed event, admin of a fitting team: apply, then sign up and reserve",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": true,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": [
+          "signUp",
+          "reserve"
+        ]
+      }
+    },
+    {
+      "name": "mixed event, team fits nothing: not eligible, sign up and reserve still open",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": true,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "b",
+            "name": "Kestrel",
+            "division": "open",
+            "level": "college"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "notEligible",
+        "reasons": [
+          "College Open · this event has Club Mixed, Club Women"
+        ],
+        "others": [
+          "signUp",
+          "reserve"
+        ]
+      }
+    },
+    {
+      "name": "mixed event, already signed up, no team: reserve",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": true,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [],
+        "entries": [],
+        "signup": "applied",
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "reserve",
+        "others": []
+      }
+    },
+    {
+      "name": "mixed event, on an entered team: nothing (no second signup)",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "players",
+          "teamEntry": true,
+          "kind": "tournament"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          },
+          {
+            "id": "d2",
+            "division": "women",
+            "level": "club",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [
+          {
+            "teamId": "a",
+            "teamName": "Team a",
+            "divisionId": "d1",
+            "status": "accepted",
+            "captainIds": [
+              "u1"
+            ]
+          }
+        ],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "none",
+        "reason": "entered",
+        "others": []
+      }
+    },
+    {
+      "name": "league: apply uses the league fit",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "league"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "league",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "league"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": []
+      }
+    },
+    {
+      "name": "league: any level fits a league division",
+      "input": {
+        "tournament": {
+          "status": "registration",
+          "visibility": "public",
+          "entryType": "teams",
+          "teamEntry": false,
+          "kind": "league"
+        },
+        "divisions": [
+          {
+            "id": "d1",
+            "division": "mixed",
+            "level": "league",
+            "maxTeams": 8,
+            "minRoster": null
+          }
+        ],
+        "signedIn": true,
+        "myAdminTeams": [
+          {
+            "id": "a",
+            "name": "Sirens",
+            "division": "mixed",
+            "level": "club"
+          }
+        ],
+        "entries": [],
+        "signup": null,
+        "now": "2026-12-01T12:00:00.000Z"
+      },
+      "expected": {
+        "kind": "apply",
+        "teamIds": [
+          "a"
+        ],
+        "others": []
+      }
+    }
+  ]
+}
