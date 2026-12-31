@@ -11,10 +11,15 @@
 // Chat messages (conversations and team rooms) are saved here before every
 // send (sendMessage), and each thread sends on its own: one at a time, in
 // order, under its own Web Lock.
+//
+// Signing out (lib/signOut.ts) or deleting the account can throw a member's
+// queue away (purgeOutbox). Each job carries the purge count at the time it was
+// made, so anything from before the last purge is never saved or sent again,
+// by this tab or another, even if deleting it from storage failed.
 import { afterTry, dueJobs, type OutboxFailure, type OutboxJob, type OutboxKind, outboxBackoffMs, outboxFailureOfHttp, outboxLimits } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import { useSyncExternalStore } from "react";
-import { ApiError, callApi } from "./client";
+import { ApiError, apiUrl, callApi } from "./client";
 import { firebaseAuth } from "./firebase";
 import { checkOnline, isOnline, onOnlineChange, reportOffline, reportOnline } from "./online";
 
@@ -38,6 +43,8 @@ export interface WebOutboxJob extends OutboxJob {
   fresh?: boolean;
   /** The server has it; only the thread still shows it (never stored). */
   accepted?: boolean;
+  /** How many times this member's queue had been thrown away when this was made. */
+  gen?: number;
 }
 
 const dbName = "stall10-outbox";
@@ -67,6 +74,26 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let draining: Promise<void> | null = null;
 let again = false;
 const queuedListeners = new Set<(job: WebOutboxJob) => void>();
+/** The requests under way, so throwing a queue away can stop its own. */
+const inFlight = new Map<string, { uid: string; abort: AbortController }>();
+/** Purge counts, for when localStorage can't hold them. */
+const generations = new Map<string, number>();
+const purgeKey = (member: string) => `stall10.outboxPurged.${member}`;
+/** The most sign-out waits for storage. */
+const storageWaitMs = 3_000;
+
+function generationOf(member: string): number {
+  let stored = 0;
+  try {
+    stored = Number(window.localStorage.getItem(purgeKey(member))) || 0;
+  } catch {
+    // No storage: this tab's own count.
+  }
+  return Math.max(stored, generations.get(member) ?? 0);
+}
+
+/** Thrown away by a sign-out or account deletion: never saved, shown or sent again. */
+const purged = (job: WebOutboxJob) => (job.gen ?? 0) < generationOf(job.uid);
 
 function uid(): string {
   return firebaseAuth()?.currentUser?.uid ?? "";
@@ -96,9 +123,12 @@ async function readAll(): Promise<WebOutboxJob[]> {
 }
 
 async function write(job: WebOutboxJob | null, removeId?: string): Promise<void> {
+  if (job && purged(job)) return;
   if (job) unsaved.set(job.id, job);
   try {
     const db = await open();
+    // Thrown away while storage was opening.
+    if (job && purged(job)) return;
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(storeName, "readwrite");
       if (job) tx.objectStore(storeName).put(job);
@@ -113,17 +143,43 @@ async function write(job: WebOutboxJob | null, removeId?: string): Promise<void>
   channel?.postMessage("changed");
 }
 
+/** Deletes stored rows that match, in one transaction; tells no other tab. */
+async function deleteStored(match: (job: WebOutboxJob) => boolean): Promise<void> {
+  try {
+    const db = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        for (const job of req.result as WebOutboxJob[]) if (match(job)) store.delete(job.id);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    // Left behind: a purged job is never sent, and a bad one is dropped again next time.
+  }
+}
+
+/** Never to be sent: thrown away, or not addressed to the API. */
+const unusable = (job: WebOutboxJob) => purged(job) || !apiUrl(job.path);
+
 /** Reads the stored queue, keeping what isn't stored. */
 async function reload(): Promise<void> {
-  const stored = await readAll();
+  const all = await readAll();
+  if (all.some(unusable)) await deleteStored(unusable);
+  const stored = all.filter((j) => !unusable(j));
   const before = jobs;
-  jobs = [...stored.filter((j) => !removed.has(j.id) && !unsaved.has(j.id)), ...unsaved.values()];
+  jobs = [...stored.filter((j) => !removed.has(j.id) && !unsaved.has(j.id)), ...[...unsaved.values()].filter((j) => !purged(j))];
   // Another tab sent one this tab showed as on its way.
   for (const j of before) if (j.fresh && !removed.has(j.id) && !jobs.some((x) => x.id === j.id)) accept(j);
   emit();
 }
 
 function accept(job: WebOutboxJob) {
+  if (purged(job)) return;
   accepted.set(job.id, { ...job, state: "waiting", fresh: true, accepted: true, nextTryAt: null });
   setTimeout(() => {
     if (accepted.delete(job.id)) emit();
@@ -141,7 +197,7 @@ function emit() {
 }
 
 function set(job: WebOutboxJob) {
-  if (removed.has(job.id)) return;
+  if (removed.has(job.id) || purged(job)) return;
   jobs = [...jobs.filter((j) => j.id !== job.id), job];
   emit();
 }
@@ -153,6 +209,63 @@ function drop(id: string) {
   emit();
 }
 
+/** Drops everything of [member]'s that this tab holds, and stops what it is sending for them. */
+function forget(member: string, gen: number) {
+  generations.set(member, Math.max(gen, generations.get(member) ?? 0));
+  for (const request of inFlight.values()) if (request.uid === member) request.abort.abort();
+  for (const held of [jobs, [...unsaved.values()], [...accepted.values()]]) {
+    for (const job of held) {
+      if (job.uid !== member) continue;
+      accepted.delete(job.id);
+      drop(job.id);
+    }
+  }
+  emit();
+  schedule();
+}
+
+/**
+ * Throws [member]'s queue away, here and in every open tab: waiting, failed and
+ * on its way. Nobody else's is touched. Never throws and never hangs; what
+ * storage wouldn't delete still can't be sent.
+ */
+export async function purgeOutbox(member: string): Promise<void> {
+  const gen = generationOf(member) + 1;
+  try {
+    window.localStorage.setItem(purgeKey(member), String(gen));
+  } catch {
+    // No storage: the count lives in the open tabs.
+  }
+  // Before anything is awaited, so nothing more of theirs starts.
+  forget(member, gen);
+  // Opens the channel if this tab hadn't looked at the queue yet.
+  void start();
+  channel?.postMessage({ purge: member, gen });
+  await within(deleteStored((job) => job.uid === member && purged(job)), undefined);
+}
+
+/** [p], or [fallback] once storage has taken too long. */
+function within<T>(p: Promise<T>, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(fallback), storageWaitMs);
+    const done = (value: T) => {
+      clearTimeout(t);
+      resolve(value);
+    };
+    p.then(done, () => done(fallback));
+  });
+}
+
+/** What [member] would lose by signing out: everything queued, waiting, on its way or failed. */
+export async function unsentOutbox(member: string): Promise<{ messages: number; total: number }> {
+  if (typeof window === "undefined") return { messages: 0, total: 0 };
+  // Storage itself, not this tab's copy: another tab may have queued or sent since.
+  const stored = await within<WebOutboxJob[] | null>(readAll(), null);
+  const found = new Map([...(stored ?? jobs), ...unsaved.values()].map((j) => [j.id, j]));
+  const mine = [...found.values()].filter((j) => j.uid === member && !removed.has(j.id) && !unusable(j));
+  return { messages: mine.filter(isMessage).length, total: mine.length };
+}
+
 function start(): Promise<void> {
   if (loaded) return loaded;
   if (typeof window === "undefined") return Promise.resolve();
@@ -161,11 +274,14 @@ function start(): Promise<void> {
     if ("BroadcastChannel" in window) {
       channel = new BroadcastChannel(channelName);
       // Another tab changed the queue: read it again.
-      channel.onmessage = () =>
+      channel.onmessage = (e: MessageEvent) => {
+        const told = e.data as { purge?: string; gen?: number } | string;
+        if (typeof told === "object" && told.purge) return forget(told.purge, told.gen ?? 0);
         void reload().then(() => {
           // A message another tab hasn't sent yet: queue for its lock, so it still goes if that tab closes.
           if (navigator.locks) for (const target of laneTargets((j) => !!j.fresh)) void drainLane(target);
         });
+      };
     }
     await reload();
     onOnlineChange(() => {
@@ -224,10 +340,14 @@ export async function submitOutbox(
   user: User,
   req: { kind: OutboxKind; id: string; target: string; label: string; path: string; body: Record<string, unknown>; preview: string; files?: number; replyTo?: WebOutboxJob["replyTo"] },
 ): Promise<"sent" | "queued"> {
+  // Read before anything is awaited: a sign-out from here on means this isn't kept.
+  const gen = generationOf(user.uid);
   await start();
   const body = { ...req.body, id: req.id };
-  const queue = (failure: OutboxFailure) =>
-    enqueue({
+  const queue = async (failure: OutboxFailure) => {
+    if (generationOf(user.uid) !== gen) throw new ApiError("You signed out, so this wasn't saved.", 0, "signed_out");
+    await enqueue({
+      gen,
       id: req.id,
       uid: user.uid,
       kind: req.kind,
@@ -244,7 +364,9 @@ export async function submitOutbox(
       preview: req.preview,
       files: req.files ?? 0,
       replyTo: req.replyTo ?? null,
-    }).then(() => "queued" as const);
+    });
+    return "queued" as const;
+  };
   if (!isOnline()) return queue("network");
   try {
     await timeout(callApi(user, req.path, { method: "POST", body }));
@@ -303,6 +425,7 @@ export async function sendMessage(
       fileNames: req.fileNames,
       replyTo: req.replyTo ?? null,
       fresh: isOnline() && !behind,
+      gen: generationOf(user.uid),
     };
     set(job);
     saving.set(job.id, write(job).finally(() => saving.delete(job.id)));
@@ -327,14 +450,30 @@ export function forgetSent(ids: string[]): void {
 }
 
 async function tryOne(job: WebOutboxJob, user: User): Promise<boolean> {
+  // Only ever sent as the member who made it.
+  if (job.uid !== user.uid) return false;
+  if (unusable(job)) {
+    drop(job.id);
+    await deleteStored(unusable);
+    return true;
+  }
   set({ ...job, state: "sending" });
   let failure: OutboxFailure | null = null;
   let message: string | undefined;
+  const abort = new AbortController();
+  inFlight.set(job.id, { uid: job.uid, abort });
   try {
-    await timeout(callApi(user, job.path, { method: "POST", body: job.body }));
+    await timeout(callApi(user, job.path, { method: "POST", body: job.body, signal: abort.signal }));
   } catch (e) {
     failure = failureOf(e);
     message = e instanceof ApiError ? e.message : undefined;
+  } finally {
+    inFlight.delete(job.id);
+  }
+  // Thrown away while it was on its way: nothing is saved, shown or tried again.
+  if (purged(job)) {
+    drop(job.id);
+    return false;
   }
   const after = afterTry(job, failure, new Date(), message);
   const next: WebOutboxJob | null = after && job.fresh ? { ...after, fresh: false } : after;

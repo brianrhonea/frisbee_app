@@ -2,9 +2,9 @@
 // The dead end for anyone under 18 (adult-only launch; account-gate.md
 // section 2): nothing to fix here, so no form and no retry, only the way out.
 import { adultOnlyMessage } from "@stall10/shared";
-import { signOut } from "firebase/auth";
 import { useState } from "react";
-import { deleteOwnAccount, firebaseAuth } from "@/lib/firebase";
+import { deleteOwnAccount } from "@/lib/firebase";
+import { useSignOut } from "@/lib/signOut";
 import { ErrorNote } from "@/components/StatusViews";
 
 export const adultOnlyCopy = {
@@ -18,6 +18,7 @@ export function AdultOnly() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const signOut = useSignOut();
 
   async function remove() {
     setBusy(true);
@@ -49,7 +50,7 @@ export function AdultOnly() {
           </>
         ) : (
           <>
-            <button type="button" className="btn btn-primary" onClick={() => void signOut(firebaseAuth()!)}>
+            <button type="button" className="btn btn-primary" onClick={() => void signOut()}>
               Sign out
             </button>
             <button type="button" className="btn" onClick={() => setConfirming(true)}>

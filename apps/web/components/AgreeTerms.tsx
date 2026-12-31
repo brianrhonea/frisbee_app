@@ -5,16 +5,16 @@
 // their next visit, and again when termsVersion goes up.
 import { type AgreementStatus, agreementPath, agreementPoints, termsVersion } from "@stall10/shared";
 import type { User } from "firebase/auth";
-import { signOut } from "firebase/auth";
 import Link from "next/link";
 import { useState } from "react";
 import { callApi, problem } from "@/lib/client";
-import { firebaseAuth } from "@/lib/firebase";
+import { useSignOut } from "@/lib/signOut";
 
 export function AgreeTerms({ user, onDone }: { user: User; onDone: () => void }) {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const signOut = useSignOut();
 
   async function agree() {
     setBusy(true);
@@ -69,7 +69,7 @@ export function AgreeTerms({ user, onDone }: { user: User; onDone: () => void })
           <button type="submit" className="btn btn-primary" disabled={!checked || busy}>
             {busy ? "Saving…" : "Continue"}
           </button>
-          <button type="button" className="link-button small" disabled={busy} onClick={() => void signOut(firebaseAuth()!)}>
+          <button type="button" className="link-button small" disabled={busy} onClick={() => void signOut()}>
             Sign out
           </button>
         </form>
