@@ -24,6 +24,7 @@ const shared = vi.hoisted(() => ({
   profiles: {} as Record<string, Record<string, unknown> | "denied">,
   reads: [] as string[],
   blocked: [] as string[],
+  routed: [] as string[],
 }));
 export const world = shared;
 
@@ -46,7 +47,7 @@ function useWorld() {
 }
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: (to: string) => void world.routed.push(to), replace: (to: string) => void world.routed.push(to) }),
   usePathname: () => "/messages",
   useSearchParams: () => new URLSearchParams({ c: String(world.conv.id) }),
 }));
@@ -139,6 +140,7 @@ export function reset(conv: Record<string, unknown> = {}) {
   forgetPeople();
   world.reads = [];
   world.blocked = [];
+  world.routed = [];
   world.send = async () => undefined;
   world.other = async () => undefined;
 }

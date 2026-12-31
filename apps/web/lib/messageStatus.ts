@@ -1,4 +1,4 @@
-// The ticks in a member's own message bubble, in direct and group conversations.
+// The ticks in a member's own one-to-one bubble, and who has read a group message.
 
 /** sent: the server has it. delivered: everyone else's app has it. read: everyone else has read it. */
 export type DeliveryState = "sent" | "delivered" | "read";
@@ -7,10 +7,10 @@ export type TickState = "sending" | DeliveryState;
 const rank: DeliveryState[] = ["sent", "delivered", "read"];
 const reaches = (at: string | undefined, sent: number) => Date.parse(at ?? "") >= sent;
 
-/** How many of [others] have a read time at or after [createdAt]. */
-export function readCount(readAt: Record<string, string> | undefined, others: string[], createdAt: string | null | undefined): number {
+/** Which of [others] have a read time at or after [createdAt]. */
+export function readers(readAt: Record<string, string> | undefined, others: string[], createdAt: string | null | undefined): string[] {
   const sent = createdAt ? Date.parse(createdAt) : Number.NaN;
-  return others.filter((u) => reaches(readAt?.[u], sent)).length;
+  return others.filter((u) => reaches(readAt?.[u], sent));
 }
 
 /** What the conversation's times say about a message, whatever any setting. */

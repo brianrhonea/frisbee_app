@@ -43,6 +43,12 @@ describe("what is owed a receipt", () => {
     expect(receiptOwed(conv({ status: "declined", requestedOf: "me" }), "me")).toBeNull();
     expect(receiptOwed(conv({ status: "request", requestedOf: "ben" }), "me")).not.toBeNull();
   });
+
+  it("is never for a group or a tournament's chat, which show no Delivered", () => {
+    expect(receiptOwed(conv({ kind: "group" }), "me")).toBeNull();
+    expect(receiptOwed(conv({ kind: "tournament" }), "me")).toBeNull();
+    expect(receiptOwed({ ...conv(), id: "g-1" }, "me")).toBeNull();
+  });
 });
 
 describe("reporting", () => {

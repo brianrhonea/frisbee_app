@@ -13,12 +13,17 @@ export function Dialog({
   onClose,
   className,
   dismissOnBackdrop = false,
+  dialogClassName,
+  style,
   children,
 }: {
   label: string;
   onClose: () => void;
   className?: string;
   dismissOnBackdrop?: boolean;
+  /** A variant of the dialog itself (where it sits), and its custom properties. */
+  dialogClassName?: string;
+  style?: React.CSSProperties;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -54,7 +59,8 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={dialogClassName ? `dialog ${dialogClassName}` : "dialog"}
+      style={style}
       aria-label={label}
       aria-modal="true"
       // A click on the dialog element itself is on the backdrop around the box.

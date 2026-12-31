@@ -434,8 +434,8 @@ function Thread({
                     ))}
                   </p>
                 )}
-                {job && <OutgoingState job={job} />}
                 {job && !failed && <SendingClock />}
+                {job && <OutgoingState job={job} />}
               </div>
               {!job && (
                 <MessageActions

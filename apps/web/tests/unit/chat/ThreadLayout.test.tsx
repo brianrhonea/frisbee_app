@@ -77,8 +77,9 @@ describe("a group thread", () => {
     expect(images(mine!)).toEqual(["https://x/ada.png"]);
     expect(within(mine!).getByRole("link", { name: "Ada" })).toHaveAttribute("href", "/players/me");
     expect(mine).toHaveTextContent("@ada");
-    // Own time sits with the ticks, not also in the name line.
-    expect(mine!.querySelector(".message-meta time")).toBeNull();
+    // Own time is beside the name, as anyone's; a group has no ticks or stamp.
+    expect(mine!.querySelector(".message-meta time")).not.toBeNull();
+    expect(mine!.querySelector(".message-stamp, .msg-ticks")).toBeNull();
     expect(first!.querySelector(".message-meta time")).not.toBeNull();
     // Unreadable: initials and the message's name, nothing else.
     expect(images(unreadable!)).toEqual([]);

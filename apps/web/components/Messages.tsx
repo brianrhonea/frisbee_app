@@ -8,8 +8,9 @@ import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "
 import { callApi } from "@/lib/client";
 import { isReplay } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
-import { FailedContent, outgoingClass, OutgoingState, PendingFiles, useOutgoing, type ThreadRow } from "./outgoing";
-import { deliveryState, readCount, shownState, type TickState } from "@/lib/messageStatus";
+import { seenLabel, SeenByButton, SeenByCard } from "./SeenBy";
+import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing, type ThreadRow } from "./outgoing";
+import { deliveryState, readers, shownState, type TickState } from "@/lib/messageStatus";
 import { MessageStamp } from "./MessageTicks";
 import { useChatReceipts, useReadReceipts } from "./settings/ReadReceiptsSetting";
 import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
@@ -178,6 +179,8 @@ export function Messages() {
     function onKey(e: KeyboardEvent) {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
       if (e.key !== "j" && e.key !== "k" && e.key !== "Escape") return;
+      // An open dialog (the "Seen by" card, a report, a confirmation) has the keys: Escape closes only it.
+      if (document.querySelector("dialog[open]")) return;
       const { shown, openId, go } = keys.current;
       if (e.key === "Escape") return openId && go({ c: null });
       const i = shown.findIndex(({ c }) => c.id === openId);
@@ -533,23 +536,32 @@ function ConversationView({
   const { rows, scrollTo } = useOutgoing<Doc<Message>>("directMessage", conv.id, { live: messages.list, shown: list, me, myName: conv.names?.[me] });
   const lines = rows.map((r) => r.m);
   useThreadScroll(body, list[0]?.id, scrollTo);
-  // Ticks. A group (or a tournament's chat) always shows reads. A direct one only with the member's own
+  // Ticks are for one-to-one chats only; a group (or a tournament's chat) has "Seen by" instead. Reads show
+  // only with the member's own
   // receipts on, for the account and this chat: off drops at once, and none show until the setting has loaded.
   const many = group || conv.kind === "tournament";
   const [reporting, setReporting] = useState(false);
   const blocking = useBlockPerson(other ?? "", info.title);
   const account = useReadReceipts();
   const chat = useChatReceipts(conv.id);
-  const readsShown = many || (account.loaded && account.on && account.wanted && chat.on && chat.wanted && !info.pendingFromMe);
-  /** The clock or ticks on one of the member's own lines; null for anyone else's and a failed one. */
+  const readsShown = account.loaded && account.on && account.wanted && chat.on && chat.wanted && !info.pendingFromMe;
+  /** The clock or ticks on one of the member's own one-to-one lines; null for anyone else's and a failed one. */
   const stateOf = ({ m, job }: ThreadRow<Message>): TickState | null => {
     if (m.authorId !== me || job?.state === "failed") return null;
     if (job) return "sending";
     return shownState(`${me}/${conv.id}/${m.id}`, deliveryState(conv, info.others, m.createdAt), readsShown);
   };
-  // Groups also name how many have seen the newest message, as the app.
+  // Groups name how many have seen the member's newest message, and who, as the app.
+  const [seenFor, setSeenFor] = useState<{ id: string; at: React.CSSProperties } | null>(null);
+  const members = info.others.filter((u) => !blocks.hides(u));
+  const seenPeople = (createdAt: string | undefined) => readers(conv.readAt, members, createdAt).map((uid) => ({ uid, name: conv.names?.[uid] || "Player" }));
   const last = rows.at(-1);
-  const seenBy = many && last && !last.job && last.m.authorId === me ? readCount(conv.readAt, info.others, last.m.createdAt) : 0;
+  const seenBy = many && last && !last.job && last.m.authorId === me ? seenPeople(last.m.createdAt).length : 0;
+  // The open card stays with the message it was opened for, live.
+  const seenRow = seenFor ? rows.find((r) => r.m.id === seenFor.id) : undefined;
+  const seenList = seenRow ? seenPeople(seenRow.m.createdAt) : [];
+  // Nothing left to list (the message was deleted, or everyone listed is now hidden): don't reopen later.
+  if (seenFor && seenList.length === 0) setSeenFor(null);
 
   // Opening it, and each new message while open, marks it read.
   const unread = info.unread || info.requestForMe;
@@ -651,10 +663,18 @@ function ConversationView({
           const who = m.authorId && blocks.hides(m.authorId) ? undefined : m.authorId;
           const name = own ? (conv.names?.[me] ?? m.authorName) : (conv.names?.[m.authorId ?? ""] ?? m.authorName);
           const failed = job?.state === "failed";
-          // The time (and on the member's own, the ticks) inside the bubble; others' only in a one-to-one chat.
-          const stamp = own || !many ? <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} /> : null;
+          // One-to-one: the time (and on the member's own, the ticks) inside the bubble. A group's time is beside the name.
+          const stamp = many ? null : <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} />;
           const reactions = Object.entries(
             Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
+          );
+          const files = (
+            <>
+              {(m.attachments ?? []).map((a) => (
+                <ChatAttachment key={a.path} file={a} />
+              ))}
+              {job && <PendingFiles job={job} />}
+            </>
           );
           const content = (
             <>
@@ -664,11 +684,14 @@ function ConversationView({
                   {stamp}
                 </p>
               )}
-              {(m.attachments ?? []).map((a) => (
-                <ChatAttachment key={a.path} file={a} />
-              ))}
-              {job && <PendingFiles job={job} />}
-              {!m.text && stamp && <p className="message-stamp-line">{stamp}</p>}
+              {!m.text && stamp ? (
+                <div className="message-filebox">
+                  {files}
+                  <p className="message-stamp-line">{stamp}</p>
+                </div>
+              ) : (
+                files
+              )}
             </>
           );
           return (
@@ -693,8 +716,7 @@ function ConversationView({
                     ↪ {m.replyTo.authorName}: {m.replyTo.text}
                   </p>
                 )}
-                {/* The member's own time is at the end of their message, with the ticks. */}
-                {many && !grouped && <AuthorLine uid={who} name={name || "Player"} iso={own ? undefined : m.createdAt} />}
+                {many && !grouped && <AuthorLine uid={who} name={name || "Player"} iso={m.createdAt} />}
                 {job && failed ? (
                   <FailedContent job={job}>{content}</FailedContent>
                 ) : (
@@ -709,6 +731,7 @@ function ConversationView({
                     ))}
                   </p>
                 )}
+                {many && job && !failed && <SendingClock />}
                 {job && <OutgoingState job={job} />}
               </div>
               {!job && (
@@ -735,17 +758,14 @@ function ConversationView({
             </Fragment>
           );
         })}
-        {seenBy > 0 && (
-          <p className="muted small conv-seen" aria-live="off">
-            {seenBy >= info.others.length ? "Seen by everyone" : `Seen by ${seenBy}`}
-          </p>
-        )}
+        {seenBy > 0 && <SeenByButton label={seenLabel(seenBy, members.length)} onOpen={(at) => setSeenFor({ id: last!.m.id, at })} />}
         {typing.others.length > 0 && (
           <p className="muted small conv-typing" aria-live="polite">
             {typing.others.length === 1 ? `${typing.others[0]} is typing…` : "Several people are typing…"}
           </p>
         )}
       </div>
+      {seenFor && seenList.length > 0 && <SeenByCard label={seenLabel(seenList.length, members.length)} people={seenList} at={seenFor.at} onClose={() => setSeenFor(null)} />}
       {blockedHere && other ? (
         <footer className="thread-foot conv-request">
           {blocks.blockedByMe(other) ? (

@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { contrast, themes } from "../cssContrast";
 import { arrive, changed, held, open, reset, rows, say, settle, world } from "./harness";
 import { ApiError } from "@/lib/client";
-import { deliveryState, readCount, shownState } from "@/lib/messageStatus";
+import { deliveryState, readers, shownState } from "@/lib/messageStatus";
+
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
 
 beforeEach(() => reset());
 
@@ -46,7 +53,7 @@ describe("delivery state", () => {
     expect(deliveryState({ readAt: { a: sent, b: at(6) } }, ["a", "b"], sent)).toBe("read");
     expect(deliveryState({ readAt: { a: sent } }, [], sent)).toBe("sent");
     expect(deliveryState({ readAt: { a: sent } }, ["a"], undefined)).toBe("sent");
-    expect(readCount({ a: sent, b: at(4) }, ["a", "b", "c"], sent)).toBe(1);
+    expect(readers({ a: sent, b: at(4) }, ["a", "b", "c"], sent)).toEqual(["a"]);
   });
 
   it("never goes back, except read to delivered while receipts are off", () => {
@@ -111,6 +118,13 @@ describe("ticks in a one-to-one chat", () => {
       expect(row.querySelector(".message-text .message-stamp time")).not.toBeNull();
       expect(row.querySelector(".message-time")).toBeNull();
     }
+  });
+
+  it("keeps them on their own line, after the words", async () => {
+    world.messages = [mine("a", 1)];
+    await open();
+    expect(rows()[0].querySelector(".message-text")!.lastElementChild).toHaveClass("message-stamp");
+    expect(readFileSync("components/member.css", "utf8")).not.toMatch(/message-stamp[^}]*float/);
   });
 
   it("puts them under an attachment with no words", async () => {
@@ -227,44 +241,86 @@ describe("the Send read receipts switch", () => {
   });
 });
 
-describe("groups", () => {
+describe.each([
+  ["a group", { kind: "group", name: "Huddle" }],
+  ["a tournament's chat", { kind: "tournament", name: "Huddle" }],
+])("%s: no ticks", (_name, kind) => {
   beforeEach(() => {
-    reset({ kind: "group", name: "Huddle", participants: ["me", "ben", "cam"], names: { me: "Ada", ben: "Ben Okafor", cam: "Cam Diaz" } });
+    reset({ ...kind, participants: ["me", "ben", "cam"], names: { me: "Ada", ben: "Ben Okafor", cam: "Cam Diaz" } });
     world.messages = [mine("a", 1)];
   });
+  const card = () => screen.getByRole("dialog");
+  const names = () => within(card()).getAllByRole("listitem").map((li) => li.querySelector("span:last-child")!.textContent);
 
-  it("needs everyone for two ticks and for blue, and says how many have read", async () => {
+  it("has no ticks or stamp, and puts the time beside every name, own included", async () => {
+    world.messages = [theirs("b", 1), mine("a", 2)];
+    world.conv.deliveredAt = { ben: at(3), cam: at(3) };
+    world.conv.readAt = { ben: at(3), cam: at(3) };
     await open();
-    expect(looks()).toEqual(["Sent 1"]);
-    conv({ deliveredAt: { ben: at(2) } });
-    expect(looks()).toEqual(["Sent 1"]);
-    conv({ deliveredAt: { ben: at(2), cam: at(2) } });
-    expect(looks()).toEqual(["Delivered 2"]);
-    expect(screen.queryByText(/Seen by/)).toBeNull();
-    conv({ readAt: { ben: at(3) } });
-    expect(looks()).toEqual(["Delivered 2"]);
-    expect(screen.getByText("Seen by 1")).toBeInTheDocument();
-    conv({ readAt: { ben: at(3), cam: at(3) } });
-    expect(looks()).toEqual(["Read 2"]);
-    expect(screen.getByText("Seen by everyone")).toBeInTheDocument();
+    expect(looks()).toEqual([null, null]);
+    expect(document.querySelector(".message-stamp, .msg-ticks")).toBeNull();
+    for (const row of rows()) expect(row.querySelector(".message-meta time")).not.toBeNull();
   });
 
-  it("always shows reads, whatever the member's settings, and has no switch", async () => {
+  it("shows a clock under the message only while it is sent", async () => {
+    world.messages = [];
+    const answers = held();
+    await open();
+    await say("hi");
+    expect(looks()).toEqual(["Sending 0"]);
+    expect(rows()[0].querySelector(".message-main > .send-clock")).not.toBeNull();
+    await answers[0].ok();
+    arrive(answers[0].id);
+    expect(looks()).toEqual([null]);
+  });
+
+  it("says how many have seen it and opens a card of who, live", async () => {
+    await open();
+    expect(screen.queryByText(/Seen by/)).toBeNull();
+    // Only current members: not the member themself, nor someone who has left.
+    conv({ readAt: { ben: at(3), me: at(3), gone: at(3) } });
+    const button = screen.getByRole("button", { name: "Seen by 1" });
+    fireEvent.click(button);
+    expect(card()).toHaveAccessibleName("Seen by 1");
+    expect(names()).toEqual(["Ben Okafor"]);
+    conv({ readAt: { ben: at(3), cam: at(3) } });
+    expect(card()).toHaveAccessibleName("Seen by everyone");
+    expect(names()).toEqual(["Ben Okafor", "Cam Diaz"]);
+    fireEvent.click(within(card()).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Seen by everyone" })).toHaveFocus();
+  });
+
+  it("closes on Escape and on a click outside", async () => {
+    world.conv.readAt = { ben: at(3) };
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Seen by 1" }));
+    // The key stays with the card: it doesn't also close the conversation behind it.
+    fireEvent.keyDown(within(card()).getByRole("button", { name: "Close" }), { key: "Escape" });
+    expect(world.routed).toEqual([]);
+    fireEvent(card(), new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Seen by 1" }));
+    fireEvent.click(card());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("leaves out people hidden by a block, and counts only those listed", async () => {
+    world.blocked = ["cam"];
+    world.conv.readAt = { ben: at(3), cam: at(3) };
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Seen by everyone" }));
+    expect(names()).toEqual(["Ben Okafor"]);
+  });
+
+  it("has no receipts switch, whatever the member's settings", async () => {
     world.myDoc = { readReceipts: false, receiptsOff: { [String(world.conv.id)]: true } };
     world.conv.readAt = { ben: at(3), cam: at(3) };
     await open();
-    expect(looks()).toEqual(["Read 2"]);
-    expect(screen.getByText("Seen by everyone")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Seen by everyone" })).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
     openMenu();
     expect(screen.queryByRole("menuitemcheckbox")).toBeNull();
-  });
-
-  it("gives the others' messages no stamp", async () => {
-    world.messages = [theirs("b", 1), mine("a", 2)];
-    await open();
-    expect(rows()[0].querySelector(".message-stamp")).toBeNull();
-    expect(rows()[1].querySelector(".message-stamp")).not.toBeNull();
   });
 });
 
@@ -282,5 +338,6 @@ describe("tick colours", () => {
     expect(contrast(t["--receipt-read"], t["--card"])).toBeGreaterThanOrEqual(3);
     expect(contrast(t["--muted"], t["--bg"])).toBeGreaterThanOrEqual(4.5);
     expect(readFileSync("components/member.css", "utf8")).toContain("color-mix(in srgb, var(--on-accent) 80%, transparent)");
+    expect(readFileSync("components/thread.css", "utf8")).toContain("font-size: calc(var(--text-body-size) * 2 / 3);");
   });
 });

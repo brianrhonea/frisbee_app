@@ -5,15 +5,11 @@
 
 /* Team rooms and groups: a 36 px photo gutter, everyone on the left. */
 .thread-body.feed .message { grid-template-columns: 36px minmax(0, 1fr); }
-/* Room for the clock, kept on every row so none shifts when it goes. */
-.thread-body.feed .message-main { padding-right: var(--space-lg); }
 .thread-body.feed .message-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-caption-size); }
 .thread-body.feed .message-meta b { margin: 0; font-size: var(--text-body-size); }
 .author-name { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .author-name:hover { text-decoration: underline; }
 .author-face { display: block; width: 36px; height: 36px; border-radius: 50%; }
-/* A team room's clock sits in the row's corner, so nothing moves when the message arrives. */
-.thread-body.feed .message-main > .send-clock { position: absolute; right: 2px; bottom: 2px; }
 
 /* One-to-one: bubbles without names, a run's corners squared where they meet. */
 .messages .thread-body.bubbles .message { grid-template-columns: minmax(0, 1fr); }
@@ -25,5 +21,30 @@
 .messages .thread-body.bubbles .message.mine:not(.run-end) .message-text { border-bottom-right-radius: 6px; }
 /* The composer shrinks with a narrow card rather than pushing Send out of it. */
 .thread .chat-input-row, .thread .chat-input-row textarea { min-width: 0; }
-/* The composer's placeholder stays on one line ("Message <a long name>"). */
+/* The composer's placeholder stays on one line ("Message <a long name>"), with an ellipsis: Chromium needs both rules. */
 .thread .chat-input-row textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread .chat-input-row textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Time and ticks (or the clock): two thirds of the message text, in one-to-one bubbles and beside names. */
+.thread-body .message-stamp, .thread-body .msg-status, .thread-body.feed .message-meta time { font-size: calc(var(--text-body-size) * 2 / 3); }
+.thread-body .msg-status { min-height: 0; }
+.thread-body .msg-ticks { width: 1.35em; height: 0.875em; }
+.thread-body .msg-status svg:not(.msg-ticks) { width: 0.95em; height: 0.95em; }
+/* A group or team room: the clock on its own line under the message while it is sent. */
+.thread-body.feed .message-main > .send-clock { display: flex; width: fit-content; margin-top: var(--space-xs); }
+/* "Seen by" and its card: above the button on wide screens, a sheet from the bottom on phones. */
+.conv-seen { align-self: flex-end; }
+@media (pointer: coarse) { .conv-seen { min-height: var(--target-min); } }
+dialog.dialog.seen-dialog { position: fixed; inset: auto var(--seen-right) var(--seen-bottom) auto; margin: 0; width: min(100% - 32px, 280px); }
+dialog.dialog.seen-dialog::backdrop { background: transparent; }
+.seen-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-md) var(--space-lg); box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); }
+dialog.dialog.seen-dialog > * { max-height: min(60vh, 420px); }
+.seen-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.seen-head h3 { margin: 0; font-size: var(--text-body-size); }
+.seen-head button { min-width: var(--target-min); min-height: var(--target-min); }
+.seen-list { list-style: none; margin: 0; padding: 0; }
+.seen-list li { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-xs) 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  dialog.dialog.seen-dialog { inset: auto 0 0 0; width: 100%; }
+  dialog.dialog.seen-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+  .seen-card { border-radius: 20px 20px 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); }
+}

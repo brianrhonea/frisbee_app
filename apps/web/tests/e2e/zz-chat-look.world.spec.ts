@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { api } from "./world/seed.mjs";
 import { openMember, switchTheme } from "./helpers";
 import { personFor, world } from "./worldApi";
@@ -76,6 +76,41 @@ test.afterAll(async () => {
   for (const u of [users.ada, users.ben, users.cam]) await setPhoto(u.uid, "");
 });
 
+/** The member's newest message, read by the other two: "Seen by" and the card of who. */
+async function seenCard(page: Page, project: string) {
+  const { ada, ben, cam } = await signIn();
+  await api(ada, "POST", `/v1/conversations/${group}/messages`, { text: "See you all there." });
+  for (const who of [ben, cam]) await api(who, "POST", `/v1/conversations/${group}/read`);
+  const button = page.getByRole("button", { name: "Seen by everyone" });
+  await expect(button).toBeVisible({ timeout: 20_000 });
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await button.click();
+    const card = page.getByRole("dialog", { name: "Seen by everyone" });
+    await expect(card.getByRole("listitem")).toHaveText([/Ben Okafor/, /Cam Lindqvist/]);
+    await page.waitForTimeout(500);
+    const box = (await card.locator(".seen-card").boundingBox())!;
+    const view = page.viewportSize()!;
+    if (view.width <= 860) {
+      // A sheet across the bottom.
+      expect(box.width).toBeCloseTo(view.width, 0);
+      expect(box.y + box.height).toBeCloseTo(view.height, 0);
+    } else {
+      // A popover just above the button.
+      const at = (await button.boundingBox())!;
+      expect(at.y - (box.y + box.height)).toBeGreaterThanOrEqual(0);
+      expect(at.y - (box.y + box.height)).toBeLessThanOrEqual(16);
+      expect(Math.abs(at.x + at.width - (box.x + box.width))).toBeLessThanOrEqual(2);
+    }
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).include("dialog").analyze();
+    expect(axe.violations).toEqual([]);
+    await page.screenshot({ path: `../../review/web/chat-look/${project}_seen_${theme}.png` });
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+}
+
 const views = {
   team: () => `/teams/${world().teamId}/chat?room=general`,
   group: () => `/messages?c=${group}`,
@@ -125,5 +160,21 @@ for (const [view, path] of Object.entries(views)) {
       expect(Math.abs(name.y + name.height / 2 - (more.y + more.height / 2))).toBeLessThanOrEqual(4);
     }
     if (view === "team") await expect(thread.locator(".message.mine .author-name b").first()).toHaveCSS("color", "rgb(229, 57, 53)");
+
+    // Times are two thirds of the message text, in a bubble or beside a name.
+    const size = (selector: string) => thread.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const time = view === "direct" ? ".message-stamp" : ".message-meta time";
+    expect((await size(time)) / (await size(".message-text"))).toBeCloseTo(2 / 3, 2);
+    if (view === "direct") {
+      // Always their own line, however short the message.
+      for (const bubble of await thread.locator(".message-text").all()) {
+        const words = (await bubble.locator(".message-words").boundingBox())!;
+        const stamp = (await bubble.locator(".message-stamp").boundingBox())!;
+        expect(stamp.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+      }
+    } else {
+      await expect(thread.locator(".message-stamp, .msg-ticks")).toHaveCount(0);
+    }
+    if (view === "group") await seenCard(page, info.project.name);
   });
 }

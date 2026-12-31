@@ -16,7 +16,9 @@ const reported = new Map<string, number>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** The newest message's time when [uid]'s receipt for it is still owed, else null. */
-export function receiptOwed(c: Conversation, uid: string): number | null {
+export function receiptOwed(c: Conversation & { id?: string }, uid: string): number | null {
+  // Only one-to-one chats show "Delivered".
+  if (c.kind === "group" || c.kind === "tournament" || c.id?.startsWith("g-")) return null;
   const last = ms(c.lastMessageAt);
   if (Number.isNaN(last) || !c.lastSenderId || c.lastSenderId === uid) return null;
   // A request waiting on them (or one they turned down) tells the sender nothing.
