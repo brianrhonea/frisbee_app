@@ -1,3 +1,4 @@
+import { forgetPeople } from "@/lib/people";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { vi } from "vitest";
@@ -20,6 +21,9 @@ const shared = vi.hoisted(() => ({
   removedUploads: [] as string[],
   scrolled: [] as (string | undefined)[],
   seq: 0,
+  profiles: {} as Record<string, Record<string, unknown> | "denied">,
+  reads: [] as string[],
+  blocked: [] as string[],
 }));
 export const world = shared;
 
@@ -71,7 +75,18 @@ vi.mock("@/lib/client", async () => ({
     return path.endsWith("/messages") ? world.send(init.body!) : world.other(path, init.body);
   },
 }));
-vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({ currentUser: { uid: "me" }, onAuthStateChanged: () => () => undefined }) }));
+vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({ currentUser: { uid: "me" }, onAuthStateChanged: () => () => undefined }), firestoreDb: () => ({}) }));
+vi.mock("firebase/firestore", async () => ({
+  ...(await vi.importActual<object>("firebase/firestore")),
+  doc: (_db: unknown, col: string, id: string) => `${col}/${id}`,
+  getDoc: async (path: string) => {
+    world.reads.push(path);
+    const data = world.profiles[path.split("/")[1]!];
+    if (data === "denied") throw new Error("permission-denied");
+    return { exists: () => !!data, data: () => data };
+  },
+}));
+
 vi.mock("@/lib/online", () => ({
   isOnline: () => world.online,
   useOnline: () => {
@@ -97,7 +112,7 @@ const user = vi.hoisted(() => ({ uid: "me" }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
 vi.mock("@/components/useTeamChats", () => ({ useTeamChats: () => ({ chats: [] }) }));
 vi.mock("@/components/useUnreadChats", () => ({ useMutedRooms: () => new Set() }));
-vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: () => false, blockedByMe: () => false }), unblockPerson: vi.fn() }));
+vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (uid: string) => world.blocked.includes(uid), blockedByMe: () => false }), unblockPerson: vi.fn() }));
 vi.mock("@/components/MuteButton", () => ({ MuteButton: () => null }));
 vi.mock("@/components/Report", () => ({ ReportButton: () => null, BlockButton: () => null }));
 vi.mock("@/components/ChatAttachment", () => ({ ChatAttachment: ({ file }: { file: { name: string } }) => <span>file:{file.name}</span> }));
@@ -120,6 +135,10 @@ export function reset(conv: Record<string, unknown> = {}) {
   world.calls = [];
   world.removedUploads = [];
   world.scrolled = [];
+  world.profiles = {};
+  forgetPeople();
+  world.reads = [];
+  world.blocked = [];
   world.send = async () => undefined;
   world.other = async () => undefined;
 }

@@ -4,6 +4,20 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.10 — 2026-12-31
+
+Chat sending, receipts and the app's thread look (owner, 2026-12-31). No rules or data changes from the website.
+
+**Instant send** (direct, group and team chats; meeting chat unchanged): the box clears at once and keeps focus (so a phone's keyboard stays open), and the message shows straight away with a clock. Quick sends go in order. Offline, timeout and 5xx/429 sends wait and go by themselves under the same id; refusals show a red "!" (retry) with "Failed to send" and Delete. Built on the outbox (`lib/outbox.ts`, `components/outgoing.tsx`).
+
+**Receipts** (direct and group only): time and ticks inside the bubble: Sent (one grey), Delivered (two grey), Read (two blue). Direct chats have a "Send read receipts" switch for that chat; with receipts off on either side they stay grey. Groups always show reads ("Seen by N"). The site tells the API a message arrived (`lib/received.ts`). Delivered and the per-chat switch need the API's `deliveredAt`, `POST .../received` and `PUT .../read-receipts`; until then ticks stay at Sent. New tokens `--receipt-read`, `--receipt-read-on-accent` (the app's counterpart uses the same entries in `tokens.json`).
+
+**Thread look, as the app** (`components/thread.tsx`): team rooms and groups are a list with each sender's photo (your own too), name, @username and profile link, team role colour, runs of 5 minutes and day dividers; one-to-one chats are bubbles without names, with day dividers and the time after 15 minutes. Inbox rows and the header show photos. One `profiles/{uid}` read per person (`lib/people.ts`). Fixed: the chat header and composer no longer overflow their card on a phone.
+
+The app needs the same instant send and receipts (counterpart task; the app already has the thread look).
+
+Tests: `tests/unit/chat/`, `tests/e2e/zz-chat-send.world.spec.ts`, `tests/e2e/zz-chat-look.world.spec.ts`.
+
 ## 0.99.9 — 2026-12-31
 
 The staff page (`/staff`) no longer shows its headings to everyone (owner, 2026-12-31). `StaffOnly` renders nothing of the page until the API confirms the `staff` claim: visitors go to log in and come back, anyone who isn't staff gets the not-found page, and an unreachable API offers a retry. The page's title no longer names it either. The not-found page now says "Page not found" and has a Return home button (`PageNotFound`, shared by both). The API already refused non-staff on every staff route; that is unchanged. Known limit: sign-in lives in the browser, so the server answers `/staff` with a 200 and an empty shell, not a 404. Website only: the app has no staff page. Tests: `StaffOnly.test.tsx`, `n8-gates.spec.ts`.

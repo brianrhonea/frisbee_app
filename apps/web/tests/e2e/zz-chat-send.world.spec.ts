@@ -3,10 +3,11 @@ import { openMember } from "./helpers";
 
 // Sending in a direct conversation: instant, the box keeps focus, ticks in the bubble, a refusal, and the header on a phone.
 const shots = "../../review/web/chat-send";
+// Cam's thread, not Ben's: h7-chats needs Ben's to stay unread for the next width.
 
 test("sends at once, keeps the keyboard's box focused, and marks a refusal", async ({ page }, info) => {
   await openMember(page, "/messages");
-  await page.getByRole("navigation", { name: "Conversations" }).getByRole("link", { name: /Ben Okafor/ }).click();
+  await page.getByRole("navigation", { name: "Conversations" }).getByRole("link", { name: /Cam Lindqvist/ }).click();
   const box = page.getByRole("textbox", { name: /^Message / });
   const send = page.getByRole("button", { name: "Send", exact: true });
   const press = () => (info.project.use.hasTouch ? send.tap() : send.click());
@@ -20,6 +21,10 @@ test("sends at once, keeps the keyboard's box focused, and marks a refusal", asy
   const row = page.locator(".thread-body .message", { hasText: stamp });
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("img", { name: /^(Sent|Delivered|Read)$/ })).toBeVisible({ timeout: 20_000 });
+
+  // The grey tick is drawn in the time's colour, light on an own bubble.
+  const colour = (selector: string) => row.locator(selector).evaluate((e) => getComputedStyle(e).color);
+  expect(await colour(".msg-status")).toBe(await colour(".message-stamp"));
 
   await box.fill(`${stamp} enter`);
   await box.press("Enter");
@@ -41,7 +46,7 @@ test("sends at once, keeps the keyboard's box focused, and marks a refusal", asy
 
   // Nothing wider than the screen, the header included.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  const head = page.locator(".thread-head");
+  const head = page.locator(".thread");
   expect(await head.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 
   for (const theme of ["light", "dark"] as const) {

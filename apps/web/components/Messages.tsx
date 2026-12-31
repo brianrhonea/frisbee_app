@@ -4,7 +4,7 @@ import { directConversationId, groupSizeMax, mutedConversationKey, type GroupAdd
 import { where } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { callApi } from "@/lib/client";
 import { isReplay } from "@/lib/createOnce";
 import { useClientId } from "@/lib/useClientId";
@@ -16,11 +16,14 @@ import { type Doc, useLiveDoc, useLivePaged, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
+import { AuthorFace, AuthorLine, PersonFace, ThreadBreak } from "./thread";
+import { placeInThread } from "@/lib/threadRuns";
 import { ChatAttachment, type ChatFile } from "./ChatAttachment";
 import { ChatComposer, MessageActions } from "./ChatComposer";
 import { useSelectedMessage } from "./MessageActionButton";
 import { useBlocks, unblockPerson } from "@/lib/moderation";
 import { BlockButton, ReportButton } from "./Report";
+import { NavIcon } from "./NavIcons";
 import { LocalTime } from "./LocalTime";
 import { openConversation } from "./MessageButton";
 import { LoadMore } from "./LoadMore";
@@ -271,7 +274,7 @@ export function Messages() {
               <li key={c.id}>
                 <ListRow
                   href={`${pathname}?${new URLSearchParams({ ...(view !== "inbox" && { view }), c: c.id })}`}
-                  leading={<Avatar name={d.title} size={40} />}
+                  leading={isGroup(c) || c.kind === "tournament" ? <GroupFaces uids={d.others.filter((u) => !blocks.hides(u)).slice(0, 2)} names={c.names} /> : <PersonFace uid={blocks.hides(d.others[0] ?? "") ? undefined : d.others[0]} name={d.title} size={40} />}
                   title={d.title}
                   subtitle={
                     <>
@@ -527,6 +530,7 @@ function ConversationView({
     (m) => (Number.isNaN(hiddenBefore) || ms(m.createdAt) > hiddenBefore) && !(group && blocks.hides(m.authorId)),
   );
   const { rows, scrollTo } = useOutgoing<Doc<Message>>("directMessage", conv.id, { live: messages.list, shown: list, me, myName: conv.names?.[me] });
+  const lines = rows.map((r) => r.m);
   useThreadScroll(body, list[0]?.id, scrollTo);
   // Ticks. A group (or a tournament's chat) always shows reads. A direct one only with the member's own
   // receipts on, for the account and this chat: off drops at once, and none show until the setting has loaded.
@@ -566,7 +570,18 @@ function ConversationView({
   return (
     <div className="card thread">
       <header className="thread-head conv-head">
-        <h2>{info.title}</h2>
+        <span className="conv-who">
+          {many ? (
+            <GroupIcon size={36} />
+          ) : !other || blockedHere ? (
+            <Avatar name={info.title} size={36} />
+          ) : (
+            <Link href={`/players/${encodeURIComponent(other)}`} className="author-face" aria-label={`${info.title}'s profile`}>
+              <PersonFace uid={other} name={info.title} size={36} />
+            </Link>
+          )}
+          <h2>{info.title}</h2>
+        </span>
         <span className="post-admin">
           {!many && account.loaded && (
             <label className="switch-row receipts-switch">
@@ -626,7 +641,7 @@ function ConversationView({
           <ErrorNote>{chat.error}</ErrorNote>
         </div>
       )}
-      <div className="thread-body" aria-live="polite" ref={body} onScroll={loadAtTop(messages)}>
+      <div className={`thread-body ${many ? "feed" : "bubbles"}`} aria-live="polite" ref={body} onScroll={loadAtTop(messages)}>
         <OlderMessages paged={messages} />
         {messages.error ? (
           <ErrorNote>{messages.error}</ErrorNote>
@@ -638,11 +653,15 @@ function ConversationView({
           <p className="empty">No messages yet. Say hello.</p>
         ) : null}
         {rows.map(({ m, job }, i) => {
-          const prev = rows[i - 1]?.m;
-          const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
+          const place = placeInThread(lines, i);
+          const { grouped } = place;
+          const own = m.authorId === me;
+          // A tournament's chat still shows a blocked person's messages: as saved, with no listing read or profile link.
+          const who = m.authorId && blocks.hides(m.authorId) ? undefined : m.authorId;
+          const name = own ? (conv.names?.[me] ?? m.authorName) : (conv.names?.[m.authorId ?? ""] ?? m.authorName);
           const failed = job?.state === "failed";
           // The time (and on the member's own, the ticks) inside the bubble; others' only in a one-to-one chat.
-          const stamp = m.authorId === me || !many ? <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} /> : null;
+          const stamp = own || !many ? <MessageStamp iso={m.createdAt} state={stateOf({ m, job })} /> : null;
           const reactions = Object.entries(
             Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
           );
@@ -662,9 +681,10 @@ function ConversationView({
             </>
           );
           return (
+            <Fragment key={m.id}>
+            <ThreadBreak place={place} iso={m.createdAt} times={!many} />
             <div
-              key={m.id}
-              className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
+              className={`message${grouped ? " grouped" : ""}${place.endsRun ? " run-end" : ""}${own ? " mine" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
               onClick={job ? undefined : (e) => selectRow(e, m.id)}
               onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}
             >
@@ -673,18 +693,17 @@ function ConversationView({
                   <LocalTime iso={m.createdAt} style="time" />
                 </span>
               )}
-              {!grouped && <Avatar name={m.authorName} size={32} />}
+              {many && !grouped && <AuthorFace uid={who} name={name} />}
               <div className="message-main">
-                {!grouped && (
-                  <p className="message-meta">
-                    <b>{m.authorId === me ? "You" : m.authorName || "Player"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                  </p>
-                )}
+                {/* Bubbles show no names; say who spoke to a screen reader. */}
+                {!many && <span className="sr-only">{own ? "You: " : `${name || "Player"}: `}</span>}
                 {m.replyTo && (
                   <p className="message-reply">
                     ↪ {m.replyTo.authorName}: {m.replyTo.text}
                   </p>
                 )}
+                {/* The member's own time is at the end of their message, with the ticks. */}
+                {many && !grouped && <AuthorLine uid={who} name={name || "Player"} iso={own ? undefined : m.createdAt} />}
                 {job && failed ? (
                   <FailedContent job={job}>{content}</FailedContent>
                 ) : (
@@ -722,6 +741,7 @@ function ConversationView({
                 />
               )}
             </div>
+            </Fragment>
           );
         })}
         {seenBy > 0 && (
@@ -788,6 +808,26 @@ function ConversationView({
         </>
       )}
     </div>
+  );
+}
+
+/** A group's mark, where it has no faces to show. */
+function GroupIcon({ size }: { size: number }) {
+  return (
+    <span className="group-icon" style={{ width: size, height: size }} aria-hidden="true">
+      <NavIcon name="teams" size={Math.round(size * 0.55)} />
+    </span>
+  );
+}
+
+/** Two of a group's members, overlapping, as the app's inbox. */
+function GroupFaces({ uids, names }: { uids: string[]; names: Record<string, string> | undefined }) {
+  if (uids.length < 2) return <GroupIcon size={40} />;
+  return (
+    <span className="group-faces" aria-hidden="true">
+      <PersonFace uid={uids[1]} name={names?.[uids[1]!]} size={28} />
+      <PersonFace uid={uids[0]} name={names?.[uids[0]!]} size={28} />
+    </span>
   );
 }
 

@@ -1,0 +1,27 @@
+/* A chat thread as the app draws it (thread.tsx): team rooms, groups and one-to-one chats. Tokens only. */
+.day-divider { display: flex; align-items: center; gap: var(--space-md); margin: var(--space-lg) 0 var(--space-xs); color: var(--muted); font-size: var(--text-caption-size); font-weight: 600; }
+.day-divider::before, .day-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.time-label { margin: var(--space-md) 0 0; text-align: center; color: var(--muted); font-size: var(--text-caption-size); font-weight: 600; }
+
+/* Team rooms and groups: a 36 px photo gutter, everyone on the left. */
+.thread-body.feed .message { grid-template-columns: 36px minmax(0, 1fr); }
+/* Room for the clock, kept on every row so none shifts when it goes. */
+.thread-body.feed .message-main { padding-right: var(--space-lg); }
+.thread-body.feed .message-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-caption-size); }
+.thread-body.feed .message-meta b { margin: 0; font-size: var(--text-body-size); }
+.author-name { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.author-name:hover { text-decoration: underline; }
+.author-face { display: block; width: 36px; height: 36px; border-radius: 50%; }
+/* A team room's clock sits in the row's corner, so nothing moves when the message arrives. */
+.thread-body.feed .message-main > .send-clock { position: absolute; right: 2px; bottom: 2px; }
+
+/* One-to-one: bubbles without names, a run's corners squared where they meet. */
+.messages .thread-body.bubbles .message { grid-template-columns: minmax(0, 1fr); }
+.messages .thread-body.bubbles .message .message-main { grid-column: 1; }
+.messages .thread-body.bubbles .message-text { border-radius: 18px; }
+.messages .thread-body.bubbles .message:not(.mine).grouped .message-text { border-top-left-radius: 6px; }
+.messages .thread-body.bubbles .message:not(.mine):not(.run-end) .message-text { border-bottom-left-radius: 6px; }
+.messages .thread-body.bubbles .message.mine.grouped .message-text { border-top-right-radius: 6px; }
+.messages .thread-body.bubbles .message.mine:not(.run-end) .message-text { border-bottom-right-radius: 6px; }
+/* The composer shrinks with a narrow card rather than pushing Send out of it. */
+.thread .chat-input-row, .thread .chat-input-row textarea { min-width: 0; }

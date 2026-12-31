@@ -87,7 +87,7 @@ export function FailedContent({ job, children }: { job: WebOutboxJob; children: 
 /** A clock while the message is on its way. */
 export function SendingClock() {
   return (
-    <span className="msg-status is-sending" role="img" aria-label="Sending" title="Sending" aria-live="off">
+    <span className="msg-status is-sending send-clock" role="img" aria-label="Sending" title="Sending" aria-live="off">
       <svg width={11} height={11} viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" aria-hidden="true" focusable="false">
         <circle cx="5.5" cy="5.5" r="4.5" />
         <path d="M5.5 3v2.7l1.8 1" />

@@ -5,25 +5,28 @@ import { MuteButton } from "../MuteButton";
 import { where } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
 import { type ChatPoll, type InboxRoom, mutedRoomKey, roomUnread } from "@stall10/shared";
 import { callApi } from "@/lib/client";
 import { useAuth } from "../AuthProvider";
 import { canReadRoom } from "../useTeamChats";
 import { useMutedRooms } from "../useUnreadChats";
-import { Avatar } from "../Avatar";
+import { AuthorFace, AuthorLine, ThreadBreak } from "../thread";
+import { nameColorOf } from "@/lib/roleColor";
+import { placeInThread } from "@/lib/threadRuns";
 import { LocalTime } from "../LocalTime";
 import { ChatAttachment, type ChatFile } from "../ChatAttachment";
 import { loadAtTop, OlderMessages } from "../OlderMessages";
 import { ChatComposer, MessageActions } from "../ChatComposer";
 import { MessageActionButton, useSelectedMessage } from "../MessageActionButton";
 import { NavIcon } from "../NavIcons";
+import { useBlocks } from "@/lib/moderation";
 import { FailedContent, outgoingClass, OutgoingState, PendingFiles, SendingClock, useOutgoing } from "../outgoing";
 import { type Doc, useLiveDoc, useLiveQueries, useLiveQuery } from "@/lib/live";
 import { usePagedMessages, useThreadScroll } from "@/lib/messages";
 import { ChatManager, type ManagedFolder, type ManagedRoom } from "./ChatManager";
 import { ChatEventCard, ChatPollCard, CreatePollDialog, PinnedView, ReplacePinDialog, ShareEventDialog, usePinActions, useRoomPins } from "./ChatExtras";
-import { type TeamViewer, useTeamHub } from "./TeamContext";
+import { rolesInOrder, type TeamViewer, useTeamHub } from "./TeamContext";
 import { MembersOnlySection } from "./TeamNav";
 import { VoiceRoom } from "./meetings/VoiceRoom";
 import { useVoice } from "../voice/VoiceProvider";
@@ -286,6 +289,8 @@ function Thread({
   const [sharing, setSharing] = useState(false);
   const [polling, setPolling] = useState(false);
   const names = viewer.state === "member" ? (viewer.team.memberNames ?? {}) : {};
+  const roles = viewer.state === "member" ? rolesInOrder(viewer.team.roles) : [];
+  const memberRoles = viewer.state === "member" ? viewer.team.memberRoles : undefined;
   const nameOf = (uid: string) => names[uid] || "Member";
   // @mentions: suggested in the composer and marked in messages, as the app.
   const mentions =
@@ -299,7 +304,9 @@ function Thread({
   const body = useRef<HTMLDivElement>(null);
   const list = messages.list ?? [];
   // The member's own on their way, at the end (sending, waiting or failed; no receipts in team rooms).
+  const blocks = useBlocks(useAuth().user);
   const { rows, scrollTo } = useOutgoing<Doc<Message>>("teamChat", `${teamId}/${roomId}`, { live: messages.list, shown: list, me, myName: names[me] });
+  const lines = rows.map((r) => r.m);
   // Newest at the bottom, in view, without scrolling the page; older pages keep the reader's place.
   useThreadScroll(body, list[0]?.id, scrollTo);
   // The pins as their own view (the ⋯ menu), and jumping from one to its message.
@@ -353,7 +360,7 @@ function Thread({
         />
       )}
       {jump.note && <p className="form-error pinned-error">{jump.note}</p>}
-      <div className="thread-body" aria-live="polite" ref={body} onScroll={loadAtTop(messages)} hidden={view === "pins"}>
+      <div className="thread-body feed" aria-live="polite" ref={body} onScroll={loadAtTop(messages)} hidden={view === "pins"}>
         <OlderMessages paged={messages} />
         {messages.error ? (
           <ErrorNote>{messages.error}</ErrorNote>
@@ -363,15 +370,18 @@ function Thread({
           <EmptyState>No messages yet.</EmptyState>
         ) : null}
         {rows.map(({ m, job }, i) => {
-          const prev = rows[i - 1]?.m;
+          const place = placeInThread(lines, i);
+          // Someone blocked (either way) is shown as the message saved them: no listing read, no profile link.
+          const who = m.authorId && blocks.hides(m.authorId) ? undefined : m.authorId;
           const failed = job?.state === "failed";
-          const grouped = prev && prev.authorId === m.authorId && !m.replyTo;
+          const { grouped } = place;
           const reactions = Object.entries(
             Object.values(m.reactions ?? {}).reduce<Record<string, number>>((acc, e) => ({ ...acc, [e]: (acc[e] ?? 0) + 1 }), {}),
           );
           return (
+            <Fragment key={m.id}>
+            <ThreadBreak place={place} iso={m.createdAt} />
             <div
-              key={m.id}
               data-mid={m.id}
               className={`message${grouped ? " grouped" : ""}${m.authorId === me ? " mine" : ""}${jump.lit === m.id ? " jumped" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
               onClick={job ? undefined : (e) => selectRow(e, m.id)}
@@ -381,18 +391,17 @@ function Thread({
                   <LocalTime iso={m.createdAt} style="time" />
                 </span>
               )}
-              {!grouped && <Avatar name={m.authorName} size={32} />}
+              {!grouped && <AuthorFace uid={who} name={m.authorName} />}
               <div className="message-main">
-                {!grouped && (
-                  <p className="message-meta">
-                    <b>{m.authorName || "Member"}</b> <LocalTime iso={m.createdAt} style="relative" />
-                    {pinned.has(m.id) && <span className="message-pinned">Pinned</span>}
-                  </p>
-                )}
                 {m.replyTo && (
                   <p className="message-reply">
                     ↪ {m.replyTo.authorName}: {m.replyTo.text}
                   </p>
+                )}
+                {!grouped && (
+                  <AuthorLine uid={who} name={m.authorName || "Member"} color={nameColorOf(roles, memberRoles, m.authorId)} iso={m.createdAt}>
+                    {pinned.has(m.id) && <span className="message-pinned">Pinned</span>}
+                  </AuthorLine>
                 )}
                 {job && failed ? (
                   <FailedContent job={job}>
@@ -473,6 +482,7 @@ function Thread({
                 />
               )}
             </div>
+            </Fragment>
           );
         })}
       </div>

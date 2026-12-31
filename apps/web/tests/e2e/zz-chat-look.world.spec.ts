@@ -1,0 +1,118 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { api } from "./world/seed.mjs";
+import { openMember, switchTheme } from "./helpers";
+import { personFor, world } from "./worldApi";
+
+// Threads drawn as the app draws them: a team room, a group and a one-to-one chat, at both widths, light and dark.
+// E2E_SHOTS=before takes the pictures alone (for comparing with an older build).
+const phase = process.env.E2E_SHOTS || "after";
+const FS = process.env.FIRESTORE_EMULATOR_HOST || process.env.E2E_FIRESTORE_HOST || "127.0.0.1:8080";
+let group = "";
+
+const picture = (fill: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="${fill}"/><circle cx="40" cy="32" r="14" fill="white"/><ellipse cx="40" cy="72" rx="26" ry="22" fill="white"/></svg>`)}`;
+
+async function setPhoto(uid: string, url: string) {
+  const res = await fetch(`http://${FS}/v1/projects/demo-stall10/databases/(default)/documents/profiles/${uid}?updateMask.fieldPaths=photoUrl`, {
+    method: "PATCH",
+    headers: { authorization: "Bearer owner", "content-type": "application/json" },
+    body: JSON.stringify({ fields: { photoUrl: { stringValue: url } } }),
+  });
+  if (!res.ok) throw new Error(await res.text());
+}
+
+test.describe.configure({ mode: "serial" });
+
+async function signIn() {
+  const { users } = world();
+  const [ada, ben, cam] = await Promise.all([users.ada, users.ben, users.cam].map((u) => personFor(u.email)));
+  return { users, ada: ada!, ben: ben!, cam: cam! };
+}
+
+/** The seeded team's roles (seed.mjs), with or without the colours the pictures need. */
+async function setRoles(coloured: boolean) {
+  const { users, ada } = await signIn();
+  await api(ada, "PUT", `/v1/teams/${world().teamId}/roles`, {
+    roles: {
+      coordinators: { name: "Coordinators", color: coloured ? 0xff1e88e5 : 0, position: 0, perms: ["manageTeam"] },
+      handlers: { name: "Handlers", color: coloured ? 0xffe53935 : 0, position: 1, perms: [] },
+    },
+    memberRoles: { [users.cam.uid]: ["coordinators"], [users.ben.uid]: ["handlers"], ...(coloured && { [users.ada.uid]: ["handlers"] }) },
+  });
+}
+
+/** The group's id: made once, then found again by name. */
+async function huddle(): Promise<string> {
+  const res = await fetch(`http://${FS}/v1/projects/demo-stall10/databases/(default)/documents:runQuery`, {
+    method: "POST",
+    headers: { authorization: "Bearer owner", "content-type": "application/json" },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "conversations" }], where: { fieldFilter: { field: { fieldPath: "name" }, op: "EQUAL", value: { stringValue: "Sunday Huddle" } } }, limit: 1 } }),
+  });
+  const found = ((await res.json()) as { document?: { name: string } }[]).find((r) => r.document)?.document?.name;
+  if (found) return found.split("/").pop()!;
+  const { users, ada, ben, cam } = await signIn();
+  // A group takes only people who follow whoever adds them.
+  for (const who of [ben, cam]) await api(who, "PUT", "/v1/follows", { type: "user", targetId: users.ada.uid }).catch(() => undefined);
+  const made = (await api(ada, "POST", "/v1/conversations/groups", { name: "Sunday Huddle", members: [users.ben.uid, users.cam.uid] })) as { id: string };
+  for (const [who, text] of [[ben, "Who is in for Sunday?"], [ben, "Field 3, 10am."], [ada, "I am in."], [cam, "Same here, bringing discs 🥏"]] as const) {
+    await api(who, "POST", `/v1/conversations/${made.id}/messages`, { text });
+  }
+  return made.id;
+}
+
+test.beforeAll(async () => {
+  const { users } = world();
+  await setPhoto(users.ada.uid, picture("#0f766e"));
+  await setPhoto(users.ben.uid, picture("#7c3aed"));
+  await setPhoto(users.cam.uid, picture("#b45309"));
+  await setRoles(true);
+  group = await huddle();
+});
+
+// Other specs read the seeded world: put back what was changed.
+test.afterAll(async () => {
+  const { users } = world();
+  await setRoles(false);
+  for (const u of [users.ada, users.ben, users.cam]) await setPhoto(u.uid, "");
+});
+
+const views = {
+  team: () => `/teams/${world().teamId}/chat?room=general`,
+  group: () => `/messages?c=${group}`,
+  direct: () => "/messages",
+};
+
+for (const [view, path] of Object.entries(views)) {
+  test(`${view} chat looks like the app's`, async ({ page }, info) => {
+    await openMember(page, path());
+    if (view === "direct") await page.getByRole("navigation", { name: "Conversations" }).getByRole("link", { name: /Cam Lindqvist/ }).click();
+    const thread = page.locator(".thread-body");
+    await expect(thread.locator(".message").first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    for (const theme of ["light", "dark"] as const) {
+      await switchTheme(page, theme);
+      await page.waitForTimeout(300);
+      // The thread itself (a team room sits below the team's banner).
+      await page.locator(".thread").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `../../review/web/chat-look/${info.project.name}_${view}_${theme}_${phase}.png` });
+      if (phase === "before") continue;
+      // Role colours are the team's data, shown with the app's exact value, and some are under 4.5:1
+      // as text (reported to the owner), so the names they colour are left out; everything else is checked.
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).exclude(".author-name b[style]").analyze();
+      expect(axe.violations).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      // Nor wider than its own card, which clips what sticks out.
+      expect(await page.locator(".thread").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    }
+    if (phase === "before") return;
+    if (view === "direct") {
+      await expect(thread).toHaveClass(/bubbles/);
+      await expect(thread.locator(".avatar")).toHaveCount(0);
+      await expect(page.locator(".conv-head img.avatar")).toBeVisible();
+    } else {
+      await expect(thread).toHaveClass(/feed/);
+      await expect(thread.locator("img.avatar").first()).toBeVisible();
+    }
+    if (view === "team") await expect(thread.locator(".message.mine .author-name b").first()).toHaveCSS("color", "rgb(229, 57, 53)");
+  });
+}

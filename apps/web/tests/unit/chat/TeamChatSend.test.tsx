@@ -1,3 +1,4 @@
+import { forgetPeople } from "@/lib/people";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/client";
@@ -10,7 +11,11 @@ const world = vi.hoisted(() => ({
   send: (async () => undefined) as (body: Record<string, unknown>) => Promise<unknown>,
   canWrite: true,
   seq: 0,
+  profiles: {} as Record<string, Record<string, unknown> | "denied">,
+  reads: [] as string[],
+  blocked: [] as string[],
 }));
+vi.mock("@/lib/moderation", () => ({ useBlocks: () => ({ hides: (uid: string) => world.blocked.includes(uid), blockedByMe: () => false }) }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -33,7 +38,18 @@ vi.mock("@/lib/client", async () => ({
     return path.endsWith("/messages") ? world.send(init.body!) : Promise.resolve();
   },
 }));
-vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({ currentUser: { uid: "me" }, onAuthStateChanged: () => () => undefined }) }));
+vi.mock("@/lib/firebase", () => ({ firebaseAuth: () => ({ currentUser: { uid: "me" }, onAuthStateChanged: () => () => undefined }), firestoreDb: () => ({}) }));
+vi.mock("firebase/firestore", async () => ({
+  ...(await vi.importActual<object>("firebase/firestore")),
+  doc: (_db: unknown, col: string, id: string) => `${col}/${id}`,
+  getDoc: async (path: string) => {
+    world.reads.push(path);
+    const data = world.profiles[path.split("/")[1]!];
+    if (data === "denied") throw new Error("permission-denied");
+    return { exists: () => !!data, data: () => data };
+  },
+}));
+
 vi.mock("@/lib/online", () => ({
   isOnline: () => true,
   useOnline: () => true,
@@ -50,6 +66,10 @@ vi.mock("@/components/useUnreadChats", () => ({ useMutedRooms: () => new Set() }
 vi.mock("@/components/voice/VoiceProvider", () => ({ useVoice: () => ({ isIn: () => false, state: {} }) }));
 vi.mock("@/components/team/meetings/VoiceRoom", () => ({ VoiceRoom: () => null }));
 vi.mock("@/components/team/TeamContext", () => ({
+  rolesInOrder: (roles: Record<string, { position?: number; color?: number }> = {}) =>
+    Object.entries(roles)
+      .map(([id, r]) => ({ ...r, id }))
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
   useTeamHub: () => ({
     teamId: "t",
     viewer: {
@@ -58,7 +78,11 @@ vi.mock("@/components/team/TeamContext", () => ({
       tier: "member",
       audience: ["player"],
       can: () => false,
-      team: { memberNames: { me: "Ada", ben: "Ben Okafor" } },
+      team: {
+        memberNames: { me: "Ada", ben: "Ben Okafor" },
+        roles: { coach: { name: "Coach", color: 0xff1e88e5, position: 0 } },
+        memberRoles: { me: ["coach"] },
+      },
     },
   }),
 }));
@@ -189,5 +213,53 @@ describe("team room instant send", () => {
     expect(rows()).toHaveLength(1);
     expect(screen.getByText("Failed to send")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("team room rows", () => {
+  const images = (el: HTMLElement) => [...el.querySelectorAll<HTMLImageElement>("img.avatar")].map((i) => i.getAttribute("src"));
+  /** A row without what only a pending one carries: the clock, the slide-up class and the actions. */
+  const shape = (row: HTMLElement) => {
+    const copy = row.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".send-clock, [role='toolbar']").forEach((n) => n.remove());
+    copy.classList.remove("message-sent-in");
+    return copy.outerHTML.replace(/ data-mid="[^"]*"| datetime="[^"]*"| tabindex="[^"]*"/g, "");
+  };
+
+  it("shows nothing new about someone blocked: no listing read, photo, @username or link", async () => {
+    forgetPeople();
+    world.blocked = ["ben"];
+    world.profiles = { ben: { name: "Ben Now", photoUrl: "https://x/ben.png", username: "benny" } };
+    world.messages = [{ id: "1", authorId: "ben", authorName: "Ben Okafor", text: "hi", createdAt: new Date().toISOString() }];
+    await open();
+    await settle();
+    expect(images(rows()[0]!)).toEqual([]);
+    expect(rows()[0]).toHaveTextContent("Ben Okafor");
+    expect(rows()[0]).not.toHaveTextContent("Ben Now");
+    expect(rows()[0]).not.toHaveTextContent("@benny");
+    expect(within(rows()[0]!).queryByRole("link")).toBeNull();
+    expect(world.reads).not.toContain("profiles/ben");
+    world.blocked = [];
+  });
+
+  it("shows the member's own photo and role colour, the same pending and sent", async () => {
+    forgetPeople();
+    world.profiles = { me: { name: "Ada", photoUrl: "https://x/ada.png", username: "ada" } };
+    let done!: () => void;
+    world.send = () => new Promise<void>((ok) => (done = ok));
+    await open();
+    await say("hello");
+    await settle();
+    const pending = shape(rows()[0]!);
+    expect(images(rows()[0]!)).toEqual(["https://x/ada.png"]);
+    expect(within(rows()[0]!).getByRole("link", { name: "Ada" })).toHaveStyle({ color: "rgb(30, 136, 229)" });
+    expect(rows()[0]).toHaveTextContent("@ada");
+    const id = String(sends()[0]!.body.id);
+    await act(async () => done());
+    world.messages = [{ id, authorId: "me", authorName: "Ada", text: "hello", createdAt: new Date().toISOString() }];
+    fireEvent.change(box(), { target: { value: "x" } });
+    await settle();
+    expect(shape(rows()[0]!)).toBe(pending);
+    expect(rows()).toHaveLength(1);
   });
 });
