@@ -64,7 +64,9 @@ class MessageThreadView extends StatefulWidget {
   /// The composer's placeholder, e.g. "Message #general".
   final String hintText;
 
-  /// Shown instead of the composer, e.g. a message request's Accept bar.
+  /// Shown instead of the composer: a message request's Accept bar, or a
+  /// block. The server refuses replies and reactions then, so they aren't
+  /// offered either.
   final Widget? footer;
 
   /// Plays video attachments; tests swap in a stand-in.
@@ -248,7 +250,9 @@ class _MessageThreadViewState extends State<MessageThreadView>
 
   void _react(ChatMessage m, String emoji) => vm.react.execute((m, emoji));
 
-  bool _canReact(ChatMessage m) => vm.canReact && vm.isOnServer(m);
+  bool get _canReactHere => vm.canReact && widget.footer == null;
+
+  bool _canReact(ChatMessage m) => _canReactHere && vm.isOnServer(m);
 
   /// Double-tap: the bubble of reactions over the message (rect on screen).
   Future<void> _quickReact(ChatMessage m, Rect rect) async {
@@ -267,8 +271,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
     context.push(Routes.personOver(uid));
   }
 
-  bool _canReply(ChatMessage m) =>
-      vm.canWrite && vm.canReact && vm.isOnServer(m);
+  bool _canReply(ChatMessage m) => vm.canWrite && _canReact(m);
 
   Future<void> _actions(ChatMessage m) async {
     HapticFeedback.mediumImpact();
@@ -401,10 +404,11 @@ class _MessageThreadViewState extends State<MessageThreadView>
                   emptyMessage: widget.emptyMessage,
                   videoPlayer: widget.videoPlayer,
                   hideAuthor: widget.hideAuthor,
+                  canReply: _canReply,
                   actions: _RowActions(
                     onActions: _actions,
                     onReply: (m) => _canReply(m) ? _reply(m) : null,
-                    onReact: vm.canReact ? _react : null,
+                    onReact: _canReactHere ? _react : null,
                     onQuickReact: (m, rect) {
                       if (_canReact(m)) _quickReact(m, rect);
                     },
@@ -714,6 +718,7 @@ class _MessageList extends StatelessWidget {
     required this.emptyMessage,
     required this.videoPlayer,
     required this.actions,
+    required this.canReply,
     this.hideAuthor,
   });
 
@@ -725,6 +730,7 @@ class _MessageList extends StatelessWidget {
   final String emptyMessage;
   final FileVideoPlayerBuilder videoPlayer;
   final _RowActions actions;
+  final bool Function(ChatMessage message) canReply;
   final bool Function(String authorId)? hideAuthor;
 
   /// A gap this long between two messages shows the time between them in
@@ -799,7 +805,7 @@ class _MessageList extends StatelessWidget {
             _apart(m.createdAt, next.createdAt) >= const Duration(minutes: 5);
         final color = vm.nameColorOf(m.authorId);
         final onDelete = vm.canDelete(m) ? () => actions.onDelete(m) : null;
-        final canSwipeReply = vm.canWrite && vm.canReact && vm.isOnServer(m);
+        final canSwipeReply = canReply(m);
         final row = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
