@@ -35,6 +35,10 @@ export function accountRoutes(app: FastifyInstance, account: AccountService, rev
     await account.setReadReceipts(requireCaller(req), req.body);
     return reply.code(204).send();
   });
+  app.put("/v1/me/suggest-nearby", open, async (req, reply) => {
+    await account.setSuggestNearby(requireCaller(req), req.body);
+    return reply.header("cache-control", "private, no-store").code(204).send();
+  });
   app.put("/v1/me/notification-settings/category", open, async (req, reply) => {
     await account.setCategory(requireCaller(req), req.body);
     return reply.code(204).send();

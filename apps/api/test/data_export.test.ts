@@ -309,6 +309,13 @@ describe("GET /v1/me/export", () => {
     expect(JSON.stringify(data.conversations)).not.toMatch(/readAt|deliveredAt/);
   });
 
+  it("has whether they chose to be suggested to players nearby (contract near-you)", async () => {
+    const s = setup();
+    s.store.put("users/me", { suggestNearby: true });
+    const data = (await s.get()).json();
+    expect(data.user).toEqual({ suggestNearby: true });
+  });
+
   it("has their teams with their own role, their answers and roster spots only", async () => {
     seed();
     const data = (await s.get()).json() as DataExport;

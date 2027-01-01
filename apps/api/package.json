@@ -1,6 +1,6 @@
 {
   "name": "@stall10/api",
-  "version": "0.69.1",
+  "version": "0.70.0",
   "private": true,
   "description": "Hylite API: the one backend apps/mobile and apps/web call. Validates requests and reads/writes Firebase with the Admin SDK.",
   "type": "module",
@@ -13,6 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:places": "tsx scripts/build-places.ts",
     "test": "vitest run --exclude \"test/**/*.emulator.test.ts\"",
     "test:emulator": "firebase --config ../../firebase/firebase.json emulators:exec --only firestore,auth,storage --project demo-stall10 \"vitest run emulator.test --no-file-parallelism\""
   },

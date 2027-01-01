@@ -33,6 +33,7 @@ import { FirestoreTeamRepository } from "./teams/repository.js";
 import { LocalCipher, type PersonalCipher } from "./personal/cipher.js";
 import { KmsCipher } from "./personal/kms.js";
 import { webRevalidator } from "./web/revalidate.js";
+import { warmPlaces } from "./places/places.js";
 import { livekitFromEnv } from "./meetings/livekit.js";
 import { jobVerifierFromEnv } from "./payments/jobs.js";
 import { payoutHoldDaysFromEnv, platformFeeFromEnv } from "./payments/service.js";
@@ -234,7 +235,10 @@ closeOnSignals(app);
 
 const port = Number(process.env.PORT ?? 8787);
 app.listen({ port, host: "0.0.0.0" }).then(
-  () => app.log.info(`Hylite API on :${port} (project ${projectId})`),
+  () => {
+    app.log.info(`Hylite API on :${port} (project ${projectId})`);
+    warmPlaces(app.log);
+  },
   (err) => {
     app.log.error(err);
     process.exit(1);

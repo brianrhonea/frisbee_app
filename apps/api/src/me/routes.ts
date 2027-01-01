@@ -13,6 +13,10 @@ export const meReadLimits = {
   page: { max: 120, windowMs: 60_000 },
   // Two candidate queries of 300 and batched checks: the same cap as the home feed.
   suggested: { max: 60, windowMs: 60_000 },
+  // "Near you" (nearby/routes.ts): search is asked as the member types; a position at most every 10 minutes.
+  places: { max: 120, windowMs: 60_000 },
+  nearest: { max: 30, windowMs: 60_000 },
+  nearby: { max: 60, windowMs: 60_000 },
 };
 
 export function meRoutes(app: FastifyInstance, me: MeService, limiter?: MemoryRateLimiter, suggested?: SuggestedService) {
