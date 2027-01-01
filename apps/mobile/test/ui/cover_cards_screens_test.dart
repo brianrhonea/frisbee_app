@@ -329,17 +329,22 @@ void main() {
       tester,
     ) async {
       final opened = <String>[];
+      var open = false;
       final club = teams.teams['o1']!;
       await pumpInApp(
         tester,
         Scaffold(
           body: SingleChildScrollView(
-            child: TeamCard(
-              team: club,
-              role: TeamRole.owner,
-              teams: club.sortedLinkedTeams,
-              isOn: (id) => id == 'x1',
-              onOpen: opened.add,
+            child: StatefulBuilder(
+              builder: (context, setState) => TeamCard(
+                team: club,
+                role: TeamRole.owner,
+                teams: club.sortedLinkedTeams,
+                isOn: (id) => id == 'x1',
+                onOpen: opened.add,
+                open: open,
+                onToggle: () => setState(() => open = !open),
+              ),
             ),
           ),
         ),
@@ -354,6 +359,29 @@ void main() {
       expect(find.text("You're on it"), findsOneWidget);
       await tester.tap(find.text('Front Range Open'));
       expect(opened, ['o1', 'x2']);
+    });
+
+    testWidgets("an opened community stays open when the lists change", (
+      tester,
+    ) async {
+      await pumpInApp(tester, screen(), width: 390, height: 1800);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 teams'));
+      await tester.pumpAndSettle();
+      // A community that sorts before it joins the list.
+      teams.teams['g0'] = Team(
+        id: 'g0',
+        name: 'Aurora Pickup',
+        kind: TeamKind.community,
+        division: Division.mixed,
+        level: CompetitionLevel.pickup,
+        ownerId: testUser.uid,
+        members: {testUser.uid: TeamRole.owner},
+      );
+      teams.changed();
+      await tester.pumpAndSettle();
+      expect(find.text('Aurora Pickup'), findsOneWidget);
+      expect(find.text('Front Range Fury'), findsOneWidget);
     });
 
     testWidgets('a tablet puts the cards two across', (tester) async {

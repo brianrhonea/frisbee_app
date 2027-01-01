@@ -86,7 +86,7 @@ export function TeamCard({ id, name, kind = "team", division, level, city, membe
       </div>
       {teams.length > 0 && (
         <>
-          <button type="button" className="team-card-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+          <button type="button" className="team-card-toggle" aria-expanded={open} aria-controls={listId} aria-label={`${teams.length} ${teams.length === 1 ? "team" : "teams"} in ${name}`} onClick={() => setOpen(!open)}>
             {`${teams.length} ${teams.length === 1 ? "team" : "teams"}`}
             <svg {...svg} width={20} height={20}>
               <path d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} />

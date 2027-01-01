@@ -84,6 +84,7 @@ export function MyTeams() {
           partOf={t.orgLinked ? t.orgName : undefined}
           cover={{ coverPreset: t.coverPreset, docId: t.id }}
           teams={Object.entries(t.linkedTeams ?? {})
+            .filter(([, l]) => l)
             .map(([id, l]) => ({ id, name: l.name ?? "Team", division: l.division, mine: mine.has(id) }))
             .sort(byName)}
         />

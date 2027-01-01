@@ -29,6 +29,8 @@ concurrency:
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
+    # A test that hangs must fail the check, not hold it for six hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/mobile

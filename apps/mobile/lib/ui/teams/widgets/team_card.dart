@@ -16,7 +16,7 @@ import 'team_initials.dart';
 /// at large text sizes.
 ///
 /// Website counterpart: `TeamCard` (apps/web).
-class TeamCard extends StatefulWidget {
+class TeamCard extends StatelessWidget {
   const TeamCard({
     super.key,
     required this.team,
@@ -24,6 +24,8 @@ class TeamCard extends StatefulWidget {
     required this.onOpen,
     this.teams = const [],
     this.isOn,
+    this.open = false,
+    this.onToggle,
   });
 
   final Team team;
@@ -40,17 +42,14 @@ class TeamCard extends StatefulWidget {
   /// Whether the user is on the team with this id.
   final bool Function(String teamId)? isOn;
 
+  /// Whether [teams] are shown, and what folds or opens them. The screen
+  /// keeps it, so a change in the lists or scrolling away doesn't fold them.
+  final bool open;
+  final VoidCallback? onToggle;
+
   static const coverHeight = 104.0;
-
-  @override
-  State<TeamCard> createState() => _TeamCardState();
-}
-
-class _TeamCardState extends State<TeamCard> {
   static const _mark = 56.0;
   static const _ring = 3.0;
-
-  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
@@ -73,9 +72,9 @@ class _TeamCardState extends State<TeamCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _head(context),
-              if (widget.teams.isNotEmpty) _teamsRow(context),
-              if (_open)
-                for (final t in widget.teams) _linked(context, t),
+              if (teams.isNotEmpty) _teamsRow(context),
+              if (open)
+                for (final t in teams) _linked(context, t),
             ],
           ),
         ),
@@ -86,10 +85,10 @@ class _TeamCardState extends State<TeamCard> {
   Widget _head(BuildContext context) {
     final c = AppColors.of(context);
     final tokens = PostCardTokens.of(context);
-    final t = widget.team;
+    final t = team;
     final listing = TeamListing.of(t);
     final muted = AppText.secondary.copyWith(color: c.muted);
-    final role = widget.role;
+    final role = this.role;
     final n = t.members.length;
     Widget fact(IconData icon, String text) => Text.rich(
       TextSpan(
@@ -106,96 +105,100 @@ class _TeamCardState extends State<TeamCard> {
       ),
       style: muted,
     );
-    return InkWell(
-      onTap: () => widget.onOpen(t.id),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              CoverStrip(
-                docId: t.id,
-                coverPreset: t.coverPreset,
-                height: TeamCard.coverHeight,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg,
-                  AppSpace.sm,
-                  AppSpace.lg,
-                  AppSpace.lg,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => onOpen(t.id),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CoverStrip(
+                  docId: t.id,
+                  coverPreset: t.coverPreset,
+                  height: TeamCard.coverHeight,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // The role, beside the lower half of the initials.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: _mark / 2),
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: _mark + AppSpace.md,
-                        ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          heightFactor: 1,
-                          child: role == null
-                              ? const SizedBox.shrink()
-                              : StatusPill(
-                                  role.labelFor(t.kind),
-                                  tone: role.canEdit
-                                      ? PillTone.accent
-                                      : PillTone.neutral,
-                                ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      t.name,
-                      style: AppText.section.copyWith(
-                        fontSize: 18,
-                        height: 24 / 18,
-                        color: c.ink,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Wrap(
-                      spacing: AppSpace.md,
-                      children: [
-                        Text(listing.details, style: muted),
-                        if (t.city.isNotEmpty)
-                          fact(Icons.place_outlined, t.city),
-                        if (n > 0)
-                          fact(
-                            Icons.group_outlined,
-                            '$n ${n == 1 ? 'member' : 'members'}',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    AppSpace.sm,
+                    AppSpace.lg,
+                    AppSpace.lg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // The role, beside the lower half of the initials.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: _mark / 2),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: _mark + AppSpace.md,
                           ),
-                        if (t.inCommunity && t.orgName.isNotEmpty)
-                          Text('Part of ${t.orgName}', style: muted),
-                      ],
-                    ),
-                  ],
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            heightFactor: 1,
+                            child: role == null
+                                ? const SizedBox.shrink()
+                                : StatusPill(
+                                    role.labelFor(t.kind),
+                                    tone: role.canEdit
+                                        ? PillTone.accent
+                                        : PillTone.neutral,
+                                    background: role.canEdit ? null : c.border,
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        t.name,
+                        style: AppText.section.copyWith(
+                          fontSize: 18,
+                          height: 24 / 18,
+                          color: c.ink,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.xs),
+                      Wrap(
+                        spacing: AppSpace.md,
+                        children: [
+                          Text(listing.details, style: muted),
+                          if (t.city.isNotEmpty)
+                            fact(Icons.place_outlined, t.city),
+                          if (n > 0)
+                            fact(
+                              Icons.group_outlined,
+                              '$n ${n == 1 ? 'member' : 'members'}',
+                            ),
+                          if (t.inCommunity && t.orgName.isNotEmpty)
+                            Text('Part of ${t.orgName}', style: muted),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          PositionedDirectional(
-            top: TeamCard.coverHeight - _mark / 2 - _ring,
-            start: AppSpace.lg - _ring,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: tokens.surface,
-                borderRadius: BorderRadius.circular(
-                  t.kind == TeamKind.team ? _mark * 0.27 + _ring : _mark,
+              ],
+            ),
+            PositionedDirectional(
+              top: TeamCard.coverHeight - _mark / 2 - _ring,
+              start: AppSpace.lg - _ring,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius: BorderRadius.circular(
+                    t.kind == TeamKind.team ? _mark * 0.27 + _ring : _mark,
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(_ring),
-                child: TeamInitials(name: t.name, kind: t.kind, size: _mark),
+                child: Padding(
+                  padding: const EdgeInsets.all(_ring),
+                  child: TeamInitials(name: t.name, kind: t.kind, size: _mark),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -203,12 +206,12 @@ class _TeamCardState extends State<TeamCard> {
   /// "3 teams", which opens and folds the list.
   Widget _teamsRow(BuildContext context) {
     final c = AppColors.of(context);
-    final n = widget.teams.length;
+    final n = teams.length;
     return Semantics(
       button: true,
-      expanded: _open,
+      expanded: open,
       child: InkWell(
-        onTap: () => setState(() => _open = !_open),
+        onTap: onToggle,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(
@@ -223,11 +226,13 @@ class _TeamCardState extends State<TeamCard> {
               Expanded(
                 child: Text(
                   '$n ${n == 1 ? 'team' : 'teams'}',
+                  semanticsLabel:
+                      '$n ${n == 1 ? 'team' : 'teams'} in ${team.name}',
                   style: AppText.label.copyWith(color: c.ink),
                 ),
               ),
               Icon(
-                _open ? Icons.expand_less : Icons.expand_more,
+                open ? Icons.expand_less : Icons.expand_more,
                 color: c.muted,
               ),
             ],
@@ -239,60 +244,67 @@ class _TeamCardState extends State<TeamCard> {
 
   Widget _linked(BuildContext context, LinkedTeam t) {
     final c = AppColors.of(context);
-    return InkWell(
-      onTap: () => widget.onOpen(t.id),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.lg,
-          vertical: AppSpace.sm,
-        ),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.border)),
-        ),
-        child: Row(
-          children: [
-            TeamInitials(name: t.name, kind: TeamKind.team, size: 32),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              // The tick goes under the name when they don't fit side by side.
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpace.sm,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.name, style: AppText.label.copyWith(color: c.ink)),
-                      Text(
-                        t.division.label,
-                        style: AppText.caption.copyWith(color: c.muted),
-                      ),
-                    ],
-                  ),
-                  if (widget.isOn?.call(t.id) ?? false)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => onOpen(t.id),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.border)),
+          ),
+          child: Row(
+            children: [
+              TeamInitials(name: t.name, kind: TeamKind.team, size: 32),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                // The tick goes under the name when they don't fit side by side.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.sm,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.check, size: 16, color: c.positive),
-                        const SizedBox(width: AppSpace.xs),
-                        Flexible(
-                          child: Text(
-                            "You're on it",
-                            style: AppText.caption.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: c.positive,
-                            ),
-                          ),
+                        Text(
+                          t.name,
+                          style: AppText.label.copyWith(color: c.ink),
+                        ),
+                        Text(
+                          t.division.label,
+                          style: AppText.caption.copyWith(color: c.muted),
                         ),
                       ],
                     ),
-                ],
+                    if (isOn?.call(t.id) ?? false)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check, size: 16, color: c.positive),
+                          const SizedBox(width: AppSpace.xs),
+                          Flexible(
+                            child: Text(
+                              "You're on it",
+                              style: AppText.caption.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: c.positive,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, size: 20, color: c.muted),
-          ],
+              const SizedBox(width: AppSpace.sm),
+              Icon(Icons.chevron_right, size: 20, color: c.muted),
+            ],
+          ),
         ),
       ),
     );

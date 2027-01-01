@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
-import { setLinkedTeams, teamIdByName, world } from "./worldApi";
+import { setLinkedTeams, setTeamCity, teamIdByName, world } from "./worldApi";
 
 // Cover cards (COV-2/4/6): Discover search results and My teams at 375 and 1280 px, light and dark, saved to
 // review/web/cover-cards/. Needs the world (emulators + API, tests/e2e/world/start.md); it skips when the
@@ -9,6 +9,24 @@ test.setTimeout(180_000);
 
 const community = "Seattle Ultimate Community";
 test.afterAll(async () => setLinkedTeams(await teamIdByName(community), null));
+
+test("My teams: two across on a tablet, and a long unbroken place never scrolls a small phone sideways", async ({ page }) => {
+  await setTeamCity(await teamIdByName(community), "Llanfairpwllgwyngyllgogerychwyrndrobwll, Wales");
+  try {
+    await page.setViewportSize({ width: 768, height: 900 });
+    await openMember(page, "/teams", "light");
+    const mine = page.locator(".team-card-list").first().locator("> li");
+    await expect(mine).toHaveCount(2);
+    const [a, b] = [(await mine.nth(0).boundingBox())!, (await mine.nth(1).boundingBox())!];
+    expect(a.y).toBe(b.y);
+    expect(b.x).toBeGreaterThan(a.x);
+    await page.setViewportSize({ width: 320, height: 900 });
+    await expect(page.getByText(/Llanfair/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await setTeamCity(await teamIdByName(community), "Seattle");
+  }
+});
 
 const sizes = [
   { width: 375, height: 812 },

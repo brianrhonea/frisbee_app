@@ -7,7 +7,6 @@ import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
-import '../../core/ui/scoreboard.dart' show SectionHeader;
 import '../../core/ui/status_views.dart';
 import '../../shell/widgets/app_shell.dart' show ProfileButton;
 import '../view_models/teams_viewmodel.dart';
@@ -42,6 +41,9 @@ class _TeamsScreenState extends State<TeamsScreen> {
     vm.declineInvite.removeListener(_onDecline);
     super.dispose();
   }
+
+  /// Communities whose teams are shown; all start folded.
+  final _opened = <String>{};
 
   void _onAccept() {
     final cmd = vm.acceptInvite;
@@ -175,7 +177,7 @@ class _TeamsScreenState extends State<TeamsScreen> {
                   const SizedBox(height: 16),
                 ],
                 if (communities.isNotEmpty) ...[
-                  SectionHeader(
+                  _Heading(
                     'Communities',
                     actionLabel: 'Find more',
                     onAction: () =>
@@ -191,6 +193,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
                           onOpen: (id) => context.go(Routes.team(id)),
                           teams: c.sortedLinkedTeams,
                           isOn: vm.isOn,
+                          open: _opened.contains(c.id),
+                          onToggle: () => setState(() {
+                            if (!_opened.remove(c.id)) _opened.add(c.id);
+                          }),
                         ),
                     ],
                   ),
@@ -307,12 +313,14 @@ class _TeamsScreenState extends State<TeamsScreen> {
   }
 }
 
-/// A section title with how many rows it has.
+/// A section title, with how many cards it has or an action.
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {required this.count});
+  const _Heading(this.text, {this.count, this.actionLabel, this.onAction});
 
   final String text;
-  final int count;
+  final int? count;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -327,7 +335,14 @@ class _Heading extends StatelessWidget {
               child: Text(text, style: AppText.section.copyWith(color: c.ink)),
             ),
           ),
-          Text('$count', style: AppText.secondary.copyWith(color: c.muted)),
+          if (count case final n?)
+            Text('$n', style: AppText.secondary.copyWith(color: c.muted)),
+          if (actionLabel case final label?)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(foregroundColor: c.accent),
+              child: Text(label),
+            ),
         ],
       ),
     );

@@ -65,10 +65,17 @@ Future<void> loadAppFonts(WidgetTester tester) async {
         'assets/fonts/BarlowCondensed-$w.ttf',
     ]);
     // The test runs under <flutter>/bin/cache/...; find the SDK's icon font.
+    // Spelled as in Flutter's download: Linux (GitHub's checks) tells
+    // capitals apart.
     var dir = File(Platform.resolvedExecutable).parent;
     const icons =
-        'bin/cache/artifacts/material_fonts/materialicons-regular.otf';
-    while (!File('${dir.path}/$icons').existsSync() && dir.parent != dir) {
+        'bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+    while (!File('${dir.path}/$icons').existsSync()) {
+      // Paths, not Directory objects: those are never equal, so a missing
+      // font looped here forever at the top folder.
+      if (dir.parent.path == dir.path) {
+        throw StateError('No $icons above ${Platform.resolvedExecutable}');
+      }
       dir = dir.parent;
     }
     await family('MaterialIcons', ['${dir.path}/$icons']);

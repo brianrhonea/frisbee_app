@@ -66,6 +66,16 @@ export async function linkedRosterUids(teamId: string): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => (r.document?.fields?.userId?.stringValue ? [r.document.fields.userId.stringValue] : [])));
 }
 
+/** Sets a team's city in the emulator. */
+export async function setTeamCity(teamId: string, city: string): Promise<void> {
+  const res = await fetch(`http://${FS}/v1/projects/demo-stall10/databases/(default)/documents/teams/${teamId}?updateMask.fieldPaths=city`, {
+    method: "PATCH",
+    headers: { authorization: "Bearer owner", "content-type": "application/json" },
+    body: JSON.stringify({ fields: { city: { stringValue: city } } }),
+  });
+  if (!res.ok) throw new Error(`set city: ${await res.text()}`);
+}
+
 /** Sets a community's linked teams in the emulator (names only; null takes them away again). */
 export async function setLinkedTeams(teamId: string, teams: Record<string, string> | null): Promise<void> {
   const linked = Object.fromEntries(Object.entries(teams ?? {}).map(([id, name]) => [id, { mapValue: { fields: { name: { stringValue: name }, division: { stringValue: "mixed" } } } }]));

@@ -182,7 +182,7 @@ describe("My teams", () => {
     expect(within(cardOf("Plain Team")).getByText("1 member")).toBeInTheDocument();
     // A community's player is a Member; with no linked teams there is nothing to open.
     expect(within(cardOf("Austin Ultimate")).getByText("Member")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^\d+ teams?$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^\d+ teams? in/ })).toBeNull();
   });
 
   it("a community's teams start folded inside its card; the button opens and folds them", () => {
@@ -195,7 +195,7 @@ describe("My teams", () => {
     };
     render(<MyTeams />);
     const card = cardOf("Austin Ultimate");
-    const toggle = within(card).getByRole("button", { name: "2 teams" });
+    const toggle = within(card).getByRole("button", { name: "2 teams in Austin Ultimate" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: /Linked/ })).toBeNull();
     fireEvent.click(toggle);
@@ -206,9 +206,16 @@ describe("My teams", () => {
     expect(links[0]).toHaveTextContent("You're on it");
     expect(links[1]).not.toHaveTextContent("You're on it");
     // Only that community opened.
-    expect(within(cardOf("Solo Club")).getByRole("button", { name: "1 team" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(cardOf("Solo Club")).getByRole("button", { name: "1 team in Solo Club" })).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     expect(screen.queryByRole("link", { name: /Linked/ })).toBeNull();
+  });
+
+  it("a broken linked team is left out, not a crash", () => {
+    mine = { data: [team("c1", "Austin Ultimate", { kind: "community", linkedTeams: { bad: null, l1: { name: "Linked One" } } })] };
+    render(<MyTeams />);
+    fireEvent.click(screen.getByRole("button", { name: "1 team in Austin Ultimate" }));
+    expect(screen.getByRole("link", { name: /Linked One/ })).toBeInTheDocument();
   });
 
   it("a team inside one of my communities is only under the community, as before", () => {
@@ -217,7 +224,7 @@ describe("My teams", () => {
     };
     render(<MyTeams />);
     expect(document.querySelectorAll(".cover-card")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "1 team" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 team in Austin Ultimate" }));
     expect(screen.getAllByRole("link", { name: /Haze/ })).toHaveLength(1);
   });
 

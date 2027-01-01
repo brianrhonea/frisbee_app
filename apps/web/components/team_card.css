@@ -1,20 +1,24 @@
 /* The Teams page's cards: a taller cover, the initials over its edge, a community's teams folded inside. */
-.team-card-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; gap: var(--space-md); }
+.team-card-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); align-items: start; gap: var(--space-md); }
 /* The name's link covers the head only; the teams under it keep their own. */
 .team-card-head { position: relative; }
 .team-card .cover-strip { aspect-ratio: auto; height: 104px; max-height: none; }
 .team-card .cover-card-link::after { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.team-card-head:last-child .cover-card-link::after { border-radius: var(--radius-card); }
 .team-card-body { display: grid; gap: var(--space-xs); padding: 0 var(--space-lg) var(--space-lg); }
 .team-card-top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-md); }
 .team-card-mark { position: relative; flex: none; display: inline-flex; margin: -31px 0 0 -3px; padding: 3px; border-radius: 50%; background: var(--card-raised); }
 .team-card-mark-team { border-radius: 18px; }
 .team-card-name { justify-self: start; font-size: 18px; font-weight: 700; line-height: 1.35; }
 .team-card-facts { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); color: var(--muted); font-size: var(--text-secondary-size); }
+.team-card-facts > span { min-width: 0; overflow-wrap: anywhere; }
+/* The neutral fill is the dark card's own colour, so the pill and the hover use others. */
+.team-card .ui-pill-neutral { background: var(--line); }
 .team-card-fact { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .team-card-fact svg { flex: none; }
 .team-card-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: var(--space-sm) var(--space-lg); border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: var(--text-secondary-size); font-weight: 600; text-align: left; cursor: pointer; }
 .team-card-toggle svg, .team-card-teams svg { flex: none; color: var(--muted); }
-.team-card-toggle:hover, .team-card-teams a:hover { background: var(--field); }
+.team-card-toggle:hover, .team-card-teams a:hover { background: color-mix(in srgb, var(--ink) 6%, var(--card-raised)); }
 .team-card-toggle:focus-visible, .team-card-teams a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .team-card-teams { list-style: none; margin: 0; padding: 0; }
 .team-card-teams a { display: flex; align-items: center; gap: var(--space-md); min-height: 56px; padding: var(--space-sm) var(--space-lg); border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
