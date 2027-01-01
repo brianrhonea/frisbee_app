@@ -53,9 +53,16 @@ enum LocateOutcome {
   missing,
 }
 
+/// No connection, in the website's words.
+const nearbyUnreachable =
+    "Couldn't reach Hylite. Check your connection and try again.";
+
 /// The API's own words for a refusal, else [fallback] (as the website).
-String nearbyProblem(Object? error, String fallback) =>
-    error is ApiException ? error.message : fallback;
+String nearbyProblem(Object? error, String fallback) => switch (error) {
+  ApiException(code: 'unavailable') => nearbyUnreachable,
+  ApiException(:final message) => message,
+  _ => fallback,
+};
 
 /// "Near you" on Discover: where to look (the device's city or a chosen
 /// one), what is there, and the cards' Join and Follow buttons.

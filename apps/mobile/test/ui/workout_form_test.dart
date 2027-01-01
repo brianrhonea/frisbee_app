@@ -1381,6 +1381,30 @@ void main() {
       expect(textOf(tester, nameBox), 'Back squat');
       expect(focused(tester, nameBox), isTrue);
 
+      // A line added here leaves the box where it can be typed in.
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      for (final name in ['Lunge', 'Dip']) {
+        await tester.enterText(nameBox, name);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(addButton);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(addButton).bottom, lessThanOrEqualTo(340));
+        await tester.tap(addButton);
+        await tester.pumpAndSettle();
+        expect(names(vm).last, name);
+        expect(focused(tester, nameBox), isTrue, reason: name);
+        final r = tester.getRect(nameBox);
+        expect(r.bottom, lessThanOrEqualTo(340), reason: name);
+        expect(r.top, greaterThanOrEqualTo(24 + kToolbarHeight), reason: name);
+      }
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+
       // And back again, with nothing lost.
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();

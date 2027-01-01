@@ -113,8 +113,9 @@ class LocationPickerViewModel extends ChangeNotifier {
         _pickFirst = false;
       case Error(:final error):
         _results = const [];
-        if (error is ApiException && error.code == 'not_found') {
-          onMissing?.call(error);
+        final missing = error is ApiException && error.code == 'not_found';
+        if (onMissing case final gone? when missing) {
+          gone(error);
         } else {
           _error = error;
         }

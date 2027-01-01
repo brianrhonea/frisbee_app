@@ -8,6 +8,7 @@ import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/nearby.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/layout.dart' show PageScroll;
+import 'package:frisbee_app/ui/explore/view_models/location_picker_viewmodel.dart';
 import 'package:frisbee_app/ui/explore/view_models/nearby_viewmodel.dart';
 import 'package:frisbee_app/ui/explore/widgets/choose_location_sheet.dart';
 import 'package:frisbee_app/ui/explore/widgets/nearby_cards.dart';
@@ -508,7 +509,12 @@ void main() {
       expect(find.text('No places found.'), findsOneWidget);
       repo.searchError = _offline;
       await type(tester, 'Elsewhere');
-      expect(find.textContaining("Couldn't reach the server"), findsOneWidget);
+      expect(
+        find.text(
+          "Couldn't reach Hylite. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
       repo.searchError = null;
       final sent = repo.searches.length;
       await press(tester, find.text('Retry'));
@@ -553,6 +559,16 @@ void main() {
       await press(tester, find.text('Use my current location'));
       expect(find.text('Near you'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    test('a picker with no one to tell keeps a 404 as a failure', () async {
+      repo.searchError = const ApiException('not_found', 'No such endpoint.');
+      final picker = LocationPickerViewModel(nearbyRepository: repo);
+      addTearDown(picker.dispose);
+      picker.search('Boul');
+      await Future<void>.delayed(LocationPickerViewModel.searchDelay * 2);
+      expect(picker.error, isNotNull);
+      expect(picker.noMatches, isFalse);
     });
 
     testWidgets('punctuation alone is not searched', (tester) async {
