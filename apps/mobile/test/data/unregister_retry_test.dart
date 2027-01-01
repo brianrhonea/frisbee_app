@@ -100,6 +100,24 @@ void main() {
     expect(prefs.values, isEmpty);
   });
 
+  test('asked while the sign-out is still trying: tries again after', () async {
+    final repo = launch();
+    push
+      ..offline = true
+      ..holdUnregister = Completer();
+    unawaited(repo.unregisterDevice('a'));
+    await pumpEventQueue();
+    final finished = repo.finishUnregister();
+    await pumpEventQueue();
+    push.holdUnregister!.completeError(Exception('offline'));
+    push
+      ..offline = false
+      ..holdUnregister = null;
+    await finished;
+    expect(unregisters(), 2);
+    expect(prefs.values, isEmpty);
+  });
+
   test('and by the next launch', () async {
     push.offline = true;
     await launch().unregisterDevice('a');

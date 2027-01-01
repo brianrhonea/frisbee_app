@@ -337,6 +337,8 @@ class NotificationRepositoryFirebase implements NotificationRepository {
   @override
   Future<void> finishUnregister() async {
     if (!_push.isSupported || _registeredFor != null) return;
+    // The sign-out's own try may still be running, and may yet fail.
+    await _dropping;
     String? pending;
     await _attempt(() async {
       pending = await _devicePrefs.getString(_unregisterKey);

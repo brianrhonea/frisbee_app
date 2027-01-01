@@ -276,6 +276,24 @@ describe("signing out", () => {
     expect(net.online).toBe(true);
   });
 
+  it("stops another open tab's post on its first way out, and that tab doesn't save it", async () => {
+    const one = await tab();
+    const two = await tab();
+    // Opens both tabs' channels.
+    void one.submitOutbox(user(), { kind: "userPost", id: "x", target: "posts", label: "Post", path: "/v1/posts", body: {}, preview: "x" });
+    await settle();
+    await (await post(two, "y")).done;
+    net.calls = [];
+    const answers = held();
+    const { done } = await post(two, "p");
+    void one.purgeOutbox("me");
+    await settle();
+    expect(net.calls[0]!.signal?.aborted).toBe(true);
+    await act(async () => answers[0]!.fail(new Error("aborted")));
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(rows()).toEqual([]);
+  });
+
   it("a post that got through is not asked about", async () => {
     const t = await tab();
     await (await post(t, "p")).done;
