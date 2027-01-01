@@ -27,6 +27,8 @@ case "${GCLOUD_PROJECT:-frisbee-app-brianrhonea-dev}" in
   frisbee-app-brianrhonea) website="https://stall10.app" ;;
   *) website="https://dev.stall10.app" ;;
 esac
-sed -i.bak "s|__SITE__|$website|g" "$site/privacy.html"
-rm "$site/privacy.html.bak"
+for page in privacy terms; do
+  sed -i.bak "s|__SITE__|$website|g" "$site/$page.html"
+  rm "$site/$page.html.bak"
+done
 echo "Built firebase/build/site"
