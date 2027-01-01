@@ -1,0 +1,33 @@
+/* The route map on a recorded workout. Line, marker and filter values are the ones the app's map redesign uses. */
+.route-map { position: relative; height: 160px; overflow: hidden; background: var(--field); isolation: isolate; --route: #4F46E5; --route-case: #FFFFFF; --route-ink: #18181B; --route-card: #FFFFFF; }
+.route-picture { position: absolute; inset: 0; }
+.route-tiles { position: absolute; inset: 0; filter: saturate(0.45) brightness(1.04) contrast(0.92); }
+.route-tiles img { position: absolute; display: block; max-width: none; }
+.route-map svg { position: absolute; inset: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.route-glow { stroke: var(--route); stroke-opacity: 0.28; stroke-width: 16; }
+.route-case { stroke: var(--route-case); stroke-width: 9; }
+.route-line { stroke: var(--route); stroke-width: 5.5; }
+.route-start { fill: #22C55E; stroke: #FFFFFF; stroke-width: 3; }
+.route-finish { fill: var(--route-ink); stroke: var(--route-card); stroke-width: 3; }
+.route-flag { stroke: var(--route-card); stroke-width: 1.8; }
+.route-map .route-credit {
+  position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; min-height: 24px; padding: 0 7px; border-radius: 6px;
+  background: color-mix(in srgb, var(--card) 86%, transparent); color: var(--ink-soft); font-size: var(--text-caption-size); text-decoration: none;
+}
+.route-map .route-credit:hover { text-decoration: underline; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .route-map { --route: #A5B4FC; --route-case: #1E1B4B; --route-ink: #FAFAFA; --route-card: #18181B; }
+  :root:not([data-theme="light"]) .route-tiles { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.82) contrast(0.88); }
+}
+:root[data-theme="dark"] .route-map { --route: #A5B4FC; --route-case: #1E1B4B; --route-ink: #FAFAFA; --route-card: #18181B; }
+:root[data-theme="dark"] .route-tiles { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.82) contrast(0.88); }
+
+/* The recorded workout's box: the map to its edges, then the activity and its numbers. */
+.post-box.recorded { padding: 0; overflow: hidden; }
+.recorded-body { display: grid; gap: var(--space-sm); padding: 10px var(--space-md); }
+.recorded-kind { justify-self: start; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--card); color: var(--ink-soft); font-size: var(--text-caption-size); font-weight: 700; }
+.recorded-stats { display: flex; flex-wrap: wrap; gap: var(--space-sm) 20px; margin: 0; }
+.recorded-stats div { display: flex; flex-direction: column-reverse; }
+.recorded-stats dt { color: var(--muted); font-size: var(--text-caption-size); }
+.recorded-stats dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }

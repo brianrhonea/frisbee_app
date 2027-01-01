@@ -1,0 +1,173 @@
+import type { PublicPost } from "@stall10/shared";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// Recorded workouts on post cards: the map for members, never for visitors; the route is read, never sent.
+
+let user: { uid: string; displayName?: string } | null | undefined;
+let stored: () => Promise<unknown>;
+const reads: string[] = [];
+const patched: Array<{ path: string; body: Record<string, unknown> }> = [];
+
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ user }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/home" }));
+vi.mock("@/lib/client", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/client")>("@/lib/client")),
+  callApi: (_u: unknown, path: string, opts?: { method?: string; body: Record<string, unknown> }) => {
+    if (opts?.method === "PATCH") patched.push({ path, body: opts.body });
+    return Promise.resolve({ tournaments: [], id: "p", images: [] });
+  },
+}));
+vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [], error: null }), useLiveDoc: () => ({ data: undefined, error: null }), useChangeSignal: () => 0 }));
+vi.mock("@/lib/firebase", () => ({ firestoreDb: () => ({}), firebaseAuth: () => null }));
+vi.mock("firebase/firestore", async () => ({
+  ...(await vi.importActual<typeof import("firebase/firestore")>("firebase/firestore")),
+  doc: (_db: unknown, collection: string, id: string) => `${collection}/${id}`,
+  getDoc: (path: string) => (reads.push(path), stored().then((data) => ({ data: () => data }))),
+}));
+
+import { Composer } from "@/components/Composer";
+import { PostCard } from "@/components/PostCard";
+
+const path = "_p~iF~ps|U_ulLnnqC_mqNvxq`@";
+const withRoute = () => Promise.resolve({ workout: { route: { path, elevationGainM: 50 } } });
+let n = 0;
+const recorded = (over: Partial<PublicPost> = {}): PublicPost => ({
+  id: `r${++n}`,
+  authorId: "a",
+  authorName: "Ada",
+  kind: "workout",
+  likeCount: 0,
+  repostCount: 0,
+  workout: { activity: "run", durationMinutes: 25, durationSeconds: 1458, distanceKm: 5, exercises: [{ name: "Strides", sets: 4 }] },
+  ...over,
+});
+const map = () => screen.queryByRole("img", { name: /^Map of/ });
+const stats = () => Array.from(document.querySelectorAll(".recorded-stats div")).map((d) => `${d.querySelector("dt")!.textContent} ${d.querySelector("dd")!.textContent}`);
+
+beforeEach(() => {
+  user = { uid: "me", displayName: "Sam" };
+  stored = withRoute;
+  reads.length = 0;
+  patched.length = 0;
+});
+
+describe("a recorded workout", () => {
+  it("a member sees the map, the app's numbers, the exercises and the credit", async () => {
+    const post = recorded();
+    render(<PostCard post={post} />);
+    // The tiles come a tick after the box: once it has been measured.
+    await waitFor(() => expect(map()?.querySelector("img")).toBeTruthy());
+    expect(map()).toHaveAccessibleName("Map of a 3.11 mi run");
+    expect(reads).toEqual([`posts/${post.id}`]);
+    expect(stats()).toEqual(["Distance 3.11 mi", "Time 24:18", "Pace 7:49 /mi", "Elev gain 164 ft"]);
+    expect(screen.getByText("Run")).toBeInTheDocument();
+    expect(screen.getByText(/Strides/)).toBeInTheDocument();
+    const credit = screen.getByRole("link", { name: "© OpenStreetMap contributors" });
+    expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    const tiles = map()!.querySelectorAll("img");
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const t of tiles) {
+      expect(t).toHaveAttribute("referrerpolicy", "strict-origin");
+      expect(t).toHaveAttribute("alt", "");
+    }
+  });
+
+  it("a tile that fails is hidden and the line stays", async () => {
+    render(<PostCard post={recorded()} />);
+    await waitFor(() => expect(map()?.querySelector("img")).toBeTruthy());
+    const tile = map()!.querySelector("img")!;
+    fireEvent.error(tile);
+    expect(tile.style.visibility).toBe("hidden");
+    expect(map()!.querySelector(".route-line")!.getAttribute("d")).toMatch(/^M/);
+  });
+
+  it("a visitor gets no map and nothing is read, even if a route were sent", async () => {
+    user = null;
+    const post = recorded();
+    (post.workout as Record<string, unknown>).route = { path };
+    render(<PostCard post={post} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+    expect(document.querySelector("img[src*='openstreetmap']")).toBeNull();
+    expect(screen.queryByRole("link", { name: /OpenStreetMap/ })).toBeNull();
+    expect(reads).toEqual([]);
+    expect(stats()).toEqual(["Distance 3.11 mi", "Time 24:18", "Pace 7:49 /mi"]);
+  });
+
+  it("no map while the session is still being restored", async () => {
+    user = undefined;
+    render(<PostCard post={recorded()} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+    expect(reads).toEqual([]);
+  });
+
+  it("never draws a route from the post the server sent", async () => {
+    stored = () => Promise.resolve({ workout: {} });
+    const post = recorded();
+    (post.workout as Record<string, unknown>).route = { path };
+    render(<PostCard post={post} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+  });
+
+  it.each([
+    ["no route", () => Promise.resolve({ workout: {} })],
+    ["a broken path", () => Promise.resolve({ workout: { route: { path: "~~~" } } })],
+    ["an empty path", () => Promise.resolve({ workout: { route: { path: "" } } })],
+    ["a refused read", () => Promise.reject(new Error("permission-denied"))],
+  ])("%s: no map and no space kept, and the post is fine", async (_name, read) => {
+    stored = read;
+    render(<PostCard post={recorded()} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+    expect(document.querySelector(".recorded")!.children).toHaveLength(1);
+    expect(stats()).toContain("Time 24:18");
+  });
+
+  it("a repost maps the original", async () => {
+    const original = recorded();
+    render(<PostCard post={{ id: "rp", authorId: "b", kind: "repost", likeCount: 0, repostCount: 0, repostOf: { postId: original.id, authorId: "a" }, original }} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(reads).toEqual([`posts/${original.id}`]);
+  });
+
+  it("the tiles and the read wait until the card is near the screen", async () => {
+    let show: (v: Array<{ isIntersecting: boolean }>) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: typeof show) {
+          show = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(<PostCard post={recorded()} />);
+    await act(async () => {});
+    expect(reads).toEqual([]);
+    expect(map()).toBeNull();
+    await act(async () => show([{ isIntersecting: true }]));
+    expect(map()).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("a typed-in workout keeps its line and asks for nothing", async () => {
+    render(<PostCard post={recorded({ workout: { activity: "gym", durationMinutes: 45, distanceKm: 2 } })} />);
+    await act(async () => {});
+    expect(document.querySelector(".post-box")!.textContent).toBe("Workout Gym · 45 min · 2 km");
+    expect(reads).toEqual([]);
+  });
+
+  it("editing its words sends no workout, so the route stays", async () => {
+    render(<Composer editing={{ id: "p1", body: "old", links: [], images: [], kind: "workout" }} />);
+    expect(screen.queryByRole("button", { name: "Workout" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Write a post" }), { target: { value: "new words" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(patched).toHaveLength(1);
+    expect(patched[0]!.path).toBe("/v1/posts/p1");
+    expect(patched[0]!.body).not.toHaveProperty("workout");
+  });
+});
