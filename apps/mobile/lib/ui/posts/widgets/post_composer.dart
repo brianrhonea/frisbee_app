@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'add_photos_button.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/route_privacy/route_privacy_repository.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../domain/models/workout.dart';
@@ -13,9 +14,12 @@ import '../../core/ui/overlay_panel.dart';
 import '../../core/ui/status_views.dart';
 import '../../core/ui/view_model_host.dart';
 import '../../teams/widgets/team_post_widgets.dart';
+import '../../workouts/view_models/exercises_viewmodel.dart';
+import '../../workouts/widgets/exercises_section.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../../workouts/widgets/workout_fields.dart';
 import '../view_models/post_composer_viewmodel.dart';
+import 'post_widgets.dart';
 import '../../core/ui/app_segmented_button.dart';
 import '../../core/themes/theme.dart';
 
@@ -39,6 +43,7 @@ Future<String?> showPostComposer(
       followRepository: c.read(),
       authRepository: c.read(),
       filePicker: c.read(),
+      routePrivacy: c.read<RoutePrivacyRepository?>(),
     ),
     builder: (_, vm) => PostComposer(viewModel: vm, fitContent: fit),
   );
@@ -72,36 +77,6 @@ class PostComposer extends StatefulWidget {
   State<PostComposer> createState() => _PostComposerState();
 }
 
-/// One editable exercise row.
-class _ExerciseRow {
-  _ExerciseRow([WorkoutExercise? e])
-    : name = TextEditingController(text: e?.name),
-      sets = TextEditingController(text: e?.sets?.toString()),
-      reps = TextEditingController(text: e?.reps?.toString()),
-      weight = TextEditingController(text: e?.weight);
-
-  final TextEditingController name, sets, reps, weight;
-
-  WorkoutExercise get value => WorkoutExercise(
-    name: name.text.trim(),
-    sets: int.tryParse(sets.text.trim()),
-    reps: int.tryParse(reps.text.trim()),
-    weight: weight.text.trim(),
-  );
-
-  bool get isBlank =>
-      name.text.trim().isEmpty &&
-      sets.text.trim().isEmpty &&
-      reps.text.trim().isEmpty &&
-      weight.text.trim().isEmpty;
-
-  void dispose() {
-    for (final c in [name, sets, reps, weight]) {
-      c.dispose();
-    }
-  }
-}
-
 class _PostComposerState extends State<PostComposer> {
   PostComposerViewModel get vm => widget.viewModel;
 
@@ -109,7 +84,7 @@ class _PostComposerState extends State<PostComposer> {
   final _body = TextEditingController();
   final _minutes = TextEditingController();
   final _distance = TextEditingController();
-  final _exercises = <_ExerciseRow>[];
+  late final _exercises = ExercisesViewModel(recent: vm.recentExercises);
   // Links from before the link field went (editing an older post): kept,
   // and can be removed. New ones go in the text.
   final _links = <String>[];
@@ -119,9 +94,9 @@ class _PostComposerState extends State<PostComposer> {
   late WorkoutActivity _activity = vm.recorded?.activity ?? WorkoutActivity.run;
 
   /// A recorded workout's route, time and distance, which can't be edited.
-  late WorkoutRoute? _route = vm.recorded?.route;
-  late int? _seconds = vm.recorded?.durationSeconds;
-  late double? _routeKm = vm.recorded?.distanceKm;
+  late final WorkoutRoute? _route = vm.recorded?.route;
+  late final int? _seconds = vm.recorded?.durationSeconds;
+  late final double? _routeKm = vm.recorded?.distanceKm;
 
   /// Cut the ends of a new route so it doesn't show where the user lives.
   bool _hideEnds = true;
@@ -145,7 +120,7 @@ class _PostComposerState extends State<PostComposer> {
   /// Closes the composer, first asking to discard any changes.
   Future<void> _close() async {
     final nav = Navigator.of(context);
-    if (_changed &&
+    if ((_changed || _exercises.changed) &&
         !await confirmDialog(
           context,
           title: vm.isNew ? 'Discard this post?' : 'Discard your changes?',
@@ -175,9 +150,7 @@ class _PostComposerState extends State<PostComposer> {
     for (final c in [_body, _minutes, _distance]) {
       c.dispose();
     }
-    for (final r in _exercises) {
-      r.dispose();
-    }
+    _exercises.dispose();
     super.dispose();
   }
 
@@ -193,21 +166,8 @@ class _PostComposerState extends State<PostComposer> {
       _kept.addAll(p.images);
       _tagKey = p.tournamentKey;
       _tagName = p.tournamentName;
-      final w = p.workout;
-      _workout = w != null;
-      if (w != null) {
-        _activity = w.activity;
-        _route = w.route;
-        _seconds = w.durationSeconds;
-        _routeKm = w.route == null ? null : w.distanceKm;
-        _minutes.text = '${w.durationMinutes}';
-        _distance.text = switch (w.meters) {
-          null => '',
-          final m => _trim(m / _unit.meters),
-        };
-        _effort = w.effort;
-        _exercises.addAll(w.exercises.map(_ExerciseRow.new));
-      }
+      // Shown read-only: the server refuses a change to a posted workout.
+      _workout = p.workout != null;
     });
   }
 
@@ -245,9 +205,6 @@ class _PostComposerState extends State<PostComposer> {
     }
   }
 
-  static String _trim(double v) =>
-      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-
   Workout get _workoutValue => switch (_route) {
     final route? => Workout(
       activity: _activity,
@@ -255,10 +212,19 @@ class _PostComposerState extends State<PostComposer> {
       durationSeconds: _seconds,
       distanceKm: _routeKm,
       effort: _effort,
-      route: vm.isNew && _hideEnds ? route.withoutEnds() : route,
+      route: _sentRoute(route),
     ),
     null => _manualWorkout,
   };
+
+  /// The route as it will be posted, and drawn in the preview: null when
+  /// its ends are to be hidden and too little would be left.
+  WorkoutRoute? _sentRoute(WorkoutRoute route) =>
+      _hideEnds ? vm.hiddenRoute : route;
+
+  /// Still working out what to hide, so there is nothing to post yet.
+  bool get _hiding =>
+      _hideEnds && vm.recorded?.route != null && !vm.routeHidden;
 
   Workout get _manualWorkout => Workout(
     activity: _activity,
@@ -270,19 +236,26 @@ class _PostComposerState extends State<PostComposer> {
       final d => d * _unit.meters / 1000,
     },
     effort: _effort,
-    exercises: [
-      for (final r in _exercises)
-        if (!r.isBlank) r.value,
-    ],
+    exercises: _exercises.exercises,
   );
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    if (_workout && _hiding) return;
+    // Anything still in the add box goes in first.
+    if (vm.isNew &&
+        _workout &&
+        _route == null &&
+        !_exercises.commitPending().ok) {
+      showSnackBar(context, _exercises.error!);
+      return;
+    }
     final post = (vm.initial ?? const UserPost(id: '')).copyWith(
       body: _body.text.trim(),
       links: List.of(_links),
       images: List.of(_kept),
-      workout: () => _workout ? _workoutValue : null,
+      // An edit leaves the posted workout as it is.
+      workout: vm.isNew ? () => _workout ? _workoutValue : null : null,
       tournamentKey: () => _tagKey,
       tournamentName: () => _tagKey == null ? null : _tagName,
     );
@@ -336,7 +309,9 @@ class _PostComposerState extends State<PostComposer> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton(
-                onPressed: vm.save.running ? null : _submit,
+                onPressed: vm.save.running || (_workout && _hiding)
+                    ? null
+                    : _submit,
                 child: Text(vm.isNew ? 'Post' : 'Save'),
               ),
             ),
@@ -366,7 +341,10 @@ class _PostComposerState extends State<PostComposer> {
                     onSelectionChanged: (s) => _edit(() => _workout = s.first),
                   ),
                 const SizedBox(height: 12),
-                if (_workout) ..._workoutFields(context),
+                if (vm.initial?.workout case final posted?)
+                  ..._postedWorkout(context, posted)
+                else if (_workout)
+                  ..._workoutFields(context),
                 TextFormField(
                   controller: _body,
                   minLines: _workout ? 2 : 4,
@@ -407,13 +385,16 @@ class _PostComposerState extends State<PostComposer> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(
+                // Wraps where large text leaves no room beside the name.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     Text(
                       'Photos',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    const Spacer(),
                     AddPhotosButton(
                       enabled: !_picking && _imageCount < UserPost.maxImages,
                       canUseCamera: vm.canUseCamera,
@@ -507,11 +488,22 @@ class _PostComposerState extends State<PostComposer> {
     );
   }
 
+  /// The workout of a post being edited, as the post shows it.
+  List<Widget> _postedWorkout(BuildContext context, Workout workout) => [
+    WorkoutSummary(workout: workout),
+    const SizedBox(height: 8),
+    Text(
+      "A workout can't be changed after it's posted.",
+      style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
+    ),
+    const SizedBox(height: 12),
+  ];
+
   /// A recorded workout's map and stats, which can't be edited.
   List<Widget> _routeFields(BuildContext context) {
     final theme = Theme.of(context);
     final route = _route!;
-    final preview = vm.isNew && _hideEnds ? route.withoutEnds() : route;
+    final preview = _sentRoute(route);
     final meters = (_routeKm ?? 0) * 1000;
     final secs = (_seconds ?? 0).toDouble();
     final stats = [
@@ -523,17 +515,28 @@ class _PostComposerState extends State<PostComposer> {
         ('Pace', formatPace(secs, meters, _unit) ?? '–'),
     ];
     return [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: SizedBox(
-          height: 180,
-          child: RouteMap(
-            // A new map when the trim changes, so it re-frames the path.
-            key: ValueKey(preview.path.length),
-            path: preview.path,
+      if (_hiding)
+        const SizedBox(height: 180, child: LoadingState())
+      else if (preview == null)
+        Text(
+          'Too much of this route is near your start or finish, so the map is '
+          'left out.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        )
+      else
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          child: SizedBox(
+            height: 180,
+            child: RouteMap(
+              // A new map when the trim changes, so it re-frames the path.
+              key: ObjectKey(preview),
+              path: preview.path,
+            ),
           ),
         ),
-      ),
       const SizedBox(height: 10),
       Row(
         children: [
@@ -554,25 +557,24 @@ class _PostComposerState extends State<PostComposer> {
             ),
         ],
       ),
-      if (vm.isNew)
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _hideEnds,
-          onChanged: (v) => _edit(() => _hideEnds = v),
-          title: const Text('Hide your start and finish'),
-          subtitle: Text(
-            'Cuts the first and last '
-            '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} from the map '
-            "so it doesn't show where you live. Your stats stay the same.",
-          ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _hideEnds,
+        onChanged: (v) => _edit(() => _hideEnds = v),
+        title: const Text('Hide your start and finish'),
+        subtitle: Text(
+          'Hides everything within about '
+          '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} of your start '
+          "and finish, so the map doesn't show where you live. Your stats "
+          'stay the same.',
         ),
+      ),
     ];
   }
 
   List<Widget> _workoutFields(BuildContext context) {
-    final theme = Theme.of(context);
     return [
-      ActivityPicker(
+      WorkoutTypeDropdown(
         activities: _route == null
             ? WorkoutActivity.values
             : WorkoutActivity.tracked,
@@ -589,6 +591,7 @@ class _PostComposerState extends State<PostComposer> {
             Expanded(
               child: WorkoutField(
                 label: 'Minutes',
+                besideLabel: 'Distance (optional)',
                 child: TextFormField(
                   controller: _minutes,
                   keyboardType: TextInputType.number,
@@ -609,15 +612,13 @@ class _PostComposerState extends State<PostComposer> {
             Expanded(
               child: WorkoutField(
                 label: 'Distance (optional)',
+                besideLabel: 'Minutes',
                 child: TextFormField(
                   controller: _distance,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. 3.1',
-                    suffixText: _unit.label,
-                  ),
+                  decoration: distanceDecoration(context, _unit.label),
                   validator: (v) {
                     final t = v?.trim().replaceAll(',', '.') ?? '';
                     if (t.isEmpty) return null;
@@ -633,91 +634,12 @@ class _PostComposerState extends State<PostComposer> {
             ),
           ],
         ),
-      const SizedBox(height: 12),
-      const SizedBox(height: 4),
+      const SizedBox(height: 16),
       EffortRow(effort: _effort, onChanged: (v) => _edit(() => _effort = v)),
-      if (_route == null)
-        Row(
-          children: [
-            Text('Exercises', style: theme.textTheme.titleSmall),
-            const Spacer(),
-            TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              onPressed: _exercises.length >= Workout.maxExercises
-                  ? null
-                  : () => _edit(() => _exercises.add(_ExerciseRow())),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add exercise'),
-            ),
-          ],
-        ),
-      for (final (i, r) in _exercises.indexed)
-        ExerciseCard(
-          key: ObjectKey(r),
-          index: i,
-          onRemove: () => _edit(() {
-            _exercises.remove(r);
-            r.dispose();
-          }),
-          name: TextFormField(
-            controller: r.name,
-            maxLength: WorkoutExercise.maxNameLength,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: ExerciseHints.name,
-              counterText: '',
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty) && !r.isBlank
-                ? 'Name it'
-                : null,
-          ),
-          sets: _NumberField(
-            controller: r.sets,
-            hint: ExerciseHints.sets,
-            max: 100,
-          ),
-          reps: _NumberField(
-            controller: r.reps,
-            hint: ExerciseHints.reps,
-            max: 1000,
-          ),
-          weight: TextFormField(
-            controller: r.weight,
-            maxLength: WorkoutExercise.maxWeightLength,
-            decoration: const InputDecoration(
-              hintText: ExerciseHints.weight,
-              counterText: '',
-            ),
-          ),
-        ),
-      const SizedBox(height: 8),
+      if (_route == null) ExercisesSection(viewModel: _exercises),
+      const SizedBox(height: 12),
     ];
   }
-}
-
-class _NumberField extends StatelessWidget {
-  const _NumberField({
-    required this.controller,
-    required this.hint,
-    required this.max,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    keyboardType: TextInputType.number,
-    decoration: InputDecoration(hintText: hint),
-    validator: (v) {
-      final t = v?.trim() ?? '';
-      if (t.isEmpty) return null;
-      final n = int.tryParse(t);
-      return n == null || n < 1 || n > max ? '1–$max' : null;
-    },
-  );
 }
 
 class _Removable extends StatelessWidget {

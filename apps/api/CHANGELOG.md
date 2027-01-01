@@ -7,6 +7,17 @@ entry here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 The running version is in `GET /health` and in every response's
 `x-stall10-api-version` header.
 
+## 0.70.0 - 2027-01-01
+
+Near you (`docs/specifications/contracts/near-you.md`).
+
+- New `POST /v1/places/search` `{q}` (a city's name or a ZIP code) and `POST /v1/places/nearest` (the city around a device's rough position, rounded on arrival; never logged, stored or returned). Places and positions travel only in bodies.
+- New `POST /v1/me/nearby` `{place, miles}`: communities to join, teams to follow and athletes who chose to be suggested, around a city. Complete accounts only, in every mode of the account gate. Teams whose owner is suspended are left out. An unknown place answers 400 `unknown_place`. A listing the member already asked to join carries `requested: true`; `farther` stops at 500 miles.
+- New `PUT /v1/me/suggest-nearby` (`users/{uid}.suggestNearby`, off unless turned on; turning it on needs a complete account, turning it off never does). It is in the data export and goes with account deletion.
+- A name shared by several places resolves to the largest when it has five times the people of the next one more than 50 miles away. Search answers never repeat a label. The place list is loaded just after the server starts listening.
+- New place list `data/places.tsv.gz` from GeoNames (CC BY 4.0, see `data/ATTRIBUTION.txt`), built by `build:places` and copied into the image. No new dependency, index or rules change.
+- Per member per instance: place search 60 a minute, positions 30, nearby 20 a minute and 300 a day, the setting 10. The three POST reads don't count as writes. No answer, refusals included, is cached.
+
 ## 0.69.1 - 2026-12-31
 
 Receipt privacy.

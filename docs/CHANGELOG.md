@@ -13,6 +13,8 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.126 | 2027-01-01 | `feature/near-you` (Near you on Discover, workout map, workout form, route privacy) |                     |
+| 0.0.125 | 2026-12-31 | `fix/jump-in-ci` (Teams tab cards, Discover's Jump in buttons) |                     |
 | 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
 | 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
 | 0.0.122 | 2026-12-31 | `feature/follow-lists-app` (followers and following lists, Followed by; needs API 0.69.0) |                     |
@@ -137,6 +139,47 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.126 — Near you, workout map and workout form
+
+- Privacy: "Hide your start and finish" now saves only the longest unbroken stretch of the route that stays outside a
+  circle around each true end (`domain/models/route_privacy.dart`): 200 m plus a secret offset of up to 75 m from a
+  50 m grid cell, so the cut doesn't give the spot away. Under 100 m left, the post has no route (a short one was
+  posted whole before). Time, distance, pace, splits and climb on the workout are computed as before; a post without a
+  route shows no splits. Posts already shared don't change. The website records no routes.
+- Privacy: a recording stayed on the phone through sign-out and showed to the next account. It is now discarded, and the
+  GPS stopped, whenever the signed-in account changes or signs out. Sign out asks first ("Sign out and delete your
+  recording?"), once for the recording and anything unsent.
+- Discover has "Near you" under the search chips: communities to join, teams to follow and athletes to follow around
+  the device's city, a chosen city or ZIP code, or the profile's Location (`docs/specifications/contracts/near-you.md`).
+- The app asks for location permission once, on Home, after the notification offer. It never asks by itself again.
+- Settings > Privacy has "Suggest me to players nearby", off at first (`users/{uid}.suggestNearby`, written by the API).
+- The chosen city, distance and mode are kept on the device per account and cleared at sign-out. The position is
+  rounded to two decimals, sent once to `POST /v1/places/nearest` and not kept.
+- `LocationService` gained a no-prompt permission check and a one-shot coarse reading.
+- Needs the API with the "Near you" endpoints; with an older API the section is hidden.
+- Near you's own reads never move an unfinished account; only "Finish setting up" does.
+- Workout map: full-screen map while recording, a status pill and a floating stats card; route line with casing and
+  glow, mile or km markers (live recording only), start dot and finish flag; sharp tiles on dense screens and a
+  light or dark colour filter (`ui/groups/widgets/osm_tiles.dart`, `ui/workouts/widgets/route_map_layers.dart`).
+  Route maps in posts and the meeting-place map use the same tiles. Website: route maps in workout posts (0.99.15).
+- Workout form (`docs/specifications/contracts/workout-form.md`): the type is a drop-down, and "Add exercises" opens an
+  Exercises page with one add box above the keyboard, suggestions and a line per exercise, in both composers. Website: 0.99.15.
+- Editing a workout post no longer offers workout fields (the edit never sent them and the API refuses the change):
+  the workout shows read-only, as on the post. Words, photos, links and the tag stay editable.
+
+## 0.0.125 — Teams tab cards
+
+- `TeamCard` (`ui/teams/widgets/team_card.dart`) replaces the Teams tab's thin cover rows: a 104 px cover
+  (`CoverStrip.height`), the initials over its edge, the role, then the whole name, kind, city and member count.
+  Two across from 600 px wide.
+- A community's linked teams sit inside its card, folded behind an "N teams" row (folded at first, whatever
+  the number; before, three or fewer showed loose under the card).
+- Discover's Jump in options are outlined buttons, as the website's.
+- Home's + menu has "Record a workout" (phones only, so no website counterpart); during a recording it shows its clock.
+- The Flutter tests run on Linux: the test font helper looped forever there, which hung GitHub's `analyze-and-test` on
+  every run. That check now also stops after 30 minutes.
+- No data, rules or API change. Website: 0.99.14. Tests: `test/ui/cover_cards_screens_test.dart`, `test/ui/teams_h4_test.dart`.
 
 ## 0.0.124 — Two sign-out gaps
 

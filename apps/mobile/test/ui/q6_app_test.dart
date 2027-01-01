@@ -68,6 +68,7 @@ void main() {
   PlayerProfileViewModel profile({
     required bool mine,
     required FakeUserPostRepository posts,
+    String bio = 'Captain.',
   }) {
     final profiles = FakeProfileRepository();
     if (!mine) {
@@ -76,7 +77,7 @@ void main() {
           uid: 'p2',
           name: 'Jamie Carter',
           username: 'jamiecarter',
-          details: const ProfileDetails(bio: 'Captain.'),
+          details: ProfileDetails(bio: bio),
         ),
       );
     }
@@ -243,8 +244,9 @@ void main() {
       double textScale = 1,
       Key? boundaryKey,
       GoRouter? router,
+      String bio = 'Captain.',
     }) async {
-      final vm = profile(mine: mine, posts: posts);
+      final vm = profile(mine: mine, posts: posts, bio: bio);
       await pumpInApp(
         tester,
         providers(PlayerProfileScreen(viewModel: vm), posts: posts),
@@ -338,9 +340,14 @@ void main() {
     testWidgets('meets accessibility guidelines and 200% text', (tester) async {
       final posts = FakeUserPostRepository()
         ..posts.add(post('a', 'p2', images: [photo]));
-      await open(tester, posts);
+      // A whole sentence: on Linux the contrast check reads a very short
+      // word's smoothed edges as its colour (see loadAppFonts).
+      const bio =
+          'Captain and handler from Denver. Plays mixed club and coaches '
+          'the youth team on Saturdays.';
+      await open(tester, posts, bio: bio);
       await expectAccessible(tester);
-      await open(tester, posts, textScale: 2);
+      await open(tester, posts, textScale: 2, bio: bio);
       expect(tester.takeException(), isNull);
     });
 

@@ -3,7 +3,7 @@ import { coverPresetUrl, defaultCoverPreset } from "@stall10/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // COV-4 and COV-6: Discover search results, the Teams finder and My teams draw cover cards for top-level
-// people, teams and communities; nested linked teams stay plain rows. Synthetic data, no network.
+// people, teams and communities; a community's linked teams fold inside its card. Synthetic data, no network.
 
 let auth: { user: { uid: string } | null | undefined } = { user: { uid: "me" } };
 let mine: { data: Array<Record<string, unknown>> | undefined; error?: unknown } = { data: [] };
@@ -163,23 +163,59 @@ describe("Teams finder", () => {
 describe("My teams", () => {
   const team = (id: string, name: string, over: Record<string, unknown> = {}) => ({ id, name, kind: "team", members: { me: "player" }, ...over });
 
-  it("top-level teams and communities are cover cards; linked teams under a community stay plain rows", () => {
+  it("teams and communities are cards with their cover, role and whole details", () => {
     mine = {
       data: [
-        team("t1", "Haze", { coverPreset: "grad-dusk" }),
+        team("t1", "Haze", { coverPreset: "grad-dusk", division: "mixed", level: "club", city: "Austin", members: { me: "captain", you: "player" } }),
         team("t2", "Plain Team"),
-        team("c1", "Austin Ultimate", { kind: "community", coverPreset: "beach", linkedTeams: { l1: { name: "Linked One", division: "open" }, l2: { name: "Linked Two" } } }),
+        team("c1", "Austin Ultimate", { kind: "community", coverPreset: "beach" }),
       ],
     };
     render(<MyTeams />);
+    expect(screen.getByRole("link", { name: "Haze" })).toHaveAttribute("href", "/teams/t1");
     expect(stripOf(cardOf("Haze"))).toHaveAttribute("data-cover", "design:grad-dusk");
     expect(stripOf(cardOf("Plain Team"))).toHaveAttribute("data-cover", `design:${defaultCoverPreset("t2")}`);
     expect(stripOf(cardOf("Austin Ultimate"))).toHaveAttribute("data-cover", "design:beach");
-    const nested = screen.getByRole("link", { name: /Linked One/ });
-    expect(nested.closest(".cover-card")).toBeNull();
-    expect(nested).toHaveAttribute("href", "/teams/l1");
-    expect(document.querySelectorAll(".cover-card")).toHaveLength(3);
-    expect(document.querySelectorAll(".team-list.nested .cover-strip")).toHaveLength(0);
+    for (const words of ["Captain", "Mixed · Club", "Austin", "2 members"]) expect(within(cardOf("Haze")).getByText(words)).toBeInTheDocument();
+    expect(within(cardOf("Haze")).getByText("Captain")).toHaveClass("ui-pill-accent");
+    expect(within(cardOf("Plain Team")).getByText("Player")).toHaveClass("ui-pill-neutral");
+    expect(within(cardOf("Plain Team")).getByText("1 member")).toBeInTheDocument();
+    // A community's player is a Member; with no linked teams there is nothing to open.
+    expect(within(cardOf("Austin Ultimate")).getByText("Member")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^\d+ teams? in/ })).toBeNull();
+  });
+
+  it("a community's teams start folded inside its card; the button opens and folds them", () => {
+    mine = {
+      data: [
+        team("c1", "Austin Ultimate", { kind: "community", linkedTeams: { l2: { name: "Linked Two" }, l1: { name: "Linked One", division: "open" } } }),
+        team("l1", "Linked One", { orgId: "c1", orgLinked: true }),
+        team("c2", "Solo Club", { kind: "organization", linkedTeams: { s1: { name: "Solo Team" } } }),
+      ],
+    };
+    render(<MyTeams />);
+    const card = cardOf("Austin Ultimate");
+    const toggle = within(card).getByRole("button", { name: "2 teams in Austin Ultimate" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: /Linked/ })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const links = within(card).getAllByRole("link", { name: /Linked/ });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/teams/l1", "/teams/l2"]);
+    expect(links[0]).toHaveTextContent("Open");
+    expect(links[0]).toHaveTextContent("You're on it");
+    expect(links[1]).not.toHaveTextContent("You're on it");
+    // Only that community opened.
+    expect(within(cardOf("Solo Club")).getByRole("button", { name: "1 team in Solo Club" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("link", { name: /Linked/ })).toBeNull();
+  });
+
+  it("a broken linked team is left out, not a crash", () => {
+    mine = { data: [team("c1", "Austin Ultimate", { kind: "community", linkedTeams: { bad: null, l1: { name: "Linked One" } } })] };
+    render(<MyTeams />);
+    fireEvent.click(screen.getByRole("button", { name: "1 team in Austin Ultimate" }));
+    expect(screen.getByRole("link", { name: /Linked One/ })).toBeInTheDocument();
   });
 
   it("a team inside one of my communities is only under the community, as before", () => {
@@ -188,6 +224,7 @@ describe("My teams", () => {
     };
     render(<MyTeams />);
     expect(document.querySelectorAll(".cover-card")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "1 team in Austin Ultimate" }));
     expect(screen.getAllByRole("link", { name: /Haze/ })).toHaveLength(1);
   });
 
@@ -205,4 +242,15 @@ describe("My teams", () => {
     expect(screen.getByText(/No teams yet/)).toBeInTheDocument();
     expect(document.querySelector(".cover-card")).toBeNull();
   });
+});
+
+it("My teams: a team whose community holds an empty link to it stays under Your teams", () => {
+  mine = {
+    data: [
+      { id: "g1", name: "Denver Club", kind: "organization", members: { me: "player" }, linkedTeams: { t1: null } },
+      { id: "t1", name: "Haze", kind: "team", members: { me: "player" }, orgId: "g1", orgName: "Denver Club", orgLinked: true },
+    ],
+  };
+  render(<MyTeams />);
+  expect(screen.getByRole("link", { name: "Haze" })).toBeInTheDocument();
 });

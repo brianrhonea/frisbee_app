@@ -19,11 +19,12 @@ import { LinkedText } from "./LinkedText";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { ScorePostCard } from "./tournaments/ScorePostCard";
 import { scoreViewOf } from "@/lib/scorePosts";
+import { RecordedWorkout } from "./workout/RecordedWorkout";
 
 function workoutLine(w: NonNullable<PublicPost["workout"]>): string {
   const parts: string[] = [];
   if (w.activity) parts.push(workoutActivityLabels[w.activity as WorkoutActivity] ?? w.activity);
-  const mins = w.durationMinutes ?? (w.durationSeconds ? Math.round(w.durationSeconds / 60) : undefined);
+  const mins = w.durationMinutes;
   if (mins) parts.push(`${mins} min`);
   if (w.distanceKm) parts.push(`${w.distanceKm} km`);
   if (w.effort) parts.push(`effort ${w.effort}/10`);
@@ -152,6 +153,35 @@ export function PostText({ text, moreHref, author, large = false }: { text: stri
   );
 }
 
+/** A workout: typed in, a line and its exercises; recorded with GPS (it has its exact time), the app's box. */
+function PostWorkout({ postId, workout }: { postId: string; workout: NonNullable<PublicPost["workout"]> }) {
+  const exercises = workout.exercises?.length ? (
+    <ul>
+      {workout.exercises.map((x, i) => (
+        <li key={i}>
+          {x.name}
+          {x.sets ? ` · ${x.sets}×${x.reps ?? ""}` : ""}
+          {x.weight ? ` · ${x.weight}` : ""}
+        </li>
+      ))}
+    </ul>
+  ) : null;
+  const seconds = workout.durationSeconds;
+  if (seconds) {
+    return (
+      <RecordedWorkout postId={postId} workout={{ ...workout, durationSeconds: seconds }}>
+        {exercises}
+      </RecordedWorkout>
+    );
+  }
+  return (
+    <div className="post-box">
+      <b>Workout</b> {workoutLine(workout)}
+      {exercises}
+    </div>
+  );
+}
+
 /** A post's own content: text, workout, event, photos and links. [moreHref] cuts the text at 3 lines (see PostText). */
 function PostContent({ post, moreHref }: { post: PublicPost; moreHref?: string }) {
   const links = (post.links ?? []).filter(isWebLink);
@@ -160,22 +190,7 @@ function PostContent({ post, moreHref }: { post: PublicPost; moreHref?: string }
     <>
       {post.tournamentName && <TournamentTag post={post} />}
       {post.body && <PostText text={post.body} moreHref={moreHref} author={post.authorName || "A player"} large={textOnly} />}
-      {post.workout && (
-        <div className="post-box">
-          <b>Workout</b> {workoutLine(post.workout)}
-          {post.workout.exercises?.length ? (
-            <ul>
-              {post.workout.exercises.map((x, i) => (
-                <li key={i}>
-                  {x.name}
-                  {x.sets ? ` · ${x.sets}×${x.reps ?? ""}` : ""}
-                  {x.weight ? ` · ${x.weight}` : ""}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      )}
+      {post.workout && <PostWorkout postId={post.id} workout={post.workout} />}
       {post.event && (
         <div className="post-box">
           <b>{post.event.title || "Event"}</b>
@@ -420,7 +435,15 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
       <>
         <article className={cardClass} {...cardProps}>
           <PostHead post={post} standalone={standalone} menu={menu} />
-          {editor || <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />}
+          {editor ? (
+            <>
+              {editor}
+              {/* Only the words and photos are edited: the workout (and its route) stays as it is. */}
+              {post.workout && <PostWorkout postId={post.id} workout={post.workout} />}
+            </>
+          ) : (
+            <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />
+          )}
           {footer}
         </article>
         {commentsSheet}

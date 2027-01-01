@@ -50,6 +50,29 @@ void main() {
     expect(await cache.read('home', uid: 'B'), ['b']);
   });
 
+  test('map tiles go when the account changes, not at every start', () async {
+    var cleared = 0;
+    UserCacheGuard guard() =>
+        UserCacheGuard(cache, clearTiles: () async => cleared++);
+    guard()
+      ..onAuth(ready: false, uid: null)
+      ..onAuth(ready: true, uid: 'A')
+      ..onAuth(ready: true, uid: 'A');
+    expect(cleared, 0, reason: 'still the same person at this start');
+
+    final g = guard()..onAuth(ready: true, uid: 'A');
+    g.onAuth(ready: true, uid: null);
+    expect(cleared, 1);
+    g.onAuth(ready: true, uid: 'B');
+    g.onAuth(ready: true, uid: 'A');
+    expect(cleared, 3);
+
+    // Signed out at a start: whatever an earlier launch left.
+    guard().onAuth(ready: true, uid: null);
+    expect(cleared, 4);
+    await settle();
+  });
+
   test('a later change of account clears the previous one', () async {
     final guard = UserCacheGuard(cache)..onAuth(ready: true, uid: 'A');
     await settle();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../data/repositories/workout_recorder/workout_recorder.dart';
 
 import '../../../domain/models/feed_item.dart';
 import '../../../domain/models/schedule_entry.dart';
@@ -9,6 +10,7 @@ import '../../../domain/models/team_post.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/command.dart';
+import '../../../utils/platform_support.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/brand.dart';
@@ -29,6 +31,7 @@ import '../../shell/widgets/app_shell.dart';
 import '../../teams/widgets/join_team_dialog.dart';
 import '../../teams/widgets/team_post_widgets.dart';
 import '../../tournaments/widgets/tournament_day_card.dart';
+import '../../workouts/widgets/record_button.dart';
 import '../view_models/home_viewmodel.dart';
 import 'home_cards.dart';
 import '../../posts/widgets/inline_composer.dart';
@@ -142,30 +145,43 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// The + button: a post, an event, or a team. (All three already exist;
-  /// this only gathers them in one place.)
+  /// The + button: a post, a workout to record (phones only), an event, or a
+  /// team. (All already exist; this only gathers them in one place.)
   Future<void> _add() async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
       showDragHandle: true,
+      // Large text or a phone on its side: the rows scroll.
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (value, icon, label) in [
-              ('post', Icons.edit_outlined, 'New post'),
-              ('event', Icons.event_outlined, 'Add event'),
-              ('team', Icons.group_add_outlined, 'Create or join a team'),
-            ])
-              ListRow(
-                key: Key('add-$value'),
-                leading: Icon(icon, color: AppColors.of(context).muted),
-                title: label,
-                onTap: () => Navigator.pop(context, value),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (value, icon, label) in [
+                ('post', Icons.edit_outlined, 'New post'),
+                if (PlatformSupport.recordWorkouts) ('record', null, ''),
+                ('event', Icons.event_outlined, 'Add event'),
+              ])
+                if (icon == null)
+                  _RecordRow(
+                    key: Key('add-$value'),
+                    onTap: () => Navigator.pop(context, value),
+                  )
+                else
+                  ListRow(
+                    key: Key('add-$value'),
+                    leading: Icon(icon, color: AppColors.of(context).muted),
+                    title: label,
+                    onTap: () => Navigator.pop(context, value),
+                  ),
+              _TeamRow(
+                key: const Key('add-team'),
+                onTap: () => Navigator.pop(context, 'team'),
               ),
-            const SizedBox(height: AppSpace.sm),
-          ],
+              const SizedBox(height: AppSpace.sm),
+            ],
+          ),
         ),
       ),
     );
@@ -173,6 +189,8 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (choice) {
       case 'post':
         await showPostComposer(context);
+      case 'record':
+        await context.push(Routes.recordWorkout);
       case 'event':
         await _newEvent();
       case 'team':
@@ -834,4 +852,70 @@ class _Footer extends StatelessWidget {
       style: TextStyle(fontSize: 12, color: AppColors.of(context).muted),
     ),
   );
+}
+
+/// "Record a workout" in the + menu, or how the recording in progress is
+/// going (its clock runs while the menu is open).
+/// The + menu's last row. A [ListRow] in shape, but its long title wraps
+/// as far as large text needs instead of being cut at two lines.
+class _TeamRow extends StatelessWidget {
+  const _TeamRow({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: ListRow.minHeight),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.sm + 2,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.group_add_outlined, color: c.muted),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    'Create or join a team or community',
+                    style: AppText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => RecordingClock(builder: _row);
+
+  Widget _row(BuildContext context, WorkoutRecorder? recorder) {
+    final (:label, :active) = recordStatus(recorder, idle: 'Record a workout');
+    return ListRow(
+      leading: Icon(
+        active ? Icons.fiber_manual_record : Icons.route_outlined,
+        color: active
+            ? Theme.of(context).colorScheme.error
+            : AppColors.of(context).muted,
+      ),
+      title: label,
+      onTap: onTap,
+    );
+  }
 }

@@ -23,6 +23,7 @@ import 'data/repositories/theme/theme_repository_prefs.dart';
 import 'data/services/api_warm_up.dart';
 import 'data/services/app_check.dart';
 import 'data/services/json_cache.dart';
+import 'data/services/map_tile_cache.dart';
 import 'data/services/crash_reporting.dart';
 import 'data/services/shared_preferences_service.dart';
 import 'data/services/user_cache_guard.dart';
@@ -169,6 +170,7 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
   late final UnregisterRetry _unregisterRetry;
   late final UserCacheGuard _cacheGuard = UserCacheGuard(
     context.read<JsonCache>(),
+    clearTiles: MapTileCache.instance.clear,
   );
 
   /// A tapped notification waiting for sign-in to finish.

@@ -61,6 +61,12 @@ class RecordWorkoutViewModel extends ChangeNotifier {
 
   List<RoutePoint> get path => [for (final t in _recorder.track) t.point];
 
+  /// The recorded points with the distance covered at each.
+  List<TrackPoint> get track => _recorder.track;
+
+  /// The last GPS fix; a new object for each one.
+  Object? get lastFix => _recorder.lastFix;
+
   /// Where the user is now, if known.
   RoutePoint? get here => switch (_recorder.lastFix) {
     null => null,

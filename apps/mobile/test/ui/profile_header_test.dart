@@ -73,6 +73,8 @@ void main() {
       followRepository: follows,
       userPostRepository: FakeUserPostRepository(),
       filePicker: FakeFilePickerService(),
+      // A fixed year, so "13 seasons" in the goldens doesn't age.
+      clock: () => DateTime(2026, 6),
     );
     addTearDown(v.dispose);
     return v;

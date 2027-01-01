@@ -4,12 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'add_photos_button.dart';
 import '../../../domain/models/post_prompts.dart';
 import '../../../domain/models/team.dart';
-import '../../../domain/models/workout.dart';
 import '../../../utils/result.dart';
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
 import '../../core/ui/layout.dart';
+import '../../workouts/widgets/exercises_section.dart';
 import '../../workouts/widgets/record_button.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../../workouts/widgets/workout_fields.dart';
@@ -533,7 +533,7 @@ class _AudienceChip extends StatelessWidget {
   }
 }
 
-/// A workout's fields inside the composer: activity, minutes, distance,
+/// A workout's fields inside the composer: type, minutes, distance,
 /// effort and exercises.
 class _WorkoutFields extends StatefulWidget {
   const _WorkoutFields({
@@ -611,7 +611,7 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ActivityPicker(
+            child: WorkoutTypeDropdown(
               selected: w.activity,
               onSelected: vm.setActivity,
             ),
@@ -625,6 +625,7 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
                 Expanded(
                   child: WorkoutField(
                     label: 'Minutes',
+                    besideLabel: 'Distance (optional)',
                     child: TextField(
                       controller: _minutes,
                       keyboardType: TextInputType.number,
@@ -640,15 +641,16 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
                 Expanded(
                   child: WorkoutField(
                     label: 'Distance (optional)',
+                    besideLabel: 'Minutes',
                     child: TextField(
                       controller: _distance,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: InputDecoration(
+                      decoration: distanceDecoration(
+                        context,
+                        vm.unit.label,
                         isDense: true,
-                        hintText: 'e.g. 3.1',
-                        suffixText: vm.unit.label,
                       ),
                     ),
                   ),
@@ -660,103 +662,11 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
             padding: const EdgeInsets.only(right: 8),
             child: EffortRow(effort: w.effort, onChanged: vm.setEffort),
           ),
-          for (final (i, e) in w.exercises.indexed)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _ExerciseFields(
-                key: ObjectKey(e),
-                index: i,
-                draft: e,
-                viewModel: vm,
-              ),
-            ),
-          if (vm.canAddExercise)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                ),
-                onPressed: vm.addExercise,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add exercise'),
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ExercisesSection(viewModel: w.exercises),
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _ExerciseFields extends StatefulWidget {
-  const _ExerciseFields({
-    super.key,
-    required this.index,
-    required this.draft,
-    required this.viewModel,
-  });
-
-  final int index;
-  final ExerciseDraft draft;
-  final InlineComposerViewModel viewModel;
-
-  @override
-  State<_ExerciseFields> createState() => _ExerciseFieldsState();
-}
-
-class _ExerciseFieldsState extends State<_ExerciseFields> {
-  InlineComposerViewModel get vm => widget.viewModel;
-  ExerciseDraft get e => widget.draft;
-  late final _name = TextEditingController(text: e.name);
-  late final _sets = TextEditingController(text: e.sets);
-  late final _reps = TextEditingController(text: e.reps);
-  late final _weight = TextEditingController(text: e.weight);
-
-  @override
-  void initState() {
-    super.initState();
-    _name.addListener(() => vm.updateExercise(e, name: _name.text));
-    _sets.addListener(() => vm.updateExercise(e, sets: _sets.text));
-    _reps.addListener(() => vm.updateExercise(e, reps: _reps.text));
-    _weight.addListener(() => vm.updateExercise(e, weight: _weight.text));
-  }
-
-  @override
-  void dispose() {
-    for (final c in [_name, _sets, _reps, _weight]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    InputDecoration hint(String text) =>
-        InputDecoration(isDense: true, hintText: text, counterText: '');
-    return ExerciseCard(
-      index: widget.index,
-      onRemove: () => vm.removeExercise(e),
-      name: TextField(
-        controller: _name,
-        maxLength: WorkoutExercise.maxNameLength,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: hint(ExerciseHints.name),
-      ),
-      sets: TextField(
-        controller: _sets,
-        keyboardType: TextInputType.number,
-        decoration: hint(ExerciseHints.sets),
-      ),
-      reps: TextField(
-        controller: _reps,
-        keyboardType: TextInputType.number,
-        decoration: hint(ExerciseHints.reps),
-      ),
-      weight: TextField(
-        controller: _weight,
-        maxLength: WorkoutExercise.maxWeightLength,
-        decoration: hint(ExerciseHints.weight),
       ),
     );
   }

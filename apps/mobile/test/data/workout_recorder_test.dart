@@ -14,6 +14,14 @@ class FakeLocationService implements LocationService {
   Future<LocationAccess> requestAccess() async => access;
 
   @override
+  Future<LocationAccess> checkAccess() async => access;
+
+  @override
+  Future<LocationFix?> currentCoarse({
+    Duration timeLimit = const Duration(seconds: 10),
+  }) async => null;
+
+  @override
   Stream<LocationFix> track() {
     fixes = StreamController<LocationFix>(
       onListen: () => listening = true,

@@ -10,6 +10,22 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.126
+
+- **Near you:** Discover now suggests communities to join, teams and athletes to follow around your city, or any city or ZIP code you pick. The app asks for your location once; only the city is kept.
+- **Suggest me to players nearby:** a new Privacy setting, off until you turn it on.
+- **Workout map:** the map fills the screen while you record, with your route, mile or kilometre markers and a finish flag. Maps are sharper, with a dark version in dark mode.
+- **Sharing a workout:** the type is a drop-down, and exercises are quicker to add: type a name or tap a suggestion, then **Add**, without scrolling.
+- **Hide your start and finish:** everything within about 650 ft (200 m) of both is now left off the map, also where the route comes back past them. When too little is left, the post has no map. Before, a short route was posted in full.
+- **Signing out while recording:** a recording you haven't shared is thrown away when you sign out, and you're asked first. The next account never sees it.
+- **Editing a workout post:** the workout now shows as posted and can't be changed (before, changes looked saved but were dropped). Words, photos, links and the tournament tag can still be edited.
+
+## 0.0.125
+
+- **Teams tab:** bigger cards with the full name, city, member count and your role. A community's teams are inside its card: tap "3 teams" to see them.
+- **Discover:** the Jump in options look like buttons.
+- **Record a workout** is now in Home's + menu. While you're recording, it takes you back to it.
+
 ## 0.0.124
 
 - **Profile photo:** a photo or name you changed on the website is no longer replaced by an older one when you open the app.

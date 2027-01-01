@@ -155,7 +155,7 @@ test("Q4 composer: Send is off until there are words, Photo and Workout are togg
   await expect(composer.getByRole("button", { name: /workout/i })).toHaveAttribute("aria-pressed", "false");
   await composer.getByRole("button", { name: /workout/i }).click();
   await expect(composer.getByRole("group", { name: "Workout" }).or(composer.locator("fieldset.workout-fields"))).toBeVisible();
-  await expect(composer.getByRole("button", { name: "Add an exercise" })).toBeVisible();
+  await expect(composer.getByRole("combobox", { name: "First exercise" })).toBeVisible();
   await noSideScroll(page);
   await axeBothThemes(page, "Q4 composer");
 });

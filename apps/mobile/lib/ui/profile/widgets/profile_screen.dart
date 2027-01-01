@@ -415,7 +415,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
   List<Widget> _body() {
     final side = [
       if (vm.isMe && vm.linkedSpots.isNotEmpty) _RosterSpotsCard(viewModel: vm),
-      _OffTheSheet(details: vm.details, primary: vm.primaryTeam),
+      _OffTheSheet(details: vm.details, primary: vm.primaryTeam, year: vm.year),
       if (vm.showsTeams) _TeamsCard(viewModel: vm),
     ];
     return switch (_tab) {
@@ -1402,16 +1402,23 @@ class _GameCard extends StatelessWidget {
 // Side cards -------------------------------------------------------------
 
 class _OffTheSheet extends StatelessWidget {
-  const _OffTheSheet({required this.details, required this.primary});
+  const _OffTheSheet({
+    required this.details,
+    required this.primary,
+    required this.year,
+  });
 
   final ProfileDetails details;
   final ProfileTeam? primary;
+
+  /// This year.
+  final int year;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final d = details;
-    final now = DateTime.now().year;
+    final now = year;
     final rows = [
       if (d.hometown.isNotEmpty) (Icons.place_outlined, 'Based in', d.hometown),
       if (d.school.isNotEmpty) (Icons.school_outlined, 'School', d.school),

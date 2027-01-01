@@ -294,8 +294,8 @@
 .personal-prompt { border-radius: var(--radius); border-left: 4px solid var(--disc); }
 
 /* --- Teams list (app/teams, MyTeams, TeamInvites) ------------------------- */
-.teams-page .team-list a, .teams-page .community-head { padding: 8px; border-radius: var(--radius-control); }
-.teams-page .team-list b, .teams-page .community-head b { font-weight: 700; }
+.teams-page .team-list a { padding: 8px; border-radius: var(--radius-control); }
+.teams-page .team-list b { font-weight: 700; }
 .teams-page .home-actions { margin: 0; gap: 8px; }
 .teams-page .team-invite-list li { padding: 4px 0; }
 .teams-page .card-title { font-weight: 800; }
@@ -346,10 +346,7 @@
 /* --- Teams tab (MyTeams, TeamFinder): headings over list rows (C3), no boxes -------------- */
 .teams-page .teams-section { display: grid; gap: var(--space-sm); }
 .teams-page .teams-section > .card-title { margin: 0; font-size: var(--text-section-size); }
-.teams-page .teams-rows, .teams-page .community-list { list-style: none; margin: 0; padding: 0; }
-.teams-page .community-list > li { border-bottom: 1px solid var(--line); }
-.teams-page .community-list .ui-row { border-bottom: 0; }
-.teams-page .community-list .team-list.nested { margin: 0 0 var(--space-sm) var(--space-xxl); }
+.teams-page .teams-rows { list-style: none; margin: 0; padding: 0; }
 .teams-page .stack { gap: var(--space-xl); }
 
 .teams-page .teams-secondary { gap: var(--space-xs); }

@@ -44,6 +44,8 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
+# The place list behind "Near you" (GeoNames, CC BY 4.0) and its attribution; dist/places reads it from here.
+COPY --from=build --chown=node:node /repo/apps/api/data ./data
 USER node
 EXPOSE 8080
 # Exec form: node is PID 1 and gets Cloud Run's SIGTERM (src/shutdown.ts).

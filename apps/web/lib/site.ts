@@ -36,9 +36,11 @@ const kindLabels: Record<string, string> = {
 
 /** "Open · Club · Austin" for a team or group. */
 export function listingSubtitle(t: { kind?: string; division?: string; level?: string; city?: string }): string {
-  const parts =
-    t.kind && t.kind !== "team"
-      ? [kindLabels[t.kind], t.city]
-      : [divisionLabels[t.division ?? ""], levelLabels[t.level ?? ""], t.city];
+  return [listingDetails(t), t.city].filter(Boolean).join(" · ");
+}
+
+/** listingSubtitle without the city: "Mixed · Club", or "Pickup community". */
+export function listingDetails(t: { kind?: string; division?: string; level?: string }): string {
+  const parts = t.kind && t.kind !== "team" ? [kindLabels[t.kind]] : [divisionLabels[t.division ?? ""], levelLabels[t.level ?? ""]];
   return parts.filter(Boolean).join(" · ");
 }

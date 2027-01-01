@@ -125,9 +125,6 @@ class WorkoutRoute {
   /// Splits for up to the longest workout allowed (Workout.maxDistanceKm).
   static const maxSplits = 1000;
 
-  /// How much of each end [withoutEnds] hides by default.
-  static const privacyMeters = 200.0;
-
   final List<RoutePoint> path;
 
   /// Seconds for each whole mile, in order. The last part-mile isn't here;
@@ -166,41 +163,6 @@ class WorkoutRoute {
     splitsKm: splitTimes(track, DistanceUnit.km.meters),
     elevationGainMeters: elevationGain([for (final t in track) ?t.altitude]),
   );
-
-  /// The same route with the first and last [meters] of the path cut, so
-  /// it doesn't show where someone lives. Splits are unchanged. A route
-  /// too short to trim is returned as is, since there'd be nothing left to
-  /// draw.
-  WorkoutRoute withoutEnds([double meters = privacyMeters]) {
-    if (path.length < 2 || pathMeters <= meters * 2 + 10) return this;
-    final trimmed = _trimStart(
-      _trimStart(path, meters).reversed.toList(),
-      meters,
-    ).reversed.toList();
-    return WorkoutRoute(
-      path: trimmed,
-      splitsMi: splitsMi,
-      splitsKm: splitsKm,
-      elevationGainMeters: elevationGainMeters,
-    );
-  }
-
-  static List<RoutePoint> _trimStart(List<RoutePoint> p, double meters) {
-    var gone = 0.0;
-    for (var i = 1; i < p.length; i++) {
-      final step = distanceBetween(p[i - 1], p[i]);
-      if (gone + step >= meters) {
-        final f = step == 0 ? 0.0 : (meters - gone) / step;
-        final cut = RoutePoint(
-          p[i - 1].lat + (p[i].lat - p[i - 1].lat) * f,
-          p[i - 1].lng + (p[i].lng - p[i - 1].lng) * f,
-        );
-        return [cut, ...p.sublist(i)];
-      }
-      gone += step;
-    }
-    return [p.last];
-  }
 
   factory WorkoutRoute.fromMap(Map<String, dynamic> map) => WorkoutRoute(
     path: decodePolyline(map['path'] as String? ?? ''),

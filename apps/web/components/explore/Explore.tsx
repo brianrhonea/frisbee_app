@@ -35,6 +35,7 @@ import { callApi, getPublicApi } from "@/lib/client";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { listingSubtitle } from "@/lib/site";
 import { useAuth } from "../AuthProvider";
+import { NearYouMember } from "../near/NearYouMember";
 import { Avatar } from "../Avatar";
 import { LocalTime } from "../LocalTime";
 import { type DivisionRanking, isShownRanking, type PlayerRanking, rankingLabel, whole } from "../Rankings";
@@ -123,6 +124,8 @@ export function Discover({
   useEffect(() => setOnly(initialFilter), [initialFilter]);
   // Visitors can't filter to people; the chip isn't theirs.
   const filter = only === "players" && user === null ? null : only;
+  // Whether the search box is empty: "Near you" shows only then.
+  const [blank, setBlank] = useState(!initialQuery.trim());
 
   // Members' live list once it's in; until then (and for visitors) the server's.
   const hosted: CardTournament[] | undefined = user && upcoming.list ? upcoming.list : (tournaments ?? (user === null ? [] : undefined));
@@ -138,7 +141,9 @@ export function Discover({
         hosted={hosted ?? []}
         events={publicEvents ?? null}
         mine={mine.data ?? []}
+        onBlank={setBlank}
       />
+      {user && <NearYouMember key={user.uid} user={user} active={filter === null && blank} />}
       <LiveNow list={filter === null || filter === "events" || filter === "tournaments" || filter === "leagues" ? hostedFor(hosted ?? [], filter) : []} initial={tournaments} />
       <ComingUp only={filter} hosted={hosted} error={hostedError} events={publicEvents} />
       {user ? <RankingsPreview mine={mine.data ?? []} /> : <RankingsLink />}
@@ -160,6 +165,7 @@ function SearchCard({
   hosted,
   events,
   mine,
+  onBlank,
 }: {
   initialQuery: string;
   only: ExploreFilter | null;
@@ -167,11 +173,14 @@ function SearchCard({
   hosted: CardTournament[];
   events: EventsPage | null;
   mine: MyTeam[];
+  onBlank: (blank: boolean) => void;
 }) {
   const { user } = useAuth();
   const router = useRouter();
   const [text, setText] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
+  const blank = !text.trim();
+  useEffect(() => onBlank(blank), [blank, onBlank]);
   const [found, setFound] = useState<Found | null>(null);
   // Bumped to rerun a failed search for the same text.
   const [retry, setRetry] = useState(0);
