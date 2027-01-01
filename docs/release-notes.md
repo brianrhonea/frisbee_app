@@ -14,6 +14,7 @@ Firebase project; App Store builds come from `main` and use production.
 
 - **Teams tab:** bigger cards with the full name, city, member count and your role. A community's teams are inside its card: tap "3 teams" to see them.
 - **Discover:** the Jump in options look like buttons.
+- **Record a workout** is now in Home's + menu. While you're recording, it takes you back to it.
 
 ## 0.0.124
 
