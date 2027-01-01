@@ -3,7 +3,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/nearby.dart';
 import '../../core/themes/theme.dart';
-import '../../core/ui/error_message.dart';
 import '../../core/ui/filter_chips.dart';
 import '../view_models/location_picker_viewmodel.dart';
 import '../view_models/nearby_viewmodel.dart';
@@ -14,7 +13,8 @@ const locationPrivacyNote =
 const locationOffMessage =
     'Location is off for Hylite. Turn it on in Settings, or type a city.';
 const locationFailedMessage =
-    "Couldn't find your location. Try again, or type a city.";
+    "We couldn't get your location. Try again, or type a city.";
+const locationNoCityMessage = "We couldn't find a city near you. Type a city.";
 final geonamesUri = Uri.parse('https://www.geonames.org');
 
 Future<void> showChooseLocation(
@@ -72,6 +72,7 @@ class _UseCurrentLocationState extends State<UseCurrentLocation> {
     final message = switch (_outcome) {
       LocateOutcome.off => locationOffMessage,
       LocateOutcome.failed => locationFailedMessage,
+      LocateOutcome.noCity => locationNoCityMessage,
       _ => null,
     };
     return Column(
@@ -207,14 +208,24 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
               if (_picker.searching)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpace.md),
-                  child: LinearProgressIndicator(semanticsLabel: 'Searching'),
+                  child: LinearProgressIndicator(semanticsLabel: 'Searching…'),
                 )
               else if (_picker.error case final error?)
-                _note(context, errorMessage(error))
-              else if (_picker.noMatches)
                 _note(
                   context,
-                  'No places found. Try another city or ZIP code.',
+                  nearbyProblem(error, "Couldn't search. Try again."),
+                )
+              else if (_picker.noMatches)
+                _note(context, 'No places found.')
+              else if (_picker.results.isNotEmpty)
+                // Said by screen readers; the list shows it to the eye.
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: _picker.results.length == 1
+                      ? '1 place found.'
+                      : '${_picker.results.length} places found.',
+                  child: const SizedBox(height: 1),
                 ),
               for (final (i, m) in _picker.results.indexed) ...[
                 if (i > 0) const Divider(height: 1),

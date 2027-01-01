@@ -176,7 +176,10 @@ void main() {
         expect(vm.place, boulder);
         expect(location.requests, 0);
         expect(location.readings, 0);
-        expect(repo.resolved, ['Boulder, CO']);
+        // Not saved: looked up again each visit.
+        expect(repo.resolved, ['Boulder, CO', 'Boulder, CO']);
+        expect(repo.saved[testUser.uid]?.place, isNull);
+        expect(repo.loads, hasLength(1));
       });
     }
 
@@ -292,6 +295,27 @@ void main() {
       expect(vm.place, boulder);
       expect(vm.mode, NearbyMode.chosen);
     });
+  });
+
+  test('a city that cannot be found or asked for is told apart', () async {
+    final vm = build();
+    repo.nearest = null;
+    expect(await vm.useCurrentLocation(25), LocateOutcome.noCity);
+    repo.nearestError = offline;
+    expect(await vm.useCurrentLocation(25), LocateOutcome.failed);
+  });
+
+  test('only communities can be waiting on a request', () async {
+    repo.pageFor = (_, miles) => NearbyPage(
+      place: denver,
+      miles: miles,
+      teams: [team('t9', 'Asked Team', requested: true)],
+      farther: [community('c9', 'Asked Club', requested: true)],
+    );
+    final vm = build();
+    await vm.opened();
+    expect(vm.doneFor('t9'), isNull);
+    expect(vm.doneFor('c9'), NearbyDone.requested);
   });
 
   group('errors', () {

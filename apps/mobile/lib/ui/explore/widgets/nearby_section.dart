@@ -99,14 +99,21 @@ class _NearbySectionState extends State<NearbySection> {
     final page = vm.page;
     return switch (vm.status) {
       NearbyStatus.hidden => const [],
-      NearbyStatus.loading => const [
-        SkeletonList(count: 3, padding: EdgeInsets.zero),
+      NearbyStatus.loading => [
+        _Loading(
+          vm.place == null ? 'Finding your location…' : 'Looking nearby…',
+        ),
       ],
       NearbyStatus.firstVisit => [_FirstVisit(viewModel: vm)],
       NearbyStatus.offline => [
         ErrorState(title: "You're offline", error: vm.error, onRetry: vm.retry),
       ],
-      NearbyStatus.error => [ErrorState(error: vm.error, onRetry: vm.retry)],
+      NearbyStatus.error => [
+        ErrorState(
+          error: nearbyProblem(vm.error, "Couldn't load what's near you."),
+          onRetry: vm.retry,
+        ),
+      ],
       NearbyStatus.ready when page == null => const [],
       NearbyStatus.ready when page!.nothingFound => [
         _NothingFound(viewModel: vm),
@@ -126,6 +133,32 @@ class _NearbySectionState extends State<NearbySection> {
 
   Widget _row(NearbyKind kind) =>
       _NearbyRow(key: ValueKey(kind), viewModel: vm, kind: kind);
+}
+
+/// What is being waited for, over placeholder rows.
+class _Loading extends StatelessWidget {
+  const _Loading(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          label,
+          style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
+        ),
+      ),
+      const SizedBox(height: AppSpace.sm),
+      // The line above says it.
+      const ExcludeSemantics(
+        child: SkeletonList(count: 3, padding: EdgeInsets.zero),
+      ),
+    ],
+  );
 }
 
 /// One kind's cards, swiped sideways, with "See all" when they don't fit.

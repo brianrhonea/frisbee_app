@@ -38,7 +38,9 @@ NearbyListing team(
   String place = 'Denver, CO',
   int? miles,
   Division division = Division.mixed,
+  bool requested = false,
 }) => NearbyListing(
+  requested: requested,
   listing: TeamListing(
     id: id,
     name: name,

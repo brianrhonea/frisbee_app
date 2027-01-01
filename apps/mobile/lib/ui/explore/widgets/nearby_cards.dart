@@ -8,7 +8,6 @@ import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/cover_strip.dart';
-import '../../core/ui/error_message.dart';
 import '../../core/ui/layout.dart' show PersonAvatar, TeamBadge;
 import '../view_models/nearby_viewmodel.dart';
 
@@ -149,7 +148,11 @@ class _CardButton extends StatelessWidget {
     if (result case Error(:final error)) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(errorMessage(error))));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(nearbyProblem(error, "Couldn't do that. Try again.")),
+          ),
+        );
     }
   }
 

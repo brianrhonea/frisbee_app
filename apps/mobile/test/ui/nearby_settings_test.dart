@@ -111,6 +111,15 @@ void main() {
     expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
   });
 
+  testWidgets('a failure with no words of its own', (tester) async {
+    profile(location: 'Denver, CO');
+    repo.suggestError = Exception('boom');
+    await pumpInApp(tester, group());
+    await tester.tap(toggle());
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't save. Try again."), findsOneWidget);
+  });
+
   for (final theme in GoldenTheme.values) {
     testWidgets('meets the guidelines, ${theme.name}', (tester) async {
       profile(location: 'Denver, CO');

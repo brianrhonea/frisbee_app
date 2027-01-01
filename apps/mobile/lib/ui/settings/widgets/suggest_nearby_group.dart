@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/services/api_client.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/error_message.dart';
@@ -40,7 +41,11 @@ class _SuggestNearbyGroupState extends State<SuggestNearbyGroup> {
   void _onSet() {
     if (vm.set.result case final Error<void> failed) {
       vm.set.clearResult();
-      showErrorSnackBar(context, failed);
+      final error = failed.error;
+      showSnackBar(
+        context,
+        error is ApiException ? error.message : "Couldn't save. Try again.",
+      );
     }
   }
 

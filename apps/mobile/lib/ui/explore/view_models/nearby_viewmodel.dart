@@ -43,9 +43,16 @@ enum LocateOutcome {
   /// Permission refused, or location is off: Settings turns it on.
   off,
 
-  /// Allowed, but no city could be worked out.
+  /// Allowed, but the position or the city couldn't be read this time.
   failed,
+
+  /// Read, but no city is near it.
+  noCity,
 }
+
+/// The API's own words for a refusal, else [fallback] (as the website).
+String nearbyProblem(Object? error, String fallback) =>
+    error is ApiException ? error.message : fallback;
 
 /// "Near you" on Discover: where to look (the device's city or a chosen
 /// one), what is there, and the cards' Join and Follow buttons.
@@ -127,7 +134,6 @@ class NearbyViewModel extends ChangeNotifier {
     if (page == null) return false;
     return [
       page.communities,
-      page.teams,
       page.farther,
     ].any((list) => list.any((l) => l.requested && l.listing.id == id));
   }
@@ -148,10 +154,6 @@ class NearbyViewModel extends ChangeNotifier {
   /// A fresh "Choose a location" sheet.
   LocationPickerViewModel newPicker() =>
       LocationPickerViewModel(nearbyRepository: _nearby, miles: miles);
-
-  /// The profile text last resolved, and what it meant: Discover opens
-  /// often, and the text rarely changes.
-  (String, Place?)? _resolved;
 
   void _changed() {
     if (!_disposed) notifyListeners();
@@ -212,7 +214,8 @@ class NearbyViewModel extends ChangeNotifier {
   }
 
   /// The chosen city; else the device's, when allowed; else the profile's
-  /// Location. Never asks for permission.
+  /// Location, which isn't saved: it is looked up again each time. Never
+  /// asks for permission.
   Future<_Lookup> _findPlace(int generation) async {
     if (_choice.mode == NearbyMode.chosen) {
       if (_choice.place case final p?) return _Found(p);
@@ -263,12 +266,8 @@ class NearbyViewModel extends ChangeNotifier {
     } on Object {
       return const _Nowhere();
     }
-    if (_resolved case (final known, final place) when known == text) {
-      return place == null ? const _Nowhere() : _Found(place);
-    }
     switch (await _nearby.resolveText(text)) {
       case Ok(value: final place):
-        _resolved = (text, place);
         return place == null ? const _Nowhere() : _Found(place);
       case Error(:final error):
         return _Failed(error);
@@ -333,7 +332,6 @@ class NearbyViewModel extends ChangeNotifier {
   Future<void> _forget(Place place) async {
     _page = null;
     _place = null;
-    _resolved = null;
     await _save(NearbyChoice(miles: miles));
     if (_disposed) return;
     if (!_unknown.add(place.id)) {
@@ -394,15 +392,19 @@ class NearbyViewModel extends ChangeNotifier {
         ? null
         : await _nearby.nearestPlace(lat: fix.lat, lng: fix.lng);
     if (_disposed || generation != _generation) return LocateOutcome.failed;
-    if (answer case Ok(value: final city?)) {
-      _generation++;
-      await _save(
-        NearbyChoice(miles: distance, place: city, locatedAt: _now()),
-      );
-      await _load(city);
-      return LocateOutcome.found;
+    switch (answer) {
+      case Ok(value: final city?):
+        _generation++;
+        await _save(
+          NearbyChoice(miles: distance, place: city, locatedAt: _now()),
+        );
+        await _load(city);
+        return LocateOutcome.found;
+      case Ok():
+        return LocateOutcome.noCity;
+      case Error() || null:
+        return LocateOutcome.failed;
     }
-    return LocateOutcome.failed;
   }
 
   /// The system settings, to turn location on.

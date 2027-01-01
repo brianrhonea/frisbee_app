@@ -32,6 +32,19 @@ class _Teams extends FakeTeamRepository {
       joinGroup(teamId, user);
 }
 
+/// A position that is a while coming.
+class _SlowLocation extends FakeNearbyLocation {
+  final gate = Completer<void>();
+
+  @override
+  Future<LocationFix?> currentCoarse({
+    Duration timeLimit = const Duration(seconds: 10),
+  }) async {
+    await gate.future;
+    return super.currentCoarse(timeLimit: timeLimit);
+  }
+}
+
 const _offline = ApiException(
   'unavailable',
   "Couldn't reach the server. Check your connection and try again.",
@@ -169,7 +182,7 @@ void main() {
       final gate = repo.gates['p-denver'] = Completer<void>();
       await pump(tester, settle: false);
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      expect(find.text('Looking nearby…'), findsOneWidget);
       expect(find.text('Near you'), findsOneWidget);
       gate.complete();
       await tester.pumpAndSettle();
@@ -248,6 +261,23 @@ void main() {
       expect(find.text('It broke.'), findsOneWidget);
       repo.nearbyError = null;
       await press(tester, find.text('Retry'));
+      expect(find.text('Communities to join'), findsOneWidget);
+    });
+
+    testWidgets('an error with no words of its own', (tester) async {
+      repo.nearbyError = Exception('boom');
+      await pump(tester);
+      expect(find.text("Couldn't load what's near you."), findsOneWidget);
+    });
+
+    testWidgets('says it is finding the place first', (tester) async {
+      final slow = _SlowLocation();
+      location = slow;
+      await pump(tester, settle: false);
+      expect(find.text('Finding your location…'), findsOneWidget);
+      slow.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Finding your location…'), findsNothing);
       expect(find.text('Communities to join'), findsOneWidget);
     });
 
@@ -334,6 +364,13 @@ void main() {
       await press(tester, labelled('Follow: Sam Ortiz'));
       expect(find.text('No.'), findsOneWidget);
       expect(labelled('Follow: Sam Ortiz'), findsOneWidget);
+    });
+
+    testWidgets('failures with no words of their own', (tester) async {
+      teams.refuse = Exception('boom');
+      await pump(tester);
+      await press(tester, labelled('Join: Denver Open Pickup'));
+      expect(find.text("Couldn't do that. Try again."), findsOneWidget);
     });
 
     testWidgets('a request already waiting is Requested, disabled', (
@@ -431,13 +468,44 @@ void main() {
       await pump(tester, height: 900);
       await openSheet(tester);
       await type(tester, 'Nowhere');
-      expect(
-        find.text('No places found. Try another city or ZIP code.'),
-        findsOneWidget,
-      );
+      expect(find.text('No places found.'), findsOneWidget);
       repo.searchError = _offline;
       await type(tester, 'Elsewhere');
       expect(find.textContaining("Couldn't reach the server"), findsOneWidget);
+    });
+
+    testWidgets('says how many places it found', (tester) async {
+      repo.places['Boul'] = const [boulderMatch];
+      repo.places['Bo'] = const [
+        boulderMatch,
+        PlaceMatch(place: denver, detail: 'United States'),
+      ];
+      await pump(tester, height: 900);
+      await openSheet(tester);
+      await type(tester, 'Boul');
+      expect(labelled('1 place found.'), findsOneWidget);
+      await type(tester, 'Bo');
+      expect(labelled('2 places found.'), findsOneWidget);
+      repo.searchError = Exception('boom');
+      await type(tester, 'Elsewhere');
+      expect(find.text("Couldn't search. Try again."), findsOneWidget);
+    });
+
+    testWidgets('current location: no reading, then no city', (tester) async {
+      await pump(tester, height: 900);
+      await openSheet(tester);
+      location.fix = null;
+      await press(tester, find.text('Use my current location'));
+      expect(find.text(locationFailedMessage), findsOneWidget);
+      location.fix = LocationFix(
+        lat: 1,
+        lng: 2,
+        accuracy: 1500,
+        time: DateTime(2027),
+      );
+      repo.nearest = null;
+      await press(tester, find.text('Use my current location'));
+      expect(find.text(locationNoCityMessage), findsOneWidget);
     });
 
     testWidgets('with no place, the button waits for a pick', (tester) async {
