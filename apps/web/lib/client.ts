@@ -98,9 +98,15 @@ export type CallInit = {
    * Opt-in, for small writes that must not be lost (reactions): the body limit is 64 KB across all such requests in flight.
    */
   keepalive?: boolean;
+  /**
+   * False for a read a page makes on its own: an `account_incomplete` refusal is only thrown, so no step takes
+   * over the page unasked. Default true.
+   */
+  routeIfIncomplete?: boolean;
 };
 
 export async function callApi<T>(user: User, path: string, init: CallInit = {}): Promise<T> {
+  const announce = init.routeIfIncomplete === false ? () => {} : announceIncomplete;
   try {
     return await callOnce<T>(user, path, init);
   } catch (e) {
@@ -116,11 +122,11 @@ export async function callApi<T>(user: User, path: string, init: CallInit = {}):
       try {
         return await callOnce<T>(user, path, init);
       } catch (again) {
-        if (isIncomplete(again)) announceIncomplete(missingFields(again.fields));
+        if (isIncomplete(again)) announce(missingFields(again.fields));
         throw again;
       }
     }
-    announceIncomplete(missingFields(e.fields));
+    announce(missingFields(e.fields));
     throw e;
   }
 }

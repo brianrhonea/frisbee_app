@@ -162,7 +162,7 @@ const isPage = (p: unknown): p is NearbyPage => {
   return !!page && Array.isArray(page.communities) && Array.isArray(page.teams) && Array.isArray(page.athletes) && Array.isArray(page.farther);
 };
 
-type Loaded = { key: string; page: NearbyPage } | { key: string; error: string };
+type Loaded = { key: string; page: NearbyPage } | { key: string; error: string; unfinished?: boolean };
 
 /**
  * [location] is the profile's Location (undefined while it loads). [active] is false while a chip or search
@@ -176,6 +176,8 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
   const wide = useMedia("(min-width: 1024px)");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [retry, setRetry] = useState(0);
+  // Set by "Finish setting up" for the one read that follows it: only that one may open the missing step.
+  const finishing = useRef(false);
   const [choosing, setChoosing] = useState(false);
   const [state, setState] = useState<Record<string, ActionState>>({});
   const [said, setSaid] = useState("");
@@ -185,8 +187,10 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
     // An answer already held for this place and distance is not asked for again.
     if (!place || !key || !online || (loaded?.key === key && "page" in loaded)) return;
     let live = true;
-    const failed = (error: string) => setLoaded({ key, error });
-    callApi<NearbyPage>(user, "/v1/me/nearby", { method: "POST", body: { place: place.id, miles }, timeoutMs: 30_000 }).then(
+    const failed = (error: string, unfinished = false) => setLoaded({ key, error, unfinished });
+    const routeIfIncomplete = finishing.current;
+    finishing.current = false;
+    callApi<NearbyPage>(user, "/v1/me/nearby", { method: "POST", body: { place: place.id, miles }, timeoutMs: 30_000, routeIfIncomplete }).then(
       (page) => {
         if (!live) return;
         if (!isPage(page)) return failed("Couldn't load what's near you.");
@@ -197,7 +201,7 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
         if (!live) return;
         if (e instanceof ApiError && e.status === 404) setMissing(true);
         else if (e instanceof ApiError && e.code === unknownPlaceCode) forget(place.id);
-        else failed(problem(e, "Couldn't load what's near you."));
+        else failed(problem(e, "Couldn't load what's near you."), e instanceof ApiError && e.code === "account_incomplete");
       },
     );
     return () => {
@@ -334,8 +338,9 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
   } else if (current && "error" in current) {
     content = (
       <ErrorState
-        retryLabel="Retry"
+        retryLabel={current.unfinished ? "Finish setting up" : "Retry"}
         onRetry={() => {
+          finishing.current = !!current.unfinished;
           setLoaded(null);
           setRetry((n) => n + 1);
         }}
