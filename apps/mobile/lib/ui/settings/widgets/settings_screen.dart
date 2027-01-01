@@ -22,6 +22,10 @@ import '../../profile/view_models/profile_viewmodel.dart';
 import '../../profile/widgets/delete_account_dialog.dart';
 import 'change_password_dialog.dart';
 import 'download_data_group.dart';
+import 'suggest_nearby_group.dart';
+import '../view_models/suggest_nearby_viewmodel.dart';
+import '../../../data/repositories/nearby/nearby_repository.dart';
+import '../../../data/repositories/profile/profile_repository.dart';
 import 'settings_widgets.dart';
 import 'version_label.dart';
 import '../../moderation/widgets/blocked_accounts_screen.dart';
@@ -406,6 +410,16 @@ class PrivacySettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            // Where "Near you" is provided.
+            if (readOptional<NearbyRepository>(context) case final nearby?)
+              ViewModelHost(
+                create: (c) => SuggestNearbyViewModel(
+                  nearbyRepository: nearby,
+                  authRepository: c.read(),
+                  profileRepository: readOptional<ProfileRepository>(c),
+                ),
+                builder: (_, suggest) => SuggestNearbyGroup(viewModel: suggest),
+              ),
             SettingsGroup(
               title: 'Show on my profile',
               footer:

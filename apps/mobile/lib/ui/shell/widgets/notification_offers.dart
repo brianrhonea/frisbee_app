@@ -1,21 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/notification.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../core/ui/error_message.dart';
+import '../../intro/widgets/app_cover.dart';
 import '../../notifications/widgets/notification_offer.dart';
 import '../view_models/shell_viewmodel.dart';
 
-/// Shows the shell's notification offers, one at a time: push after
-/// sign-in ([ShellViewModel.offerPush]), then each team or group the user
-/// joins ([ShellViewModel.joinedTeam]).
+/// Shows the shell's offers, one at a time: push after sign-in
+/// ([ShellViewModel.offerPush]), then each team or group the user joins
+/// ([ShellViewModel.joinedTeam]). After those, once, with Home showing and
+/// nothing on top, the location permission ([ShellViewModel.askLocation]).
 class NotificationOffers extends StatefulWidget {
   const NotificationOffers({
     super.key,
     required this.viewModel,
     required this.child,
+    this.onHome = false,
   });
+
+  /// Home is the page showing.
+  final bool onHome;
 
   final ShellViewModel viewModel;
   final Widget child;
@@ -28,17 +36,62 @@ class _NotificationOffersState extends State<NotificationOffers> {
   ShellViewModel get vm => widget.viewModel;
   bool _asking = false;
 
+  /// This frame isn't under a dialog or a page, nor under the intro.
+  bool _clear = false;
+  AppLifecycleListener? _lifecycle;
+
+  Listenable get _changes => Listenable.merge([
+    vm,
+    vm.answerPushOffer,
+    vm.answerTeamOffer,
+  ]);
+  late final Listenable _listening = _changes;
+
   @override
   void initState() {
     super.initState();
-    vm.addListener(_check);
+    _listening.addListener(_check);
+    _lifecycle = AppLifecycleListener(onResume: _check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _clear =
+        !AppCover.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void didUpdateWidget(NotificationOffers old) {
+    super.didUpdateWidget(old);
+    if (widget.onHome && !old.onHome) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    }
+  }
+
+  @override
   void dispose() {
-    vm.removeListener(_check);
+    _listening.removeListener(_check);
+    _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Nothing else is up that a system prompt would land on.
+  bool get _mayAskLocation {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return widget.onHome &&
+        _clear &&
+        (state == null || state == AppLifecycleState.resumed) &&
+        vm.locationAskReady;
+  }
+
+  Future<void> _askLocation() async {
+    _asking = true;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && _mayAskLocation) await vm.askLocation();
+    _asking = false;
   }
 
   @override
@@ -69,6 +122,8 @@ class _NotificationOffersState extends State<NotificationOffers> {
         answer: vm.answerTeamOffer.execute,
         enabled: "You'll get notifications from ${team.name}.",
       );
+    } else if (_mayAskLocation) {
+      unawaited(_askLocation());
     }
   }
 

@@ -41,6 +41,7 @@ import '../data/repositories/schedule/schedule_settings_repository.dart';
 import '../data/repositories/team/team_hints_repository.dart';
 import '../data/repositories/team_history/team_history_repository.dart';
 import '../data/repositories/discover/discover_repository.dart';
+import '../data/repositories/nearby/nearby_repository.dart';
 import '../data/repositories/learn/learn_progress_repository.dart';
 import '../data/repositories/notification/notification_repository.dart';
 import '../data/repositories/notification/notification_repository_firebase.dart';
@@ -340,6 +341,15 @@ List<SingleChildWidget> get firebaseProviders => [
   Provider<TeamHintsRepository>(create: (_) => TeamHintsRepositoryPrefs()),
   Provider<LearnProgressRepository>(
     create: (_) => LearnProgressRepositoryPrefs(),
+  ),
+  Provider<NearbyRepository>(
+    create: (context) => NearbyRepositoryApi(
+      api: context.read<ApiClient?>(),
+      // The same folder as the shared cache, so sign-out clears it, but
+      // kept until changed rather than for a week.
+      cache: JsonCache(maxAge: const Duration(days: 3650)),
+      prefs: SharedPreferencesService(),
+    ),
   ),
   Provider<DiscoverRepository>(
     create: (context) => DiscoverRepositoryApi(

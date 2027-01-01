@@ -14,6 +14,7 @@ import '../../../domain/models/notification.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
+import '../../explore/view_models/first_location_ask.dart';
 import '../../messages/view_models/delivery_receipts.dart';
 
 /// What the app's frame shows around every page: the signed-in user, their
@@ -27,8 +28,10 @@ class ShellViewModel extends ChangeNotifier {
     required DirectMessageRepository directMessageRepository,
     required NotificationRepository notificationRepository,
     ChatRepository? chatRepository,
+    FirstLocationAsk? locationAsk,
   }) : _auth = authRepository,
-       _notifications = notificationRepository {
+       _notifications = notificationRepository,
+       _locationAsk = locationAsk {
     answerPushOffer = Command1<PushStatus?, bool>(_answerPushOffer);
     answerTeamOffer = Command1<PushStatus?, bool?>(_answerTeamOffer);
     final uid = _auth.currentUser?.uid;
@@ -101,6 +104,8 @@ class ShellViewModel extends ChangeNotifier {
 
   final AuthRepository _auth;
   final NotificationRepository _notifications;
+  final FirstLocationAsk? _locationAsk;
+  bool _disposed = false;
   final List<StreamSubscription<Object?>> _subs = [];
 
   AppUser? get user => _auth.currentUser;
@@ -177,10 +182,30 @@ class ShellViewModel extends ChangeNotifier {
   late final Command1<PushStatus?, bool?> answerTeamOffer;
 
   Future<void> _checkPushOffer() async {
-    if (!await _notifications.shouldOfferPush()) return;
-    _offerPush = true;
-    notifyListeners();
+    final offer = await _notifications.shouldOfferPush();
+    if (_disposed) return;
+    _pushOfferChecked = true;
+    _offerPush = offer;
+    if (offer || _locationAsk != null) notifyListeners();
   }
+
+  bool _pushOfferChecked = false;
+
+  /// Whether the location permission may be asked for now, as far as this
+  /// knows: the notification offer is settled and none is waiting, and it
+  /// hasn't been dealt with yet. The shell also waits for Home to show with
+  /// nothing on top.
+  bool get locationAskReady =>
+      _locationAsk != null &&
+      !_locationAsk.done &&
+      _pushOfferChecked &&
+      !_offerPush &&
+      !answerPushOffer.running &&
+      !answerTeamOffer.running &&
+      _joined.isEmpty;
+
+  /// The first run's location permission ask.
+  Future<void> askLocation() => _locationAsk?.run() ?? Future.value();
 
   void _noticeJoins(String uid, List<Team> teams) {
     final known = _knownTeams;
@@ -240,6 +265,7 @@ class ShellViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _lifecycle?.dispose();
     _delivery?.update(const []);
     for (final s in _subs) {

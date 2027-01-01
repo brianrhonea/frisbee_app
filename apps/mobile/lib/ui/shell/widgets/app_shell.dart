@@ -118,6 +118,7 @@ class AppShell extends StatelessWidget {
 
   Widget _frame(ScreenSize size, AppColors c) => NotificationOffers(
     viewModel: viewModel,
+    onHome: Uri.parse(location).path == Routes.home,
     child: ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {

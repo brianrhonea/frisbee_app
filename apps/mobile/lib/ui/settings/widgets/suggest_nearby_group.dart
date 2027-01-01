@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+
+import '../../../utils/result.dart';
+import '../../core/themes/theme.dart';
+import '../../core/ui/error_message.dart';
+import '../view_models/suggest_nearby_viewmodel.dart';
+import 'settings_widgets.dart';
+
+/// Settings > Privacy > "Suggest me to players nearby", next to read
+/// receipts.
+class SuggestNearbyGroup extends StatefulWidget {
+  const SuggestNearbyGroup({super.key, required this.viewModel});
+
+  final SuggestNearbyViewModel viewModel;
+
+  static const explanation =
+      'Other players near your city can find and follow you in Discover. '
+      'They see your name, photo and city, never your exact location or how '
+      'far away you are.';
+
+  @override
+  State<SuggestNearbyGroup> createState() => _SuggestNearbyGroupState();
+}
+
+class _SuggestNearbyGroupState extends State<SuggestNearbyGroup> {
+  SuggestNearbyViewModel get vm => widget.viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    vm.set.addListener(_onSet);
+  }
+
+  @override
+  void dispose() {
+    vm.set.removeListener(_onSet);
+    super.dispose();
+  }
+
+  void _onSet() {
+    if (vm.set.result case final Error<void> failed) {
+      vm.set.clearResult();
+      showErrorSnackBar(context, failed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([vm, vm.set]),
+    builder: (context, _) {
+      final c = AppColors.of(context);
+      return SettingsGroup(
+        title: 'Discover',
+        footer: SuggestNearbyGroup.explanation,
+        children: [
+          SwitchListTile(
+            secondary: const SettingsIcon(Icons.place_outlined),
+            title: const Text('Suggest me to players nearby'),
+            value: vm.on ?? false,
+            onChanged: vm.on == null || vm.set.running ? null : vm.set.execute,
+          ),
+          if (vm.shownAs case final line?)
+            ListTile(
+              leading: ExcludeSemantics(
+                child: SizedBox(
+                  width: 32,
+                  child: Icon(Icons.info_outline, size: 18, color: c.accent),
+                ),
+              ),
+              title: Text(line),
+            ),
+        ],
+      );
+    },
+  );
+}

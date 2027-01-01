@@ -12,6 +12,7 @@ import '../../../domain/models/follow_list.dart';
 import '../../../domain/models/nearby.dart';
 import '../../../domain/models/team.dart';
 import '../../../utils/result.dart';
+import 'location_picker_viewmodel.dart';
 
 enum NearbyStatus {
   /// No section at all: the server has no "Near you".
@@ -121,6 +122,23 @@ class NearbyViewModel extends ChangeNotifier {
 
   bool get _signedIn => !_disposed && _auth.currentUser?.uid == _uid;
 
+  /// Where permission stands, without asking.
+  Future<LocationAccess> _access() async {
+    try {
+      return await _location.checkAccess();
+    } on Object {
+      return LocationAccess.denied;
+    }
+  }
+
+  /// A fresh "Choose a location" sheet.
+  LocationPickerViewModel newPicker() =>
+      LocationPickerViewModel(nearbyRepository: _nearby, miles: miles);
+
+  /// The profile text last resolved, and what it meant: Discover opens
+  /// often, and the text rarely changes.
+  (String, Place?)? _resolved;
+
   void _changed() {
     if (!_disposed) notifyListeners();
   }
@@ -181,7 +199,7 @@ class NearbyViewModel extends ChangeNotifier {
     if (_choice.mode == NearbyMode.chosen) {
       if (_choice.place case final p?) return _Found(p);
     }
-    final access = await _location.checkAccess();
+    final access = await _access();
     if (access == LocationAccess.granted) {
       final saved = _choice.mode == NearbyMode.current ? _choice.place : null;
       if (_fresh(_choice.locatedAt)) {
@@ -227,11 +245,16 @@ class NearbyViewModel extends ChangeNotifier {
     } on Object {
       return const _Nowhere();
     }
-    return switch (await _nearby.resolveText(text)) {
-      Ok(value: final p?) => _Found(p),
-      Ok() => const _Nowhere(),
-      Error(:final error) => _Failed(error),
-    };
+    if (_resolved case (final known, final place) when known == text) {
+      return place == null ? const _Nowhere() : _Found(place);
+    }
+    switch (await _nearby.resolveText(text)) {
+      case Ok(value: final place):
+        _resolved = (text, place);
+        return place == null ? const _Nowhere() : _Found(place);
+      case Error(:final error):
+        return _Failed(error);
+    }
   }
 
   static bool _missing(Object error) =>
@@ -340,7 +363,7 @@ class NearbyViewModel extends ChangeNotifier {
 
   /// The system settings, to turn location on.
   Future<void> openLocationSettings() async {
-    final access = await _location.checkAccess();
+    final access = await _access();
     await _location.openSettings(
       access == LocationAccess.serviceOff
           ? LocationAccess.serviceOff
