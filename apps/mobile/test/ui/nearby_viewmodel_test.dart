@@ -341,6 +341,19 @@ void main() {
       expect(repo.positions, hasLength(2));
     });
 
+    test('a 404 from Use my current location hides it', () async {
+      location.access = LocationAccess.denied;
+      final vm = build();
+      await vm.choose(boulder, 25);
+      location.access = LocationAccess.granted;
+      repo.nearestError = notFound;
+      await vm.useCurrentLocation(25);
+      expect(vm.status, NearbyStatus.hidden);
+      expect(vm.page, isNull);
+      await vm.opened();
+      expect(repo.positions, hasLength(1), reason: 'not asked again at once');
+    });
+
     const unknown = ApiException(unknownPlaceCode, 'Choose a place again.');
 
     test('an unknown chosen place is forgotten: back to the device', () async {

@@ -148,7 +148,27 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
   final _text = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    widget.viewModel.addListener(_closeIfHidden);
+  }
+
+  bool _closed = false;
+
+  /// The server turned out to have no "Near you": the sheet goes with the
+  /// section.
+  void _closeIfHidden() {
+    if (_closed || widget.viewModel.status != NearbyStatus.hidden) return;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isFirst || !route.isActive) return;
+    _closed = true;
+    final navigator = Navigator.of(context);
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
+
+  @override
   void dispose() {
+    widget.viewModel.removeListener(_closeIfHidden);
     _picker.dispose();
     _text.dispose();
     super.dispose();

@@ -105,7 +105,11 @@ class _NearbySectionState extends State<NearbySection> {
       ],
       NearbyStatus.firstVisit => [_FirstVisit(viewModel: vm)],
       NearbyStatus.offline => [
-        ErrorState(title: "You're offline", error: vm.error, onRetry: vm.retry),
+        ErrorState(
+          title: "You're offline",
+          error: _unreachable,
+          onRetry: vm.retry,
+        ),
       ],
       NearbyStatus.error when vm.accountIncomplete => [
         ErrorState(
@@ -169,7 +173,11 @@ class _Loading extends StatelessWidget {
   );
 }
 
-/// Over results that couldn't be read again (the website's words).
+/// No connection (the website's words).
+const _unreachable =
+    "Couldn't reach Hylite. Check your connection and try again.";
+
+/// Over results that couldn't be read again.
 class _OfflineLine extends StatelessWidget {
   const _OfflineLine();
 
@@ -179,7 +187,7 @@ class _OfflineLine extends StatelessWidget {
     child: Semantics(
       liveRegion: true,
       child: Text(
-        "You're offline. Check your connection and try again.",
+        _unreachable,
         style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
       ),
     ),

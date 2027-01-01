@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/nearby/nearby_repository.dart';
+import '../../../data/services/api_client.dart';
 import '../../../domain/models/nearby.dart';
 import '../../../utils/result.dart';
 
@@ -12,6 +13,7 @@ class LocationPickerViewModel extends ChangeNotifier {
   LocationPickerViewModel({
     required NearbyRepository nearbyRepository,
     int miles = defaultNearbyMiles,
+    this.onMissing,
   }) : _nearby = nearbyRepository,
        _miles = miles;
 
@@ -19,6 +21,9 @@ class LocationPickerViewModel extends ChangeNotifier {
   static const searchDelay = Duration(milliseconds: 300);
 
   final NearbyRepository _nearby;
+
+  /// The server has no place search (404): "Near you" goes.
+  final void Function(Object error)? onMissing;
   Timer? _debounce;
   int _generation = 0;
   bool _disposed = false;
@@ -108,7 +113,11 @@ class LocationPickerViewModel extends ChangeNotifier {
         _pickFirst = false;
       case Error(:final error):
         _results = const [];
-        _error = error;
+        if (error is ApiException && error.code == 'not_found') {
+          onMissing?.call(error);
+        } else {
+          _error = error;
+        }
     }
     notifyListeners();
   }
