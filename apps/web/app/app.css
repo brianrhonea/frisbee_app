@@ -2030,3 +2030,8 @@ mark.mention.mention-me { background: color-mix(in srgb, var(--accent) 24%, tran
 .embedded-onboarding { min-height: 320px; }
 /* A page inside the app's WebView (/embed/*): nothing but the page. */
 .embed-frame { min-height: 100vh; padding: var(--space-lg); background: var(--bg); }
+
+/* Rankings: back to Discover, as the app's back button. */
+.rankings-page .back-link { margin: 0 0 4px; font-size: 0.9rem; }
+.rankings-page .back-link a { display: inline-flex; align-items: center; min-height: 44px; padding-right: 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.rankings-page .back-link a:hover { color: var(--ink); text-decoration: underline; }
