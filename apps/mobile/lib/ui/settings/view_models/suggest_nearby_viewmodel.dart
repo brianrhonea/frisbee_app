@@ -15,17 +15,12 @@ class SuggestNearbyViewModel extends ChangeNotifier {
     required NearbyRepository nearbyRepository,
     required AuthRepository authRepository,
     ProfileRepository? profileRepository,
-  }) : _nearby = nearbyRepository {
+  }) : _nearby = nearbyRepository,
+       _uid = authRepository.currentUser?.uid {
     set = Command1<void, bool>(_set);
-    final uid = authRepository.currentUser?.uid;
+    final uid = _uid;
     if (uid == null) return;
-    _subs.add(
-      _nearby.watchSuggestNearby(uid).listen((on) {
-        _saved = on;
-        _pending = null;
-        notifyListeners();
-      }, onError: (Object _) {}),
-    );
+    _watch(uid);
     if (profileRepository != null) {
       _subs.add(
         profileRepository.watchProfile(uid).listen((p) {
@@ -38,6 +33,40 @@ class SuggestNearbyViewModel extends ChangeNotifier {
   }
 
   final NearbyRepository _nearby;
+  final String? _uid;
+  StreamSubscription<bool>? _setting;
+  Object? _readError;
+
+  void _watch(String uid) {
+    _setting = _nearby
+        .watchSuggestNearby(uid)
+        .listen(
+          (on) {
+            _saved = on;
+            _pending = null;
+            _readError = null;
+            notifyListeners();
+          },
+          onError: (Object e) {
+            _readError = e;
+            notifyListeners();
+          },
+        );
+  }
+
+  /// Why the setting couldn't be read, while it still isn't known.
+  Object? get loadError => on == null ? _readError : null;
+
+  /// Reads the setting again.
+  void retry() {
+    final uid = _uid;
+    if (uid == null) return;
+    _setting?.cancel();
+    _readError = null;
+    notifyListeners();
+    _watch(uid);
+  }
+
   final List<StreamSubscription<Object?>> _subs = [];
   bool _disposed = false;
 
@@ -88,6 +117,7 @@ class SuggestNearbyViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     set.dispose();
+    _setting?.cancel();
     for (final s in _subs) {
       s.cancel();
     }

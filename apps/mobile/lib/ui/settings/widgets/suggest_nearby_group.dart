@@ -58,12 +58,36 @@ class _SuggestNearbyGroupState extends State<SuggestNearbyGroup> {
         title: 'Discover',
         footer: SuggestNearbyGroup.explanation,
         children: [
-          SwitchListTile(
-            secondary: const SettingsIcon(Icons.place_outlined),
-            title: const Text('Suggest me to players nearby'),
-            value: vm.on ?? false,
-            onChanged: vm.on == null || vm.set.running ? null : vm.set.execute,
-          ),
+          if (vm.loadError != null) ...[
+            const ListTile(
+              leading: SettingsIcon(Icons.place_outlined),
+              title: Text('Suggest me to players nearby'),
+              subtitle: Text("Couldn't check whether you're being suggested."),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: vm.set.running
+                        ? null
+                        : () => vm.set.execute(false),
+                    child: const Text('Turn off'),
+                  ),
+                  TextButton(onPressed: vm.retry, child: const Text('Retry')),
+                ],
+              ),
+            ),
+          ] else
+            SwitchListTile(
+              secondary: const SettingsIcon(Icons.place_outlined),
+              title: const Text('Suggest me to players nearby'),
+              value: vm.on ?? false,
+              onChanged: vm.on == null || vm.set.running
+                  ? null
+                  : vm.set.execute,
+            ),
           if (vm.shownAs case final line?)
             ListTile(
               leading: ExcludeSemantics(

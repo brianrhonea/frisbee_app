@@ -119,6 +119,8 @@ class FakeNearbyRepository implements NearbyRepository {
   final suggest = StreamController<bool>.broadcast();
   bool suggestOn = false;
   Exception? suggestError;
+  Exception? suggestReadError;
+  int suggestReads = 0;
   final suggestWrites = <bool>[];
 
   static const _places = {
@@ -182,6 +184,8 @@ class FakeNearbyRepository implements NearbyRepository {
 
   @override
   Stream<bool> watchSuggestNearby(String uid) async* {
+    suggestReads++;
+    if (suggestReadError case final e?) throw e;
     yield suggestOn;
     yield* suggest.stream;
   }

@@ -52,6 +52,7 @@ import '../data/repositories/post_comment/post_comment_repository.dart';
 import '../data/repositories/post_comment/post_comment_repository_firebase.dart';
 import '../data/repositories/profile/profile_repository.dart';
 import '../data/repositories/profile/profile_repository_firebase.dart';
+import '../data/repositories/route_privacy/route_privacy_repository.dart';
 import '../data/repositories/playbook/play_repository.dart';
 import '../data/repositories/playbook/play_repository_firebase.dart';
 import '../data/repositories/stats/stats_repository.dart';
@@ -285,10 +286,15 @@ List<SingleChildWidget> get firebaseProviders => [
   Provider<YouTubeInfoService>(create: (_) => YouTubeInfoService()),
   Provider<GeocodingService>(create: (_) => GeocodingService()),
   Provider<LocationService>(create: (_) => GeolocatorLocationService()),
+  // Places the hidden circles around a posted route's start and finish.
+  Provider(create: (_) => RoutePrivacyRepository(SharedPreferencesService())),
   // App-wide so a recording keeps going while the user browses.
   ChangeNotifierProvider(
-    create: (context) =>
-        WorkoutRecorder(location: context.read<LocationService>()),
+    create: (context) => WorkoutRecorder(
+      location: context.read<LocationService>(),
+      // Throws the recording away when the account changes.
+      auth: context.read<AuthRepository>(),
+    ),
   ),
   Provider<GroupTournamentRepository>(
     create: (_) => GroupTournamentRepositoryFirebase(),
@@ -347,7 +353,10 @@ List<SingleChildWidget> get firebaseProviders => [
       api: context.read<ApiClient?>(),
       // The same folder as the shared cache, so sign-out clears it, but
       // kept until changed rather than for a week.
-      cache: JsonCache(maxAge: const Duration(days: 3650)),
+      cache: JsonCache(
+        maxAge: const Duration(days: 3650),
+        shareWith: context.read<JsonCache>(),
+      ),
       prefs: SharedPreferencesService(),
     ),
   ),

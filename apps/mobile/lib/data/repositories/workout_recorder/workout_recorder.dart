@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/models/workout.dart';
 import '../../../domain/models/workout_route.dart';
 import '../../services/location_service.dart';
+import '../auth/auth_repository.dart';
 
 enum RecorderState {
   /// Not using the GPS.
@@ -22,12 +23,21 @@ enum RecorderState {
 
 /// The run or ride being recorded. One for the whole app, so recording
 /// carries on while the user looks at other pages.
+///
+/// A recording belongs to the account signed in while it was made: when
+/// that account signs out, is deleted or is replaced, it is thrown away and
+/// the GPS turned off.
 class WorkoutRecorder extends ChangeNotifier {
   WorkoutRecorder({
     required LocationService location,
+    AuthRepository? auth,
     @visibleForTesting DateTime Function()? clock,
   }) : _location = location,
-       _clock = clock ?? DateTime.now;
+       _auth = auth,
+       _clock = clock ?? DateTime.now {
+    _uid = auth?.currentUser?.uid;
+    auth?.addListener(_onAuth);
+  }
 
   /// Fixes less accurate than this are ignored.
   static const maxAccuracy = 35.0;
@@ -39,7 +49,27 @@ class WorkoutRecorder extends ChangeNotifier {
   static const minStep = 3.0;
 
   final LocationService _location;
+  final AuthRepository? _auth;
   final DateTime Function() _clock;
+
+  /// Who is signed in, as far as known.
+  String? _uid;
+
+  /// Goes up with each change of account, so that a permission answered
+  /// afterwards doesn't turn the GPS on.
+  int _account = 0;
+
+  void _onAuth() {
+    final uid = _auth!.currentUser?.uid;
+    if (uid == _uid) return;
+    // No user before sign-in is resolved only means "not known yet".
+    if (uid == null && !_auth.isReady) return;
+    final had = _uid != null;
+    _uid = uid;
+    if (!had) return;
+    _account++;
+    discard();
+  }
 
   StreamSubscription<LocationFix>? _sub;
   RecorderState _state = RecorderState.idle;
@@ -105,9 +135,10 @@ class WorkoutRecorder extends ChangeNotifier {
   /// can't.
   Future<LocationAccess> prepare() async {
     if (_state != RecorderState.idle) return LocationAccess.granted;
+    final account = _account;
     final access = await _location.requestAccess();
     if (access != LocationAccess.granted) return access;
-    if (_state != RecorderState.idle) return access;
+    if (account != _account || _state != RecorderState.idle) return access;
     _state = RecorderState.ready;
     _listen();
     notifyListeners();
@@ -200,6 +231,7 @@ class WorkoutRecorder extends ChangeNotifier {
     _since = null;
     _result = null;
     _lastFix = null;
+    _gpsError = null;
     _state = RecorderState.idle;
     notifyListeners();
   }
@@ -251,6 +283,7 @@ class WorkoutRecorder extends ChangeNotifier {
 
   @override
   void dispose() {
+    _auth?.removeListener(_onAuth);
     _stopListening();
     super.dispose();
   }
