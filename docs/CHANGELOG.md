@@ -147,6 +147,7 @@ Plain-language notes for testers are in
 - A community's linked teams sit inside its card, folded behind an "N teams" row (folded at first, whatever
   the number; before, three or fewer showed loose under the card).
 - Discover's Jump in options are outlined buttons, as the website's.
+- Home's + menu has "Record a workout" (phones only, so no website counterpart); during a recording it shows its clock.
 - The Flutter tests run on Linux: the test font helper looped forever there, which hung GitHub's `analyze-and-test` on
   every run. That check now also stops after 30 minutes.
 - No data, rules or API change. Website: 0.99.14. Tests: `test/ui/cover_cards_screens_test.dart`, `test/ui/teams_h4_test.dart`.

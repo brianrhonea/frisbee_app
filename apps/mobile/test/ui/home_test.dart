@@ -25,9 +25,14 @@ import 'package:frisbee_app/data/repositories/team/team_repository.dart';
 import 'package:frisbee_app/ui/core/ui/event_card.dart';
 import 'package:frisbee_app/ui/core/ui/summary_tiles.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:frisbee_app/data/repositories/workout_recorder/workout_recorder.dart';
+import 'package:frisbee_app/data/services/location_service.dart';
+import 'package:frisbee_app/routing/routes.dart';
 import '../testing/fakes.dart';
 import '../ui_harness/harness.dart';
 import '../testing/social_fakes.dart';
+import '../data/workout_recorder_test.dart';
 
 TeamEvent event(String id, String title, EventType type, DateTime at) =>
     TeamEvent(id: id, title: title, type: type, startsAt: at);
@@ -907,5 +912,86 @@ void main() {
         );
       },
     );
+
+    // After the goldens: each Home built moves the composer's prompt on by one.
+    /// Home with a router and [recorder], its + menu open.
+    Future<void> openAdd(WidgetTester tester, WorkoutRecorder recorder) async {
+      addTearDown(recorder.dispose);
+      final vm = await tester.runAsync(load);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<WorkoutRecorder?>.value(
+          value: recorder,
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.dark,
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: '/', builder: (_, _) => home(vm!)),
+                GoRoute(
+                  path: Routes.recordWorkout,
+                  builder: (_, _) => const Text('The recorder'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the + button opens the workout recorder', (tester) async {
+      await loadAppFonts(tester);
+      await openAdd(tester, WorkoutRecorder(location: FakeLocationService()));
+      expect(find.text('Record a workout'), findsOneWidget);
+      if (goldenSkip == null) {
+        await expectLater(
+          find.byType(BottomSheet),
+          matchesGoldenFile('goldens/home_add_menu.dark.390.png'),
+        );
+      }
+      await tester.tap(find.byKey(const Key('add-record')));
+      await tester.pumpAndSettle();
+      expect(find.text('The recorder'), findsOneWidget);
+    });
+
+    testWidgets('the + button leads back to a recording in progress', (
+      tester,
+    ) async {
+      final location = FakeLocationService();
+      var now = DateTime(2026, 11, 2, 7);
+      final recorder = WorkoutRecorder(location: location, clock: () => now);
+      await tester.runAsync(recorder.prepare);
+      location.fixes!.add(
+        LocationFix(lat: 40, lng: -105, accuracy: 5, time: now),
+      );
+      await tester.pump();
+      recorder.start();
+      now = now.add(const Duration(minutes: 12, seconds: 4));
+      recorder.pause();
+      await openAdd(tester, recorder);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('add-record')),
+          matching: find.text('Paused · 12:04'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Record a workout'), findsNothing);
+    });
+
+    testWidgets("recording isn't offered where the phone GPS isn't", (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      await openAdd(tester, WorkoutRecorder(location: FakeLocationService()));
+      expect(find.text('New post'), findsOneWidget);
+      expect(find.byKey(const Key('add-record')), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }

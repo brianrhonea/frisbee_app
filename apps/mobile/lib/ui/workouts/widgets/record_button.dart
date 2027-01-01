@@ -7,6 +7,27 @@ import '../../../domain/models/workout_route.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/platform_support.dart';
 
+/// What a way into the recorder says: [idle] normally, or how the current
+/// recording is going ([active]), so the user can find their way back to it.
+({String label, bool active}) recordStatus(
+  WorkoutRecorder? recorder, {
+  String idle = 'Record',
+}) => switch (recorder?.state) {
+  RecorderState.recording => (
+    label: 'Recording · ${formatClock(recorder!.elapsed)}',
+    active: true,
+  ),
+  RecorderState.paused => (
+    label: 'Paused · ${formatClock(recorder!.elapsed)}',
+    active: true,
+  ),
+  RecorderState.finished => (
+    label: 'Share your ${recorder!.activity.label.toLowerCase()}',
+    active: true,
+  ),
+  _ => (label: idle, active: false),
+};
+
 /// Opens the GPS recorder. While a recording is going it says so, so the
 /// user can find their way back to it. Nothing on platforms that can't
 /// record.
@@ -29,18 +50,7 @@ class RecordWorkoutButton extends StatelessWidget {
     if (!PlatformSupport.recordWorkouts) return const SizedBox.shrink();
     // Optional so pages built without it (tests) still render.
     final recorder = context.watch<WorkoutRecorder?>();
-    final label = switch (recorder?.state) {
-      RecorderState.recording =>
-        'Recording · ${formatClock(recorder!.elapsed)}',
-      RecorderState.paused => 'Paused · ${formatClock(recorder!.elapsed)}',
-      RecorderState.finished =>
-        'Share your ${recorder!.activity.label.toLowerCase()}',
-      _ => 'Record',
-    };
-    final active =
-        recorder != null &&
-        recorder.state != RecorderState.idle &&
-        recorder.state != RecorderState.ready;
+    final (:label, :active) = recordStatus(recorder);
     final icon = Icon(
       active ? Icons.fiber_manual_record : Icons.route_outlined,
       size: 18,
