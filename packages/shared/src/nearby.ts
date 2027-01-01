@@ -56,6 +56,8 @@ export interface NearbyListing {
   place: string;
   /** Whole miles between the two cities; null when it's the same city (the card shows no distance). */
   miles: number | null;
+  /** Present when the member already asked to join: the card shows "Requested". */
+  requested?: true;
 }
 
 /** An athlete who chose to be suggested. Never a distance. */
@@ -67,6 +69,9 @@ export interface NearbyAthlete {
   place: string;
 }
 
+/** The `error.code` of the 400 for a place the list no longer has (a 404 only ever means an older server). */
+export const unknownPlaceCode = "unknown_place";
+
 export interface NearbyPage {
   place: Place;
   miles: NearbyMiles;
@@ -74,7 +79,7 @@ export interface NearbyPage {
   communities: NearbyListing[];
   teams: NearbyListing[];
   athletes: NearbyAthlete[];
-  /** Only when there are no communities and no teams: up to 10 communities beyond [miles], nearest first. */
+  /** Only when there are no communities and no teams: up to 10 communities beyond [miles] and within 500 miles, nearest first. */
   farther: NearbyListing[];
 }
 
