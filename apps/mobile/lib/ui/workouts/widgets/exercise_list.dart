@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -14,8 +16,10 @@ void announce(BuildContext context, String message) {
 }
 
 /// A workout's exercises, one line each: name, "3 × 5 · 185 lb" and a
-/// remove button. Tapping a line changes it.
-class ExerciseList extends StatelessWidget {
+/// remove button. Tapping a line changes it. After a removal the focus
+/// goes to the next line, else the previous, else [emptied]; while a box is
+/// being typed in it stays there, and the keyboard with it.
+class ExerciseList extends StatefulWidget {
   const ExerciseList({
     super.key,
     required this.exercises,
@@ -23,6 +27,7 @@ class ExerciseList extends StatelessWidget {
     required this.onRemove,
     this.marked,
     this.footer,
+    this.emptied,
   });
 
   final List<WorkoutExercise> exercises;
@@ -35,12 +40,53 @@ class ExerciseList extends StatelessWidget {
   /// A last row, under the lines.
   final Widget? footer;
 
+  /// Takes the focus once the last line is removed.
+  final FocusNode? emptied;
+
+  @override
+  State<ExerciseList> createState() => _ExerciseListState();
+}
+
+class _ExerciseListState extends State<ExerciseList> {
+  final _lines = <FocusNode>[];
+
+  @override
+  void dispose() {
+    for (final node in _lines) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _remove(int i) {
+    widget.onRemove(i);
+    // Once the list is rebuilt without it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Moving the focus off a text box would close the keyboard; and
+      // putting it on one would open it.
+      final typing =
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<EditableText>() !=
+          null;
+      if (typing) return;
+      final left = widget.exercises.length;
+      final next = left == 0 ? widget.emptied : _lines[math.min(i, left - 1)];
+      next?.requestFocus();
+    });
+    // The page drops this list with its last line.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    while (_lines.length < widget.exercises.length) {
+      _lines.add(FocusNode(debugLabel: 'exercise line'));
+    }
     final rows = [
-      for (final (i, e) in exercises.indexed) _line(context, i, e),
-      ?footer,
+      for (final (i, e) in widget.exercises.indexed) _line(context, i, e),
+      ?widget.footer,
     ];
     return Material(
       color: c.card,
@@ -63,7 +109,7 @@ class ExerciseList extends StatelessWidget {
 
   Widget _line(BuildContext context, int i, WorkoutExercise e) {
     final c = AppColors.of(context);
-    final isMarked = i == marked;
+    final isMarked = i == widget.marked;
     return Ink(
       color: isMarked ? c.accentSoft : null,
       child: Row(
@@ -74,7 +120,8 @@ class ExerciseList extends StatelessWidget {
                 button: true,
                 selected: isMarked,
                 child: InkWell(
-                  onTap: () => onTap(i),
+                  focusNode: _lines[i],
+                  onTap: () => widget.onTap(i),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 52),
                     child: Padding(
@@ -116,7 +163,7 @@ class ExerciseList extends StatelessWidget {
             tooltip: 'Remove ${e.name}',
             iconSize: 18,
             color: c.muted,
-            onPressed: () => onRemove(i),
+            onPressed: () => _remove(i),
             icon: const Icon(Icons.close),
           ),
         ],

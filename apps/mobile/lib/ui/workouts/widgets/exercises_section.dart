@@ -29,10 +29,25 @@ Future<void> openExercises(
 }
 
 /// "Exercises" in a composer: the lines, then "Add exercises".
-class ExercisesSection extends StatelessWidget {
+class ExercisesSection extends StatefulWidget {
   const ExercisesSection({super.key, required this.viewModel});
 
   final ExercisesViewModel viewModel;
+
+  @override
+  State<ExercisesSection> createState() => _ExercisesSectionState();
+}
+
+class _ExercisesSectionState extends State<ExercisesSection> {
+  ExercisesViewModel get viewModel => widget.viewModel;
+
+  final _addFocus = FocusNode(debugLabel: 'Add exercises');
+
+  @override
+  void dispose() {
+    _addFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -53,30 +68,37 @@ class ExercisesSection extends StatelessWidget {
             ),
           ),
           ExerciseList(
+            emptied: _addFocus,
             exercises: viewModel.exercises,
             onTap: (i) => openExercises(context, viewModel, edit: i),
             onRemove: (i) =>
                 announce(context, '${viewModel.remove(i)} removed'),
-            footer: InkWell(
-              onTap: () => openExercises(context, viewModel),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 52),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.add, size: 20, color: c.accent),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          'Add exercises',
-                          style: AppText.label.copyWith(color: c.accent),
-                        ),
+            footer: MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  focusNode: _addFocus,
+                  onTap: () => openExercises(context, viewModel),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Icon(Icons.add, size: 20, color: c.accent),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              'Add exercises',
+                              style: AppText.label.copyWith(color: c.accent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

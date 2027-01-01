@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
 import 'package:frisbee_app/domain/models/workout.dart';
@@ -359,51 +360,76 @@ void main() {
       expect(await recentExerciseNames(_FailingReads(), testUser.uid), isEmpty);
     });
 
+    test('recent names come from the 20 newest posts only', () async {
+      posts.posts.addAll([
+        for (var i = 1; i <= 21; i++)
+          UserPost(
+            id: 'p$i',
+            authorId: testUser.uid,
+            createdAt: DateTime(2026, 11, i),
+            workout: Workout(
+              durationMinutes: 10,
+              exercises: [WorkoutExercise(name: 'Lift $i')],
+            ),
+          ),
+      ]);
+      final recent = await recentExerciseNames(posts, testUser.uid);
+      expect(recent, hasLength(20));
+      expect(recent.first, 'Lift 21');
+      expect(recent, isNot(contains('Lift 1')));
+    });
+
     test('a line shows only the parts that are set', () {
       expect(squat.summary, '3 × 5 · 185 lb');
       expect(jump.summary, '4 × 6');
       expect(const WorkoutExercise(name: 'a', sets: 3).summary, '3 sets');
       expect(const WorkoutExercise(name: 'a', reps: 8).summary, '8 reps');
+      expect(const WorkoutExercise(name: 'a', sets: 1).summary, '1 set');
+      expect(const WorkoutExercise(name: 'a', reps: 1).summary, '1 rep');
+      expect(
+        const WorkoutExercise(name: 'a', reps: 1, weight: '20 kg').summary,
+        '1 rep · 20 kg',
+      );
       expect(const WorkoutExercise(name: 'a', weight: 'BW').summary, 'BW');
       expect(const WorkoutExercise(name: 'a').summary, '');
     });
   });
 
-  group('Exercises page', () {
-    /// A page with a button that opens the Exercises page over it.
-    Future<void> open(
-      WidgetTester tester,
-      ExercisesViewModel vm, {
-      TargetPlatform? platform,
-      bool dark = false,
-      double textScale = 1,
-    }) async {
-      await tester.pumpWidget(
-        MediaQuery.withClampedTextScaling(
-          minScaleFactor: textScale,
-          maxScaleFactor: textScale,
-          child: app(
-            Builder(
-              builder: (context) => Scaffold(
-                body: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ExercisesScreen(viewModel: vm),
-                    ),
+  /// A page with a button that opens the Exercises page over it.
+  Future<void> open(
+    WidgetTester tester,
+    ExercisesViewModel vm, {
+    TargetPlatform? platform,
+    bool dark = false,
+    double textScale = 1,
+  }) async {
+    await tester.pumpWidget(
+      MediaQuery.withClampedTextScaling(
+        minScaleFactor: textScale,
+        maxScaleFactor: textScale,
+        child: app(
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ExercisesScreen(viewModel: vm),
                   ),
-                  child: const Text('Open'),
                 ),
+                child: const Text('Open'),
               ),
             ),
-            platform: platform,
-            dark: dark,
           ),
+          platform: platform,
+          dark: dark,
         ),
-      );
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-    }
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+  }
 
+  group('Exercises page', () {
     testWidgets('next moves along the boxes and adds, keyboard open', (
       tester,
     ) async {
@@ -485,6 +511,94 @@ void main() {
         tester.takeAnnouncements().map((a) => a.message),
         contains('Box jump removed'),
       );
+    });
+
+    testWidgets('a line does not load over typing that cannot be kept', (
+      tester,
+    ) async {
+      phone(tester);
+      final vm = editor([squat]);
+      await open(tester, vm);
+      await tester.enterText(box('Sets'), '3');
+      await tester.tap(find.text('Back squat'));
+      await tester.pumpAndSettle();
+      expect(vm.editing, isNull);
+      expect(find.text('Name the exercise.'), findsOneWidget);
+      expect(textOf(tester, box('Sets')), '3');
+      expect(textOf(tester, nameBox), isEmpty);
+    });
+
+    testWidgets('Remove while typing keeps the box and the keyboard', (
+      tester,
+    ) async {
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm);
+      await tester.enterText(nameBox, 'Lu');
+      await tester.tap(find.byTooltip('Remove Back squat'));
+      await tester.pumpAndSettle();
+      expect(focused(tester, nameBox), isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(textOf(tester, nameBox), 'Lu');
+    });
+
+    testWidgets('Remove with no keyboard moves to the next line, else the '
+        'one before', (tester) async {
+      phone(tester);
+      final vm = editor([squat, deadlift, jump]);
+      await open(tester, vm);
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pumpAndSettle();
+
+      bool onLine(String name) => Focus.of(
+        tester.element(find.text(name)),
+        scopeOk: true,
+      ).hasPrimaryFocus;
+
+      await tester.tap(find.byTooltip('Remove Romanian deadlift'));
+      await tester.pumpAndSettle();
+      expect(onLine('Box jump'), isTrue);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(find.byTooltip('Remove Box jump'));
+      await tester.pumpAndSettle();
+      expect(onLine('Back squat'), isTrue);
+
+      // The last one: no keyboard out of nowhere.
+      await tester.tap(find.byTooltip('Remove Back squat'));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('at 20 a tapped line brings the box back to Save it', (
+      tester,
+    ) async {
+      phone(tester);
+      final vm = editor([
+        for (var i = 1; i <= 20; i++) WorkoutExercise(name: 'E$i'),
+      ]);
+      await open(tester, vm);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('E2'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+      expect(textOf(tester, nameBox), 'E2');
+      expect(focused(tester, nameBox), isTrue);
+    });
+
+    testWidgets('at 20 removing one does not open the keyboard', (
+      tester,
+    ) async {
+      phone(tester);
+      final vm = editor([
+        for (var i = 1; i <= 20; i++) WorkoutExercise(name: 'E$i'),
+      ]);
+      await open(tester, vm);
+      await tester.tap(find.byTooltip('Remove E1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNWidgets(4));
+      expect(tester.testTextInput.isVisible, isFalse);
     });
 
     testWidgets('Add says what is wrong, next to the box', (tester) async {
@@ -578,48 +692,6 @@ void main() {
       expect(line.top, greaterThan(kToolbarHeight));
     });
 
-    testWidgets('the box sits above the keyboard on a small phone', (
-      tester,
-    ) async {
-      await loadAppFonts(tester);
-      phone(tester);
-      final vm = editor([squat, deadlift]);
-      await open(tester, vm);
-      keyboard(tester);
-      await tester.enterText(nameBox, 'b');
-      await tester.pumpAndSettle();
-      for (final f in [nameBox, box('Sets'), box('Weight'), addButton]) {
-        final r = tester.getRect(f);
-        expect(r.bottom, lessThanOrEqualTo(640 - 300), reason: '$f');
-        expect(r.top, greaterThan(24 + kToolbarHeight), reason: '$f');
-      }
-      expect(find.byType(ActionChip), findsWidgets);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('at 200% text every box can be reached above the keyboard', (
-      tester,
-    ) async {
-      await loadAppFonts(tester);
-      phone(tester);
-      final vm = editor([squat, deadlift]);
-      await open(tester, vm, textScale: 2);
-      keyboard(tester);
-      await tester.enterText(nameBox, 'b');
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(tester.getRect(nameBox).bottom, lessThanOrEqualTo(340));
-      for (final f in [box('Sets'), box('Reps'), box('Weight'), addButton]) {
-        await tester.ensureVisible(f);
-        await tester.pumpAndSettle();
-        expect(tester.getRect(f).bottom, lessThanOrEqualTo(340), reason: '$f');
-      }
-      await tester.tap(addButton);
-      await tester.pumpAndSettle();
-      expect(names(vm), ['Back squat', 'Romanian deadlift', 'b']);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets("iPhone's number keys have no next, so there's a button", (
       tester,
     ) async {
@@ -674,6 +746,8 @@ void main() {
   });
 
   group('the full composer', () {
+    // 420 wide: with the test font, the Photos row needs more than a small
+    // phone has (it fits with the app's).
     PostComposerViewModel composer({String? id}) {
       final vm = PostComposerViewModel(
         postId: id,
@@ -714,7 +788,7 @@ void main() {
     testWidgets('the type is a drop-down of every type, current ticked', (
       tester,
     ) async {
-      phone(tester, height: 900);
+      phone(tester, width: 420, height: 900);
       await pump(tester, composer());
       expect(find.text('Type of workout'), findsOneWidget);
       expect(find.byType(ChoiceChip), findsNothing);
@@ -745,7 +819,7 @@ void main() {
     testWidgets('editing a post keeps its exercises and changes one', (
       tester,
     ) async {
-      phone(tester, height: 900);
+      phone(tester, width: 420, height: 900);
       existing();
       await pump(tester, composer(id: 'w1'));
       expect(find.text('3 × 5 · 185 lb'), findsOneWidget);
@@ -780,10 +854,27 @@ void main() {
       ]);
     });
 
+    testWidgets('removing the last line leaves the focus on Add exercises', (
+      tester,
+    ) async {
+      phone(tester, width: 420, height: 900);
+      existing(workout: const Workout(durationMinutes: 20, exercises: [squat]));
+      await pump(tester, composer(id: 'w1'));
+      await tester.tap(find.byTooltip('Remove Back squat'));
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(
+          tester.element(find.text('Add exercises')),
+          scopeOk: true,
+        ).hasPrimaryFocus,
+        isTrue,
+      );
+    });
+
     testWidgets('a line only looked at leaves nothing to discard', (
       tester,
     ) async {
-      phone(tester, height: 900);
+      phone(tester, width: 420, height: 900);
       existing();
       await pump(tester, composer(id: 'w1'));
       await tester.tap(find.text('Back squat'));
@@ -806,7 +897,7 @@ void main() {
     testWidgets('an exercise added counts as a change to discard', (
       tester,
     ) async {
-      phone(tester, height: 900);
+      phone(tester, width: 420, height: 900);
       await pump(tester, composer());
       await tester.tap(find.text('Add exercises'));
       await tester.pumpAndSettle();
@@ -820,7 +911,7 @@ void main() {
     });
 
     testWidgets("suggests the person's recent ones, read once", (tester) async {
-      phone(tester, height: 900);
+      phone(tester, width: 420, height: 900);
       existing(
         workout: const Workout(
           durationMinutes: 20,
@@ -845,7 +936,8 @@ void main() {
     testWidgets('a recorded workout offers only GPS types, no exercises', (
       tester,
     ) async {
-      phone(tester, height: 900);
+      // The map's credit line needs this much in the test font.
+      phone(tester, width: 700, height: 900);
       existing(
         workout: Workout.recorded(
           activity: WorkoutActivity.run,
@@ -994,7 +1086,76 @@ void main() {
     }
   });
 
-  // Last: they load the app's fonts for the rest of the file.
+  // Last, with the goldens: these load the app's fonts for the rest of the
+  // file, which makes contrast checks unreliable.
+  group('with real fonts', () {
+    testWidgets('the box sits above the keyboard on a small phone', (
+      tester,
+    ) async {
+      await loadAppFonts(tester);
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm);
+      keyboard(tester);
+      await tester.enterText(nameBox, 'b');
+      await tester.pumpAndSettle();
+      for (final f in [nameBox, box('Sets'), box('Weight'), addButton]) {
+        final r = tester.getRect(f);
+        expect(r.bottom, lessThanOrEqualTo(640 - 300), reason: '$f');
+        expect(r.top, greaterThan(24 + kToolbarHeight), reason: '$f');
+      }
+      expect(find.byType(ActionChip), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('at 200% text every box can be reached above the keyboard', (
+      tester,
+    ) async {
+      await loadAppFonts(tester);
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm, textScale: 2);
+      keyboard(tester);
+      await tester.pumpAndSettle();
+      // Really at 200%: the four boxes are on two rows.
+      expect(MediaQuery.textScalerOf(tester.element(nameBox)).scale(14), 28);
+      expect(
+        tester.getRect(box('Weight')).top,
+        greaterThan(tester.getRect(box('Sets')).bottom),
+      );
+      await tester.enterText(nameBox, 'b');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(nameBox).bottom, lessThanOrEqualTo(340));
+      for (final f in [box('Sets'), box('Reps'), box('Weight'), addButton]) {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(f).bottom, lessThanOrEqualTo(340), reason: '$f');
+      }
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      expect(names(vm), ['Back squat', 'Romanian deadlift', 'b']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on the narrowest phone the number boxes keep their names', (
+      tester,
+    ) async {
+      await loadAppFonts(tester);
+      phone(tester, width: 320);
+      await open(tester, editor());
+      for (final label in ['Sets', 'Reps', 'Weight']) {
+        expect(tester.getSize(box(label)).width, greaterThan(56));
+        // Whole, not "Re…".
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: box(label), matching: find.text(label)),
+        );
+        expect(text.didExceedMaxLines, isFalse, reason: label);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('goldens', () {
     for (final theme in GoldenTheme.values) {
       testWidgets('form, page and drop-down, ${theme.name}', (tester) async {

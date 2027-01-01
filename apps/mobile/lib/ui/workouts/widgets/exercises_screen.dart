@@ -32,9 +32,14 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   final _weightFocus = FocusNode();
   final _scroll = ScrollController();
 
+  /// The name takes the focus as the page opens, not when its box comes
+  /// back after a removal at the limit: that would open the keyboard.
+  var _opening = true;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
     _name.addListener(() => vm.setName(_name.text));
     _sets.addListener(() => vm.setSets(_sets.text));
     _reps.addListener(() => vm.setReps(_reps.text));
@@ -320,8 +325,8 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       child: Text(vm.editing == null ? 'Add' : 'Save'),
     );
     const gap = SizedBox(width: 8, height: 8);
-    // Large text: the four don't fit across a phone.
-    final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+    // Too narrow for the four, at this text size, to say what they are.
+    final narrowerThan = MediaQuery.textScalerOf(context).scale(16) * 20;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,39 +337,45 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           focus: _nameFocus,
           label: vm.exercises.isEmpty ? 'First exercise' : 'Next exercise',
           maxLength: WorkoutExercise.maxNameLength,
-          autofocus: true,
+          autofocus: _opening,
           capitals: TextCapitalization.sentences,
           onNext: _setsFocus.requestFocus,
         ),
         gap,
-        if (large) ...[
-          Row(
-            children: [
-              Expanded(child: setsField),
-              gap,
-              Expanded(child: repsField),
-            ],
-          ),
-          gap,
-          Row(
-            children: [
-              Expanded(child: weightField),
-              gap,
-              add,
-            ],
-          ),
-        ] else
-          Row(
-            children: [
-              Expanded(flex: 2, child: setsField),
-              gap,
-              Expanded(flex: 2, child: repsField),
-              gap,
-              Expanded(flex: 3, child: weightField),
-              gap,
-              add,
-            ],
-          ),
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth < narrowerThan
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: setsField),
+                        gap,
+                        Expanded(child: repsField),
+                      ],
+                    ),
+                    gap,
+                    Row(
+                      children: [
+                        Expanded(child: weightField),
+                        gap,
+                        add,
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(flex: 2, child: setsField),
+                    gap,
+                    Expanded(flex: 2, child: repsField),
+                    gap,
+                    Expanded(flex: 3, child: weightField),
+                    gap,
+                    add,
+                  ],
+                ),
+        ),
         if (vm.error != null || vm.editing != null)
           Row(
             children: [

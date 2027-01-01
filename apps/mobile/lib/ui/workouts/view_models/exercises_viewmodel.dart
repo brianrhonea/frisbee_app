@@ -22,6 +22,9 @@ class ExercisesViewModel extends ChangeNotifier {
   static const repsOutOfRange = 'Reps go from 1 to 1,000.';
   static const maxSuggestions = 6;
 
+  /// How many of the person's own posts recent names are read from.
+  static const recentPosts = 20;
+
   final Future<List<String>> Function()? _recentSource;
   var _items = <WorkoutExercise>[];
   var _recent = const <String>[];
@@ -271,7 +274,7 @@ Future<List<String>> recentExerciseNames(
     [uid],
     // A day ahead, so a post stamped by a clock ahead of ours is in.
     before: DateTime.now().add(const Duration(days: 1)),
-    limit: 50,
+    limit: ExercisesViewModel.recentPosts,
     includePrivate: {uid},
   );
   if (result is! Ok<List<UserPost>>) return const [];
