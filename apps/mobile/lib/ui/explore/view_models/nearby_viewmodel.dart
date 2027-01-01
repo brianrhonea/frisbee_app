@@ -186,9 +186,10 @@ class NearbyViewModel extends ChangeNotifier {
   }
 
   Future<void> _open() async {
-    // A page still fresh, or a server without the endpoint asked lately.
-    final settled =
-        _status == NearbyStatus.ready || _status == NearbyStatus.hidden;
+    // A server without the endpoint, asked lately: the device isn't read
+    // and nothing is sent.
+    if (_status == NearbyStatus.hidden && _fresh(_loadedAt)) return;
+    final settled = _status == NearbyStatus.ready;
     final generation = _generation;
     await _restore();
     final found = await _findPlace(generation);

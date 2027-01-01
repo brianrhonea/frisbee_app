@@ -95,6 +95,30 @@ void main() {
       expect(nearby.asked, isTrue);
     });
 
+    testWidgets('Discover reads the place each time its tab shows', (
+      tester,
+    ) async {
+      final nearby = FakeNearbyRepository()..asked = true;
+      final location = FakeNearbyLocation();
+      await pumpFullApp(tester, nearby: nearby, deviceLocation: location);
+      expect(location.checks, 0, reason: 'only Home has shown');
+
+      Future<void> tab(String label) async {
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await tab('Discover');
+      expect(location.checks, 1);
+      expect(location.readings, 1);
+      expect(find.text('Communities to join'), findsOneWidget);
+      await tab('Home');
+      await tab('Discover');
+      expect(location.checks, 2);
+      expect(location.readings, 1, reason: 'within 10 minutes');
+      expect(location.requests, 0);
+    });
+
     testWidgets('not signed out', (tester) async {
       final nearby = FakeNearbyRepository();
       await pumpFullApp(tester, nearby: nearby, signedIn: false);

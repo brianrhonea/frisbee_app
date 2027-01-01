@@ -69,35 +69,14 @@ class NearbyListing {
       if (id is! String || id.isEmpty) return null;
       final miles = json['miles'];
       return NearbyListing(
-        listing: _listing(id, l),
+        // As search reads a directory listing.
+        listing: TeamListing.fromMap(id, l.cast<String, dynamic>()),
         place: place,
         miles: miles is num ? miles.round() : null,
         requested: json['requested'] == true,
       );
     }
     return null;
-  }
-
-  static TeamListing _listing(String id, Map<Object?, Object?> m) {
-    String text(String key) => m[key] is String ? m[key] as String : '';
-    final kind = TeamKind.values.asNameMap()[text('kind')] ?? TeamKind.team;
-    return TeamListing(
-      id: id,
-      name: text('name'),
-      division: Division.values.asNameMap()[text('division')] ?? Division.mixed,
-      level:
-          CompetitionLevel.values.asNameMap()[text('level')] ??
-          CompetitionLevel.club,
-      city: text('city'),
-      kind: kind,
-      description: text('description'),
-      requiresApproval: m['requiresApproval'] == true,
-      publicPage: m['publicPage'] != false,
-      allowJoinRequests: m['allowJoinRequests'] == true,
-      coverPreset: m['coverPreset'] is String
-          ? m['coverPreset'] as String
-          : null,
-    );
   }
 
   final TeamListing listing;

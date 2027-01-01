@@ -308,7 +308,13 @@ void main() {
       repo.nearestError = notFound;
       final vm = build();
       await vm.opened();
+      await vm.opened();
       expect(vm.status, NearbyStatus.hidden);
+      expect(location.readings, 1, reason: 'not read again at once');
+      expect(repo.positions, hasLength(1));
+      now = now.add(const Duration(minutes: 11));
+      await vm.opened();
+      expect(repo.positions, hasLength(2));
     });
 
     const unknown = ApiException(unknownPlaceCode, 'Choose a place again.');

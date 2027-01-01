@@ -68,6 +68,9 @@ Future<AppFakes> pumpFullApp(
 
   /// Provides "Near you"; without it there is no section and no ask.
   NearbyRepository? nearby,
+
+  /// The device's location, when a test wants to watch it.
+  LocationService? deviceLocation,
 }) async {
   final location = FakeLocationService();
   late FakeUserPostRepository userPosts;
@@ -152,7 +155,7 @@ Future<AppFakes> pumpFullApp(
           value: FakeVoiceRepository(),
         ),
         Provider<YouTubeInfoService>.value(value: FakeYouTubeInfoService()),
-        Provider<LocationService>.value(value: location),
+        Provider<LocationService>.value(value: deviceLocation ?? location),
         if (nearby != null) Provider<NearbyRepository>.value(value: nearby),
         ChangeNotifierProvider<WorkoutRecorder>(
           create: (_) => WorkoutRecorder(location: location),
