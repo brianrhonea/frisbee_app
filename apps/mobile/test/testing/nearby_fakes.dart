@@ -17,7 +17,9 @@ NearbyListing community(
   String place = 'Denver, CO',
   int? miles,
   TeamKind kind = TeamKind.community,
+  bool requested = false,
 }) => NearbyListing(
+  requested: requested,
   listing: TeamListing(
     id: id,
     name: name,
@@ -96,6 +98,9 @@ class FakeNearbyRepository implements NearbyRepository {
   /// The page for a place; by default Denver's, moved to the place asked.
   NearbyPage Function(String placeId, int miles)? pageFor;
   Exception? nearbyError;
+
+  /// Errors for one place id only.
+  final errorFor = <String, Exception>{};
   final loads = <(String, int)>[];
 
   /// While set for a place id, its load waits for it.
@@ -141,7 +146,7 @@ class FakeNearbyRepository implements NearbyRepository {
   Future<Result<NearbyPage>> nearby(String placeId, int miles) async {
     loads.add((placeId, miles));
     await gates[placeId]?.future;
-    if (nearbyError case final e?) return Result.error(e);
+    if (errorFor[placeId] ?? nearbyError case final e?) return Result.error(e);
     return Result.ok(
       pageFor?.call(placeId, miles) ??
           denverPage(place: _places[placeId] ?? denver, miles: miles),

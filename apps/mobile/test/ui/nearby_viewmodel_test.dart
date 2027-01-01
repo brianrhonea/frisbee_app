@@ -311,6 +311,44 @@ void main() {
       expect(vm.status, NearbyStatus.hidden);
     });
 
+    const unknown = ApiException(unknownPlaceCode, 'Choose a place again.');
+
+    test('an unknown chosen place is forgotten: back to the device', () async {
+      repo.saved[testUser.uid] = const NearbyChoice(
+        mode: NearbyMode.chosen,
+        place: boulder,
+        miles: 50,
+      );
+      repo.errorFor['p-boulder'] = unknown;
+      final vm = build();
+      await vm.opened();
+      expect(vm.status, NearbyStatus.ready);
+      expect(vm.mode, NearbyMode.current);
+      expect(vm.place, denver);
+      expect(vm.miles, 50);
+      expect(repo.saved[testUser.uid]!.place, denver);
+      expect(repo.loads, [('p-boulder', 50), ('p-denver', 50)]);
+    });
+
+    test('an unknown place with nothing else: the first-visit card', () async {
+      location.access = LocationAccess.denied;
+      repo.errorFor['p-boulder'] = unknown;
+      final vm = build();
+      await vm.choose(boulder, 25);
+      expect(vm.status, NearbyStatus.firstVisit);
+      expect(vm.place, isNull);
+      expect(repo.saved[testUser.uid]!.place, isNull);
+      expect(repo.saved[testUser.uid]!.mode, NearbyMode.current);
+    });
+
+    test('a place refused again and again stops there', () async {
+      repo.errorFor['p-denver'] = unknown;
+      final vm = build();
+      await vm.opened().timeout(const Duration(seconds: 2));
+      expect(vm.status, NearbyStatus.firstVisit);
+      expect(repo.loads, hasLength(2));
+    });
+
     test('offline, then Retry', () async {
       repo.nearbyError = offline;
       final vm = build();
@@ -410,6 +448,20 @@ void main() {
       // Twice sends once.
       await vm.join(listing('c1'));
       expect(teams.joins, ['c1']);
+    });
+
+    test('a request already waiting shows, and sends nothing', () async {
+      repo.pageFor = (_, miles) => NearbyPage(
+        place: denver,
+        miles: miles,
+        communities: [
+          community('c9', 'Asked Club', approval: true, requested: true),
+        ],
+      );
+      await vm.setMiles(50);
+      expect(vm.doneFor('c9'), NearbyDone.requested);
+      await vm.join(listing('c9'));
+      expect(teams.requests, isEmpty);
     });
 
     test('a private athlete is requested', () async {

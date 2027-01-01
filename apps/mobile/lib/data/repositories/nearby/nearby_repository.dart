@@ -26,8 +26,8 @@ abstract class NearbyRepository {
   /// What is around [placeId] (`GET /v1/me/nearby`).
   Future<Result<NearbyPage>> nearby(String placeId, int miles);
 
-  /// The city a profile's Location text means, or null when it isn't clear
-  /// (never guessed).
+  /// The city a profile's Location text means: the place search's answer
+  /// when it has exactly one, else null (never guessed).
   Future<Result<Place?>> resolveText(String text);
 
   /// [uid]'s place, distance and mode on this device.
@@ -135,110 +135,13 @@ class NearbyRepositoryApi implements NearbyRepository {
     final q = text.trim();
     if (q.length < placeQueryMin) return const Result.ok(null);
     return switch (await searchPlaces(q)) {
-      Ok(:final value) => Result.ok(matchPlace(q, value)),
+      // Only an answer with one place: anything else is unclear.
+      Ok(:final value) => Result.ok(
+        value.length == 1 ? value.single.place : null,
+      ),
       Error(:final error) => Result.error(error),
     };
   }
-
-  /// The one place in [matches] that [text] clearly means: a ZIP code's own
-  /// city; the city in the state or country [text] names; or, with neither,
-  /// the only city of that name.
-  static Place? matchPlace(String text, List<PlaceMatch> matches) {
-    String plain(String s) => s
-        .toLowerCase()
-        .replaceAll('.', '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    var wanted = plain(
-      text,
-    ).replaceFirst(RegExp(r',? (usa|us|united states)$'), '');
-    if (RegExp(r'^\d{5}$').hasMatch(wanted)) {
-      return matches
-          .where((m) => m.detail == 'ZIP code $wanted')
-          .firstOrNull
-          ?.place;
-    }
-    String city;
-    String? region;
-    if (wanted.contains(',')) {
-      final parts = wanted.split(',');
-      city = parts.first.trim();
-      region = parts.sublist(1).join(',').trim();
-    } else {
-      // "Denver CO".
-      final words = wanted.split(' ');
-      if (words.length > 1 && _states.containsValue(words.last)) {
-        city = words.sublist(0, words.length - 1).join(' ');
-        region = words.last;
-      } else {
-        city = wanted;
-      }
-    }
-    if (region != null) region = _states[region] ?? region;
-    final found = [
-      for (final m in matches)
-        if (plain(m.place.label).split(', ') case [
-          final c,
-          ...final rest,
-        ] when c == city && (region == null || rest.join(', ') == region))
-          m.place,
-    ];
-    return found.length == 1 ? found.single : null;
-  }
-
-  static const _states = {
-    'alabama': 'al',
-    'alaska': 'ak',
-    'arizona': 'az',
-    'arkansas': 'ar',
-    'california': 'ca',
-    'colorado': 'co',
-    'connecticut': 'ct',
-    'delaware': 'de',
-    'district of columbia': 'dc',
-    'florida': 'fl',
-    'georgia': 'ga',
-    'hawaii': 'hi',
-    'idaho': 'id',
-    'illinois': 'il',
-    'indiana': 'in',
-    'iowa': 'ia',
-    'kansas': 'ks',
-    'kentucky': 'ky',
-    'louisiana': 'la',
-    'maine': 'me',
-    'maryland': 'md',
-    'massachusetts': 'ma',
-    'michigan': 'mi',
-    'minnesota': 'mn',
-    'mississippi': 'ms',
-    'missouri': 'mo',
-    'montana': 'mt',
-    'nebraska': 'ne',
-    'nevada': 'nv',
-    'new hampshire': 'nh',
-    'new jersey': 'nj',
-    'new mexico': 'nm',
-    'new york': 'ny',
-    'north carolina': 'nc',
-    'north dakota': 'nd',
-    'ohio': 'oh',
-    'oklahoma': 'ok',
-    'oregon': 'or',
-    'pennsylvania': 'pa',
-    'rhode island': 'ri',
-    'south carolina': 'sc',
-    'south dakota': 'sd',
-    'tennessee': 'tn',
-    'texas': 'tx',
-    'utah': 'ut',
-    'vermont': 'vt',
-    'virginia': 'va',
-    'washington': 'wa',
-    'west virginia': 'wv',
-    'wisconsin': 'wi',
-    'wyoming': 'wy',
-  };
 
   @override
   Future<NearbyChoice> savedChoice(String uid) async =>

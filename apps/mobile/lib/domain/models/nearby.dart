@@ -3,6 +3,9 @@ import 'team.dart';
 /// "Near you" on Discover (docs/specifications/contracts/near-you.md): the
 /// shapes of packages/shared/src/nearby.ts. Everything is at city level.
 
+/// The API's code (a 400) for a place its list no longer has.
+const unknownPlaceCode = 'unknown_place';
+
 /// The distances offered, in miles.
 const nearbyMiles = [10, 25, 50, 100];
 const defaultNearbyMiles = 25;
@@ -50,7 +53,12 @@ class PlaceMatch {
 
 /// A team or community near the place.
 class NearbyListing {
-  const NearbyListing({required this.listing, required this.place, this.miles});
+  const NearbyListing({
+    required this.listing,
+    required this.place,
+    this.miles,
+    this.requested = false,
+  });
 
   static NearbyListing? fromJson(Object? json) {
     if (json case {
@@ -64,6 +72,7 @@ class NearbyListing {
         listing: _listing(id, l),
         place: place,
         miles: miles is num ? miles.round() : null,
+        requested: json['requested'] == true,
       );
     }
     return null;
@@ -98,6 +107,9 @@ class NearbyListing {
 
   /// Whole miles between the two cities; null in the same city.
   final int? miles;
+
+  /// The member already asked to join: the card shows "Requested".
+  final bool requested;
 
   /// "Denver, CO", or "Boulder, CO · 24 mi".
   String get placeLine => miles == null ? place : '$place · $miles mi';

@@ -336,6 +336,29 @@ void main() {
       expect(labelled('Follow: Sam Ortiz'), findsOneWidget);
     });
 
+    testWidgets('a request already waiting is Requested, disabled', (
+      tester,
+    ) async {
+      repo.pageFor = (_, miles) => NearbyPage(
+        place: denver,
+        miles: miles,
+        communities: [
+          community('c9', 'Asked Club', approval: true, requested: true),
+        ],
+      );
+      await pump(tester);
+      expect(labelled('Requested: Asked Club'), findsOneWidget);
+      expect(find.text('Ask to join'), findsNothing);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Requested'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
     testWidgets('a card opens its page', (tester) async {
       await pump(tester);
       await press(tester, find.text('Denver Open Pickup'));

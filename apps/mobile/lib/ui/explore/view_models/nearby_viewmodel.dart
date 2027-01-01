@@ -117,7 +117,21 @@ class NearbyViewModel extends ChangeNotifier {
   final _done = <String, NearbyDone>{};
   final _busy = <String>{};
 
-  NearbyDone? doneFor(String id) => _done[id];
+  /// What a card's button has done, or the join request the server says is
+  /// already waiting.
+  NearbyDone? doneFor(String id) =>
+      _done[id] ?? (_asked(id) ? NearbyDone.requested : null);
+
+  bool _asked(String id) {
+    final page = _page;
+    if (page == null) return false;
+    return [
+      page.communities,
+      page.teams,
+      page.farther,
+    ].any((list) => list.any((l) => l.requested && l.listing.id == id));
+  }
+
   bool busy(String id) => _busy.contains(id);
 
   bool get _signedIn => !_disposed && _auth.currentUser?.uid == _uid;
@@ -299,11 +313,37 @@ class NearbyViewModel extends ChangeNotifier {
         _done.clear();
         _changed();
       case Error(:final error):
+        if (error is ApiException && error.code == unknownPlaceCode) {
+          return _forget(place);
+        }
         // An old page beats an error, unless the endpoint has gone.
         if (same && !_missing(error)) return;
         _page = null;
         _fail(error);
     }
+  }
+
+  /// The places already forgotten, so a server that keeps refusing one
+  /// can't send this round in circles.
+  final _unknown = <String>{};
+
+  /// The server's list no longer has [place]: drops it from the device and
+  /// falls back as if none had been chosen.
+  Future<void> _forget(Place place) async {
+    _page = null;
+    _place = null;
+    _resolved = null;
+    await _save(NearbyChoice(miles: miles));
+    if (_disposed) return;
+    if (!_unknown.add(place.id)) {
+      _status = NearbyStatus.firstVisit;
+      _changed();
+      return;
+    }
+    _status = NearbyStatus.loading;
+    _changed();
+    // Not through [opened], which may be waiting on this very load.
+    await _open();
   }
 
   /// Tries again after an error or when offline.
@@ -418,7 +458,7 @@ class NearbyViewModel extends ChangeNotifier {
     String id,
     Future<Result<NearbyDone>> Function() send,
   ) async {
-    if (_done.containsKey(id) || !_busy.add(id)) return const Result.ok(null);
+    if (doneFor(id) != null || !_busy.add(id)) return const Result.ok(null);
     _changed();
     final result = await send();
     _busy.remove(id);

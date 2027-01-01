@@ -167,56 +167,70 @@ void main() {
     expect(none.available, isFalse);
   });
 
-  group('the profile Location', () {
-    PlaceMatch m(String label, [String detail = 'United States']) => PlaceMatch(
-      place: Place(id: label, label: label),
-      detail: detail,
-    );
-    String? match(String text, List<PlaceMatch> matches) =>
-        NearbyRepositoryApi.matchPlace(text, matches)?.label;
+  group('the profile Location, through the place search', () {
+    Map<String, Object> place(String id, String label) => {
+      'id': id,
+      'label': label,
+      'detail': 'United States',
+    };
 
-    test('with a state, written either way', () {
-      final all = [m('Portland, OR'), m('Portland, ME')];
-      expect(match('Portland, ME', all), 'Portland, ME');
-      expect(match('Portland, Maine', all), 'Portland, ME');
-      expect(match('portland me', all), 'Portland, ME');
-      expect(match('Portland, OR, USA', all), 'Portland, OR');
-    });
-
-    test('with a country', () {
-      expect(
-        match('Toronto, Canada', [m('Toronto, Canada', 'Canada')]),
-        'Toronto, Canada',
-      );
-    });
-
-    test('a ZIP code is its own city', () {
-      final all = [m('Boulder, CO', 'ZIP code 80302')];
-      expect(match('80302', all), 'Boulder, CO');
-      expect(match('80205', all), isNull);
-    });
-
-    test('a bare name only when there is one such city', () {
-      expect(match('Denver', [m('Denver, CO')]), 'Denver, CO');
-      expect(match('Portland', [m('Portland, OR'), m('Portland, ME')]), null);
-    });
-
-    test('anything unclear is left out', () {
-      expect(match('Denver, TX', [m('Denver, CO')]), isNull);
-      expect(match('Den', [m('Denver, CO')]), isNull);
-      expect(match('Denver', const []), isNull);
-    });
-
-    test('is looked up through the search', () async {
+    test('one answer is the place', () async {
       api.on('GET /v1/places', {
-        'places': [
-          {'id': 'p1', 'label': 'Denver, CO', 'detail': 'United States'},
-        ],
+        'places': [place('p1', 'Denver, CO')],
       });
-      expect(ok(await repo().resolveText('Denver, CO'))?.id, 'p1');
-      expect(ok(await repo().resolveText(' ')), isNull);
-      expect(api.sent, hasLength(1));
+      expect(ok(await repo().resolveText(' Denver, CO '))?.id, 'p1');
+      expect(api.sent.single.path, '/v1/places?q=Denver%2C+CO');
     });
+
+    test('none or several are not', () async {
+      api.on('GET /v1/places', [
+        {'places': <Object>[]},
+        {
+          'places': [place('p1', 'Portland, OR'), place('p2', 'Portland, ME')],
+        },
+      ]);
+      final r = repo();
+      expect(ok(await r.resolveText('Nowhere')), isNull);
+      expect(ok(await r.resolveText('Portland')), isNull);
+    });
+
+    test('no text asks nothing', () async {
+      expect(ok(await repo().resolveText(' ')), isNull);
+      expect(api.sent, isEmpty);
+    });
+
+    test('a failed search is an error', () async {
+      api.offline = true;
+      expect(await repo().resolveText('Denver'), isA<Error<Place?>>());
+    });
+  });
+
+  test('an unknown place keeps its own code', () async {
+    api.on(
+      'GET /v1/me/nearby',
+      apiError(400, unknownPlaceCode, 'Choose a place again.'),
+    );
+    final r = await repo().nearby('gone', 25);
+    expect(((r as Error).error as ApiException).code, 'unknown_place');
+  });
+
+  test('a listing says when the member has already asked', () {
+    final listing = {'id': 'c1', 'name': 'Club'};
+    expect(
+      NearbyListing.fromJson({
+        'listing': listing,
+        'place': 'Denver, CO',
+        'requested': true,
+      })!.requested,
+      isTrue,
+    );
+    expect(
+      NearbyListing.fromJson({
+        'listing': listing,
+        'place': 'Denver, CO',
+      })!.requested,
+      isFalse,
+    );
   });
 
   group('kept on the device', () {
