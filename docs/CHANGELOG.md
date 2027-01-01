@@ -165,6 +165,8 @@ Plain-language notes for testers are in
   Route maps in posts and the meeting-place map use the same tiles. Website: route maps in workout posts (0.99.15).
 - Workout form (`docs/specifications/contracts/workout-form.md`): the type is a drop-down, and "Add exercises" opens an
   Exercises page with one add box above the keyboard, suggestions and a line per exercise, in both composers. Website: 0.99.15.
+- Editing a workout post no longer offers workout fields (the edit never sent them and the API refuses the change):
+  the workout shows read-only, as on the post. Words, photos, links and the tag stay editable.
 
 ## 0.0.125 — Teams tab cards
 
