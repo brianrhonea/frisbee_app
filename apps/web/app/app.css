@@ -1255,19 +1255,38 @@ a.play-card:hover { border-color: var(--accent); }
 }
 .workout-fields select { padding-right: 32px; }
 .workout-distance { display: flex; gap: 6px; }
-.workout-distance select { width: auto; }
-.workout-exercises { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
-/* One card per exercise: its number, the name across, then sets, reps and
-   weight, each named above its box (placeholders vanish once typed in). */
-.workout-exercises li {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 6px var(--space-sm);
-  border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 10px;
+.workout-distance select { width: auto; flex: none; }
+/* Exercises: the add box above the list (so it stays put), then one line each. */
+.workout-fields input, .workout-fields select, .workout-fields .btn { min-height: 44px; }
+.exercise-box { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px var(--space-sm); margin-top: var(--space-md); }
+.exercise-box label { display: grid; gap: var(--space-xs); font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.exercise-name { position: relative; display: grid; gap: var(--space-xs); flex: 1 1 100%; min-width: 0; }
+.exercise-box .exercise-number { flex: 1 1 64px; min-width: 0; }
+.exercise-box .exercise-weight { flex: 2 1 96px; min-width: 0; }
+.exercise-buttons { display: flex; gap: var(--space-sm); margin-left: auto; }
+.workout-fields [aria-invalid="true"] { border-color: var(--error); }
+.exercise-error { flex: 1 1 100%; margin: 0; color: var(--error); font-size: var(--text-secondary-size); }
+.exercise-options {
+  position: absolute; z-index: 5; top: 100%; left: 0; right: 0; list-style: none; margin: 2px 0 0; padding: var(--space-xs);
+  background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-control); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
-.exercise-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; }
-.exercise-name { grid-column: 1 / -1; }
-.workout-exercises label { display: grid; gap: var(--space-xs); font-size: 0.82rem; color: var(--muted); font-weight: 600; }
-.exercise-remove { border: 0; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 0 var(--space-xs); }
+.exercise-options li { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+.exercise-options li:hover { background: var(--field); }
+.exercise-options li[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.exercise-lines { list-style: none; margin: var(--space-md) 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.exercise-lines li { display: flex; align-items: stretch; }
+.exercise-lines li + li { border-top: 1px solid var(--line); }
+.exercise-lines li.editing { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 9px; }
+.exercise-open {
+  flex: 1; min-width: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 2px var(--space-md); padding: 6px 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left;
+  cursor: pointer; overflow-wrap: anywhere;
+}
+.exercise-open b { min-width: 0; }
+.exercise-open span { color: var(--muted); font-size: 0.9rem; }
+.exercise-remove { flex: none; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; }
 .exercise-remove:hover { color: var(--ink); }
+.exercise-limit { margin: var(--space-md) 0 0; color: var(--muted); font-size: var(--text-secondary-size); }
 .workout-actions { display: flex; gap: var(--space-sm); margin-top: 10px; flex-wrap: wrap; }
 
 /* Schedule, calendar sharing, people picker */
