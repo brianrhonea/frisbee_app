@@ -1033,6 +1033,35 @@ void main() {
       expect(find.text('Record a workout'), findsNothing);
     });
 
+    testWidgets("the + menu's recording clock counts without GPS fixes", (
+      tester,
+    ) async {
+      var now = DateTime(2026, 11, 2, 7);
+      final recorder = WorkoutRecorder(
+        location: FakeLocationService(),
+        clock: () => now,
+      );
+      await tester.runAsync(recorder.prepare);
+      recorder.start();
+      await openAdd(tester, recorder);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('add-record')),
+          matching: find.text('Recording · 0:00'),
+        ),
+        findsOneWidget,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('add-record')),
+          matching: find.text('Recording · 0:01'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets("recording isn't offered where the phone GPS isn't", (
       tester,
     ) async {

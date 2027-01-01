@@ -48,11 +48,21 @@ enum LocateOutcome {
 
   /// Read, but no city is near it.
   noCity,
+
+  /// The server has no "Near you": the section goes.
+  missing,
 }
 
+/// No connection, in the website's words.
+const nearbyUnreachable =
+    "Couldn't reach Hylite. Check your connection and try again.";
+
 /// The API's own words for a refusal, else [fallback] (as the website).
-String nearbyProblem(Object? error, String fallback) =>
-    error is ApiException ? error.message : fallback;
+String nearbyProblem(Object? error, String fallback) => switch (error) {
+  ApiException(code: 'unavailable') => nearbyUnreachable,
+  ApiException(:final message) => message,
+  _ => fallback,
+};
 
 /// "Near you" on Discover: where to look (the device's city or a chosen
 /// one), what is there, and the cards' Join and Follow buttons.
@@ -174,8 +184,20 @@ class NearbyViewModel extends ChangeNotifier {
   }
 
   /// A fresh "Choose a location" sheet.
-  LocationPickerViewModel newPicker() =>
-      LocationPickerViewModel(nearbyRepository: _nearby, miles: miles);
+  LocationPickerViewModel newPicker() => LocationPickerViewModel(
+    nearbyRepository: _nearby,
+    miles: miles,
+    onMissing: _serverMissing,
+  );
+
+  /// A 404 from any of the place routes: an older server, so the whole
+  /// section goes (contracts/near-you.md section 4).
+  void _serverMissing(Object error) {
+    // Anything still on its way is dropped.
+    _generation++;
+    _page = null;
+    _fail(error);
+  }
 
   void _changed() {
     if (!_disposed) notifyListeners();
@@ -445,6 +467,9 @@ class NearbyViewModel extends ChangeNotifier {
         return LocateOutcome.found;
       case Ok():
         return LocateOutcome.noCity;
+      case Error(:final error) when _missing(error):
+        _serverMissing(error);
+        return LocateOutcome.missing;
       case Error() || null:
         return LocateOutcome.failed;
     }

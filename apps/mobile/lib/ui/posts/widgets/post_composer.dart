@@ -19,6 +19,7 @@ import '../../workouts/widgets/exercises_section.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../../workouts/widgets/workout_fields.dart';
 import '../view_models/post_composer_viewmodel.dart';
+import 'post_widgets.dart';
 import '../../core/ui/app_segmented_button.dart';
 import '../../core/themes/theme.dart';
 
@@ -93,9 +94,9 @@ class _PostComposerState extends State<PostComposer> {
   late WorkoutActivity _activity = vm.recorded?.activity ?? WorkoutActivity.run;
 
   /// A recorded workout's route, time and distance, which can't be edited.
-  late WorkoutRoute? _route = vm.recorded?.route;
-  late int? _seconds = vm.recorded?.durationSeconds;
-  late double? _routeKm = vm.recorded?.distanceKm;
+  late final WorkoutRoute? _route = vm.recorded?.route;
+  late final int? _seconds = vm.recorded?.durationSeconds;
+  late final double? _routeKm = vm.recorded?.distanceKm;
 
   /// Cut the ends of a new route so it doesn't show where the user lives.
   bool _hideEnds = true;
@@ -165,21 +166,8 @@ class _PostComposerState extends State<PostComposer> {
       _kept.addAll(p.images);
       _tagKey = p.tournamentKey;
       _tagName = p.tournamentName;
-      final w = p.workout;
-      _workout = w != null;
-      if (w != null) {
-        _activity = w.activity;
-        _route = w.route;
-        _seconds = w.durationSeconds;
-        _routeKm = w.route == null ? null : w.distanceKm;
-        _minutes.text = '${w.durationMinutes}';
-        _distance.text = switch (w.meters) {
-          null => '',
-          final m => _trim(m / _unit.meters),
-        };
-        _effort = w.effort;
-        _exercises.load(w.exercises);
-      }
+      // Shown read-only: the server refuses a change to a posted workout.
+      _workout = p.workout != null;
     });
   }
 
@@ -217,9 +205,6 @@ class _PostComposerState extends State<PostComposer> {
     }
   }
 
-  static String _trim(double v) =>
-      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-
   Workout get _workoutValue => switch (_route) {
     final route? => Workout(
       activity: _activity,
@@ -233,14 +218,13 @@ class _PostComposerState extends State<PostComposer> {
   };
 
   /// The route as it will be posted, and drawn in the preview: null when
-  /// its ends are to be hidden and too little would be left. A post being
-  /// edited keeps its route.
+  /// its ends are to be hidden and too little would be left.
   WorkoutRoute? _sentRoute(WorkoutRoute route) =>
-      vm.isNew && _hideEnds ? vm.hiddenRoute : route;
+      _hideEnds ? vm.hiddenRoute : route;
 
   /// Still working out what to hide, so there is nothing to post yet.
   bool get _hiding =>
-      vm.isNew && _hideEnds && vm.recorded?.route != null && !vm.routeHidden;
+      _hideEnds && vm.recorded?.route != null && !vm.routeHidden;
 
   Workout get _manualWorkout => Workout(
     activity: _activity,
@@ -259,7 +243,10 @@ class _PostComposerState extends State<PostComposer> {
     if (!_formKey.currentState!.validate()) return;
     if (_workout && _hiding) return;
     // Anything still in the add box goes in first.
-    if (_workout && _route == null && !_exercises.commitPending().ok) {
+    if (vm.isNew &&
+        _workout &&
+        _route == null &&
+        !_exercises.commitPending().ok) {
       showSnackBar(context, _exercises.error!);
       return;
     }
@@ -267,7 +254,8 @@ class _PostComposerState extends State<PostComposer> {
       body: _body.text.trim(),
       links: List.of(_links),
       images: List.of(_kept),
-      workout: () => _workout ? _workoutValue : null,
+      // An edit leaves the posted workout as it is.
+      workout: vm.isNew ? () => _workout ? _workoutValue : null : null,
       tournamentKey: () => _tagKey,
       tournamentName: () => _tagKey == null ? null : _tagName,
     );
@@ -353,7 +341,10 @@ class _PostComposerState extends State<PostComposer> {
                     onSelectionChanged: (s) => _edit(() => _workout = s.first),
                   ),
                 const SizedBox(height: 12),
-                if (_workout) ..._workoutFields(context),
+                if (vm.initial?.workout case final posted?)
+                  ..._postedWorkout(context, posted)
+                else if (_workout)
+                  ..._workoutFields(context),
                 TextFormField(
                   controller: _body,
                   minLines: _workout ? 2 : 4,
@@ -394,13 +385,16 @@ class _PostComposerState extends State<PostComposer> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(
+                // Wraps where large text leaves no room beside the name.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     Text(
                       'Photos',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    const Spacer(),
                     AddPhotosButton(
                       enabled: !_picking && _imageCount < UserPost.maxImages,
                       canUseCamera: vm.canUseCamera,
@@ -494,6 +488,17 @@ class _PostComposerState extends State<PostComposer> {
     );
   }
 
+  /// The workout of a post being edited, as the post shows it.
+  List<Widget> _postedWorkout(BuildContext context, Workout workout) => [
+    WorkoutSummary(workout: workout),
+    const SizedBox(height: 8),
+    Text(
+      "A workout can't be changed after it's posted.",
+      style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
+    ),
+    const SizedBox(height: 12),
+  ];
+
   /// A recorded workout's map and stats, which can't be edited.
   List<Widget> _routeFields(BuildContext context) {
     final theme = Theme.of(context);
@@ -552,19 +557,18 @@ class _PostComposerState extends State<PostComposer> {
             ),
         ],
       ),
-      if (vm.isNew)
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _hideEnds,
-          onChanged: (v) => _edit(() => _hideEnds = v),
-          title: const Text('Hide your start and finish'),
-          subtitle: Text(
-            'Hides everything within about '
-            '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} of your start '
-            "and finish, so the map doesn't show where you live. Your stats "
-            'stay the same.',
-          ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _hideEnds,
+        onChanged: (v) => _edit(() => _hideEnds = v),
+        title: const Text('Hide your start and finish'),
+        subtitle: Text(
+          'Hides everything within about '
+          '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} of your start '
+          "and finish, so the map doesn't show where you live. Your stats "
+          'stay the same.',
         ),
+      ),
     ];
   }
 

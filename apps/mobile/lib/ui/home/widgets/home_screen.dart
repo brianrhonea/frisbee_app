@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 import '../../../data/repositories/workout_recorder/workout_recorder.dart';
 
 import '../../../domain/models/feed_item.dart';
@@ -904,12 +903,10 @@ class _RecordRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    // Optional so pages built without it (tests) still render.
-    final (:label, :active) = recordStatus(
-      context.watch<WorkoutRecorder?>(),
-      idle: 'Record a workout',
-    );
+  Widget build(BuildContext context) => RecordingClock(builder: _row);
+
+  Widget _row(BuildContext context, WorkoutRecorder? recorder) {
+    final (:label, :active) = recordStatus(recorder, idle: 'Record a workout');
     return ListRow(
       leading: Icon(
         active ? Icons.fiber_manual_record : Icons.route_outlined,

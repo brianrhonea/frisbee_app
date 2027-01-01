@@ -162,7 +162,8 @@ class PostComposerViewModel extends ChangeNotifier {
       return Result.error(Exception('This recording was thrown away'));
     }
     final post = draft.post;
-    if (post.workout case final w? when !w.isValid) {
+    // An edit doesn't send the workout, so an older one can't stop it.
+    if (post.workout case final w? when post.isNew && !w.isValid) {
       return Result.error(Exception(w.problem));
     }
     if (!post.hasContent && draft.newImages.isEmpty) {

@@ -474,7 +474,18 @@ class FakeUserPostRepository implements UserPostRepository {
     }
     final i = posts.indexWhere((p) => p.id == post.id);
     if (i < 0) return Result.error(Exception('No post'));
-    posts[i] = post.copyWith(images: images);
+    // As the repository: an edit sends only the words, links, photos and
+    // tag (a repost, its note). A workout or shared event stays as it was.
+    final old = posts[i];
+    posts[i] = old.isRepost
+        ? old.copyWith(body: post.body.trim())
+        : old.copyWith(
+            body: post.body.trim(),
+            links: post.links,
+            images: images,
+            tournamentKey: () => post.tournamentKey,
+            tournamentName: () => post.tournamentName,
+          );
     _changes.add(null);
     return Result.ok(post.id);
   }

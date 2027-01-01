@@ -15,10 +15,12 @@ import 'package:frisbee_app/ui/posts/view_models/inline_composer_viewmodel.dart'
 import 'package:frisbee_app/ui/posts/view_models/post_composer_viewmodel.dart';
 import 'package:frisbee_app/ui/posts/widgets/inline_composer.dart';
 import 'package:frisbee_app/ui/posts/widgets/post_composer.dart';
+import 'package:frisbee_app/ui/posts/widgets/post_widgets.dart';
 import 'package:frisbee_app/ui/workouts/common_exercises.dart';
 import 'package:frisbee_app/ui/workouts/view_models/exercises_viewmodel.dart';
 import 'package:frisbee_app/ui/workouts/widgets/exercise_list.dart';
 import 'package:frisbee_app/ui/workouts/widgets/exercises_screen.dart';
+import 'package:frisbee_app/ui/workouts/widgets/route_widgets.dart';
 import 'package:frisbee_app/ui/workouts/widgets/workout_fields.dart';
 import 'package:frisbee_app/utils/result.dart';
 
@@ -855,9 +857,10 @@ void main() {
   group('the full composer', () {
     // 420 wide: with the test font, the Photos row needs more than a small
     // phone has (it fits with the app's).
-    PostComposerViewModel composer({String? id}) {
+    PostComposerViewModel composer({String? id, Workout? recorded}) {
       final vm = PostComposerViewModel(
         postId: id,
+        recorded: recorded,
         startWithWorkout: true,
         userPostRepository: posts,
         followRepository: FakeFollowRepository(),
@@ -923,20 +926,146 @@ void main() {
       );
     });
 
-    testWidgets('editing a post keeps its exercises and changes one', (
+    const route = WorkoutRoute(
+      path: [RoutePoint(40, -105), RoutePoint(40.01, -105)],
+    );
+
+    for (final (name, workout) in [
+      (
+        'a typed workout',
+        const Workout(
+          activity: WorkoutActivity.gym,
+          durationMinutes: 45,
+          effort: 7,
+          exercises: [squat, deadlift, jump],
+        ),
+      ),
+      (
+        'a recorded one',
+        Workout.recorded(
+          activity: WorkoutActivity.run,
+          moving: const Duration(minutes: 20),
+          meters: 3000,
+          route: route,
+        ),
+      ),
+      (
+        'a recorded one with its route left out',
+        const Workout(
+          activity: WorkoutActivity.run,
+          durationMinutes: 21,
+          durationSeconds: 1201,
+          distanceKm: 3,
+        ),
+      ),
+    ]) {
+      testWidgets('editing $name shows it read-only and keeps it', (
+        tester,
+      ) async {
+        // The map's credit line needs this much in the test font.
+        phone(tester, width: 700, height: 900);
+        existing(workout: workout);
+        await pump(tester, composer(id: 'w1'));
+        expect(
+          find.text("A workout can't be changed after it's posted."),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<WorkoutSummary>(find.byType(WorkoutSummary)).workout,
+          same(workout),
+        );
+        expect(
+          find.byType(RouteMap),
+          workout.route == null ? findsNothing : findsOneWidget,
+        );
+        expect(find.byType(DropdownButton<WorkoutActivity>), findsNothing);
+        expect(find.byType(EffortRow), findsNothing);
+        expect(find.text('Add exercises'), findsNothing);
+        expect(find.byType(SwitchListTile), findsNothing);
+        // The words alone can be typed in, and may stay empty.
+        expect(find.byType(TextFormField), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('Write something or add a photo'), findsNothing);
+        expect(posts.posts.single.workout, same(workout));
+      });
+    }
+
+    testWidgets('editing a workout post still changes the words', (
       tester,
     ) async {
       phone(tester, width: 420, height: 900);
       existing();
+      final before = posts.posts.single.workout;
       await pump(tester, composer(id: 'w1'));
-      expect(find.text('3 × 5 · 185 lb'), findsOneWidget);
-      expect(find.text('4 × 6'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'Heavy day');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(posts.posts.single.body, 'Heavy day');
+      expect(posts.posts.single.workout, same(before));
+    });
 
-      // A line opens the page with it in the box.
-      await tester.tap(find.text('Romanian deadlift'));
+    testWidgets("an older workout out of today's limits can still be edited", (
+      tester,
+    ) async {
+      phone(tester, width: 420, height: 900);
+      existing(workout: const Workout(durationMinutes: 0));
+      await pump(tester, composer(id: 'w1'));
+      await tester.enterText(find.byType(TextFormField), 'Fixed the words');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(posts.posts.single.body, 'Fixed the words');
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets(
+        'an edited workout meets accessibility, ${dark ? 'dark' : 'light'}',
+        (tester) async {
+          phone(tester, width: 420, height: 900);
+          existing();
+          await pump(tester, composer(id: 'w1'), dark: dark);
+          await expectAccessible(tester);
+        },
+      );
+    }
+
+    test('the fake, as the repository, keeps the workout on an edit', () async {
+      existing();
+      final before = posts.posts.single;
+      await posts.savePost(
+        UserPostDraft(
+          post: before.copyWith(
+            body: 'Words',
+            workout: () => const Workout(durationMinutes: 1),
+          ),
+        ),
+        testUser,
+      );
+      expect(posts.posts.single.body, 'Words');
+      expect(posts.posts.single.workout, same(before.workout));
+    });
+
+    Future<void> addOne(WidgetTester tester, String name) async {
+      await tester.tap(find.text('Add exercises'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameBox, name);
+      await tester.tap(doneButton);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a line opens the page with it, and is changed there', (
+      tester,
+    ) async {
+      phone(tester, width: 420, height: 900);
+      await pump(tester, composer());
+      await tester.enterText(find.widgetWithText(TextField, 'e.g. 45'), '45');
+      await addOne(tester, 'Back squat');
+      await addOne(tester, 'Box jump');
+
+      await tester.tap(find.text('Back squat'));
       await tester.pumpAndSettle();
       expect(find.byType(ExercisesScreen), findsOneWidget);
-      expect(textOf(tester, nameBox), 'Romanian deadlift');
+      expect(textOf(tester, nameBox), 'Back squat');
       await tester.enterText(box('Reps'), '10');
       await tester.tap(doneButton);
       await tester.pumpAndSettle();
@@ -947,17 +1076,10 @@ void main() {
         tester.takeAnnouncements().map((a) => a.message),
         contains('Box jump removed'),
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
       await tester.pumpAndSettle();
-      final saved = posts.posts.single.workout!;
-      expect(saved.exercises, [
-        squat,
-        const WorkoutExercise(
-          name: 'Romanian deadlift',
-          sets: 3,
-          reps: 10,
-          weight: '135 lb',
-        ),
+      expect(posts.posts.single.workout!.exercises, [
+        const WorkoutExercise(name: 'Back squat', reps: 10),
       ]);
     });
 
@@ -965,8 +1087,8 @@ void main() {
       tester,
     ) async {
       phone(tester, width: 420, height: 900);
-      existing(workout: const Workout(durationMinutes: 20, exercises: [squat]));
-      await pump(tester, composer(id: 'w1'));
+      await pump(tester, composer());
+      await addOne(tester, 'Back squat');
       await tester.tap(find.byTooltip('Remove Back squat'));
       await tester.pumpAndSettle();
       expect(
@@ -978,27 +1100,11 @@ void main() {
       );
     });
 
-    testWidgets('a line only looked at leaves nothing to discard', (
-      tester,
-    ) async {
-      phone(tester, width: 420, height: 900);
-      existing();
-      await pump(tester, composer(id: 'w1'));
-      await tester.tap(find.text('Back squat'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ExercisesScreen), findsNothing);
-      // Opening the page again starts on a new one.
-      await tester.tap(find.text('Add exercises'));
-      await tester.pumpAndSettle();
-      expect(addButton, findsOneWidget);
-      expect(textOf(tester, nameBox), isEmpty);
-      await tester.tap(doneButton);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(find.text('Discard your changes?'), findsNothing);
+    test('a line only looked at is not a change', () {
+      final vm = editor([squat, deadlift]);
+      vm.edit(0);
+      vm.commitPending();
+      expect(vm.changed, isFalse);
     });
 
     testWidgets('an exercise added counts as a change to discard', (
@@ -1006,11 +1112,7 @@ void main() {
     ) async {
       phone(tester, width: 420, height: 900);
       await pump(tester, composer());
-      await tester.tap(find.text('Add exercises'));
-      await tester.pumpAndSettle();
-      await tester.enterText(nameBox, 'Dip');
-      await tester.tap(doneButton);
-      await tester.pumpAndSettle();
+      await addOne(tester, 'Dip');
       expect(find.text('Dip'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
@@ -1045,17 +1147,17 @@ void main() {
     ) async {
       // The map's credit line needs this much in the test font.
       phone(tester, width: 700, height: 900);
-      existing(
-        workout: Workout.recorded(
-          activity: WorkoutActivity.run,
-          moving: const Duration(minutes: 20),
-          meters: 3000,
-          route: const WorkoutRoute(
-            path: [RoutePoint(40, -105), RoutePoint(40.01, -105)],
+      await pump(
+        tester,
+        composer(
+          recorded: Workout.recorded(
+            activity: WorkoutActivity.run,
+            moving: const Duration(minutes: 20),
+            meters: 3000,
+            route: route,
           ),
         ),
       );
-      await pump(tester, composer(id: 'w1'));
       expect(find.text('Add exercises'), findsNothing);
       final menu = tester.widget<DropdownButton<WorkoutActivity>>(
         find.byType(DropdownButton<WorkoutActivity>),
@@ -1245,6 +1347,72 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('at 200% text with the keyboard up the list is usable', (
+      tester,
+    ) async {
+      await loadAppFonts(tester);
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm, textScale: 2);
+      expect(focused(tester, nameBox), isTrue);
+      // The keyboard comes up once the page is there.
+      keyboard(tester);
+      await tester.pumpAndSettle();
+      expect(focused(tester, nameBox), isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.getRect(nameBox).bottom, lessThanOrEqualTo(340));
+
+      for (final name in ['Back squat', 'Romanian deadlift']) {
+        final line = find.widgetWithText(InkWell, name);
+        await tester.ensureVisible(line);
+        await tester.pumpAndSettle();
+        final view = tester.getRect(
+          find.ancestor(of: line, matching: find.byType(Scrollable)).first,
+        );
+        final r = tester.getRect(line);
+        expect(r.height, lessThanOrEqualTo(view.height), reason: name);
+        expect(r.top, greaterThanOrEqualTo(view.top), reason: name);
+        expect(r.bottom, lessThanOrEqualTo(340), reason: name);
+      }
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, nameBox), 'Back squat');
+      expect(focused(tester, nameBox), isTrue);
+
+      // A line added here leaves the box where it can be typed in.
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      for (final name in ['Lunge', 'Dip']) {
+        await tester.enterText(nameBox, name);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(addButton);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(addButton).bottom, lessThanOrEqualTo(340));
+        await tester.tap(addButton);
+        await tester.pumpAndSettle();
+        expect(names(vm).last, name);
+        expect(focused(tester, nameBox), isTrue, reason: name);
+        final r = tester.getRect(nameBox);
+        expect(r.bottom, lessThanOrEqualTo(340), reason: name);
+        expect(r.top, greaterThanOrEqualTo(24 + kToolbarHeight), reason: name);
+      }
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+
+      // And back again, with nothing lost.
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(focused(tester, nameBox), isTrue);
+      expect(textOf(tester, nameBox), 'Back squat');
+      expect(tester.takeException(), isNull);
+    });
+
     /// The text is really on screen: not in a see-through box.
     bool shown(WidgetTester tester, Finder text) {
       expect(text, findsOneWidget);
@@ -1314,14 +1482,7 @@ void main() {
       testWidgets('$where: labels wrap at 200% and the boxes stay level', (
         tester,
       ) async {
-        // The composer's own row of tools is 14 px too wide at this size,
-        // as it was before; anything else still fails.
-        final before = FlutterError.onError!;
-        FlutterError.onError = (d) {
-          if (!'$d'.contains('overflowed by 14 pixels on the right')) before(d);
-        };
         await pumpForm(tester, 2);
-        FlutterError.onError = before;
         for (final label in ['Minutes', 'Distance (optional)']) {
           final text = tester.renderObject<RenderParagraph>(find.text(label));
           expect(text.didExceedMaxLines, isFalse, reason: label);
@@ -1448,8 +1609,9 @@ void main() {
             ),
           ),
         );
+        // A new post; the one above is where suggestions come from.
         final vm = PostComposerViewModel(
-          postId: 'w1',
+          startWithWorkout: true,
           userPostRepository: posts,
           followRepository: FakeFollowRepository(),
           authRepository: FakeAuthRepository(user: testUser),
@@ -1459,6 +1621,29 @@ void main() {
         await tester.pumpWidget(
           app(PostComposer(viewModel: vm), dark: theme == GoldenTheme.dark),
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(DropdownButton<WorkoutActivity>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Gym').last);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, 'e.g. 45'), '45');
+        await tester.tap(find.text('Add exercises'));
+        await tester.pumpAndSettle();
+        for (final e in const [squat, deadlift, jump]) {
+          await tester.enterText(nameBox, e.name);
+          await tester.enterText(box('Sets'), '${e.sets ?? ''}');
+          await tester.enterText(box('Reps'), '${e.reps ?? ''}');
+          await tester.enterText(box('Weight'), e.weight);
+          await tester.tap(addButton);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(doneButton);
+        await tester.pumpAndSettle();
+        FocusManager.instance.primaryFocus?.unfocus();
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
         await tester.pumpAndSettle();
         Future<void> shot(String name) => expectLater(
           find.byType(MaterialApp),

@@ -32,6 +32,12 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   final _weightFocus = FocusNode();
   final _scroll = ScrollController();
 
+  /// Keeps the box, and its focus, as the page changes around it.
+  final _bottomKey = GlobalKey();
+
+  /// Too little room for the box under the list: they scroll as one.
+  bool _together = false;
+
   /// The name takes the focus as the page opens, not when its box comes
   /// back after a removal at the limit: that would open the keyboard.
   var _opening = true;
@@ -108,6 +114,8 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   void _added(String? name) {
     if (name == null) return;
     announce(context, '$name added');
+    // Scrolled as one, the end is the box, which has the focus.
+    if (_together) return;
     // The newest line, once it's laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -182,35 +190,59 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
               ),
             ],
           ),
-          body: SafeArea(
-            top: false,
-            child: LayoutBuilder(
-              builder: (context, constraints) => Column(
-                children: [
-                  Expanded(child: _list(context)),
-                  // The box scrolls in itself where large text and the
-                  // keyboard leave it too little room.
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight,
-                    ),
-                    child: _bottom(context),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          body: SafeArea(top: false, child: LayoutBuilder(builder: _body)),
         ),
       ),
     ),
   );
 
+  /// The list over the box; where large text and the keyboard would leave
+  /// the list next to nothing, one scroll with both.
+  Widget _body(BuildContext context, BoxConstraints constraints) {
+    // Twelve lines of text: about the box, and one line of the list.
+    _together =
+        constraints.maxHeight < MediaQuery.textScalerOf(context).scale(16) * 12;
+    final items = vm.exercises;
+    final bottom = KeyedSubtree(key: _bottomKey, child: _bottom(context));
+    if (_together) {
+      return SingleChildScrollView(
+        controller: _scroll,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (items.isEmpty) const SizedBox.shrink() else _list(context),
+              bottom,
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: items.isEmpty
+              ? const SizedBox.expand()
+              : SingleChildScrollView(
+                  controller: _scroll,
+                  child: _list(context),
+                ),
+        ),
+        // The box scrolls in itself if it is taller than the page.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: constraints.maxHeight),
+          child: bottom,
+        ),
+      ],
+    );
+  }
+
   Widget _list(BuildContext context) {
     final c = AppColors.of(context);
     final items = vm.exercises;
-    if (items.isEmpty) return const SizedBox.expand();
-    return SingleChildScrollView(
-      controller: _scroll,
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: ConstrainedContent(
         maxWidth: 640,

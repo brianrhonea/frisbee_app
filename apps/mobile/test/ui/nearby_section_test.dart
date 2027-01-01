@@ -8,6 +8,7 @@ import 'package:frisbee_app/domain/models/app_user.dart';
 import 'package:frisbee_app/domain/models/nearby.dart';
 import 'package:frisbee_app/ui/core/themes/theme.dart';
 import 'package:frisbee_app/ui/core/ui/layout.dart' show PageScroll;
+import 'package:frisbee_app/ui/explore/view_models/location_picker_viewmodel.dart';
 import 'package:frisbee_app/ui/explore/view_models/nearby_viewmodel.dart';
 import 'package:frisbee_app/ui/explore/widgets/choose_location_sheet.dart';
 import 'package:frisbee_app/ui/explore/widgets/nearby_cards.dart';
@@ -316,6 +317,12 @@ void main() {
       repo.nearbyError = _offline;
       await pump(tester);
       expect(find.text("You're offline"), findsOneWidget);
+      expect(
+        find.text(
+          "Couldn't reach Hylite. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Retry'), findsOneWidget);
     });
 
@@ -502,12 +509,66 @@ void main() {
       expect(find.text('No places found.'), findsOneWidget);
       repo.searchError = _offline;
       await type(tester, 'Elsewhere');
-      expect(find.textContaining("Couldn't reach the server"), findsOneWidget);
+      expect(
+        find.text(
+          "Couldn't reach Hylite. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
       repo.searchError = null;
       final sent = repo.searches.length;
       await press(tester, find.text('Retry'));
       expect(repo.searches, hasLength(sent + 1));
       expect(find.text('No places found.'), findsOneWidget);
+    });
+
+    testWidgets('a server without place search: sheet and section go', (
+      tester,
+    ) async {
+      await pump(tester, height: 900);
+      await openSheet(tester);
+      repo.searchError = const ApiException('not_found', 'No such endpoint.');
+      await type(tester, 'Boul');
+      expect(find.text('Choose a location'), findsNothing);
+      expect(find.text('Near you'), findsNothing);
+      expect(find.text('No such endpoint.'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a server without nearest: sheet and section go', (
+      tester,
+    ) async {
+      await pump(tester, height: 900);
+      await openSheet(tester);
+      repo.nearestError = const ApiException('not_found', 'No such endpoint.');
+      // Worked out lately, so only the button asks.
+      await press(tester, find.text('Use my current location'));
+      expect(find.text('Choose a location'), findsNothing);
+      expect(find.text('Near you'), findsNothing);
+      expect(find.text(locationFailedMessage), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a server without nearest hides the first-visit card', (
+      tester,
+    ) async {
+      location.access = LocationAccess.denied;
+      await pump(tester, height: 900);
+      location.onRequest = LocationAccess.granted;
+      repo.nearestError = const ApiException('not_found', 'No such endpoint.');
+      await press(tester, find.text('Use my current location'));
+      expect(find.text('Near you'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a picker with no one to tell keeps a 404 as a failure', () async {
+      repo.searchError = const ApiException('not_found', 'No such endpoint.');
+      final picker = LocationPickerViewModel(nearbyRepository: repo);
+      addTearDown(picker.dispose);
+      picker.search('Boul');
+      await Future<void>.delayed(LocationPickerViewModel.searchDelay * 2);
+      expect(picker.error, isNotNull);
+      expect(picker.noMatches, isFalse);
     });
 
     testWidgets('punctuation alone is not searched', (tester) async {
@@ -867,7 +928,8 @@ void main() {
         clock: () => now,
       );
       addTearDown(vm.dispose);
-      const words = "You're offline. Check your connection and try again.";
+      const words =
+          "Couldn't reach Hylite. Check your connection and try again.";
       await pump(tester, viewModel: vm);
       expect(find.text(words), findsNothing);
 
