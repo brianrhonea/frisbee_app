@@ -26,6 +26,9 @@ the browser reads the route from the post itself, which the rules allow only to 
 get the numbers. OpenStreetMap is asked for the pictures, with the site's origin and never the page. Tests:
 `tests/e2e/route-map.spec.ts`, `tests/e2e/route-map.world.spec.ts`.
 
+Privacy policy (owner-approved, January 1, 2027): Near you, "Suggest me to players nearby", and what map pictures tell
+OpenStreetMap.
+
 ## 0.99.14 — 2026-12-31
 
 The Teams page's own teams and communities are the app's new cards (`components/TeamCard.tsx`): a taller cover, the
