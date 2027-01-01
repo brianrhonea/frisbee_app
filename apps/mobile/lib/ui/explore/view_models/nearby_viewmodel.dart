@@ -115,6 +115,15 @@ class NearbyViewModel extends ChangeNotifier {
   Object? _error;
   Object? get error => _error;
 
+  /// The read was refused because the account isn't finished.
+  bool get accountIncomplete => switch (_error) {
+    ApiException(accountIncomplete: true) => true,
+    _ => false,
+  };
+
+  /// Set by [finishAccount] for the one read that follows the tap.
+  bool _finishing = false;
+
   /// Bumped by every change of place or distance, so that a slower, older
   /// answer is dropped.
   int _generation = 0;
@@ -301,7 +310,13 @@ class NearbyViewModel extends ChangeNotifier {
       _status = NearbyStatus.loading;
     }
     _changed();
-    final result = await _nearby.nearby(place.id, distance);
+    final finishing = _finishing;
+    _finishing = false;
+    final result = await _nearby.nearby(
+      place.id,
+      distance,
+      finishAccount: finishing,
+    );
     if (_disposed || generation != _generation) return;
     switch (result) {
       case Ok(:final value):
@@ -351,6 +366,13 @@ class NearbyViewModel extends ChangeNotifier {
     _loadedAt = null;
     _changed();
     return opened();
+  }
+
+  /// "Finish setting up": the only read that may take the person to the
+  /// account step still missing.
+  Future<void> finishAccount() {
+    _finishing = true;
+    return retry();
   }
 
   /// A city picked in "Choose a location": stays until changed.

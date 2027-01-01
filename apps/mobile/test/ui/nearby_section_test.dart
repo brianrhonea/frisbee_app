@@ -306,6 +306,8 @@ void main() {
       );
       await pump(tester);
       expect(find.text('Finish setting up your account.'), findsOneWidget);
+      expect(find.text('Finish setting up'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
       await tester.pump(const Duration(minutes: 1));
       expect(repo.loads, hasLength(1));
     });
