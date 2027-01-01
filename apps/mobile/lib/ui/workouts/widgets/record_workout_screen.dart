@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +11,7 @@ import '../../../domain/models/workout.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
+import '../../core/ui/back_or.dart';
 import '../../core/ui/confirm_dialog.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/error_message.dart';
@@ -15,6 +19,8 @@ import '../../core/ui/status_views.dart';
 import '../../posts/widgets/post_composer.dart';
 import '../../posts/widgets/post_widgets.dart' show workoutIcon;
 import '../view_models/record_workout_viewmodel.dart';
+import '../../groups/widgets/osm_tiles.dart';
+import 'route_map_layers.dart';
 import 'route_widgets.dart';
 import '../../core/ui/app_segmented_button.dart';
 
@@ -33,10 +39,20 @@ class RecordWorkoutScreen extends StatefulWidget {
 class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
   RecordWorkoutViewModel get vm => widget.viewModel;
   final _map = MapController();
+  final _cardKey = GlobalKey();
 
   /// Keep the map on the user until they pan it themselves.
   bool _follow = true;
   bool _mapReady = false;
+
+  /// The finished route has been framed once.
+  bool _fitted = false;
+
+  /// The stats card sits at the right side, in landscape.
+  bool _sideCard = false;
+
+  /// The status pill and round buttons, below the status bar.
+  static const _topBar = 56.0;
 
   @override
   void initState() {
@@ -51,11 +67,50 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
     super.dispose();
   }
 
+  /// Moves the map once the card has its new size.
   void _onChange() {
-    final here = vm.here;
-    if (_follow && _mapReady && here != null) {
-      _map.move(latLngOfPoint(here), _map.camera.zoom);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _frame());
+  }
+
+  /// Keeps the user (or, finished, the whole route) in the part of the map
+  /// the card and top bar leave free.
+  void _frame() {
+    if (!mounted || !_mapReady || vm.here == null) return;
+    final card = _cardKey.currentContext?.size ?? Size.zero;
+    final screen = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final top = safe.top + _topBar;
+    final bottom = _sideCard ? safe.bottom : card.height + safe.bottom + 32;
+    final right = _sideCard ? card.width + safe.right + 12 : 0.0;
+    if (vm.state == RecorderState.finished) {
+      final path = vm.path;
+      if (_fitted || path.length < 2) return;
+      _fitted = true;
+      // Never so much padding that no map is left to fit into.
+      final tall = (top + bottom + 56).clamp(1.0, double.infinity);
+      final room = screen.height - 80;
+      final shrink = tall > room ? room / tall : 1.0;
+      _map.fitCamera(
+        CameraFit.coordinates(
+          coordinates: [for (final p in path) latLngOfPoint(p)],
+          padding: EdgeInsets.fromLTRB(
+            32,
+            (top + 24) * shrink,
+            32 + right,
+            (bottom + 32) * shrink,
+          ),
+          maxZoom: 17,
+        ),
+      );
+      return;
     }
+    _fitted = false;
+    if (!_follow) return;
+    _map.move(
+      latLngOfPoint(vm.here!),
+      _map.camera.zoom,
+      offset: Offset(-right / 2, (top - bottom) / 2),
+    );
   }
 
   Future<void> _finish() async {
@@ -96,36 +151,38 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
     if (ok) vm.discard();
   }
 
+  void _back() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).maybePop();
+    } else {
+      GoRouter.maybeOf(context)?.go(Routes.home);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([vm, vm.prepare]),
     builder: (context, _) {
-      final active =
-          vm.state == RecorderState.recording ||
-          vm.state == RecorderState.paused;
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(switch (vm.state) {
-            RecorderState.recording => 'Recording',
-            RecorderState.paused => 'Paused',
-            RecorderState.finished => 'Finished',
-            _ => 'Record',
-          }),
-          actions: [
-            if (active || vm.state == RecorderState.finished)
-              IconButton(
-                tooltip: 'Discard',
-                onPressed: _discard,
-                icon: const Icon(Icons.delete_outline),
-              ),
-          ],
-        ),
-        body: _body(context),
+      if (_unavailable() case final body?) {
+        _mapReady = false;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Record'),
+            leading: backOr(context, Routes.home),
+          ),
+          body: body,
+        );
+      }
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        child: Scaffold(body: LayoutBuilder(builder: _mapPage)),
       );
     },
   );
 
-  Widget _body(BuildContext context) {
+  /// Loading, an error or no permission: no map to show.
+  Widget? _unavailable() {
     if (vm.prepare.running && vm.state == RecorderState.idle) {
       return const LoadingState();
     }
@@ -157,68 +214,296 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
         ),
       );
     }
+    return null;
+  }
+
+  /// The map over the whole screen, with the top bar and stats card on it.
+  Widget _mapPage(BuildContext context, BoxConstraints box) {
+    final c = AppColors.of(context);
+    final safe = MediaQuery.paddingOf(context);
+    final side = box.maxWidth > box.maxHeight;
+    if (side != _sideCard) {
+      _sideCard = side;
+      _fitted = false;
+      _onChange();
+    }
     final here = vm.here;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (here == null) _mapReady = false;
+    final cardWidth = side
+        ? math.min(340.0, box.maxWidth * 0.5)
+        : box.maxWidth - 24;
+    final finished = vm.state == RecorderState.finished;
+    final recenter = !_follow && here != null
+        ? _RoundButton(
+            tooltip: finished ? 'Show the whole route' : 'Center on me',
+            icon: finished ? Icons.zoom_out_map : Icons.my_location,
+            onPressed: () {
+              setState(() {
+                _follow = true;
+                _fitted = false;
+              });
+              _onChange();
+            },
+          )
+        : null;
+    final card = _StatsCard(
+      key: _cardKey,
+      vm: vm,
+      onFinish: _finish,
+      onShare: () => _share(vm.result!),
+    );
+    // Right above the card (or in the free corner), so nothing covers it.
+    final credits = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: side
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
       children: [
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: here == null
-                    ? const Center(child: Text('Finding you…'))
-                    : Listener(
-                        // Panning the map stops it following the user.
-                        onPointerMove: (_) {
-                          if (_follow) setState(() => _follow = false);
-                        },
-                        child: _LiveMap(
-                          controller: _map,
-                          vm: vm,
-                          onReady: () => _mapReady = true,
+        if (recenter != null) ...[recenter, const SizedBox(height: 8)],
+        if (here != null) const OsmCredit(),
+      ],
+    );
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: here == null
+              ? ColoredBox(
+                  color: c.field,
+                  child: Align(
+                    alignment: const Alignment(0, -0.4),
+                    child: Icon(
+                      Icons.location_searching,
+                      size: 40,
+                      color: c.muted,
+                    ),
+                  ),
+                )
+              : Listener(
+                  // Panning the map stops it following the user.
+                  onPointerMove: (_) {
+                    if (_follow) setState(() => _follow = false);
+                  },
+                  child: _LiveMap(
+                    controller: _map,
+                    vm: vm,
+                    onReady: () {
+                      _mapReady = true;
+                      _fitted = false;
+                      _onChange();
+                    },
+                  ),
+                ),
+        ),
+        Positioned(
+          top: safe.top + 8,
+          left: safe.left + 12,
+          right: safe.right + 12 + (side ? cardWidth + 12 : 0),
+          child: _TopBar(vm: vm, onBack: _back, onDiscard: _discard),
+        ),
+        if (side) ...[
+          Positioned(
+            left: safe.left + 12,
+            bottom: safe.bottom + 8,
+            child: credits,
+          ),
+          Positioned(
+            top: safe.top + 8,
+            bottom: safe.bottom + 8,
+            right: safe.right + 12,
+            width: cardWidth,
+            child: Align(alignment: Alignment.bottomCenter, child: card),
+          ),
+        ] else
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: safe.bottom + 8,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                credits,
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  // Some map always shows; a taller card scrolls.
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.62),
+                  child: card,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Back, what the recorder is doing, and discard.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.vm,
+    required this.onBack,
+    required this.onDiscard,
+  });
+
+  final RecordWorkoutViewModel vm;
+  final VoidCallback onBack;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final (label, dot) = switch (vm.state) {
+      RecorderState.recording => ('Recording', RouteMapStyle.recording),
+      RecorderState.paused => ('Paused', RouteMapStyle.paused),
+      RecorderState.finished => ('Finished', RouteMapStyle.finished),
+      _ when vm.here == null => ('Finding you…', c.muted),
+      _ => ('Ready', c.muted),
+    };
+    final discard =
+        vm.state == RecorderState.recording ||
+        vm.state == RecorderState.paused ||
+        vm.state == RecorderState.finished;
+    return Column(
+      children: [
+        Row(
+          children: [
+            _RoundButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icons.arrow_back_ios_new,
+              onPressed: onBack,
+            ),
+            Expanded(
+              child: Center(
+                child: Semantics(
+                  liveRegion: true,
+                  child: _Floating(
+                    radius: AppRadius.pill,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: dot,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const SizedBox.square(dimension: 10),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              label,
+                              style: AppText.bodyStrong.copyWith(color: c.ink),
+                            ),
+                          ],
                         ),
                       ),
-              ),
-              if (vm.weakSignal || vm.gpsError != null)
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Chip(
-                    avatar: const Icon(Icons.gps_not_fixed, size: 18),
-                    label: Text(
-                      vm.gpsError != null
-                          ? 'GPS error'
-                          : 'Waiting for a GPS signal…',
                     ),
                   ),
                 ),
-              if (!_follow && here != null)
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: FloatingActionButton.small(
-                    heroTag: null,
-                    tooltip: 'Center on me',
-                    onPressed: () {
-                      setState(() => _follow = true);
-                      _onChange();
-                    },
-                    child: const Icon(Icons.my_location),
-                  ),
-                ),
-            ],
-          ),
+              ),
+            ),
+            if (discard)
+              _RoundButton(
+                tooltip: 'Discard',
+                icon: Icons.delete_outline,
+                onPressed: onDiscard,
+              )
+            else
+              const SizedBox(width: 48),
+          ],
         ),
-        // Flat, with a hairline on top, like the app's other bottom bars.
-        Material(
-          color: AppColors.of(context).card,
-          shape: Border(top: BorderSide(color: AppColors.of(context).border)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        if (vm.weakSignal && vm.here != null || vm.gpsError != null) ...[
+          const SizedBox(height: 8),
+          Chip(
+            avatar: const Icon(Icons.gps_not_fixed, size: 18),
+            label: Text(
+              vm.gpsError != null ? 'GPS error' : 'Waiting for a GPS signal…',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A card-coloured surface that floats over the map.
+class _Floating extends StatelessWidget {
+  const _Floating({required this.radius, required this.child});
+
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Material(
+      color: c.card,
+      elevation: 4,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: c.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => _Floating(
+    radius: AppRadius.pill,
+    child: IconButton(
+      tooltip: tooltip,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 22, color: AppColors.of(context).ink),
+    ),
+  );
+}
+
+/// The clock, distance and pace, and the controls under them. Only the
+/// numbers scroll when there isn't room.
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({
+    super.key,
+    required this.vm,
+    required this.onFinish,
+    required this.onShare,
+  });
+
+  final RecordWorkoutViewModel vm;
+  final VoidCallback onFinish;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) => _Floating(
+    radius: 24,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (vm.canChangeActivity) ...[
@@ -226,23 +511,21 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
                     const SizedBox(height: 12),
                   ],
                   _Stats(vm: vm),
-                  const SizedBox(height: 16),
-                  _Controls(
-                    vm: vm,
-                    onFinish: _finish,
-                    onShare: () => _share(vm.result!),
-                  ),
                 ],
               ),
             ),
           ),
-        ),
-      ],
-    );
-  }
+          const SizedBox(height: 16),
+          _Controls(vm: vm, onFinish: onFinish, onShare: onShare),
+        ],
+      ),
+    ),
+  );
 }
 
-class _LiveMap extends StatelessWidget {
+/// The live route. Built again only when the recorder has something new to
+/// draw, not for each second of the clock.
+class _LiveMap extends StatefulWidget {
   const _LiveMap({
     required this.controller,
     required this.vm,
@@ -254,44 +537,58 @@ class _LiveMap extends StatelessWidget {
   final VoidCallback onReady;
 
   @override
+  State<_LiveMap> createState() => _LiveMapState();
+}
+
+class _LiveMapState extends State<_LiveMap> {
+  (Object?, RecorderState)? _drawn;
+  Widget? _built;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _built = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    // Read here so a theme change rebuilds.
+    final ground = AppColors.of(context).field;
+    final vm = widget.vm;
+    final key = (vm.lastFix, vm.state);
+    if (_built case final built? when key == _drawn) return built;
+    _drawn = key;
     final path = [for (final p in vm.path) latLngOfPoint(p)];
     final here = latLngOfPoint(vm.here!);
-    return FlutterMap(
-      mapController: controller,
+    final finished = vm.state == RecorderState.finished;
+    final map = FlutterMap(
+      mapController: widget.controller,
       options: MapOptions(
         initialCenter: here,
         initialZoom: 17,
-        onMapReady: onReady,
+        backgroundColor: ground,
+        onMapReady: widget.onReady,
         interactionOptions: const InteractionOptions(
           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
       ),
       children: [
-        ...RouteMapLayers.tiles(),
-        if (path.length >= 2)
-          PolylineLayer(
-            polylines: [
-              Polyline(
-                points: path,
-                strokeWidth: 5,
-                color: scheme.primary,
-                borderStrokeWidth: 1.5,
-                borderColor: Colors.white,
-              ),
-            ],
-          ),
+        ...osmTileLayers(),
+        if (path.length >= 2) routeLine(context, path),
         MarkerLayer(
           markers: [
-            if (path.isNotEmpty)
-              RouteMapLayers.dot(path.first, const Color(0xFF2E7D32), 'Start'),
-            RouteMapLayers.dot(here, scheme.primary, 'You', size: 20),
+            if (path.isNotEmpty) startMarker(path.first),
+            for (final mark in unitMarks(vm.track, vm.unit.meters))
+              unitMarker(context, mark, vm.unit),
+            if (finished && path.length >= 2)
+              finishMarker(context, path.last)
+            else
+              positionMarker(here, pulse: vm.state == RecorderState.recording),
           ],
         ),
-        RouteMapLayers.attribution(),
       ],
     );
+    return _built = Semantics(label: 'Map of your route', child: map);
   }
 }
 
@@ -307,8 +604,18 @@ class _ActivityPicker extends StatelessWidget {
       for (final a in WorkoutActivity.tracked)
         ButtonSegment(
           value: a,
-          icon: Icon(workoutIcon(a)),
-          label: Text(a.label),
+          // Icon above the word, which shrinks before it would break:
+          // four of these share a narrow card.
+          label: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(workoutIcon(a), size: 18),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(a.label, softWrap: false),
+              ),
+            ],
+          ),
         ),
     ],
     selected: {vm.activity},
@@ -327,20 +634,40 @@ class _Stats extends StatelessWidget {
     final muted = TextStyle(fontSize: 12, color: c.muted);
     final speed = vm.activity.showsSpeed;
     // The numbers in the score face, like a scoreboard.
+    // One height for every number, so the labels under them line up when
+    // a wide one has shrunk.
+    final valueHeight = MediaQuery.textScalerOf(context).scale(28) * 1.25;
     Widget stat(String label, String value) => Expanded(
-      child: Column(
-        children: [
-          ScoreText(value, size: 28),
-          Text(label, style: muted),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          children: [
+            SizedBox(
+              height: valueHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ScoreText(value, size: 28),
+              ),
+            ),
+            // Shrinks rather than breaking a word in three narrow columns.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: muted, softWrap: false),
+            ),
+          ],
+        ),
       ),
     );
     return Column(
       children: [
-        ScoreText(vm.timeLabel, size: 56),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ScoreText(vm.timeLabel, size: 56),
+        ),
         Text('Time', style: muted),
-        const SizedBox(height: 12),
+        const Divider(height: 24),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             stat('Distance', vm.distanceLabel),
             stat(speed ? 'Avg speed' : 'Avg pace', vm.averageLabel),
@@ -367,44 +694,39 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     const size = Size.fromHeight(52);
     return switch (vm.state) {
-      RecorderState.idle || RecorderState.ready => FilledButton.icon(
+      RecorderState.idle || RecorderState.ready => FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
         onPressed: vm.state == RecorderState.ready ? vm.start : null,
-        icon: const Icon(Icons.play_arrow),
-        label: const Text('Start'),
+        child: const Text('Start'),
       ),
-      RecorderState.recording => FilledButton.tonalIcon(
+      RecorderState.recording => FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
         onPressed: vm.pause,
-        icon: const Icon(Icons.pause),
-        label: const Text('Pause'),
+        child: const Text('Pause'),
       ),
       RecorderState.paused => Row(
         children: [
           Expanded(
-            child: FilledButton.tonalIcon(
+            child: FilledButton.tonal(
               style: FilledButton.styleFrom(minimumSize: size),
               onPressed: vm.resume,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Resume'),
+              child: const Text('Resume'),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: FilledButton.icon(
+            child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: size),
               onPressed: onFinish,
-              icon: const Icon(Icons.flag),
-              label: const Text('Finish'),
+              child: const Text('Finish'),
             ),
           ),
         ],
       ),
-      RecorderState.finished => FilledButton.icon(
+      RecorderState.finished => FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
         onPressed: onShare,
-        icon: const Icon(Icons.send),
-        label: const Text('Share'),
+        child: const Text('Share'),
       ),
     };
   }

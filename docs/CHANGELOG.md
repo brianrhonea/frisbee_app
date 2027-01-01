@@ -150,6 +150,12 @@ Plain-language notes for testers are in
   rounded to two decimals, sent once to `POST /v1/places/nearest` and not kept.
 - `LocationService` gained a no-prompt permission check and a one-shot coarse reading.
 - Needs the API with the "Near you" endpoints; with an older API the section is hidden.
+- Near you's own reads never move an unfinished account; only "Finish setting up" does.
+- Workout map: full-screen map while recording, a status pill and a floating stats card; route line with casing and
+  glow, mile or km markers (live recording only), start dot and finish flag; sharp tiles on dense screens and a
+  light or dark colour filter (`ui/groups/widgets/osm_tiles.dart`, `ui/workouts/widgets/route_map_layers.dart`).
+  Route maps in posts and the meeting-place map use the same tiles. Recording, route hiding and permissions are
+  unchanged. The website has the counterpart still to do.
 
 ## 0.0.125 — Teams tab cards
 

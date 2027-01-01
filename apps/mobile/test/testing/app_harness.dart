@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/data/repositories/notification/notification_repository.dart';
 import 'package:frisbee_app/data/repositories/nearby/nearby_repository.dart';
+import 'package:frisbee_app/data/repositories/account_gate/account_gate.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/personal/personal_repository.dart';
 import 'package:frisbee_app/data/repositories/chat/chat_repository.dart';
@@ -71,6 +72,9 @@ Future<AppFakes> pumpFullApp(
 
   /// The device's location, when a test wants to watch it.
   LocationService? deviceLocation,
+
+  /// The account gate, as dependencies.dart hands it to the router.
+  AccountGate? gate,
 }) async {
   final location = FakeLocationService();
   late FakeUserPostRepository userPosts;
@@ -174,6 +178,7 @@ Future<AppFakes> pumpFullApp(
           auth,
           FakePersonalDetailsRepository(),
           FakeAgreementRepository(),
+          gate: gate,
         ),
       ),
     ),

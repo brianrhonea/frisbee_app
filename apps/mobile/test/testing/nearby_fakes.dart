@@ -145,7 +145,11 @@ class FakeNearbyRepository implements NearbyRepository {
   }
 
   @override
-  Future<Result<NearbyPage>> nearby(String placeId, int miles) async {
+  Future<Result<NearbyPage>> nearby(
+    String placeId,
+    int miles, {
+    bool finishAccount = false,
+  }) async {
     loads.add((placeId, miles));
     await gates[placeId]?.future;
     if (errorFor[placeId] ?? nearbyError case final e?) return Result.error(e);

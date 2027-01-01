@@ -7,7 +7,9 @@ import 'package:latlong2/latlong.dart';
 import '../../../domain/models/workout.dart';
 import '../../../domain/models/workout_route.dart';
 import '../../groups/widgets/group_map.dart';
+import '../../core/themes/theme.dart';
 import '../../core/ui/app_segmented_button.dart';
+import 'route_map_layers.dart';
 
 /// Miles or kilometres, from the device's region.
 /// Safe to call from `initState`: it doesn't depend on inherited widgets.
@@ -17,8 +19,9 @@ DistanceUnit distanceUnitOf(BuildContext context) => DistanceUnit.forCountry(
 
 LatLng latLngOfPoint(RoutePoint p) => LatLng(p.lat, p.lng);
 
-/// A recorded route on a map: the path, a green start and a red finish,
-/// framed to fit. Read only unless [interactive].
+/// A recorded route on a map: the path, a green start and a finish flag,
+/// framed to fit. Read only unless [interactive]. No mile markers: a saved
+/// route may have had its ends hidden, so its miles can't be numbered.
 class RouteMap extends StatelessWidget {
   const RouteMap({
     super.key,
@@ -31,17 +34,16 @@ class RouteMap extends StatelessWidget {
   final List<RoutePoint> path;
   final bool interactive;
 
-  /// Where the user is now, while recording; replaces the finish pin.
+  /// Where the user is now, while recording; replaces the finish flag.
   final RoutePoint? current;
   final MapController? controller;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final points = [for (final p in path) latLngOfPoint(p)];
     final here = current == null ? null : latLngOfPoint(current!);
     final frame = [...points, ?here];
-    return FlutterMap(
+    final map = FlutterMap(
       mapController: controller,
       options: MapOptions(
         initialCenter: frame.isEmpty ? const LatLng(0, 0) : frame.first,
@@ -53,6 +55,8 @@ class RouteMap extends StatelessWidget {
                 padding: const EdgeInsets.all(28),
                 maxZoom: 17,
               ),
+        // Plain ground while tiles are missing (offline).
+        backgroundColor: AppColors.of(context).field,
         interactionOptions: InteractionOptions(
           // A read-only map in a scrolling feed shouldn't steal scrolls.
           flags: interactive
@@ -62,67 +66,22 @@ class RouteMap extends StatelessWidget {
       ),
       children: [
         ...osmTileLayers(),
-        if (points.length >= 2)
-          PolylineLayer(
-            polylines: [
-              Polyline(
-                points: points,
-                strokeWidth: 4,
-                color: scheme.primary,
-                borderStrokeWidth: 1.5,
-                borderColor: Colors.white,
-              ),
-            ],
-          ),
+        if (points.length >= 2) routeLine(context, points),
         MarkerLayer(
           markers: [
-            if (points.isNotEmpty)
-              RouteMapLayers.dot(
-                points.first,
-                const Color(0xFF2E7D32),
-                'Start',
-              ),
+            if (points.isNotEmpty) startMarker(points.first),
             if (here != null)
-              RouteMapLayers.dot(here, scheme.primary, 'You are here', size: 18)
+              positionMarker(here, label: 'You are here')
             else if (points.length >= 2)
-              RouteMapLayers.dot(
-                points.last,
-                const Color(0xFFC62828),
-                'Finish',
-              ),
+              finishMarker(context, points.last),
           ],
         ),
         osmAttribution(),
       ],
     );
+    // Names the map's own node, which would otherwise read as the credit.
+    return Semantics(label: 'Map of the route', child: map);
   }
-}
-
-/// Pieces shared by the route maps.
-abstract final class RouteMapLayers {
-  static List<Widget> tiles() => osmTileLayers();
-  static Widget attribution() => osmAttribution();
-
-  /// A round pin with a white ring.
-  static Marker dot(LatLng at, Color color, String label, {double size = 14}) =>
-      Marker(
-        point: at,
-        width: size,
-        height: size,
-        child: Semantics(
-          label: label,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2.5),
-              boxShadow: const [
-                BoxShadow(blurRadius: 3, color: Color(0x55000000)),
-              ],
-            ),
-          ),
-        ),
-      );
 }
 
 /// How long each mile (or kilometre) took, with a bar for how fast it was

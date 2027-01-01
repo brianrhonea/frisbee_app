@@ -27,8 +27,14 @@ abstract class NearbyRepository {
     required double lng,
   });
 
-  /// What is around [placeId] (`POST /v1/me/nearby`).
-  Future<Result<NearbyPage>> nearby(String placeId, int miles);
+  /// What is around [placeId] (`POST /v1/me/nearby`). An unfinished account
+  /// is only sent to its missing step when [finishAccount] is true (the
+  /// person tapped for it); otherwise the refusal is just returned.
+  Future<Result<NearbyPage>> nearby(
+    String placeId,
+    int miles, {
+    bool finishAccount = false,
+  });
 
   /// The city a profile's Location text means: the place search's answer
   /// when it has exactly one, else null (never guessed).
@@ -90,7 +96,9 @@ class NearbyRepositoryApi implements NearbyRepository {
         var q = query.trim();
         if (q.length > placeQueryMax) q = q.substring(0, placeQueryMax).trim();
         if (!canSearchPlaces(q)) return const <PlaceMatch>[];
-        final json = await _api.required.post('/v1/places/search', {'q': q});
+        final json = await _api.required.post('/v1/places/search', {
+          'q': q,
+        }, routeIfIncomplete: false);
         return [
           for (final m in (json['places'] as List?) ?? const [])
             if (Place.fromJson(m) case final place?)
@@ -114,19 +122,22 @@ class NearbyRepositoryApi implements NearbyRepository {
     final json = await _api.required.post('/v1/places/nearest', {
       'lat': _rounded(lat),
       'lng': _rounded(lng),
-    });
+    }, routeIfIncomplete: false);
     return Place.fromJson(json['place']);
   });
 
   @override
-  Future<Result<NearbyPage>> nearby(String placeId, int miles) =>
-      guard(() async {
-        final json = await _api.required.post('/v1/me/nearby', {
-          'place': placeId,
-          'miles': miles,
-        });
-        return NearbyPage.fromJson(json);
-      });
+  Future<Result<NearbyPage>> nearby(
+    String placeId,
+    int miles, {
+    bool finishAccount = false,
+  }) => guard(() async {
+    final json = await _api.required.post('/v1/me/nearby', {
+      'place': placeId,
+      'miles': miles,
+    }, routeIfIncomplete: finishAccount);
+    return NearbyPage.fromJson(json);
+  });
 
   @override
   Future<Result<Place?>> resolveText(String text) async {

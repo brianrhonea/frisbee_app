@@ -108,6 +108,13 @@ class _NearbySectionState extends State<NearbySection> {
       NearbyStatus.offline => [
         ErrorState(title: "You're offline", error: vm.error, onRetry: vm.retry),
       ],
+      NearbyStatus.error when vm.accountIncomplete => [
+        ErrorState(
+          error: nearbyProblem(vm.error, "Couldn't load what's near you."),
+          onRetry: vm.finishAccount,
+          retryLabel: 'Finish setting up',
+        ),
+      ],
       NearbyStatus.error => [
         ErrorState(
           error: nearbyProblem(vm.error, "Couldn't load what's near you."),
