@@ -12,7 +12,8 @@ interface AuthState {
   user: User | null | undefined;
 }
 
-const AuthContext = createContext<AuthState>({ user: undefined });
+/** Exported for the development preview pages, which supply a stand-in member. */
+export const AuthContext = createContext<AuthState>({ user: undefined });
 
 /** Who is signed in on this browser (Firebase Auth keeps the session). */
 export function AuthProvider({ children }: { children: ReactNode }) {

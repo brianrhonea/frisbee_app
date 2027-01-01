@@ -9,11 +9,6 @@ import {
   type TagTournament,
   type TagTournaments,
   teamPostImagesMax,
-  type WorkoutActivity,
-  type WorkoutInput,
-  workoutActivities,
-  workoutActivityLabels,
-  workoutExercisesMax,
 } from "@stall10/shared";
 import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { where } from "firebase/firestore";
@@ -22,6 +17,9 @@ import { callApi, problem } from "@/lib/client";
 import { queuedNotice, submitOutbox } from "@/lib/outbox";
 import { useLiveQuery } from "@/lib/live";
 import { newId, photoProblem, uploadPhoto } from "@/lib/upload";
+import { blankWorkout, boxInUse, commitBox, type WorkoutDraft, workoutOf } from "@/lib/workoutDraft";
+import { useRecentExercises } from "./workout/useRecentExercises";
+import { WorkoutFields } from "./workout/WorkoutFields";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 import { ComposerPhotos } from "./ComposerPhotos";
@@ -49,55 +47,6 @@ export interface Audience {
   /** A group that approves who joins: its posts stay inside (no Public). */
   privateGroup: boolean;
 }
-
-/** A workout as typed: numbers stay strings until it's posted. */
-interface WorkoutDraft {
-  activity: WorkoutActivity;
-  minutes: string;
-  distance: string;
-  unit: "km" | "mi";
-  effort: string;
-  exercises: { name: string; sets: string; reps: string; weight: string }[];
-}
-const blankWorkout = (): WorkoutDraft => ({ activity: "run", minutes: "", distance: "", unit: "km", effort: "", exercises: [] });
-const kmPerMile = 1.609344;
-
-/** The workout to send, or what's wrong with it (validWorkout's limits). */
-function workoutOf(d: WorkoutDraft): WorkoutInput | string {
-  const minutes = Number(d.minutes);
-  if (!d.minutes.trim() || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-    return "Give the workout's length in whole minutes (up to 24 hours).";
-  }
-  const exercises: NonNullable<WorkoutInput["exercises"]> = [];
-  const out: WorkoutInput = { activity: d.activity, durationMinutes: minutes, exercises };
-  if (d.distance.trim()) {
-    const km = Number(d.distance) * (d.unit === "mi" ? kmPerMile : 1);
-    if (!Number.isFinite(km) || km <= 0 || km > 1000) return "Distances go up to 1,000 km.";
-    out.distanceKm = Math.round(km * 100) / 100;
-  }
-  if (d.effort) out.effort = Number(d.effort);
-  const whole = (v: string, max: number) => {
-    if (!v.trim()) return undefined;
-    const n = Number(v);
-    return Number.isInteger(n) && n >= 1 && n <= max ? n : NaN;
-  };
-  for (const x of d.exercises) {
-    if (!x.name.trim() && !x.sets.trim() && !x.reps.trim() && !x.weight.trim()) continue;
-    if (!x.name.trim()) return "Name each exercise.";
-    const sets = whole(x.sets, 100);
-    const reps = whole(x.reps, 1000);
-    if (Number.isNaN(sets)) return "Sets go from 1 to 100.";
-    if (Number.isNaN(reps)) return "Reps go from 1 to 1,000.";
-    exercises.push({
-      name: x.name.trim().slice(0, 60),
-      ...(sets !== undefined && { sets }),
-      ...(reps !== undefined && { reps }),
-      ...(x.weight.trim() && { weight: x.weight.trim().slice(0, 20) }),
-    });
-  }
-  return out;
-}
-
 
 /** The post being edited, when not writing a new one. */
 interface EditingPost {
@@ -153,6 +102,7 @@ export function Composer({
     () => editing?.images.map((image) => ({ kind: "saved" as const, image })) ?? [],
   );
   const [workout, setWorkout] = useState<WorkoutDraft | null>(null);
+  const recentExercises = useRecentExercises(user?.uid, workout !== null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -330,7 +280,15 @@ export function Composer({
       return setError("You can no longer post on that team. Choose who to post to.");
     }
     if (team) return submitTeam(team, links);
-    const w = workout ? workoutOf(workout) : undefined;
+    // A name still in the add box goes on the list first; numbers without one stop the post.
+    let draft = workout;
+    if (draft && boxInUse(draft.box)) {
+      const done = commitBox(draft);
+      draft = done.draft;
+      setWorkout(draft);
+      if (!done.ok) return setError(null);
+    }
+    const w = draft ? workoutOf(draft) : undefined;
     if (typeof w === "string") return setError(w);
     setBusy(true);
     setError(null);
@@ -476,7 +434,7 @@ export function Composer({
           />
         )}
 
-        {workout && <WorkoutFields draft={workout} onChange={setWorkout} onRemove={() => setWorkout(null)} />}
+        {workout && <WorkoutFields draft={workout} recent={recentExercises} onChange={setWorkout} onRemove={() => setWorkout(null)} />}
 
         <ComposerPhotos
           photos={photos.map((p) =>
@@ -585,118 +543,6 @@ export function Composer({
         </div>
       </div>
     </form>
-  );
-}
-
-/** The workout's details: activity, length, distance, effort and exercises. */
-function WorkoutFields({
-  draft,
-  onChange,
-  onRemove,
-}: {
-  draft: WorkoutDraft;
-  onChange: (d: WorkoutDraft) => void;
-  onRemove: () => void;
-}) {
-  const set = (patch: Partial<WorkoutDraft>) => onChange({ ...draft, ...patch });
-  const setExercise = (i: number, patch: Partial<WorkoutDraft["exercises"][number]>) =>
-    set({ exercises: draft.exercises.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-  const digits = (v: string, n: number) => v.replace(/\D/g, "").slice(0, n);
-  return (
-    <fieldset className="workout-fields">
-      <legend>Workout</legend>
-      <div className="workout-row">
-        <label>
-          Activity
-          <select value={draft.activity} onChange={(e) => set({ activity: e.target.value as WorkoutActivity })}>
-            {workoutActivities.map((a) => (
-              <option key={a} value={a}>
-                {workoutActivityLabels[a]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Minutes
-          <input inputMode="numeric" value={draft.minutes} placeholder="e.g. 45" onChange={(e) => set({ minutes: digits(e.target.value, 4) })} />
-        </label>
-        <label>
-          Distance (optional)
-          <span className="workout-distance">
-            <input
-              inputMode="decimal"
-              value={draft.distance}
-              placeholder="e.g. 3.1"
-              onChange={(e) => set({ distance: e.target.value.replace(/[^\d.]/g, "").slice(0, 7) })}
-            />
-            <select aria-label="Unit" value={draft.unit} onChange={(e) => set({ unit: e.target.value as "km" | "mi" })}>
-              <option value="km">km</option>
-              <option value="mi">mi</option>
-            </select>
-          </span>
-        </label>
-        <label>
-          Effort
-          <select value={draft.effort} onChange={(e) => set({ effort: e.target.value })}>
-            <option value="">–</option>
-            {Array.from({ length: 10 }, (_, i) => (
-              <option key={i + 1} value={String(i + 1)}>
-                {i + 1}/10
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {draft.exercises.length > 0 && (
-        <ul className="workout-exercises">
-          {draft.exercises.map((x, i) => (
-            <li key={i}>
-              <span className="exercise-head">
-                <b>Exercise {i + 1}</b>
-                <button
-                  type="button"
-                  className="exercise-remove"
-                  aria-label={`Remove exercise ${i + 1}`}
-                  onClick={() => set({ exercises: draft.exercises.filter((_, j) => j !== i) })}
-                >
-                  ×
-                </button>
-              </span>
-              <input
-                className="exercise-name"
-                aria-label={`Exercise ${i + 1}`}
-                placeholder="What you did, e.g. Squats"
-                value={x.name}
-                maxLength={60}
-                onChange={(e) => setExercise(i, { name: e.target.value })}
-              />
-              <label>
-                Sets
-                <input inputMode="numeric" placeholder="e.g. 3" value={x.sets} onChange={(e) => setExercise(i, { sets: digits(e.target.value, 3) })} />
-              </label>
-              <label>
-                Reps
-                <input inputMode="numeric" placeholder="e.g. 10" value={x.reps} onChange={(e) => setExercise(i, { reps: digits(e.target.value, 4) })} />
-              </label>
-              <label>
-                Weight
-                <input placeholder="e.g. 135 lb" value={x.weight} maxLength={20} onChange={(e) => setExercise(i, { weight: e.target.value })} />
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="workout-actions">
-        {draft.exercises.length < workoutExercisesMax && (
-          <Button size="small" onClick={() => set({ exercises: [...draft.exercises, { name: "", sets: "", reps: "", weight: "" }] })}>
-            Add an exercise
-          </Button>
-        )}
-        <Button size="small" onClick={onRemove}>
-          Remove workout
-        </Button>
-      </div>
-    </fieldset>
   );
 }
 
