@@ -482,7 +482,9 @@ class AuthRepositoryFirebase extends AuthRepository {
   /// every team and conversation, then the login; then sign out here.
   @override
   Future<Result<void>> deleteAccount() => guard(() async {
+    final uid = _currentUser?.uid ?? _authService.currentUser?.uid;
     await _accounts.deleteAccount();
+    if (uid != null) await notifyAccountDeleted(uid);
     _signedOutNotice = 'Account deleted successfully';
     try {
       await _authService.signOut();

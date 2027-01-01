@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../data/repositories/profile/profile_repository.dart';
 import '../../../domain/models/player_profile.dart';
 import '../../../domain/models/team.dart';
+import '../../../routing/open_link.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/command.dart';
 import '../../../utils/invite_links.dart';
@@ -19,6 +20,8 @@ import '../../core/ui/scoreboard.dart';
 import '../../core/ui/tone.dart';
 import '../../core/ui/status_views.dart';
 import '../../follow/widgets/follow_button.dart';
+import '../../follow/widgets/followed_by_line.dart';
+import '../../follow/widgets/private_profile_notice.dart';
 import '../../../domain/models/chat.dart';
 import '../../posts/widgets/post_widgets.dart';
 import '../../teams/widgets/team_post_widgets.dart' show ImageLoader;
@@ -257,7 +260,11 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     return Scaffold(
       appBar: vm.editing
           ? _editBar()
-          : mobile || !vm.isMe
+          // Your own on a wide screen has no bar in its tab, but one over
+          // another page needs the way back.
+          : mobile ||
+                !vm.isMe ||
+                (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
           ? AppBar(
               title: Text(vm.isMe ? 'My profile' : 'Player profile'),
               actions: [
@@ -348,12 +355,24 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
               if (vm.editing)
                 const SizedBox.shrink()
               else if (vm.locked)
-                _PrivateNotice(name: vm.name)
+                _privateNotice()
               else
                 ..._body(),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Says Request sent once the Follow button has asked.
+  Widget _privateNotice() {
+    final follow = vm.follow;
+    return ListenableBuilder(
+      listenable: follow ?? vm,
+      builder: (_, _) => PrivateProfileNotice(
+        name: vm.name,
+        requested: follow?.requested ?? false,
       ),
     );
   }
@@ -644,19 +663,23 @@ class _Hero extends StatelessWidget {
       if (vm.username case final u?) '@$u',
       if (d.pronouns.isNotEmpty) d.pronouns,
     ].join(' · ');
-    void openFollowing() => context.push(Routes.following);
+    final lists = vm.canOpenLists;
     final stats = <CompactStat>[
       if (vm.postCountLabel case final n?)
         CompactStat(value: n, label: vm.postCountCaption),
       CompactStat(
         value: '${vm.followers}',
         label: vm.followers == 1 ? 'Follower' : 'Followers',
-        onTap: vm.isMe ? openFollowing : null,
+        onTap: lists
+            ? () => openPage(context, Routes.followersOf(vm.uid))
+            : null,
       ),
       CompactStat(
         value: '${vm.following}',
         label: 'Following',
-        onTap: vm.isMe ? openFollowing : null,
+        onTap: lists
+            ? () => openPage(context, Routes.followingOf(vm.uid))
+            : null,
       ),
     ];
     final hasPhoto = (vm.photoUrl ?? '').isNotEmpty;
@@ -771,6 +794,15 @@ class _Hero extends StatelessWidget {
                   Text(
                     meta.join(' · '),
                     style: AppText.secondary.copyWith(color: c.muted),
+                  ),
+                ],
+                if (!vm.isMe && !vm.followedBy.isEmpty) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  FollowedByLine(
+                    followedBy: vm.followedBy,
+                    onTap: lists
+                        ? () => openPage(context, Routes.followersOf(vm.uid))
+                        : null,
                   ),
                 ],
                 if (mobile) ...[
@@ -1007,40 +1039,6 @@ class _ImageMenu extends StatelessWidget {
                 ),
         );
       },
-    );
-  }
-}
-
-class _PrivateNotice extends StatelessWidget {
-  const _PrivateNotice({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpace.xxl,
-        horizontal: 24,
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.lock_outline, size: 40, color: c.muted),
-          const SizedBox(height: 12),
-          Text(
-            'This profile is private',
-            style: AppText.bodyStrong.copyWith(color: c.ink),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            "Follow $name to see their posts, teams and stats. They'll "
-            'get a request to accept.',
-            textAlign: TextAlign.center,
-            style: AppText.secondary.copyWith(color: c.muted),
-          ),
-        ],
-      ),
     );
   }
 }

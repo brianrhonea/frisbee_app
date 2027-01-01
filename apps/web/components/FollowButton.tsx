@@ -18,6 +18,7 @@ export function FollowButton({
   groupId,
   isPrivate = false,
   signUpNext,
+  onRequestedChange,
 }: {
   type?: FollowType;
   targetId: string;
@@ -27,6 +28,8 @@ export function FollowButton({
   isPrivate?: boolean;
   /** Where sign-up returns visitors to; without it visitors see nothing (the page asks them itself). */
   signUpNext?: string;
+  /** Told whether a follow request is waiting, for the page's own wording. */
+  onRequestedChange?: (requested: boolean) => void;
 }) {
   const { user } = useAuth();
   const key = followKey(type, groupId ? `${groupId}_${targetId}` : targetId);
@@ -39,6 +42,8 @@ export function FollowButton({
   // wait on a listener that can lag behind the write.
   const [asked, setAsked] = useState<boolean | null>(null);
   useEffect(() => setAsked(null), [request.data]);
+  const requested = asked ?? Boolean(request.data);
+  useEffect(() => onRequestedChange?.(requested), [requested, onRequestedChange]);
 
   if (user === undefined) return null;
   if (!user) {
@@ -60,7 +65,6 @@ export function FollowButton({
     );
   }
   const me = user;
-  const requested = asked ?? Boolean(request.data);
   const loading =
     follow.data === undefined || (isPrivate && type === "user" && asked === null && request.data === undefined);
 

@@ -4,6 +4,39 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.12 — 2026-12-31
+
+Signing out with unsent messages asks first (owner, 2026-12-31). Every Log out and Sign out button goes through `lib/signOut.ts`. If anything of yours is still in the outbox (waiting, on its way or failed): "Sign out and delete unsent messages?", "You have N unsent message(s). They'll be deleted from this device.", Stay signed in / Sign out and delete ("unsent items" when posts or comments are among them). Confirmed, your queue is deleted here and in other open tabs, a send under way is stopped, and nothing from before is saved or sent again. With nothing waiting, sign-out is unchanged. Deleting the account clears the queue without asking. A session that ends by itself keeps the queue for that account only; other accounts' queues are never touched or counted.
+
+Security: member requests are only made to paths under `/v1/` on the API's own origin (`apiUrl` in `lib/client.ts`); a stored queue item pointing anywhere else is dropped.
+
+The app asks the same question (0.0.123). Tests: `tests/unit/chat/SignOutUnsent.test.tsx`, `tests/unit/ApiPath.test.ts`, `tests/e2e/zz-signout-unsent.world.spec.ts`.
+
+## 0.99.11 — 2026-12-31
+
+Followers and following lists (owner, 2026-12-31; `docs/specifications/contracts/follow-lists.md`). Needs API 0.69.1.
+
+On a player's profile, Followers and Following open the lists when you may see them (public profiles, private ones you're approved for, your own), with a "Followed by" line under the name. The list is a dialog over the profile on wide screens and the whole screen on a phone, at `/players/{uid}/followers` and `/following` (not indexed), so back returns to the profile where you left it. Search, "People you follow" / "You both follow" first, Follow, Following or Requested on each row, and Show more. Your own Followers can be removed (with a confirmation); your own Following stays in Settings. The private-profile notice says what following gets you and when your request is waiting, and a private profile you can't open shows its number of posts (up to 50+).
+- A search shows at most 50 people and says so. A chat no longer offers React where the server refuses it (a blocked chat, a message request not accepted or declined).
+
+## 0.99.10 — 2026-12-31
+
+Chat sending, receipts and the app's thread look (owner, 2026-12-31). No rules or data changes from the website.
+
+**Instant send** (direct, group and team chats; meeting chat unchanged): the box clears at once and keeps focus (so a phone's keyboard stays open), and the message shows straight away with a clock. Quick sends go in order. Offline, timeout and 5xx/429 sends wait and go by themselves under the same id; refusals show a red "!" (retry) with "Failed to send" and Delete. Built on the outbox (`lib/outbox.ts`, `components/outgoing.tsx`).
+
+**Receipts** (ticks in direct chats; groups have "Seen by" only): time and ticks inside the bubble: Sent (one grey), Delivered (two grey), Read (two blue). Direct chats have a "Send read receipts" switch for that chat; with receipts off on either side they stay grey. Groups always show reads ("Seen by N"). The site tells the API a message arrived (`lib/received.ts`). Delivered and the per-chat switch need the API's `deliveredAt`, `POST .../received` and `PUT .../read-receipts`; until then ticks stay at Sent. New tokens `--receipt-read`, `--receipt-read-on-accent` (the app's counterpart uses the same entries in `tokens.json`).
+
+**Thread look, as the app** (`components/thread.tsx`): team rooms and groups are a list with each sender's photo (your own too), name, @username and profile link, team role colour, runs of 5 minutes and day dividers; one-to-one chats are bubbles without names, with day dividers and the time after 15 minutes. Inbox rows and the header show photos. One `profiles/{uid}` read per person (`lib/people.ts`). Fixed: the chat header and composer no longer overflow their card on a phone.
+
+**Chat layout** (same version): your own bubbles reach the right edge; the failed "!" is a small mark in a 48 px tap area with "Failed to send" close under the message; the conversation header is one row, with the bell and a "⋯" menu (Send read receipts, People, Report, Block, Archive, Delete) that team rooms now share (`components/ui/CoverMenu.tsx`, with its keyboard behaviour); the composer's placeholder stays on one line; on phones the chat gives up the offline banner's line so the composer stays above the tab bar.
+
+**Approved chat design** (same version): one-to-one time and ticks are always on their own line at the bottom of the bubble; groups and tournament chats have no ticks, show the time beside every name and a small clock under a message while it is sent (team rooms use the same clock position); times and ticks are two thirds of the message text; "Seen by N" opens a card of who has seen the message (a popover on wide screens, a sheet on phones); only one-to-one chats report "Delivered". This replaces the group ticks described above.
+
+The app needs the same instant send and receipts (counterpart task; the app already has the thread look).
+
+Tests: `tests/unit/chat/`, `tests/e2e/zz-chat-send.world.spec.ts`, `tests/e2e/zz-chat-look.world.spec.ts`.
+
 ## 0.99.9 — 2026-12-31
 
 The staff page (`/staff`) no longer shows its headings to everyone (owner, 2026-12-31). `StaffOnly` renders nothing of the page until the API confirms the `staff` claim: visitors go to log in and come back, anyone who isn't staff gets the not-found page, and an unreachable API offers a retry. The page's title no longer names it either. The not-found page now says "Page not found" and has a Return home button (`PageNotFound`, shared by both). The API already refused non-staff on every staff route; that is unchanged. Known limit: sign-in lives in the browser, so the server answers `/staff` with a 200 and an empty shell, not a 404. Website only: the app has no staff page. Tests: `StaffOnly.test.tsx`, `n8-gates.spec.ts`.

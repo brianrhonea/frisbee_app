@@ -64,7 +64,9 @@ class MessageThreadView extends StatefulWidget {
   /// The composer's placeholder, e.g. "Message #general".
   final String hintText;
 
-  /// Shown instead of the composer, e.g. a message request's Accept bar.
+  /// Shown instead of the composer: a message request's Accept bar, or a
+  /// block. The server refuses replies and reactions then, so they aren't
+  /// offered either.
   final Widget? footer;
 
   /// Plays video attachments; tests swap in a stand-in.
@@ -248,7 +250,9 @@ class _MessageThreadViewState extends State<MessageThreadView>
 
   void _react(ChatMessage m, String emoji) => vm.react.execute((m, emoji));
 
-  bool _canReact(ChatMessage m) => vm.canReact && vm.isOnServer(m);
+  bool get _canReactHere => vm.canReact && widget.footer == null;
+
+  bool _canReact(ChatMessage m) => _canReactHere && vm.isOnServer(m);
 
   /// Double-tap: the bubble of reactions over the message (rect on screen).
   Future<void> _quickReact(ChatMessage m, Rect rect) async {
@@ -268,7 +272,7 @@ class _MessageThreadViewState extends State<MessageThreadView>
   }
 
   bool _canReply(ChatMessage m) =>
-      vm.canWrite && vm.canReact && vm.isOnServer(m);
+      vm.canWrite && widget.footer == null && vm.isOnServer(m);
 
   Future<void> _actions(ChatMessage m) async {
     HapticFeedback.mediumImpact();
@@ -401,10 +405,11 @@ class _MessageThreadViewState extends State<MessageThreadView>
                   emptyMessage: widget.emptyMessage,
                   videoPlayer: widget.videoPlayer,
                   hideAuthor: widget.hideAuthor,
+                  canReply: _canReply,
                   actions: _RowActions(
                     onActions: _actions,
                     onReply: (m) => _canReply(m) ? _reply(m) : null,
-                    onReact: vm.canReact ? _react : null,
+                    onReact: _canReactHere ? _react : null,
                     onQuickReact: (m, rect) {
                       if (_canReact(m)) _quickReact(m, rect);
                     },
@@ -559,108 +564,117 @@ class _MessageActionsSheet extends StatelessWidget {
     final name = message.authorName.isEmpty ? 'Member' : message.authorName;
     final other = quickReactions.contains(mine) ? null : mine;
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (message.createdAt case final sent?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                _FeedRow._stamp(sent),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: c.muted),
+      // Scrolls on a short screen or at large text.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (message.createdAt case final sent?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  _FeedRow._stamp(sent),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: c.muted),
+                ),
               ),
-            ),
-          if (canReact)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Wrap(
-                alignment: WrapAlignment.spaceEvenly,
-                children: [
-                  for (final e in quickReactions)
+            if (canReact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  children: [
+                    for (final e in quickReactions)
+                      Semantics(
+                        button: true,
+                        selected: e == mine,
+                        label: 'React $e',
+                        child: InkResponse(
+                          radius: 26,
+                          onTap: () => pick(_React(e)),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: e == mine ? c.accentSoft : null,
+                            ),
+                            child: Text(
+                              e,
+                              style: const TextStyle(fontSize: 26),
+                            ),
+                          ),
+                        ),
+                      ),
+                    // Any other emoji; shows theirs when it's not above.
                     Semantics(
                       button: true,
-                      selected: e == mine,
-                      label: 'React $e',
+                      label: 'More emoji',
                       child: InkResponse(
                         radius: 26,
-                        onTap: () => pick(_React(e)),
+                        onTap: () => pick(const _MoreReactions()),
                         child: Container(
                           width: 48,
                           height: 48,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: e == mine ? c.accentSoft : null,
+                            color: other == null ? c.field : c.accentSoft,
                           ),
-                          child: Text(e, style: const TextStyle(fontSize: 26)),
+                          child: other == null
+                              ? Icon(Icons.add, color: c.ink2)
+                              : Text(
+                                  other,
+                                  style: const TextStyle(fontSize: 26),
+                                ),
                         ),
                       ),
                     ),
-                  // Any other emoji; shows theirs when it's not above.
-                  Semantics(
-                    button: true,
-                    label: 'More emoji',
-                    child: InkResponse(
-                      radius: 26,
-                      onTap: () => pick(const _MoreReactions()),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: other == null ? c.field : c.accentSoft,
-                        ),
-                        child: other == null
-                            ? Icon(Icons.add, color: c.ink2)
-                            : Text(other, style: const TextStyle(fontSize: 26)),
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          if (canReply)
-            ListTile(
-              leading: const Icon(Icons.reply),
-              title: const Text('Reply'),
-              onTap: () => pick(const _Reply()),
-            ),
-          if (message.text.isNotEmpty)
-            ListTile(
-              leading: const Icon(Icons.copy_outlined),
-              title: const Text('Copy text'),
-              onTap: () => pick(const _Copy()),
-            ),
-          if (pinned case final p?)
-            ListTile(
-              leading: Icon(p ? Icons.push_pin : Icons.push_pin_outlined),
-              title: Text(p ? 'Unpin message' : 'Pin message'),
-              onTap: () => pick(const _Pin()),
-            ),
-          if (canOpenProfile)
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text("View $name's profile"),
-              onTap: () => pick(const _Profile()),
-            ),
-          if (canReport)
-            ListTile(
-              leading: const Icon(Icons.flag_outlined),
-              title: const Text('Report message'),
-              onTap: () => pick(const _Report()),
-            ),
-          // Destructive, but neutral: red is kept for live games, and the
-          // confirm dialog says what deleting does.
-          if (canDelete)
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete message'),
-              onTap: () => pick(const _Delete()),
-            ),
-        ],
+            if (canReply)
+              ListTile(
+                leading: const Icon(Icons.reply),
+                title: const Text('Reply'),
+                onTap: () => pick(const _Reply()),
+              ),
+            if (message.text.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: const Text('Copy text'),
+                onTap: () => pick(const _Copy()),
+              ),
+            if (pinned case final p?)
+              ListTile(
+                leading: Icon(p ? Icons.push_pin : Icons.push_pin_outlined),
+                title: Text(p ? 'Unpin message' : 'Pin message'),
+                onTap: () => pick(const _Pin()),
+              ),
+            if (canOpenProfile)
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text("View $name's profile"),
+                onTap: () => pick(const _Profile()),
+              ),
+            if (canReport)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report message'),
+                onTap: () => pick(const _Report()),
+              ),
+            // Destructive, but neutral: red is kept for live games, and the
+            // confirm dialog says what deleting does.
+            if (canDelete)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete message'),
+                onTap: () => pick(const _Delete()),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -714,6 +728,7 @@ class _MessageList extends StatelessWidget {
     required this.emptyMessage,
     required this.videoPlayer,
     required this.actions,
+    required this.canReply,
     this.hideAuthor,
   });
 
@@ -725,6 +740,7 @@ class _MessageList extends StatelessWidget {
   final String emptyMessage;
   final FileVideoPlayerBuilder videoPlayer;
   final _RowActions actions;
+  final bool Function(ChatMessage message) canReply;
   final bool Function(String authorId)? hideAuthor;
 
   /// A gap this long between two messages shows the time between them in
@@ -799,7 +815,7 @@ class _MessageList extends StatelessWidget {
             _apart(m.createdAt, next.createdAt) >= const Duration(minutes: 5);
         final color = vm.nameColorOf(m.authorId);
         final onDelete = vm.canDelete(m) ? () => actions.onDelete(m) : null;
-        final canSwipeReply = vm.canWrite && vm.canReact && vm.isOnServer(m);
+        final canSwipeReply = canReply(m);
         final row = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -20,4 +20,15 @@ rm -rf "$site"
 mkdir -p "$site"
 # The trailing /. copies dotfiles too (.well-known for app links).
 cp -R "$firebase_dir/hosting/." "$site/"
+
+# Pages that moved to the website point at the one for this project
+# (firebase deploy sets GCLOUD_PROJECT; by hand it is the dev site).
+case "${GCLOUD_PROJECT:-frisbee-app-brianrhonea-dev}" in
+  frisbee-app-brianrhonea) website="https://stall10.app" ;;
+  *) website="https://dev.stall10.app" ;;
+esac
+for page in privacy terms; do
+  sed -i.bak "s|__SITE__|$website|g" "$site/$page.html"
+  rm "$site/$page.html.bak"
+done
 echo "Built firebase/build/site"

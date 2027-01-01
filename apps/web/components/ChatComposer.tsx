@@ -3,9 +3,8 @@ import { insertMention, type MentionSuggestion } from "@stall10/shared";
 import { type MentionContext, MentionMenu, suggestionsAt } from "./Mentions";
 import { chatAttachmentsMax, chatQuickReactions, chatReactionGroups, chatTextMax, formatFileSize } from "@stall10/shared";
 import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { OutboxKind } from "@stall10/shared";
 import { callApi } from "@/lib/client";
-import { queuedNotice, submitOutbox } from "@/lib/outbox";
+import { type MessageKind, outboxFullMessage, outboxHasRoom, queuedNotice, sendMessage } from "@/lib/outbox";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { useVideoUploads } from "@/lib/metaFlags";
 import { chatFileProblem, isVideoFile, newId, removeUpload, uploadPhoto, videoUploadsClosed } from "@/lib/upload";
@@ -22,6 +21,9 @@ type Pending = { key: string; name: string; size: number; uploadId?: string; err
  * with the new message's id as itemId). [path] is the room's or
  * conversation's messages endpoint. With a [draftKey], unsent text is kept
  * in this browser until it's sent, as the app keeps drafts per thread.
+ *
+ * Sending clears the box at once and the message goes through the outbox
+ * (sendMessage), which the thread shows; the box stays usable and focused.
  */
 export function ChatComposer({
   path,
@@ -37,8 +39,8 @@ export function ChatComposer({
   mentions,
 }: {
   path: string;
-  /** Where this thread's messages wait while Hylite can't be reached (the app's OutboxKind and target). */
-  outbox: { kind: OutboxKind; target: string };
+  /** Where this thread's messages wait until they're sent (the app's OutboxKind and target). */
+  outbox: { kind: MessageKind; target: string };
   upload: { targetId: string };
   placeholder: string;
   replyTo?: { id: string; authorName?: string; text?: string } | null;
@@ -60,7 +62,6 @@ export function ChatComposer({
   const [text, setText] = useState("");
   const [messageId, setMessageId] = useState(() => newId());
   const [files, setFiles] = useState<Pending[]>([]);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [attachMenu, setAttachMenu] = useState(false);
@@ -80,6 +81,15 @@ export function ChatComposer({
       box.current?.setSelectionRange(next.cursor, next.cursor);
     });
   }
+  /** Message ids already handed over, so a second Enter before the box clears isn't a second message. */
+  const handed = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** Files removed while still uploading: deleted once their upload finishes. */
   const dropped = useRef(new Set<string>());
   const uid = user?.uid;
@@ -125,41 +135,39 @@ export function ChatComposer({
 
   const uploading = files.some((f) => !f.uploadId && !f.error);
   const ready = files.filter((f) => f.uploadId);
-  const canSend = !busy && !uploading && (text.trim().length > 0 || ready.length > 0);
+  const canSend = !uploading && (text.trim().length > 0 || ready.length > 0);
 
+  // Everything is taken and cleared as Send is pressed: nothing later touches the box.
   async function send(e?: FormEvent) {
     e?.preventDefault();
-    if (!user || !canSend) return;
-    setBusy(true);
+    if (!user || !canSend || handed.current.has(messageId)) return;
+    if (!outboxHasRoom()) return setError(outboxFullMessage);
+    handed.current.add(messageId);
+    const message = {
+      kind: outbox.kind,
+      id: messageId,
+      target: outbox.target,
+      path,
+      body: {
+        text,
+        uploadIds: ready.map((f) => f.uploadId!),
+        ...(replyTo && { replyTo: replyTo.id }),
+      },
+      preview: text.trim(),
+      fileNames: ready.map((f) => f.name),
+      replyTo: replyTo ? { authorName: replyTo.authorName, text: replyTo.text } : null,
+    };
     setError(null);
     setNotice(null);
-    try {
-      const done = await submitOutbox(user, {
-        kind: outbox.kind,
-        id: messageId,
-        target: outbox.target,
-        label: "Message",
-        path,
-        body: {
-          text,
-          uploadIds: ready.map((f) => f.uploadId!),
-          ...(replyTo && { replyTo: replyTo.id }),
-        },
-        preview: text.trim(),
-        files: ready.length,
-        replyTo: replyTo ? { authorName: replyTo.authorName, text: replyTo.text } : null,
-      });
-      if (done === "queued") setNotice(queuedNotice("Message"));
-      edit("");
-      onTyping?.(false);
-      setFiles([]);
-      setMessageId(newId());
-      onClearReply?.();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    edit("");
+    onTyping?.(false);
+    setFiles([]);
+    setMessageId(newId());
+    onClearReply?.();
+    // Still inside the tap, so a phone keeps its keyboard up.
+    box.current?.focus();
+    const done = await sendMessage(user, message);
+    if (done === "queued" && mounted.current) setNotice(queuedNotice("Message"));
   }
 
   return (
@@ -309,7 +317,14 @@ export function ChatComposer({
             if (e.key === "Escape") onClearReply?.();
           }}
         />
-        <button type="submit" className="btn btn-primary btn-small" disabled={!canSend}>
+        {/* Pressing Send must not take focus from the box (a phone would close its keyboard),
+            and a disabled button can, so it's only marked disabled. */}
+        <button
+          type="submit"
+          className="btn btn-primary btn-small"
+          aria-disabled={!canSend}
+          onMouseDown={(e) => e.preventDefault()}
+        >
           Send
         </button>
       </div>
@@ -330,6 +345,7 @@ export function MessageActions({
   onReply,
   onDeleted,
   extra,
+  canReact = true,
   picking: pickingProp,
   onPickingChange,
 }: {
@@ -337,6 +353,8 @@ export function MessageActions({
   mine: string | null;
   canDelete: boolean;
   onReply?: () => void;
+  /** False where the server would refuse a reaction (a block, a request not accepted). */
+  canReact?: boolean;
   /** More actions before Delete, e.g. a team room's Pin (F2). */
   extra?: ReactNode;
   /** Told once the message is deleted (older pages aren't live). */
@@ -370,15 +388,17 @@ export function MessageActions({
         {onReply && (
           <MessageActionButton icon="reply" label="Reply" onClick={onReply} />
         )}
-        <MessageActionButton
-          icon="smile"
-          label="React"
-          data-reaction-toggle
-          aria-expanded={picking}
-          onClick={() => setPicking(!picking)}
-        >
-          {mine ? <span className="message-action-emoji">{mine}</span> : undefined}
-        </MessageActionButton>
+        {canReact && (
+          <MessageActionButton
+            icon="smile"
+            label="React"
+            data-reaction-toggle
+            aria-expanded={picking}
+            onClick={() => setPicking(!picking)}
+          >
+            {mine ? <span className="message-action-emoji">{mine}</span> : undefined}
+          </MessageActionButton>
+        )}
         {extra}
         {canDelete && (
           <>
@@ -394,7 +414,7 @@ export function MessageActions({
           </>
         )}
       </div>
-      {picking && (
+      {canReact && picking && (
         <ReactionBubble
           mine={mine}
           onClose={() => setPicking(false)}

@@ -385,9 +385,9 @@ class DirectChatViewModel extends MessageThreadViewModel {
   Future<Result<void>> setReaction(ChatMessage message, String? emoji) =>
       _dms.setReaction(conversationId, message.id, uid, emoji);
 
-  /// A message request can be read but not answered until it's accepted.
+  /// Not on a message request until it's accepted, nor once declined.
   @override
-  bool get canReact => !isRequest;
+  bool get canReact => !(_conversation?.isUnansweredBy(uid) ?? false);
 
   @override
   Future<Result<void>> removeMessage(ChatMessage message) =>

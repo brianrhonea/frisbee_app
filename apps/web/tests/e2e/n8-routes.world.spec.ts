@@ -28,6 +28,7 @@ const moved = (r: string): RegExp | null => {
     "/home": /\/$/,
     "/profile": new RegExp(`/players/${me().uid}$`),
     "/settings": /\/settings\/profile$/,
+    "/players/UID/following": /\/settings\/following$/, // your own Following is the settings list
     "/settings/requests": /\/notifications\/requests$/,
     "/teams/TEAM/more": new RegExp(`/teams/${world().teamId}/\\w+`),
     "/teams/TEAM/plays": /\/playbook$/,

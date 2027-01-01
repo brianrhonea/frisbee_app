@@ -51,6 +51,8 @@ class AppFakes {
   final FakeTeamRepository teams;
   final FakeEventRepository events;
   final FakeAuthRepository auth;
+  late final FakeFollowRepository follows;
+  late final FakeProfileRepository profiles;
 }
 
 Future<AppFakes> pumpFullApp(
@@ -68,6 +70,7 @@ Future<AppFakes> pumpFullApp(
   late FakePostCommentRepository comments;
   late FakeDirectMessageRepository dms;
   late FakeFollowRepository follows;
+  final profiles = FakeProfileRepository();
   late FakeHostedTournamentRepository hosted;
   late FakeTeamRepository teams;
   late FakeEventRepository events;
@@ -120,7 +123,7 @@ Future<AppFakes> pumpFullApp(
         Provider<MeetingRepository>.value(value: FakeMeetingRepository()),
         Provider<CalendarRepository>.value(value: FakeCalendarRepository()),
         Provider<TeamPostRepository>.value(value: FakeTeamPostRepository()),
-        Provider<ProfileRepository>.value(value: FakeProfileRepository()),
+        Provider<ProfileRepository>.value(value: profiles),
         Provider<StatsRepository>.value(
           value: MockStatsRepository(teamRepository: teams),
         ),
@@ -167,8 +170,11 @@ Future<AppFakes> pumpFullApp(
       ),
     ),
   );
-  if (intro) return AppFakes(teams, events, auth);
+  AppFakes fakes() => AppFakes(teams, events, auth)
+    ..follows = follows
+    ..profiles = profiles;
+  if (intro) return fakes();
   await tester.pumpAndSettle();
   if (signedIn && expectHome) expect(find.byType(HomeScreen), findsOneWidget);
-  return AppFakes(teams, events, auth);
+  return fakes();
 }

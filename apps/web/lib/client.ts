@@ -28,6 +28,18 @@ export class ApiError extends Error {
 }
 
 /**
+ * [path] as an address on the API, or null when it isn't one: it must start
+ * "/v1/" and still be under /v1/ on the API's own origin once the browser has
+ * resolved it (".." and "//host" forms change where a request goes). Member
+ * requests carry their token, so nothing else is ever called with it.
+ */
+export function apiUrl(path: unknown): URL | null {
+  if (typeof path !== "string" || !path.startsWith("/v1/")) return null;
+  const url = new URL(path, base);
+  return url.origin === new URL(base).origin && url.pathname.startsWith("/v1/") ? url : null;
+}
+
+/**
  * The text to show for a failed call: the API's own message, or [fallback]
  * for anything else (a thrown bug, a Firestore error).
  */
@@ -137,6 +149,8 @@ async function callOnce<T>(user: User, path: string, init: CallInit): Promise<T>
 }
 
 async function callBounded<T>(user: User, path: string, init: CallInit, signal?: AbortSignal): Promise<T> {
+  const url = apiUrl(path);
+  if (!url) throw new ApiError("Something went wrong. Try again.", 400, "invalid_path");
   let token: string;
   try {
     token = await user.getIdToken();
@@ -151,7 +165,7 @@ async function callBounded<T>(user: User, path: string, init: CallInit, signal?:
   if (init.body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(new URL(path, base), {
+    res = await fetch(url, {
       method: init.method ?? "GET",
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

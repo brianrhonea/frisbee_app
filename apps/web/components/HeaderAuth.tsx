@@ -1,9 +1,8 @@
 "use client";
-import { signOut } from "firebase/auth";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { firebaseAuth } from "@/lib/firebase";
+import { useSignOut } from "@/lib/signOut";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 
@@ -12,6 +11,7 @@ export function HeaderAuth() {
   const { user } = useAuth();
   const menu = useRef<HTMLDetailsElement>(null);
   const path = usePathname();
+  const signOut = useSignOut();
 
   // Close the menu after following one of its links.
   useEffect(() => {
@@ -32,7 +32,7 @@ export function HeaderAuth() {
           <Link href={`/players/${encodeURIComponent(user.uid)}`}>Your profile</Link>
           <Link href="/notifications">Notifications</Link>
           <Link href="/settings">Settings</Link>
-          <button type="button" onClick={() => void signOut(firebaseAuth()!)}>
+          <button type="button" onClick={() => void signOut()}>
             Log out
           </button>
         </div>

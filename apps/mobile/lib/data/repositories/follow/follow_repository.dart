@@ -1,5 +1,6 @@
 import '../../../domain/models/app_user.dart';
 import '../../../domain/models/follow.dart';
+import '../../../domain/models/follow_list.dart';
 import '../../../utils/result.dart';
 
 /// What a user follows, at `users/{uid}/follows/{key}`, and how many follow
@@ -48,6 +49,27 @@ abstract class FollowRepository {
   );
 
   Future<Result<void>> declineFollowRequest(String owner, String requester);
+
+  // Followers and following lists ------------------------------------------
+
+  /// A page of [uid]'s followers or following, as the API lets the signed-in
+  /// member see it: the page after [after], or everyone matching [query].
+  Future<Result<FollowListPage>> followList(
+    String uid,
+    FollowListKind kind, {
+    String? after,
+    String? query,
+  });
+
+  /// People the signed-in member follows who follow [uid].
+  Future<Result<FollowedBy>> followedBy(String uid);
+
+  /// Follows the player [uid] from a list; answers `following`, or
+  /// `requested` when their profile is private.
+  Future<Result<FollowRelation>> followPerson(String uid);
+
+  /// Stops [uid] following the signed-in member.
+  Future<Result<void>> removeFollower(String uid);
 }
 
 class FollowCounts {

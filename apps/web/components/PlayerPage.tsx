@@ -3,7 +3,7 @@ import { type MemberProfilePage, type ProfilePage, profileStatsChoice, type Stat
 import { collection, getCountFromServer, limit, orderBy, query, where } from "firebase/firestore";
 import { firestoreDb } from "@/lib/firebase";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
 import { type Signal, useChangeSignal, useLiveDoc } from "@/lib/live";
 import { gameLine } from "@/lib/profileGame";
@@ -13,6 +13,9 @@ import { ForVisitors } from "./ForVisitors";
 import { LocalTime } from "./LocalTime";
 import { MessageButton } from "./MessageButton";
 import { unblockPerson, useBlocks } from "@/lib/moderation";
+import { followListHref, followListIn, forgetListOpened, listWasOpenedFrom, profileHref } from "@/lib/followList";
+import { FollowedByLine, useFollowedBy } from "./follows/FollowedByLine";
+import { FollowListDialog } from "./follows/FollowListDialog";
 import { ReportDialog, useBlockPerson } from "./Report";
 import { CoverMenu, type CoverMenuItem } from "@/components/ui/CoverMenu";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
@@ -179,6 +182,28 @@ export function MediaGrid({ posts, first }: { posts: ProfilePage["posts"]; first
   );
 }
 
+/** The list the address asks for, over the profile; closing it returns to the profile. */
+function FollowLists({ uid, kind, name, username, isMe, isPrivate, blocked }: Omit<Parameters<typeof FollowListDialog>[0], "onClose">) {
+  const router = useRouter();
+  const closing = useRef(false);
+  // Your own Following is today's list in settings.
+  const elsewhere = isMe && kind === "following";
+  useEffect(() => {
+    if (elsewhere) router.replace(followListHref(uid, "following", true));
+  }, [elsewhere, router, uid]);
+  if (elsewhere) return null;
+  const close = () => {
+    // A second Esc before the page has changed must not go back twice.
+    if (closing.current) return;
+    closing.current = true;
+    if (listWasOpenedFrom(uid)) {
+      forgetListOpened();
+      router.back();
+    } else router.replace(profileHref(uid), { scroll: false });
+  };
+  return <FollowListDialog uid={uid} kind={kind} name={name} username={username} isMe={isMe} isPrivate={isPrivate} blocked={blocked} onClose={close} />;
+}
+
 /** The page for one player once loaded (exported for the component tests). */
 export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePage; locked: boolean }) {
   const askConfirm = useConfirm();
@@ -213,7 +238,9 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   // The "Hylite staff" badge (written only by firebase/scripts/set-staff.mjs).
   const staff = useLiveDoc(user ? `staff/${uid}` : null).data != null;
   const postCount = usePostCount(uid, user?.uid === uid || profile.private === true, !!user && !locked && !blocks.hides(uid), posts.map((p) => p.id).join(","));
-  const follow = <FollowButton targetId={uid} isPrivate={profile.private === true} signUpNext={`/players/${uid}`} />;
+  // A follow request is waiting (the private notice says so).
+  const [requested, setRequested] = useState(false);
+  const follow = <FollowButton targetId={uid} isPrivate={profile.private === true} signUpNext={`/players/${uid}`} onRequestedChange={setRequested} />;
   const someoneElse = !!user && user.uid !== uid;
   // The "…" menu over the cover (the app's CoverMenuButton): Report, Block and Share for someone else's
   // profile, Share only for your own.
@@ -224,7 +251,14 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   // Your own page: the header switches to inline editing in place.
   const [editing, setEditing] = useState(false);
   const isMe = user?.uid === uid;
-  const stats = <ProfileStats uid={uid} isMe={isMe} posts={postCount} showPosts={!locked} />;
+  // Followers and following: links, and the lists over this page, for anyone the server lets read them.
+  const canOpen = !!user && !locked;
+  const found = useFollowedBy(someoneElse && !blocks.hides(uid) ? uid : null);
+  // A locked profile's posts can't be counted here, so the server's number is shown, when it sends one.
+  const shownPosts = locked ? (typeof found?.posts === "number" ? found.posts : null) : postCount;
+  const stats = <ProfileStats uid={uid} isMe={isMe} canOpen={canOpen} posts={shownPosts} />;
+  const followedBy = someoneElse ? <FollowedByLine uid={uid} canOpen={canOpen} found={found} /> : null;
+  const listKind = followListIn(pathname);
   const menuItems: CoverMenuItem[] = [
     ...(someoneElse ? [{ id: "report", label: "Report", onSelect: () => setReporting(true) }] : []),
     ...(someoneElse && !blocks.hides(uid) ? [{ id: "block", label: "Block", danger: true, onSelect: () => void blocking.block() }] : []),
@@ -257,8 +291,13 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
     </>
   );
 
+  const blocked = someoneElse && blocks.hides(uid);
+  const list = user && listKind && (
+    <FollowLists uid={uid} kind={listKind} name={name} username={profile.username} isMe={isMe} isPrivate={profile.private === true} blocked={blocked} />
+  );
+
   // Blocked either way: only the name, as in the app.
-  if (someoneElse && blocks.hides(uid)) {
+  if (blocked) {
     const mine = blocks.blockedByMe(uid);
     return (
       <div className="page page-wide player-page">
@@ -283,6 +322,7 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
             ? `You don't see each other's posts, comments or messages, and neither of you can follow or message the other.`
             : `${first}'s posts and details aren't available to you.`}
         </EmptyState>
+        {list}
       </div>
     );
   }
@@ -290,10 +330,13 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
   if (locked) {
     return (
       <div className="page page-wide player-page">
-        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />
+        <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} followedBy={followedBy} />
         <EmptyState title="This profile is private">
-          {first} shares their stats, teams and posts with the people they approve. Ask to follow, and {first} can accept you.
+          {requested
+            ? `Request sent. You'll see their posts, teams, stats and lists once ${first} accepts.`
+            : `Follow ${first} to see their posts, teams, stats, followers and following. They'll get a request to accept.`}
         </EmptyState>
+        {list}
       </div>
     );
   }
@@ -314,7 +357,8 @@ export function PlayerView({ uid, page, locked }: { uid: string; page: ProfilePa
     <div className="page page-wide player-page">
       {/* Editing replaces the whole page with the editor (the dashboard comes back on Save or Cancel). */}
       {editing && isMe && <ProfileEditor username={profile.username} onClose={() => setEditing(false)} onCoverSaved={setSavedCover} />}
-      {!(editing && isMe) && <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} />}
+      {!(editing && isMe) && <ProfileCard profile={profile} actions={actions} menu={menu} staff={staff} stats={stats} followedBy={followedBy} />}
+      {list}
       {!(editing && isMe) && (
       <DashboardLayout side={side}>
         {seasons.length > 0 && profile.visibility?.stats !== false && (

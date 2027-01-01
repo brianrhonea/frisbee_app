@@ -25,6 +25,7 @@ import 'download_data_group.dart';
 import 'settings_widgets.dart';
 import 'version_label.dart';
 import '../../moderation/widgets/blocked_accounts_screen.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// Names for the appearance choices.
 String themeModeLabel(ThemeMode mode) => switch (mode) {
@@ -190,16 +191,16 @@ class SettingsScreen extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: vm.signOut.running
                       ? null
-                      : () async {
-                          if (await confirmDialog(
+                      : () => signOutAsking(
+                          context,
+                          vm.signOut,
+                          confirmPlain: () => confirmDialog(
                             context,
                             title: 'Sign out?',
                             message: 'Are you sure you want to sign out?',
                             confirmLabel: 'Sign out',
-                          )) {
-                            vm.signOut.execute();
-                          }
-                        },
+                          ),
+                        ),
                   icon: const Icon(Icons.logout, size: 18),
                   label: const Text('Sign out'),
                 ),

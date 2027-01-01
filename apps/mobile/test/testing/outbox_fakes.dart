@@ -18,6 +18,14 @@ class MemoryOutboxStore implements OutboxStore {
   Future<void> save(List<OutboxJob> jobs) async =>
       saved = [for (final j in jobs) j.toJson()];
 
+  Set<String> discarded = {};
+
+  @override
+  Future<Set<String>> loadDiscarded() async => {...discarded};
+
+  @override
+  Future<void> saveDiscarded(Set<String> ids) async => discarded = {...ids};
+
   @override
   Future<OutboxFile> putFile(String jobId, int index, NewAttachment f) async {
     files['$jobId/$index'] = f.bytes;

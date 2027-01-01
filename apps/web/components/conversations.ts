@@ -17,6 +17,8 @@ export interface Conversation {
   lastMessageAt?: string | null;
   lastSenderId?: string;
   readAt?: Record<string, string>;
+  /** When each member's app last had the newest message (POST …/received). */
+  deliveredAt?: Record<string, string>;
   status?: "accepted" | "request" | "declined";
   requestedOf?: string;
 }
@@ -49,11 +51,12 @@ export function describe(c: Doc<Conversation>, mine: Mine | undefined, me: strin
     title,
     others,
     requestForMe,
+    /** A request they haven't accepted, or declined: the API refuses a reaction. */
+    unanswered: requestForMe || declinedByMe,
     pendingFromMe: c.status !== "accepted" && !!c.requestedOf && c.requestedOf !== me,
     inInbox: listed && !requestForMe && !declinedByMe && !archived && !cleared,
     inRequests: requestForMe && listed,
     inArchive: archived && !cleared,
     unread: unread && !cleared,
-    seen: c.lastSenderId === me && others.length === 1 && !Number.isNaN(last) && ms(c.readAt?.[others[0]!]) >= last,
   };
 }

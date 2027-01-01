@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../domain/models/team.dart';
 import '../../../routing/routes.dart';
+import '../../../routing/open_link.dart';
 import '../../../routing/push_team_route.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/app_segmented_button.dart';
@@ -232,7 +232,7 @@ class _MemberRow extends StatelessWidget {
     final c = AppColors.of(context);
     final name = team.nameOf(uid);
     return InkWell(
-      onTap: () => context.push(Routes.player(uid)),
+      onTap: () => openPage(context, Routes.player(uid)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
@@ -839,7 +839,7 @@ class _RoleCard extends StatelessWidget {
             else
               for (final uid in uids)
                 InkWell(
-                  onTap: () => context.push(Routes.player(uid)),
+                  onTap: () => openPage(context, Routes.player(uid)),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
                     child: Row(

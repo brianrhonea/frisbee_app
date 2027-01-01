@@ -285,13 +285,21 @@ class NotificationRepositoryFirebase implements NotificationRepository {
   Future<void> unregisterDevice(String uid) async {
     await _registrations?.cancel();
     _registrations = null;
-    final fid = _fid;
+    var fid = _fid;
     _fid = null;
-    if (fid == null) return;
+    if (!_push.isSupported) return;
+    // Registered by an earlier launch, and not (yet) by this one, e.g.
+    // started offline. Read before unregistering, which drops it.
+    if (fid == null) {
+      await _attempt(() async {
+        fid = await _push.currentId().timeout(const Duration(seconds: 2));
+      }, 'installation ID');
+    }
     // Both at once: offline, the Firestore delete waits for the server, and
     // the FCM installation must still be dropped.
     await Future.wait([
-      _attempt(() => _devices(uid).doc(fid).delete(), 'device doc'),
+      if (fid case final id?)
+        _attempt(() => _devices(uid).doc(id).delete(), 'device doc'),
       _attempt(_push.unregister, 'installation'),
     ]);
   }

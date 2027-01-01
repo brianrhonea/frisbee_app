@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import "./ui.css";
 
 /**
@@ -8,23 +8,34 @@ import "./ui.css";
  * `role="menu"` of `menuitem`s. Enter, Space or Down opens it on the first item; Up and Down, Home and End
  * move; Escape closes and returns to the button; Tab or a click outside closes it. [status] is a short
  * confirmation ("Link copied") announced politely beside the button.
+ *
+ * `variant="inline"` is the same menu behind a flat button in a row, for a chat's header (a conversation's
+ * and a team room's "⋯"). An item with `checked` is a switch: it stays open when picked.
  */
 export interface CoverMenuItem {
   id: string;
   label: string;
   /** Drawn in the danger colour (Block). */
   danger?: boolean;
+  /** Drawn before the label. */
+  icon?: ReactNode;
+  /** Makes the item a switch (`menuitemcheckbox`), on or off. */
+  checked?: boolean;
+  /** Reachable but not pickable. */
+  disabled?: boolean;
+  /** A second line saying what the item covers, or why it's off. */
+  hint?: string;
   onSelect: () => void;
 }
 
-export function CoverMenu({ items, label = "More options", status }: { items: readonly CoverMenuItem[]; label?: string; status?: string }) {
+export function CoverMenu({ items, label = "More options", status, variant = "cover" }: { items: readonly CoverMenuItem[]; label?: string; status?: string; variant?: "cover" | "inline" }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
-  const rows = () => Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+  const rows = () => Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? []);
   const focusRow = (i: number) => {
     const r = rows();
     if (r.length) r[(i + r.length) % r.length]?.focus();
@@ -66,21 +77,25 @@ export function CoverMenu({ items, label = "More options", status }: { items: re
     else if (e.key === "ArrowUp") focusRow(i - 1);
     else if (e.key === "Home") focusRow(0);
     else if (e.key === "End") focusRow(-1);
-    else if (e.key === "Escape") close(true);
+    else if (e.key === "Escape") {
+      // Only the menu closes: the chats page also listens for Escape.
+      e.stopPropagation();
+      close(true);
+    }
     else if (e.key === "Tab") close(false);
     else return;
     if (e.key !== "Tab") e.preventDefault();
   }
 
   return (
-    <div className="ui-cover-menu" ref={root}>
+    <div className={variant === "inline" ? "ui-cover-menu ui-cover-menu-inline" : "ui-cover-menu"} ref={root}>
       {status ? (
         <span className="ui-cover-menu-status" role="status">
           {status}
         </span>
-      ) : (
+      ) : variant === "cover" ? (
         <span className="sr-only" role="status" />
-      )}
+      ) : null}
       <button
         ref={button}
         type="button"
@@ -100,21 +115,35 @@ export function CoverMenu({ items, label = "More options", status }: { items: re
       </button>
       {open && (
         <div id={menuId} ref={list} role="menu" aria-label={label} className="ui-cover-menu-list" onKeyDown={onListKey}>
-          {items.map((it) => (
-            <button
-              key={it.id}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={it.danger ? "danger" : undefined}
-              onClick={() => {
-                close(true);
-                it.onSelect();
-              }}
-            >
-              {it.label}
-            </button>
-          ))}
+          {items.map((it) => {
+            const hintId = it.hint ? `${menuId}-${it.id}` : undefined;
+            const toggle = it.checked !== undefined;
+            return (
+              <button
+                key={it.id}
+                type="button"
+                role={toggle ? "menuitemcheckbox" : "menuitem"}
+                aria-checked={toggle ? it.checked : undefined}
+                aria-disabled={it.disabled || undefined}
+                aria-label={it.hint ? it.label : undefined}
+                aria-describedby={hintId}
+                tabIndex={-1}
+                className={it.danger ? "danger" : undefined}
+                onClick={() => {
+                  if (it.disabled) return;
+                  if (!toggle) close(true);
+                  it.onSelect();
+                }}
+              >
+                {it.icon}
+                <span className="ui-menu-text">
+                  {it.label}
+                  {it.hint && <small id={hintId}>{it.hint}</small>}
+                </span>
+                {toggle && <span className="ui-menu-switch" aria-hidden="true" />}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

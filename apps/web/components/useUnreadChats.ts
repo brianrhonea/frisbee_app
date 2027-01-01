@@ -7,6 +7,7 @@ import { mutedConversationKey } from "@stall10/shared";
 import { limit, where } from "firebase/firestore";
 import { useMemo } from "react";
 import { useLiveDoc, useLiveQuery } from "@/lib/live";
+import { useReceived } from "@/lib/received";
 import { type Conversation, describe, type Mine } from "./conversations";
 import { useTeamChats } from "./useTeamChats";
 
@@ -23,6 +24,8 @@ export function useUnreadChats(uid: string | null | undefined): number {
   const reads = useLiveQuery<Mine>(uid ? `users/${uid}/dmReads` : null, [limit(400)], `dmreads-${uid ?? ""}`);
   const muted = useMutedRooms(uid);
   const team = useTeamChats(uid);
+  // This listener sees every conversation while the site is open, so it reports what has arrived.
+  useReceived(uid, convs.data);
   return useMemo(() => {
     if (!uid) return 0;
     const mine = new Map((reads.data ?? []).map((r) => [r.id, r] as const));

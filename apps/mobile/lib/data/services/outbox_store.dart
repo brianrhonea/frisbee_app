@@ -16,6 +16,11 @@ abstract class OutboxStore {
   Future<OutboxFile> putFile(String jobId, int index, NewAttachment file);
   Future<Uint8List> readFile(OutboxFile file);
   Future<void> deleteFiles(String jobId);
+
+  /// Ids of items the person had deleted (signing out) whose clean-up isn't
+  /// finished. They're never sent; the next start finishes the job.
+  Future<Set<String>> loadDiscarded();
+  Future<void> saveDiscarded(Set<String> ids);
 }
 
 /// [OutboxStore] in the app's support folder: `outbox/jobs.json` and
@@ -59,6 +64,31 @@ class FileOutboxStore implements OutboxStore {
     await tmp.writeAsString(jsonEncode([for (final j in jobs) j.toJson()]));
     // Replaced in one step, so a crash mid-write keeps the old list.
     await tmp.rename(f.path);
+  }
+
+  Future<File> get _discarded async =>
+      File('${(await _folder).path}/discarded.json');
+
+  @override
+  Future<Set<String>> loadDiscarded() async {
+    try {
+      final f = await _discarded;
+      if (!await f.exists()) return {};
+      final list = jsonDecode(await f.readAsString());
+      return list is List ? {...list.whereType<String>()} : {};
+    } on Exception {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> saveDiscarded(Set<String> ids) async {
+    final f = await _discarded;
+    if (ids.isEmpty) {
+      if (await f.exists()) await f.delete();
+      return;
+    }
+    await f.writeAsString(jsonEncode([...ids]), flush: true);
   }
 
   @override

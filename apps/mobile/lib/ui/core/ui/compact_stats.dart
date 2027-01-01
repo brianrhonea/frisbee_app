@@ -67,7 +67,12 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final body = ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 56, minHeight: 44),
+      // A tappable cell stays 48 px tall even when a narrow header scales
+      // the card down a little.
+      constraints: BoxConstraints(
+        minWidth: 56,
+        minHeight: stat.onTap == null ? 44 : 50,
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         child: Column(

@@ -186,6 +186,20 @@ export class MeService {
     };
   }
 
+  /**
+   * The player [uid] as [viewer] may open them (404 with no profile): the one
+   * answer both their page and their follow lists go by, so a list is never
+   * open where the page isn't. `follows` is who [viewer] follows.
+   */
+  async access(viewer: string, uid: string): Promise<{ data: Data; follows: Set<string>; sees: boolean }> {
+    const { follows, profiles, sees } = await this.visibility(viewer, [uid]);
+    const data = profiles.get(uid);
+    if (!data) throw new ApiError("not_found", "No such player.");
+    // [follows] stops at followReadLimit: a follow past it still counts here.
+    if (!sees(uid) && (await this.repo.followsPerson?.(viewer, uid))) follows.add(uid);
+    return { data, follows, sees: sees(uid) };
+  }
+
   /** [docs] the viewer may see (every author, a repost's original's too), with originals. */
   private async visiblePosts(viewer: string, docs: Doc[], follows?: Set<string>): Promise<PublicPost[]> {
     const originals = await originalsOf(docs, (id) => this.repo.post(id));
@@ -207,11 +221,9 @@ export class MeService {
   /** A player's page for a signed-in member (`GET /v1/players/:uid`). Never cached. */
   async player(caller: Caller, uid: unknown, before?: unknown): Promise<MemberProfilePage> {
     if (!validId(uid)) throw new ApiError("not_found", "No such player.");
-    const { follows, profiles, sees } = await this.visibility(caller.uid, [uid]);
-    const data = profiles.get(uid);
-    if (!data) throw new ApiError("not_found", "No such player.");
+    const { data, follows, sees } = await this.access(caller.uid, uid);
     const isPrivate = data.private === true;
-    if (!sees(uid)) {
+    if (!sees) {
       return { profile: { ...profileView(data), id: uid } as PublicProfile, posts: [], next: null, locked: true };
     }
     const hidden = isPrivate ? await this.repo.privateDetails(uid) : null;

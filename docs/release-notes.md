@@ -10,6 +10,25 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.123
+
+- **Signing out with something unsent:** you're asked first, "Sign out and delete unsent messages?". **Stay signed in** keeps them; **Sign out and delete** removes them from the phone.
+- **Deleting your account** also removes anything still waiting to send.
+- **Blocked chats:** reactions and replies are no longer offered where they'd be refused.
+- **A message's long-press menu** scrolls when it doesn't fit (sideways, or very large text).
+- **Notifications after signing out:** the phone stops getting that account's notifications, also when it was started offline. Before, they could keep coming.
+- **Searching followers or following:** a search shows up to 50 people and tells you to type more when there may be others.
+
+## 0.0.122
+
+- **Followers and following:** tap the numbers on a player's profile to see who follows them and who they follow, with the people you follow first, search and Follow buttons. Private players' lists open once they accept you.
+- **Followed by:** under a player's name, see the people you follow who follow them.
+- **Your followers:** see who you follow back, and remove a follower.
+
+## 0.0.121
+
+- **Your profile:** opening your own profile from a post, comment or chat and going back no longer leaves a blank screen. Team links in chats, and people opened from a team or tournament, are fixed the same way.
+
 ## 0.0.120
 
 - **Sending in chats:** your message appears as soon as you tap Send and the keyboard stays open. If it can't be sent, tap the red "!" to try again.
