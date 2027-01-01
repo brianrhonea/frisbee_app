@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
+import { setLinkedTeams, teamIdByName } from "./worldApi";
 
 // Cover cards (COV-2/4/6): Discover search results and My teams at 375 and 1280 px, light and dark, saved to
 // review/web/cover-cards/. Needs the world (emulators + API, tests/e2e/world/start.md); it skips when the
 // seeded member has no team to find. Not run in the lane that wrote it (no emulators there).
 test.setTimeout(180_000);
+
+const community = "Seattle Ultimate Community";
+test.afterAll(async () => setLinkedTeams(await teamIdByName(community), null));
 
 const sizes = [
   { width: 375, height: 812 },
@@ -37,6 +41,7 @@ for (const size of sizes) {
   });
 
   test(`My teams shows cover cards at ${size.width}`, async ({ page }) => {
+    await setLinkedTeams(await teamIdByName(community), { "linked-a": "Cascade Linked A", "linked-b": "Cascade Linked Team With A Longer Name B" });
     await page.setViewportSize(size);
     await openMember(page, "/teams", "light");
     const cards = page.locator(".cover-card");

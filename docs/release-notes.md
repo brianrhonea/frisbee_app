@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.125
+
+- **Teams tab:** bigger cards with the full name, city, member count and your role. A community's teams are inside its card: tap "3 teams" to see them.
+- **Discover:** the Jump in options look like buttons.
+
 ## 0.0.124
 
 - **Profile photo:** a photo or name you changed on the website is no longer replaced by an older one when you open the app.

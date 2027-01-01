@@ -4,6 +4,13 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.14 — 2026-12-31
+
+The Teams page's own teams and communities are the app's new cards (`components/TeamCard.tsx`): a taller cover, the
+initials over its edge, the role as a pill, then the whole name, kind, city and member count; two across on a computer.
+A community's teams are inside its card behind an "N teams" button, folded at first. Search results are unchanged.
+The app does the same (0.0.125). Tests: `tests/unit/CoverCardsLists.test.tsx`, `tests/e2e/cover-cards.world.spec.ts`.
+
 ## 0.99.13 — 2026-12-31
 
 Discover (owner-approved): the week calendar, the big Coming up heading and the Your schedule button are gone. It shows the app's two cards, Coming up (tournaments and leagues, with See all) and Team events (Pickup games under the Pickup chip; community tournaments are listed there too). The Jump in shortcuts are outlined buttons. Test: `tests/unit/DiscoverEvents.test.tsx`.

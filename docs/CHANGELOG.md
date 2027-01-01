@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.125 | 2026-12-31 | `fix/jump-in-ci` (Teams tab cards, Discover's Jump in buttons) |                     |
 | 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
 | 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
 | 0.0.122 | 2026-12-31 | `feature/follow-lists-app` (followers and following lists, Followed by; needs API 0.69.0) |                     |
@@ -137,6 +138,16 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.125 — Teams tab cards
+
+- `TeamCard` (`ui/teams/widgets/team_card.dart`) replaces the Teams tab's thin cover rows: a 104 px cover
+  (`CoverStrip.height`), the initials over its edge, the role, then the whole name, kind, city and member count.
+  Two across from 600 px wide.
+- A community's linked teams sit inside its card, folded behind an "N teams" row (folded at first, whatever
+  the number; before, three or fewer showed loose under the card).
+- Discover's Jump in options are outlined buttons, as the website's.
+- No data, rules or API change. Website: 0.99.14. Tests: `test/ui/cover_cards_screens_test.dart`, `test/ui/teams_h4_test.dart`.
 
 ## 0.0.124 — Two sign-out gaps
 
