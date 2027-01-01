@@ -69,7 +69,7 @@ export function ListingCard({ item, actions }: { item: NearbyListing; actions: A
     <div className="near-card near-card-listing">
       <CoverStrip cover={{ coverPreset: t.coverPreset, docId: t.id }} />
       <div className="near-card-body">
-        <span className="near-card-mark" aria-hidden="true">
+        <span className={`near-card-mark near-card-mark-${kind}`} aria-hidden="true">
           <TeamLogo name={name} kind={kind} size={44} />
         </span>
         <Link className="near-card-link" href={`/teams/${encodeURIComponent(t.id)}`}>
