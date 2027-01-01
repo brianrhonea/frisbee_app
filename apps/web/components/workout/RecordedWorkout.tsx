@@ -4,6 +4,7 @@
 import { type PublicWorkout, type WorkoutActivity, workoutActivityLabels } from "@stall10/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { useAuth } from "../AuthProvider";
+import { useBlocks } from "@/lib/moderation";
 import { type DistanceUnit, mapLabel, mapHeight, type RouteData, unitFor, workoutStats } from "@/lib/routeMap";
 import { RouteMap } from "./RouteMap";
 import { useRoute } from "./useRoute";
@@ -27,7 +28,10 @@ export function RecordedWorkout({ postId, workout, children }: { postId: string;
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const near = useNear(slot);
   // Only ever what this reads, never anything on the post the server sent: a visitor gets no route.
-  const route = useRoute(user?.uid, postId, near);
+  // The rules don't know about blocks, and a card can show before the block list arrives (the post page's public
+  // copy): read nothing until it has, so a blocked author's route is never fetched. The card hides itself then.
+  const { loaded } = useBlocks(user);
+  const route = useRoute(user?.uid, postId, near && loaded);
   return (
     <RecordedBox workout={workout} route={route} near={near} slot={setSlot}>
       {children}
