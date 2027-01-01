@@ -68,7 +68,7 @@ import { TeamPostExtrasService, teamPostExtrasRoutes } from "./hub/team_post_ext
 import { hubRoutes } from "./hub/routes.js";
 import { HubService } from "./hub/service.js";
 import { MemoryRateLimiter } from "./limits/memory.js";
-import { nearbyRoutes } from "./nearby/routes.js";
+import { nearbyPaths, nearbyRoutes } from "./nearby/routes.js";
 import { NearbyService } from "./nearby/service.js";
 import { conversationRoutes } from "./messages/routes.js";
 import { ConversationService } from "./messages/service.js";
@@ -213,8 +213,10 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.writeLimits !== false) registerWriteLimits(app, writes);
 
   // Every answer says which API version gave it, for tracking changes.
-  app.addHook("onSend", async (_req, reply) => {
+  app.addHook("onSend", async (req, reply) => {
     reply.header(versionHeader, apiVersion);
+    // "Near you": refusals too, whichever hook or handler made them.
+    if (nearbyPaths.has(req.routeOptions.url ?? "")) reply.header("cache-control", "private, no-store");
   });
   app.get("/health", async () => ({ ok: true, version: apiVersion }));
   clientErrorRoutes(app, { now: deps.now, ...deps.clientErrors });

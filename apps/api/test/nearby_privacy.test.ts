@@ -1,5 +1,6 @@
-// Contract section 3: a device's position, sent to POST /v1/places/nearest, reaches no log line (success,
-// validation error, bad JSON or crash) and no answer. Logs are captured at the most talkative level.
+// Contract sections 3 and 6: a device's position reaches no log line (success, validation error, bad JSON or
+// crash) and no answer; nor does what is searched for or the place asked about. Logs are captured at the most
+// talkative level.
 import { Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.js";
@@ -10,7 +11,7 @@ import { FakeStore, FakeTeamRepository, FakeUsers, FakeVerifier } from "./fakes.
 const lat = 39.7392;
 const lng = -104.9849;
 /** Any trace of either number. */
-const position = /39\.73|104\.98|3973|10498/;
+const position = /39\.7[34]|104\.98|397[34]|10498/;
 
 function setup() {
   let logged = "";
@@ -27,7 +28,9 @@ function setup() {
   const send = (payload: string, headers: Record<string, string> = {}) =>
     app.inject({ method: "POST", url: "/v1/places/nearest", payload, headers: { authorization: "Bearer token:me", "content-type": "application/json", ...headers } });
   const everything = () => logged + JSON.stringify(console_);
-  return { send, everything, store };
+  const post = (url: string, payload: string) =>
+    app.inject({ method: "POST", url, payload, headers: { authorization: "Bearer token:me", "content-type": "application/json" } });
+  return { send, post, everything, store };
 }
 
 afterEach(() => {
@@ -82,7 +85,8 @@ describe("a position stays out of the logs and the answers", () => {
       throw new RangeError(`no cell for ${a},${b}`);
     });
     const res = await s.send(JSON.stringify({ lat, lng }));
-    expect(crash).toHaveBeenCalledWith(lat, lng);
+    // Rounded on arrival: nothing finer than about a kilometre is ever used.
+    expect(crash).toHaveBeenCalledWith(39.74, -104.98);
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: { code: "internal", message: "Something went wrong. Try again." } });
     // The failure is logged, by its kind only.
@@ -91,9 +95,47 @@ describe("a position stays out of the logs and the answers", () => {
     expect(s.everything()).not.toMatch(position);
   });
 
+  it("is rounded before it is used", async () => {
+    const s = setup();
+    const used = vi.spyOn(places(), "nearest");
+    await s.send(JSON.stringify({ lat: 40.014987, lng: -105.270546 }));
+    expect(used).toHaveBeenCalledWith(40.01, -105.27);
+  });
+
   it("and is kept nowhere", async () => {
     const s = setup();
     await s.send(JSON.stringify({ lat, lng }));
     expect(s.store.docs.size).toBe(0);
+  });
+});
+
+describe("what is searched for, and the place asked about, stay out of the logs", () => {
+  const typed = "Zyzzyvaville";
+  const place = "t0123456789ab";
+  const cases = [
+    ["/v1/places/search", { q: typed }, "search", "place_search_failed"],
+    ["/v1/me/nearby", { place, miles: 25 }, "get", "nearby_failed"],
+  ] as const;
+
+  it.each(cases)("%s", async (url, body, method, event) => {
+    const s = setup();
+    s.store.put("users/me", {});
+    const answers = [
+      await s.post(url, JSON.stringify(body)),
+      await s.post(url, JSON.stringify({ ...body, [typed + place]: 1 })),
+      await s.post(url, JSON.stringify(body).slice(0, -1)),
+      await s.post(url, `${typed} ${place}`),
+    ];
+    for (const res of answers) expect(res.body).not.toMatch(new RegExp(`${typed}|${place}`));
+    const crash = vi.spyOn(places(), method).mockImplementation((value: string) => {
+      throw new TypeError(`cannot look up ${value}`);
+    });
+    const res = await s.post(url, JSON.stringify(body));
+    expect(crash).toHaveBeenCalled();
+    expect(res.statusCode).toBe(500);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+    expect(s.everything()).toContain(url);
+    expect(s.everything()).toContain(event);
+    expect(s.everything()).not.toMatch(new RegExp(`${typed}|${place}`));
   });
 });

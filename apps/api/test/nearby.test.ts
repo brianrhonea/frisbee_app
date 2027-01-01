@@ -1,5 +1,5 @@
-// "Near you" (docs/specifications/contracts/near-you.md): GET /v1/places, POST /v1/places/nearest,
-// GET /v1/me/nearby and PUT /v1/me/suggest-nearby, with every exclusion of contract section 2. The real
+// "Near you" (docs/specifications/contracts/near-you.md): POST /v1/places/search, POST /v1/places/nearest,
+// POST /v1/me/nearby and PUT /v1/me/suggest-nearby, with every exclusion of contract section 2. The real
 // place list; FakeStore for everything else.
 import { nearbyMax, type NearbyPage, termsVersion, unknownPlaceCode } from "@stall10/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,17 +25,19 @@ class Users extends FakeUsers {
   }
 }
 
-function setup(users: FakeUsers = new Users()) {
+function setup(users: FakeUsers = new Users(), accountGateMode: "enforce" | "report" = "enforce") {
   let time = Date.UTC(2027, 0, 1, 12);
   const now = () => time;
   const store = new FakeStore(now);
-  const app = buildApp({ verifier: new FakeVerifier(), users, teams: new FakeTeamRepository(), store, now, accountGateMode: "enforce" });
+  const app = buildApp({ verifier: new FakeVerifier(), users, teams: new FakeTeamRepository(), store, now, accountGateMode });
   const call = (method: "GET" | "POST" | "PUT", url: string, options: { uid?: string | null; kind?: string; payload?: unknown } = {}) => {
     const { uid = "me", kind = "token", payload } = options;
+    // A signed-in member has their users document (nearby refuses a token whose account is gone).
+    if (uid && url === "/v1/me/nearby" && !store.doc(`users/${uid}`)) store.put(`users/${uid}`, {});
     return app.inject({ method, url, ...(payload !== undefined && { payload: payload as object }), headers: uid ? { authorization: `Bearer ${kind}:${uid}` } : {} });
   };
-  const nearby = async (place = denver, miles: number | string = 25, uid = "me") => {
-    const res = await call("GET", `/v1/me/nearby?place=${place}&miles=${miles}`, { uid });
+  const nearby = async (place = denver, miles = 25, uid = "me") => {
+    const res = await call("POST", "/v1/me/nearby", { uid, payload: { place, miles } });
     expect(res.statusCode, res.body).toBe(200);
     return res.json() as NearbyPage;
   };
@@ -52,7 +54,8 @@ function setup(users: FakeUsers = new Users()) {
     store.put(`profiles/${uid}`, { name: uid.toUpperCase(), username: uid, hometown, ...profile });
   };
   const teamIds = async (place = denver, miles = 25) => (await nearby(place, miles)).teams.map((t) => t.listing.id);
-  const athleteIds = async (place = denver, miles = 25) => (await nearby(place, miles)).athletes.map((a) => a.uid);
+  // Sorted: equally near athletes take turns from day to day.
+  const athleteIds = async (place = denver, miles = 25) => (await nearby(place, miles)).athletes.map((a) => a.uid).sort();
   return { app, store, users: users as Users, call, nearby, team, community, athlete, teamIds, athleteIds, now, pass: (ms: number) => (time += ms) };
 }
 
@@ -62,63 +65,111 @@ beforeEach(() => {
   s = setup();
 });
 
+const here = { place: denver, miles: 25 };
+
 describe("who may ask", () => {
-  it.each([
-    ["GET", "/v1/places?q=den", undefined],
+  const routes = [
+    ["POST", "/v1/places/search", { q: "den" }],
     ["POST", "/v1/places/nearest", { lat: 39.74, lng: -104.99 }],
-    ["GET", `/v1/me/nearby?place=${denver}&miles=25`, undefined],
-    ["PUT", "/v1/me/suggest-nearby", { on: true }],
-  ] as const)("%s %s needs a signed-in caller", async (method, url, payload) => {
+    ["POST", "/v1/me/nearby", here],
+    ["PUT", "/v1/me/suggest-nearby", { on: false }],
+  ] as const;
+
+  it.each(routes)("%s %s needs a signed-in caller", async (method, url, payload) => {
     expect((await s.call(method, url, { uid: null, payload })).statusCode).toBe(401);
     expect((await s.call(method, url, { payload })).statusCode).toBeLessThan(300);
   });
 
-  it("nearby is for complete accounts; search and a position are for any signed-in one", async () => {
-    for (const kind of ["noage", "unverified", "noterms"]) {
-      const res = await s.call("GET", `/v1/me/nearby?place=${denver}&miles=25`, { kind });
+  it.each(["enforce", "report"] as const)("nearby is for complete accounts when the account gate says %s", async (mode) => {
+    const x = setup(new Users(), mode);
+    for (const kind of ["noage", "unverified", "noterms", "oldterms", "bare"]) {
+      const res = await x.call("POST", "/v1/me/nearby", { kind, payload: here });
       expect(res.statusCode, kind).toBe(403);
       expect(res.json().error.code).toBe("account_incomplete");
-      expect((await s.call("GET", "/v1/places?q=den", { kind })).statusCode).toBe(200);
-      expect((await s.call("POST", "/v1/places/nearest", { kind, payload: { lat: 1, lng: 1 } })).statusCode).toBe(200);
+      expect(res.headers["cache-control"]).toBe("private, no-store");
+      // Search and a position are for any signed-in account, one with no document yet included.
+      expect((await x.call("POST", "/v1/places/search", { kind, payload: { q: "den" } })).statusCode).toBe(200);
+      expect((await x.call("POST", "/v1/places/nearest", { kind, payload: { lat: 1, lng: 1 } })).statusCode).toBe(200);
     }
+    expect((await x.call("POST", "/v1/me/nearby", { payload: here })).statusCode).toBe(200);
   });
 
-  it("no answer is ever cached", async () => {
-    for (const res of [
-      await s.call("GET", "/v1/places?q=den"),
-      await s.call("POST", "/v1/places/nearest", { payload: { lat: 39.74, lng: -104.99 } }),
-      await s.call("GET", `/v1/me/nearby?place=${denver}&miles=25`),
-      await s.call("PUT", "/v1/me/suggest-nearby", { payload: { on: true } }),
-    ]) {
-      expect(res.headers["cache-control"]).toBe("private, no-store");
+  it("no longer answers the GETs", async () => {
+    expect((await s.call("GET", "/v1/places?q=den")).statusCode).toBe(404);
+    expect((await s.call("GET", `/v1/me/nearby?place=${denver}&miles=25`)).statusCode).toBe(404);
+  });
+
+  it("refuses a token whose account is gone, and never makes its document again", async () => {
+    const send = (method: "POST" | "PUT", url: string, payload: object) => s.app.inject({ method, url, payload, headers: { authorization: "Bearer token:gone" } });
+    expect((await send("POST", "/v1/me/nearby", here)).statusCode).toBe(401);
+    expect((await send("PUT", "/v1/me/suggest-nearby", { on: true })).statusCode).toBe(401);
+    expect((await send("PUT", "/v1/me/suggest-nearby", { on: false })).statusCode).toBe(204);
+    expect(s.store.docs.size).toBe(0);
+  });
+
+  it("no answer is ever cached, refusals included", async () => {
+    const answers = [];
+    for (const [method, url, payload] of routes) {
+      answers.push(
+        await s.call(method, url, { payload }),
+        await s.call(method, url, { uid: null, payload }),
+        await s.call(method, url, { payload: { nonsense: 1 } }),
+        await s.app.inject({ method, url, payload: "{", headers: { authorization: "Bearer token:me", "content-type": "application/json" } }),
+        await s.app.inject({ method, url, payload, headers: { authorization: "Bearer nonsense" } }),
+      );
     }
+    for (let i = 0; i < 21; i++) answers.push(await s.call("POST", "/v1/me/nearby", { payload: here }));
+    answers.push(await s.call("POST", "/v1/me/nearby", { kind: "noage", payload: here }));
+    expect(new Set(answers.map((r) => r.statusCode))).toEqual(new Set([200, 204, 400, 401, 403, 429]));
+    for (const res of answers) expect(res.headers["cache-control"], `${res.statusCode}`).toBe("private, no-store");
   });
 
   it.each([
-    ["GET", "/v1/places?q=den", undefined, 120],
+    ["POST", "/v1/places/search", { q: "den" }, 60],
     ["POST", "/v1/places/nearest", { lat: 1, lng: 1 }, 30],
-    ["GET", `/v1/me/nearby?place=${denver}&miles=25`, undefined, 60],
+    ["POST", "/v1/me/nearby", here, 20],
     ["PUT", "/v1/me/suggest-nearby", { on: false }, 10],
   ] as const)("%s %s is limited to its count a minute, per member", async (method, url, payload, max) => {
     for (let i = 0; i < max; i++) expect((await s.call(method, url, { payload })).statusCode).toBeLessThan(300);
     expect((await s.call(method, url, { payload })).statusCode).toBe(429);
     expect((await s.call(method, url, { uid: "other", payload })).statusCode).toBeLessThan(300);
   });
-});
 
-describe("GET /v1/places", () => {
-  it("answers cities and ZIP codes", async () => {
-    const byName = (await s.call("GET", "/v1/places?q=boulder")).json();
-    expect(byName.places[0]).toEqual({ id: boulder, label: "Boulder, CO", detail: "United States" });
-    const byZip = (await s.call("GET", "/v1/places?q=80302")).json();
-    expect(byZip.places).toEqual([{ id: boulder, label: "Boulder, CO", detail: "ZIP code 80302" }]);
-    expect((await s.call("GET", "/v1/places?q=%F0%9F%A5%8F%F0%9F%A5%8F")).json()).toEqual({ places: [] });
+  it("nearby is capped at 300 a day too", async () => {
+    const ask = async () => (await s.call("POST", "/v1/me/nearby", { payload: here })).statusCode;
+    for (let i = 0; i < 300; i++) {
+      if (i % 20 === 0) s.pass(60_000);
+      expect(await ask()).toBe(200);
+    }
+    s.pass(60_000);
+    expect(await ask()).toBe(429);
+    s.pass(24 * 60 * 60_000);
+    expect(await ask()).toBe(200);
   });
 
-  it.each(["", "?q=", "?q=a", "?q=%20%20a%20%20", `?q=${"a".repeat(61)}`, "?q=ab&q=cd"])("refuses %s", async (query) => {
-    const res = await s.call("GET", `/v1/places${query}`);
+  it("the reads asked with POST don't use up the member's writes", async () => {
+    for (let i = 0; i < 60; i++) await s.call("POST", "/v1/places/search", { payload: { q: "den" } });
+    for (let i = 0; i < 30; i++) await s.call("POST", "/v1/places/nearest", { payload: { lat: 1, lng: 1 } });
+    for (let i = 0; i < 20; i++) await s.call("POST", "/v1/me/nearby", { payload: here });
+    // 110 reads: were they counted, the any-write limit (120) would end this run early.
+    for (let i = 0; i < 20; i++) expect((await s.call("PUT", "/v1/me/read-receipts", { payload: { on: true } })).statusCode).toBe(204);
+  });
+});
+
+describe("POST /v1/places/search", () => {
+  const search = (payload: unknown) => s.call("POST", "/v1/places/search", { payload });
+
+  it("answers cities and ZIP codes", async () => {
+    expect((await search({ q: "boulder" })).json().places[0]).toEqual({ id: boulder, label: "Boulder, CO", detail: "United States" });
+    expect((await search({ q: "80302" })).json().places).toEqual([{ id: boulder, label: "Boulder, CO", detail: "ZIP code 80302" }]);
+    expect((await search({ q: "🥏🥏" })).json()).toEqual({ places: [] });
+    expect((await search({ q: "s,zz" })).json()).toEqual({ places: [] });
+  });
+
+  it.each([[undefined], [{}], [{ q: "" }], [{ q: "a" }], [{ q: "  a  " }], [{ q: "a".repeat(61) }], [{ q: ["ab"] }], [{ q: "ab", limit: 100 }]])("refuses %j", async (payload) => {
+    const res = await search(payload);
     expect(res.statusCode).toBe(400);
-    expect(res.json().error.code).toBe("invalid_argument");
+    expect(res.json().error).toEqual({ code: "invalid_argument", message: "Type 2 to 60 letters of a city, or a ZIP code." });
   });
 });
 
@@ -161,15 +212,24 @@ describe("GET /v1/me/nearby", () => {
     expect(await s.nearby()).toEqual({ place: { id: denver, label: "Denver, CO" }, miles: 25, communities: [], teams: [], athletes: [], farther: [] });
   });
 
-  it.each(["", "?place=1", "?miles=25", `?place=${denver}&miles=30`, `?place=${denver}&miles=abc`, `?place=&miles=25`, `?place=${"1".repeat(41)}&miles=25`])(
-    "refuses %s",
-    async (query) => {
-      expect((await s.call("GET", `/v1/me/nearby${query}`)).statusCode).toBe(400);
-    },
-  );
+  it.each([
+    [undefined],
+    [{}],
+    [{ place: "1" }],
+    [{ miles: 25 }],
+    [{ place: denver, miles: 30 }],
+    [{ place: denver, miles: "25" }],
+    [{ place: "", miles: 25 }],
+    [{ place: "1".repeat(41), miles: 25 }],
+    [{ place: denver, miles: 25, uid: "other" }],
+  ])("refuses %j", async (payload) => {
+    const res = await s.call("POST", "/v1/me/nearby", { payload });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toEqual({ code: "invalid_argument", message: "Choose a place, and 10, 25, 50 or 100 miles." });
+  });
 
-  it.each(["999999999999", "__proto__", "..%2F..", "t000000000000"])("answers 400 unknown_place, never 404, to %s", async (place) => {
-    const res = await s.call("GET", `/v1/me/nearby?place=${place}&miles=25`);
+  it.each(["999999999999", "__proto__", "../..", "t000000000000"])("answers 400 unknown_place, never 404, to %s", async (place) => {
+    const res = await s.call("POST", "/v1/me/nearby", { payload: { place, miles: 25 } });
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toEqual({ code: unknownPlaceCode, message: "Choose a place again." });
     expect(res.headers["cache-control"]).toBe("private, no-store");
@@ -277,6 +337,17 @@ describe("GET /v1/me/nearby", () => {
     expect(await s.teamIds()).toEqual([]);
   });
 
+  it("never suggests one whose owner is suspended", async () => {
+    s.team("t1", "Denver, CO");
+    s.community("c1", "Denver, CO");
+    s.community("far", "Colorado Springs, CO");
+    s.store.put("limits/owner", { suspended: true });
+    const page = await s.nearby(denver, 10);
+    expect([page.teams, page.communities, page.farther]).toEqual([[], [], []]);
+    s.store.put("limits/owner", { suspended: false });
+    expect(await s.teamIds()).toEqual(["t1"]);
+  });
+
   it("never suggests one the caller follows", async () => {
     s.team("t1", "Denver, CO");
     s.store.put("users/me/follows/team_t1", { key: "team_t1", type: "team", targetId: "t1" });
@@ -370,7 +441,7 @@ describe("suggested athletes", () => {
     s.athlete("me", "Denver, CO");
     s.athlete("pat", "Denver, CO");
     expect(await s.athleteIds()).toEqual(["pat"]);
-    expect((await s.nearby(denver, 25, "someone")).athletes.map((a) => a.uid)).toEqual(["me", "pat"]);
+    expect((await s.nearby(denver, 25, "someone")).athletes.map((a) => a.uid).sort()).toEqual(["me", "pat"]);
   });
 
   it("leaves everyone out when ages can't be checked", async () => {
@@ -416,17 +487,84 @@ describe("suggested athletes", () => {
   });
 });
 
+describe("equally near athletes", () => {
+  it("keep one order through a day and take turns from day to day, nearer ones first all the same", async () => {
+    for (const uid of ["a", "b", "c", "d", "e"]) s.athlete(uid, "Denver, CO");
+    s.athlete("aa", "Boulder, CO");
+    const order = async () => (await s.nearby()).athletes.map((a) => a.uid);
+    const today = await order();
+    s.pass(60 * 60_000);
+    expect(await order()).toEqual(today);
+    const seen = new Set<string>();
+    for (let day = 0; day < 10; day++) {
+      const names = await order();
+      expect(names[names.length - 1]).toBe("aa");
+      seen.add(names.join());
+      s.pass(24 * 60 * 60_000);
+    }
+    expect(seen.size).toBeGreaterThan(3);
+  });
+});
+
+describe("what an answer reads", () => {
+  /** Documents asked for, by collection, from one more request once the candidates are cached. */
+  async function reads() {
+    await s.nearby();
+    const counts: Record<string, number> = {};
+    const getAll = s.store.getAll.bind(s.store);
+    vi.spyOn(s.store, "getAll").mockImplementation((paths, fields) => {
+      for (const path of paths) {
+        const parts = path.split("/");
+        const kind = parts.length === 2 ? parts[0]! : parts[2]!;
+        counts[kind] = (counts[kind] ?? 0) + 1;
+      }
+      return getAll(paths, fields);
+    });
+    await s.nearby();
+    return counts;
+  }
+  const many = (n: number, make: (id: string) => void) => {
+    for (let i = 0; i < n; i++) make(`x${String(i).padStart(3, "0")}`);
+  };
+
+  it("one chunk fills a row where everything passes", async () => {
+    many(200, (id) => s.team(id, "Denver, CO"));
+    // One owner for them all.
+    expect(await reads()).toEqual({ teamDirectory: 60, teams: 60, follows: 60, blocks: 1, limits: 1 });
+  });
+
+  it("stops at 150 candidates, and asks nothing about the caller for those ruled out first", async () => {
+    many(200, (id) => s.team(id, "Denver, CO", { memberIds: ["me"] }));
+    expect(await reads()).toEqual({ teamDirectory: 150, teams: 150 });
+  });
+
+  it("asks for join requests of passing communities only", async () => {
+    many(10, (id) => s.community(id, "Denver, CO"));
+    s.community("youth", "Denver, CO", { level: "youth" });
+    expect(await reads()).toMatchObject({ teams: 11, follows: 10, joinRequests: 10 });
+  });
+
+  it("is the same for athletes", async () => {
+    many(200, (uid) => s.athlete(uid, "Denver, CO"));
+    expect(await reads()).toEqual({ users: 60, profiles: 60, limits: 60, follows: 60, followRequests: 60, blocks: 60 });
+    vi.restoreAllMocks();
+    many(200, (uid) => s.store.put(`limits/${uid}`, { suspended: true }));
+    expect(await reads()).toEqual({ users: 150, profiles: 150, limits: 150 });
+  });
+});
+
 describe("the caps", () => {
   it("logs a count, and nothing else, only when one is hit", async () => {
     s.athlete("pat", "Denver, CO");
     s.athlete("sam", "Denver, CO");
     s.team("t1", "Denver, CO");
+    s.store.put("users/me", {});
     const events: Array<Record<string, unknown>> = [];
     const service = (caps: { listings: number; athletes: number }) =>
       new NearbyService(s.store, listDocQueries(s.store), undefined, undefined, places, (e) => events.push(e), caps);
-    await service({ listings: 10, athletes: 10 }).nearby({ uid: "me" }, { place: denver, miles: "25" });
+    await service({ listings: 10, athletes: 10 }).nearby({ uid: "me" }, { place: denver, miles: 25 });
     expect(events).toEqual([]);
-    await service({ listings: 1, athletes: 2 }).nearby({ uid: "me" }, { place: denver, miles: "25" });
+    await service({ listings: 1, athletes: 2 }).nearby({ uid: "me" }, { place: denver, miles: 25 });
     expect(events).toEqual([
       { severity: "WARNING", event: "nearby_cap_hit", what: "teamDirectory", count: 1 },
       { severity: "WARNING", event: "nearby_cap_hit", what: "users", count: 2 },
@@ -445,6 +583,11 @@ describe("PUT /v1/me/suggest-nearby", () => {
     expect(s.store.doc("users/other")).toEqual({ email: "o" });
   });
 
+  it("leaves a new account with no document yet as it is when it turns the setting off", async () => {
+    expect((await s.call("PUT", "/v1/me/suggest-nearby", { kind: "bare", payload: { on: false } })).statusCode).toBe(204);
+    expect(s.store.docs.size).toBe(0);
+  });
+
   it.each([[{}], [{ on: "true" }], [{ on: 1 }], [{ on: true, uid: "other" }], [undefined]])("refuses %j", async (payload) => {
     expect((await s.call("PUT", "/v1/me/suggest-nearby", { payload })).statusCode).toBe(400);
     expect(s.store.docs.size).toBe(0);
@@ -452,6 +595,7 @@ describe("PUT /v1/me/suggest-nearby", () => {
 
   it("needs a complete account to turn on, and none to turn off", async () => {
     expect(termsVersion).toBeGreaterThan(0);
+    s.store.put("users/me", {});
     for (const kind of ["noage", "unverified", "noterms"]) {
       expect((await s.call("PUT", "/v1/me/suggest-nearby", { kind, payload: { on: true } })).statusCode, kind).toBe(403);
       expect(s.store.doc("users/me")?.suggestNearby).not.toBe(true);

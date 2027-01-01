@@ -67,6 +67,12 @@ export const routeWriteLimits: Record<string, Limit[]> = {
 const reads = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
+ * Reads asked with POST only so that places and positions stay out of URLs (the platform logs those): not
+ * writes, and each has its own limit (nearby/routes.ts).
+ */
+export const readPosts = new Set(["POST /v1/places/search", "POST /v1/places/nearest", "POST /v1/me/nearby"]);
+
+/**
  * Live draft picks and the host's controls skip the any-write count up
  * front: a host auto-picking a 200-player draft would pass 120 a minute.
  * Their own bucket (draftLimits in drafts/routes.ts) bounds them, and every
@@ -111,6 +117,7 @@ export function registerWriteLimits(app: FastifyInstance, limiter: MemoryRateLim
     if (reads.has(req.method) || !req.caller) return;
     const uid = req.caller.uid;
     const route = `${req.method} ${req.routeOptions.url ?? ""}`;
+    if (readPosts.has(route)) return;
     const limits = noStatusLimit && route === statusRoute ? [] : (routeWriteLimits[route] ?? []);
     const ok = (ownBucket.has(route) || limiter.admit(`any:${uid}`, anyWriteLimit)) && limits.every((limit, i) => limiter.admit(`${route}#${i}:${uid}`, limit));
     if (!ok) throw tooFast();

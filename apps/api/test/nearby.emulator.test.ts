@@ -34,8 +34,9 @@ const app = buildApp({
 });
 const fairbanks = places().resolve("Fairbanks, AK")!.id;
 const headers = { authorization: "Bearer token:ny-me" };
+const ask = (place: string) => app.inject({ method: "POST", url: "/v1/me/nearby", headers, payload: { place, miles: 25 } });
 const get = async () => {
-  const res = await app.inject({ method: "GET", url: `/v1/me/nearby?place=${fairbanks}&miles=25`, headers });
+  const res = await ask(fairbanks);
   expect(res.statusCode, res.body).toBe(200);
   const page = res.json() as NearbyPage;
   const mine = <T>(list: T[], id: (x: T) => string) => list.map(id).filter((x) => x.startsWith("ny-"));
@@ -96,9 +97,16 @@ describe("near you on the emulator", () => {
   });
 
   it("answers 400 unknown_place to a place the list doesn't have", async () => {
-    const res = await app.inject({ method: "GET", url: "/v1/me/nearby?place=t000000000000&miles=25", headers });
+    const res = await ask("t000000000000");
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe("unknown_place");
+  });
+
+  it("drops a group whose owner is suspended", async () => {
+    await db.doc("limits/ny-owner").set({ suspended: true });
+    expect((await get()).communities).toEqual([]);
+    await db.doc("limits/ny-owner").delete();
+    expect((await get()).communities).toEqual(["ny-club"]);
   });
 
   it("drops a team as soon as its page is off", async () => {

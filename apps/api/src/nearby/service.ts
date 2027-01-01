@@ -2,9 +2,10 @@
 // who chose to be suggested, around a city. Nothing new is stored about where anything is: a team's place is
 // its `city`, a player's their `hometown`, resolved here against the place list.
 //
-// The directory and the opted-in members are read as a whole (field masks, capped, kept a few minutes per
+// Answers are never cached. The directory and the opted-in members are read as a whole (field masks, capped, kept a few minutes per
 // instance) only to find candidates. Every candidate answered is then read again and checked against what it
 // holds now, so opting out, going private, turning a page off, moving or deleting takes effect at once.
+import { createHash } from "node:crypto";
 import {
   followKey,
   isHiddenTeam,
@@ -13,7 +14,7 @@ import {
   nearbyMax,
   type NearbyMiles,
   type NearbyPage,
-  nearbyQuerySchema,
+  type nearbyRequestSchema,
   type PublicListing,
   publicPageOn,
 } from "@stall10/shared";
@@ -21,12 +22,13 @@ import type { AdultVisibility } from "../account/adult_visibility.js";
 import type { Caller } from "../auth.js";
 import { listingView } from "../browse/model.js";
 import { hostFields, isDraftedLeagueTeam, isYouthHost } from "../browse/visibility.js";
-import { parseBody } from "../errors.js";
+import { ApiError } from "../errors.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 import { milesBetween } from "../places/fold.js";
 import { type Located, type PlaceIndex, places } from "../places/places.js";
 import type { DocQueries } from "../queries.js";
 import type { Data, DocStore } from "../store.js";
+import type { z } from "zod";
 import { TtlCache } from "../ttl_cache.js";
 
 /** How long the directory and the opted-in members are reused to find candidates. */
@@ -36,7 +38,7 @@ export const nearbyCaps = { listings: 5000, athletes: 5000 };
 /** Candidates read again and checked at a time. */
 const chunkSize = 60;
 /** Most candidates of one row checked for one answer. */
-const checkedMax = 600;
+const checkedMax = 150;
 /** Most communities beyond the distance, when nothing is within it, and how far beyond it looks. */
 export const fartherMax = 10;
 export const fartherMiles = 500;
@@ -77,12 +79,12 @@ interface Found {
 
 const distanceBetween = (from: Located, to: Located) => (from.id === to.id ? 0 : milesBetween(from.lat, from.lng, to.lat, to.lng));
 
-/** [candidates] that [within] keeps, nearest first. */
-function ordered(candidates: Candidate[], from: Located, within: (distance: number) => boolean): Found[] {
+/** [candidates] that [within] keeps, nearest first; equally near ones by [rank] (their id without one). */
+function ordered(candidates: Candidate[], from: Located, within: (distance: number) => boolean, rank: (id: string) => string = (id) => id): Found[] {
   return candidates
-    .map((c) => ({ id: c.id, distance: distanceBetween(from, c.place) }))
+    .map((c) => ({ id: c.id, distance: distanceBetween(from, c.place), rank: rank(c.id) }))
     .filter((c) => within(c.distance))
-    .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
+    .sort((a, b) => a.distance - b.distance || a.rank.localeCompare(b.rank));
 }
 
 export class NearbyService {
@@ -152,76 +154,93 @@ export class NearbyService {
   private async take<T>(found: Found[], max: number, check: (chunk: Found[]) => Promise<T[]>): Promise<T[]> {
     const out: T[] = [];
     for (let i = 0; i < Math.min(found.length, checkedMax) && out.length < max; i += chunkSize) {
-      out.push(...(await check(found.slice(i, i + chunkSize))));
+      out.push(...(await check(found.slice(i, Math.min(i + chunkSize, checkedMax)))));
     }
     return out.slice(0, max);
   }
 
-  /** [chunk]'s teams or communities as they are now, without those this caller isn't suggested. */
+  /**
+   * [chunk]'s teams or communities as they are now, without those this caller isn't suggested. What the
+   * listing and team doc alone rule out is decided first; only the rest cost reads about the caller.
+   */
   private async listings(uid: string, from: Located, group: boolean, within: (d: number) => boolean, chunk: Found[]): Promise<NearbyListing[]> {
-    const [listings, teams, follows, asked] = await Promise.all([
+    const [listings, teams] = await Promise.all([
       this.store.getAll(chunk.map((c) => p.listing(c.id))),
       this.store.getAll(chunk.map((c) => p.team(c.id)), teamFields),
-      this.store.getAll(chunk.map((c) => p.follow(uid, followKey("team", c.id))), ["type"]),
-      this.store.getAll(chunk.map((c) => p.joinRequest(c.id, uid)), ["createdAt"]),
     ]);
-    const owners = [...new Set(teams.flatMap((t) => str(t?.ownerId) ?? []))];
-    const blocks = await this.store.getAll(owners.map((o) => p.block(uid, o)), ["mine"]);
-    const blocked = new Set(owners.filter((_, i) => blocks[i] != null));
-
-    const out: Array<NearbyListing & { distance: number }> = [];
-    chunk.forEach((c, i) => {
+    const passing = chunk.flatMap((c, i) => {
       const listing = listings[i];
       const team = teams[i];
-      if (!listing || !team || follows[i]) return;
+      if (!listing || !team) return [];
       // Youth: a youth team, and (stricter than the public pages) anything else marked youth.
-      if (isYouthHost(listing, team) || listing.level === "youth" || team.level === "youth") return;
-      if (isDraftedLeagueTeam(c.id) || team.deletingAt || isHiddenTeam(team)) return;
-      if (!publicPageOn(listing) || !publicPageOn(team)) return;
+      if (isYouthHost(listing, team) || listing.level === "youth" || team.level === "youth") return [];
+      if (isDraftedLeagueTeam(c.id) || team.deletingAt || isHiddenTeam(team)) return [];
+      if (!publicPageOn(listing) || !publicPageOn(team)) return [];
       // The listing must say what the team doc says.
       const kind = str(listing.kind) ?? "team";
-      if (kind !== (str(team.kind) ?? "team") || (listing.requiresApproval === true) !== (team.requiresApproval === true)) return;
-      if (isGroup(kind) !== group) return;
+      if (kind !== (str(team.kind) ?? "team") || (listing.requiresApproval === true) !== (team.requiresApproval === true)) return [];
+      if (isGroup(kind) !== group) return [];
       // No owner on record: nothing to check a block against, so not suggested.
       const owner = str(team.ownerId);
-      if (!owner || blocked.has(owner) || (Array.isArray(team.memberIds) && team.memberIds.includes(uid))) return;
+      if (!owner || (Array.isArray(team.memberIds) && team.memberIds.includes(uid))) return [];
       const place = this.listingPlace(listing);
-      if (!place) return;
+      if (!place) return [];
       const distance = distanceBetween(from, place);
-      if (!within(distance)) return;
-      const view = { ...listingView(listing), id: c.id } as PublicListing;
+      return within(distance) ? [{ id: c.id, listing, owner, place, distance }] : [];
+    });
+    if (passing.length === 0) return [];
+    const owners = [...new Set(passing.map((x) => x.owner))];
+    const [follows, asked, blocks, limits] = await Promise.all([
+      this.store.getAll(passing.map((x) => p.follow(uid, followKey("team", x.id))), ["type"]),
+      // Only a community's button says "Requested".
+      group ? this.store.getAll(passing.map((x) => p.joinRequest(x.id, uid)), ["createdAt"]) : Promise.resolve([]),
+      this.store.getAll(owners.map((o) => p.block(uid, o)), ["mine"]),
+      this.store.getAll(owners.map(p.limits), ["suspended"]),
+    ]);
+    const refused = new Set(owners.filter((_, i) => blocks[i] != null || limits[i]?.suspended === true));
+
+    const out: Array<NearbyListing & { distance: number }> = [];
+    passing.forEach(({ id, listing, owner, place, distance }, i) => {
+      if (follows[i] || refused.has(owner)) return;
+      const view = { ...listingView(listing), id } as PublicListing;
       // A group that approves who joins never shows where it meets.
       if (listing.requiresApproval === true) delete view.location;
       const miles = place.id === from.id ? null : Math.max(1, Math.round(distance));
-      out.push({ listing: view, place: place.label, miles, ...(group && asked[i] && { requested: true as const }), distance });
+      out.push({ listing: view, place: place.label, miles, ...(asked[i] && { requested: true as const }), distance });
     });
     return out.sort((a, b) => a.distance - b.distance || a.listing.id.localeCompare(b.listing.id)).map(({ distance: _distance, ...l }) => l);
   }
 
-  /** [chunk]'s athletes as they are now, without those this caller isn't suggested. */
+  /** [chunk]'s athletes as they are now, without those this caller isn't suggested; cheaper checks first. */
   private async athletes(uid: string, from: Located, miles: number, chunk: Found[]): Promise<NearbyAthlete[]> {
     const ids = chunk.map((c) => c.id).filter((id) => id !== uid);
     if (ids.length === 0) return [];
-    const [users, profiles, limits, follows, requests, blocks, unconfirmed] = await Promise.all([
+    const [users, profiles, limits] = await Promise.all([
       this.store.getAll(ids.map(p.user), ["suggestNearby"]),
       this.store.getAll(ids.map(p.profile), ["name", "username", "photoUrl", "private", "hometown"]),
       this.store.getAll(ids.map(p.limits), ["suspended", "mutedUntil"]),
-      this.store.getAll(ids.map((id) => p.follow(uid, followKey("user", id))), ["type"]),
-      this.store.getAll(ids.map((id) => p.request(id, uid)), ["createdAt"]),
-      this.store.getAll(ids.map((id) => p.block(uid, id)), ["mine"]),
-      // Fails closed: no claim, no lookup or a failed one all leave the person out.
-      this.adults ? this.adults.notConfirmed(ids) : Promise.resolve(new Set(ids)),
     ]);
     const now = this.now();
-    const out: NearbyAthlete[] = [];
-    ids.forEach((id, i) => {
+    const passing = ids.flatMap((id, i) => {
       const profile = profiles[i];
-      if (users[i]?.suggestNearby !== true || !profile || profile.private === true) return;
-      if (follows[i] || requests[i] || blocks[i] || unconfirmed.has(id)) return;
+      if (users[i]?.suggestNearby !== true || !profile || profile.private === true) return [];
       const limit = limits[i];
-      if (limit?.suspended === true || (limit?.mutedUntil instanceof Date && limit.mutedUntil.getTime() > now)) return;
+      if (limit?.suspended === true || (limit?.mutedUntil instanceof Date && limit.mutedUntil.getTime() > now)) return [];
       const place = this.index().resolve(profile.hometown);
-      if (!place || distanceBetween(from, place) > miles) return;
+      return place && distanceBetween(from, place) <= miles ? [{ id, profile, place }] : [];
+    });
+    if (passing.length === 0) return [];
+    const left = passing.map((x) => x.id);
+    const [follows, requests, blocks, unconfirmed] = await Promise.all([
+      this.store.getAll(left.map((id) => p.follow(uid, followKey("user", id))), ["type"]),
+      this.store.getAll(left.map((id) => p.request(id, uid)), ["createdAt"]),
+      this.store.getAll(left.map((id) => p.block(uid, id)), ["mine"]),
+      // Fails closed: no claim, no lookup or a failed one all leave the person out.
+      this.adults ? this.adults.notConfirmed(left) : Promise.resolve(new Set(left)),
+    ]);
+    const out: NearbyAthlete[] = [];
+    passing.forEach(({ id, profile, place }, i) => {
+      if (follows[i] || requests[i] || blocks[i] || unconfirmed.has(id)) return;
       const username = str(profile.username);
       const photoUrl = trustedProfilePhoto(profile.photoUrl, id);
       out.push({
@@ -235,9 +254,11 @@ export class NearbyService {
     return out;
   }
 
-  /** `GET /v1/me/nearby`. */
-  async nearby(caller: Caller, query: unknown): Promise<NearbyPage> {
-    const { place: placeId, miles } = parseBody(nearbyQuerySchema, query);
+  /** `POST /v1/me/nearby`, read and checked afresh each time. */
+  async nearby(caller: Caller, request: z.output<typeof nearbyRequestSchema>): Promise<NearbyPage> {
+    const { place: placeId, miles } = request;
+    // A deleted account's token lasts up to an hour. A complete account always has its document.
+    if (!(await this.store.get(p.user(caller.uid)))) throw new ApiError("unauthenticated", "Your session has expired. Sign in again.");
     const from = this.index().get(placeId);
     if (!from) throw new UnknownPlace();
     const uid = caller.uid;
@@ -246,12 +267,15 @@ export class NearbyService {
       this.optedIn.get("all", () => this.loadOptedIn()),
     ]);
     const within = (d: number) => d <= miles;
+    // Athletes in one city take turns: a new order each day, so a full row isn't always the same people.
+    const day = Math.floor(this.now() / 86_400_000);
+    const turn = (id: string) => createHash("sha256").update(`${day}:${id}`).digest("hex");
     const row = (candidates: Candidate[], group: boolean, keep: (d: number) => boolean, max: number) =>
       this.take(ordered(candidates, from, keep), max, (chunk) => this.listings(uid, from, group, keep, chunk));
     const [communities, teams, athletes] = await Promise.all([
       row(directory.communities, true, within, nearbyMax),
       row(directory.teams, false, within, nearbyMax),
-      this.take(ordered(optedIn, from, within), nearbyMax, (chunk) => this.athletes(uid, from, miles, chunk)),
+      this.take(ordered(optedIn, from, within, turn), nearbyMax, (chunk) => this.athletes(uid, from, miles, chunk)),
     ]);
     const farther = communities.length === 0 && teams.length === 0 ? await row(directory.communities, true, (d) => d > miles && d <= fartherMiles, fartherMax) : [];
     return { place: { id: from.id, label: from.label }, miles: miles as NearbyMiles, communities, teams, athletes, farther };
