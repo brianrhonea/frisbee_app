@@ -212,6 +212,7 @@ for (const width of [1024, 1280, 1440]) {
     await stub(page);
     await open(page, "/dev/near-you");
     await expect(page.getByRole("button", { name: "Join: Denver Open Pickup" })).toBeVisible();
+    await page.screenshot({ path: `${shots}/layout-${width}.png`, fullPage: true });
     // The preview sits in the real layout; 775 px is what the signed-in page was measured at.
     for (const forced of [null, 775, 600, 480]) {
       if (forced) await page.addStyleTag({ content: `section.near { width: ${forced}px !important; max-width: 100% !important; }` });
@@ -240,6 +241,5 @@ for (const width of [1024, 1280, 1440]) {
       if (r.community) expect([r.ring, r.logo]).toEqual([0.5, 0.5]);
       else expect(Math.abs(r.ring - r.logo)).toBeLessThan(0.06);
     }
-    await page.screenshot({ path: `${shots}/layout-${width}.png`, fullPage: true });
   });
 }
