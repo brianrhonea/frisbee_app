@@ -1,7 +1,7 @@
 "use client";
 // A still map of a route: tiles as plain images, the line over them, the credit always readable.
 import { useEffect, useState } from "react";
-import { mapHeight, mapView, type Point } from "@/lib/routeMap";
+import { creditCorner, mapHeight, mapView, type Point } from "@/lib/routeMap";
 import "./route_map.css";
 
 export function RouteMap({ points, label }: { points: Point[]; label: string }) {
@@ -50,12 +50,13 @@ export function RouteMap({ points, label }: { points: Point[]; label: string }) 
               <path className="route-line" d={d} />
               <circle className="route-start" cx={sx} cy={sy} r="8" />
               <circle className="route-finish" cx={fx} cy={fy} r="10" />
-              <path className="route-flag" d={`M${(fx - 3).toFixed(1)} ${(fy + 5).toFixed(1)}v-10h7l-2 3 2 3h-7`} />
+              {/* The 12 px flag, as the app draws it. */}
+              <path className="route-flag" d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z" transform={`translate(${(fx - 6).toFixed(1)} ${(fy - 6).toFixed(1)}) scale(0.5)`} />
             </svg>
           </>
         )}
       </div>
-      <a className="route-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
+      <a className={`route-credit ${view ? creditCorner(view.line, width, mapHeight) : "bottom-right"}`} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
         © OpenStreetMap contributors
       </a>
     </div>

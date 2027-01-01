@@ -6,14 +6,8 @@ import { decodeRoutePath } from "@stall10/shared";
 /** One place for the tile server: the public OpenStreetMap one, as the app uses. */
 export const tileHost = "https://tile.openstreetmap.org";
 export const mapHeight = 160;
-/**
- * Room round the route: 28 px at the sides, as the app's RouteMap. The same 56 px in all top and bottom, but
- * more of it below, so the credit never covers an end of the line. Never closer than zoom 17, as the app;
- * OpenStreetMap stops at 19.
- */
-const padSide = 28;
-const padTop = 14;
-const padBottom = 42;
+/** The app's post map: 28 px round the route, never closer than zoom 17; OpenStreetMap stops at 19. */
+const padding = 28;
 const maxFitZoom = 17;
 const maxTileZoom = 19;
 const maxLat = 85.05112878;
@@ -69,13 +63,14 @@ export function mapView(points: Point[], width: number, height: number, sharp: b
   const xs = world.map((p) => p[0]);
   const ys = world.map((p) => p[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const fit = Math.min((width - 2 * padSide) / (256 * (maxX - minX)), (height - padTop - padBottom) / (256 * (maxY - minY)));
+  const fit = Math.min((width - 2 * padding) / (256 * (maxX - minX)), (height - 2 * padding) / (256 * (maxY - minY)));
   const zoom = Math.max(0, Math.min(maxFitZoom, Math.log2(fit)));
   const size = 256 * 2 ** zoom;
   const left = ((minX + maxX) / 2) * size - width / 2;
-  const top = ((minY + maxY) / 2) * size - (padTop + height - padBottom) / 2;
+  const top = ((minY + maxY) / 2) * size - height / 2;
 
-  const tileZoom = Math.max(0, Math.min(maxTileZoom, Math.round(zoom) + (sharp ? 1 : 0)));
+  // Rounded up, so a tile is only ever shrunk: at most 256 px wide, or 128 on a high-density screen.
+  const tileZoom = Math.max(0, Math.min(maxTileZoom, Math.ceil(zoom) + (sharp ? 1 : 0)));
   const count = 2 ** tileZoom;
   const side = size / count;
   const tiles: Tile[] = [];
@@ -95,6 +90,22 @@ export function mapView(points: Point[], width: number, height: number, sharp: b
     }
   }
   return { zoom, tileZoom, tiles, line: world.map(([x, y]) => [x * size - left, y * size - top]) };
+}
+
+/** The credit's size and distance from the edges, and the reach of an end marker. */
+const credit = { width: 196, height: 20, inset: 4 };
+const marker = 12;
+export type Corner = "bottom-right" | "top-right" | "bottom-left" | "top-left";
+
+/** Bottom right, unless the start or finish would be under the credit there; then the first corner clear of both. */
+export function creditCorner(line: [number, number][], width: number, height: number): Corner {
+  const ends = [line[0]!, line[line.length - 1]!];
+  const clear = (corner: Corner) => {
+    const left = corner.endsWith("right") ? width - credit.inset - credit.width : credit.inset;
+    const top = corner.startsWith("bottom") ? height - credit.inset - credit.height : credit.inset;
+    return ends.every(([x, y]) => x + marker <= left || x - marker >= left + credit.width || y + marker <= top || y - marker >= top + credit.height);
+  };
+  return (["bottom-right", "top-right", "bottom-left", "top-left"] as const).find(clear) ?? "bottom-right";
 }
 
 export type DistanceUnit = "mi" | "km";

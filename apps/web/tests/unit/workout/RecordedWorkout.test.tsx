@@ -161,7 +161,20 @@ describe("a recorded workout", () => {
     expect(reads).toEqual([]);
   });
 
-  it("editing its words sends no workout, so the route stays", async () => {
+  it("editing on the card keeps the map, and Save sends no workout", async () => {
+    render(<PostCard post={recorded({ authorId: "me", body: "old" })} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Edit", { selector: "button" }));
+    expect(map()).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Write a post" }), { target: { value: "new words" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(patched).toHaveLength(1);
+    expect(patched[0]!.body).not.toHaveProperty("workout");
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(screen.getByText("new words")).toBeInTheDocument();
+  });
+
+  it("the composer editing a workout post offers no workout form", async () => {
     render(<Composer editing={{ id: "p1", body: "old", links: [], images: [], kind: "workout" }} />);
     expect(screen.queryByRole("button", { name: "Workout" })).toBeNull();
     fireEvent.change(screen.getByRole("textbox", { name: "Write a post" }), { target: { value: "new words" } });

@@ -9,12 +9,19 @@
 .route-line { stroke: var(--route); stroke-width: 5.5; }
 .route-start { fill: #22C55E; stroke: #FFFFFF; stroke-width: 3; }
 .route-finish { fill: var(--route-ink); stroke: var(--route-card); stroke-width: 3; }
-.route-flag { stroke: var(--route-card); stroke-width: 1.8; }
+.route-map .route-flag { fill: var(--route-card); stroke: none; }
 .route-map .route-credit {
-  position: absolute; right: 4px; bottom: 4px; display: inline-flex; align-items: center; min-height: 24px; padding: 0 7px; border-radius: 6px;
-  background: color-mix(in srgb, var(--card) 86%, transparent); color: var(--ink-soft); font-size: var(--text-caption-size); text-decoration: none;
+  position: absolute; padding: 2px 6px; border-radius: 6px; line-height: 16px;
+  background: var(--card); background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: var(--ink-soft); font-size: var(--text-caption-size); text-decoration: none; white-space: nowrap;
 }
+/* A 24 px target round the 20 px label. */
+.route-map .route-credit::after { content: ""; position: absolute; inset: -2px 0; }
 .route-map .route-credit:hover { text-decoration: underline; }
+.route-credit.bottom-right { right: 4px; bottom: 4px; }
+.route-credit.top-right { right: 4px; top: 4px; }
+.route-credit.bottom-left { left: 4px; bottom: 4px; }
+.route-credit.top-left { left: 4px; top: 4px; }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .route-map { --route: #A5B4FC; --route-case: #1E1B4B; --route-ink: #FAFAFA; --route-card: #18181B; }

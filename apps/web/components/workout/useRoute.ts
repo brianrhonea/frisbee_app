@@ -9,6 +9,11 @@ import { type RouteData, routeOf } from "@/lib/routeMap";
 
 const seen = new Map<string, RouteData>();
 
+/** For the development preview page, which has no database: a route as if [uid] had read it. */
+export function keepRoute(uid: string, postId: string, route: RouteData) {
+  seen.set(`${uid}/${postId}`, route);
+}
+
 /** undefined while it isn't known; null when there is none to show. */
 export function useRoute(uid: string | undefined, postId: string, wanted: boolean): RouteData | null | undefined {
   const key = `${uid}/${postId}`;

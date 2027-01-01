@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { mapLabel, mapView, type Point, routeOf, unitFor, workoutStats } from "@/lib/routeMap";
+import { creditCorner, mapLabel, mapView, type Point, routeOf, unitFor, workoutStats } from "@/lib/routeMap";
 
 const box = (points: Point[], w = 360, sharp = false) => mapView(points, w, 160, sharp);
 const inside = (line: [number, number][], w = 360) =>
   line.forEach(([x, y]) => {
     expect(x).toBeGreaterThanOrEqual(27.9);
     expect(x).toBeLessThanOrEqual(w - 27.9);
-    expect(y).toBeGreaterThanOrEqual(13.9);
-    expect(y).toBeLessThanOrEqual(118.1);
+    expect(y).toBeGreaterThanOrEqual(27.9);
+    expect(y).toBeLessThanOrEqual(132.1);
   });
 
 describe("the route on a post", () => {
@@ -34,7 +34,7 @@ describe("the route on a post", () => {
 });
 
 describe("the still map", () => {
-  it("holds the whole route, clear of the edges and the credit", () => {
+  it("holds the whole route, 28 px in", () => {
     const v = box([[39.69, -104.975], [39.71, -104.965]]);
     inside(v.line);
     expect(v.zoom).toBeGreaterThan(10);
@@ -67,6 +67,14 @@ describe("the still map", () => {
     expect(columns).toContain(2 ** v.tileZoom - 1);
   });
 
+  it("never stretches a tile, on any screen", () => {
+    for (const points of [[[39.69, -104.975], [39.71, -104.965]], [[39.7, -104.97], [39.703, -104.97]], [[-60, -170], [70, 170]]] as Point[][]) {
+      for (const dpr of [1, 2, 3]) {
+        for (const t of box(points, 800, dpr > 1.25).tiles) expect(t.width * Math.min(dpr, 2)).toBeLessThanOrEqual(257);
+      }
+    }
+  });
+
   it("covers the box with tiles that meet exactly, one level deeper and half the size when sharp", () => {
     const points: Point[] = [[39.69, -104.975], [39.71, -104.965]];
     const plain = box(points);
@@ -81,6 +89,14 @@ describe("the still map", () => {
       for (const t of v.tiles) if (t.left + t.width < 360) expect(edges).toContain(t.left + t.width);
     }
     expect(plain.tiles[0]!.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
+  });
+});
+
+describe("the credit", () => {
+  it("sits bottom right, and moves only when it would cover an end", () => {
+    expect(creditCorner([[40, 40], [100, 80]], 360, 160)).toBe("bottom-right");
+    expect(creditCorner([[40, 40], [320, 132]], 360, 160)).toBe("top-right");
+    expect(creditCorner([[330, 28], [320, 132]], 360, 160)).toBe("bottom-left");
   });
 });
 
