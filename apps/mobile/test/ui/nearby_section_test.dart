@@ -611,6 +611,305 @@ void main() {
     });
   });
 
+  group('after the review', () {
+    const boulderMatch = PlaceMatch(place: boulder, detail: 'United States');
+
+    List<String> said(WidgetTester tester) => [
+      for (final a in tester.takeAnnouncements()) a.message,
+    ];
+
+    FilledButton show(WidgetTester tester) =>
+        tester.widget(find.widgetWithText(FilledButton, "Show what's nearby"));
+
+    Finder searchBox() => find.byType(TextField);
+
+    testWidgets('Join, Ask to join and Follow say what they did', (
+      tester,
+    ) async {
+      await pump(tester);
+      said(tester);
+      for (final (button, words) in [
+        ('Join: Denver Open Pickup', 'Joined: Denver Open Pickup'),
+        ('Ask to join: Mile High Pickup', 'Requested: Mile High Pickup'),
+        ('Follow: Altitude', 'Following: Altitude'),
+        ('Follow: Sam Ortiz', 'Following: Sam Ortiz'),
+      ]) {
+        await press(tester, labelled(button));
+        expect(said(tester), [words]);
+      }
+    });
+
+    testWidgets('a refused button announces no success', (tester) async {
+      teams.refuse = Exception('boom');
+      await pump(tester);
+      said(tester);
+      await press(tester, labelled('Join: Denver Open Pickup'));
+      expect(said(tester), isNot(contains('Joined: Denver Open Pickup')));
+    });
+
+    testWidgets('typed text without a pick holds Show back', (tester) async {
+      repo.places['Boul'] = const [boulderMatch];
+      await pump(tester, height: 900);
+      await press(tester, find.text('Change'));
+      expect(show(tester).onPressed, isNotNull);
+      await tester.enterText(searchBox(), 'Boul');
+      await tester.pump();
+      expect(show(tester).onPressed, isNull, reason: 'before the answer');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(show(tester).onPressed, isNull, reason: 'nothing picked');
+      await tester.enterText(searchBox(), '');
+      await tester.pumpAndSettle();
+      expect(show(tester).onPressed, isNotNull);
+    });
+
+    for (final early in [false, true]) {
+      testWidgets('the Search key picks the first result, '
+          '${early ? 'when it arrives' : 'once listed'}', (tester) async {
+        repo.places['Bo'] = const [
+          boulderMatch,
+          PlaceMatch(place: denver, detail: 'United States'),
+        ];
+        await pump(tester, height: 900);
+        await press(tester, find.text('Change'));
+        await tester.enterText(searchBox(), 'Bo');
+        if (!early) {
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pumpAndSettle();
+        }
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(repo.searches, ['Bo']);
+        await press(tester, find.text("Show what's nearby"));
+        expect(repo.loads.last, ('p-boulder', 25));
+      });
+    }
+
+    testWidgets('the Search key sends a failed search again', (tester) async {
+      repo.places['Boul'] = const [boulderMatch];
+      repo.searchError = _offline;
+      await pump(tester, height: 900);
+      await press(tester, find.text('Change'));
+      await tester.enterText(searchBox(), 'Boul');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      repo.searchError = null;
+      await tester.showKeyboard(searchBox());
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(repo.searches, ['Boul', 'Boul']);
+      expect(show(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('Use my current location shows that it is working', (
+      tester,
+    ) async {
+      final slow = _SlowLocation()..access = LocationAccess.denied;
+      location = slow;
+      await pump(tester);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text('Use my current location'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator),
+            )
+            .semanticsLabel,
+        'Finding your location…',
+      );
+      slow.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Communities to join'), findsOneWidget);
+    });
+
+    testWidgets('"See all" and "Change" say what they are for', (tester) async {
+      await pump(tester);
+      expect(labelled('See all: Communities to join'), findsOneWidget);
+      expect(labelled('Change location'), findsOneWidget);
+      await press(tester, labelled('Change location'));
+      expect(find.text('Choose a location'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(searchBox()).autofocus,
+        isFalse,
+        reason: 'no keyboard over the sheet when only changing',
+      );
+    });
+
+    testWidgets("the first visit's field opens the box ready to type", (
+      tester,
+    ) async {
+      location.access = LocationAccess.denied;
+      await pump(tester, height: 900);
+      await press(tester, find.text('City or ZIP code'));
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+    });
+
+    testWidgets('the four distances share a line at 360, with no check', (
+      tester,
+    ) async {
+      await pump(tester, height: 900);
+      await press(tester, find.text('Change'));
+      final tops = {
+        for (final m in nearbyMiles) tester.getTopLeft(find.text('$m mi')).dy,
+      };
+      expect(tops, hasLength(1));
+      for (final chip in tester.widgetList<ChoiceChip>(
+        find.byType(ChoiceChip),
+      )) {
+        expect(chip.showCheckmark, isFalse);
+      }
+      expect(labelled('100 miles'), findsOneWidget);
+    });
+
+    testWidgets('rows are spaced the same with and without "See all"', (
+      tester,
+    ) async {
+      repo.pageFor = (_, miles) => NearbyPage(
+        place: denver,
+        miles: miles,
+        communities: denverPage().communities,
+        teams: [team('t1', 'Altitude')],
+        athletes: const [sam],
+      );
+      await pump(tester);
+      expect(find.text('See all'), findsOneWidget);
+      double gap(String title) =>
+          tester
+              .getTopLeft(
+                find
+                    .byType(NearbyCardLine)
+                    .at(
+                      const [
+                        'Communities to join',
+                        'Teams to follow',
+                        'Athletes to follow',
+                      ].indexOf(title),
+                    ),
+              )
+              .dy -
+          tester.getTopLeft(find.text(title)).dy;
+      expect(gap('Teams to follow'), gap('Communities to join'));
+      expect(gap('Athletes to follow'), gap('Communities to join'));
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('buttons sit at the foot of a row, text ${scale}x', (
+        tester,
+      ) async {
+        await loadAppFonts(tester);
+        repo.pageFor = (_, miles) => NearbyPage(
+          place: denver,
+          miles: miles,
+          communities: [
+            community('c1', 'Denver Open Pickup'),
+            community('c2', 'A very long community name that wraps over'),
+          ],
+        );
+        await pumpInApp(
+          tester,
+          page(model()),
+          width: 768,
+          height: 2000,
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        final buttons = find.widgetWithText(FilledButton, 'Join');
+        expect(buttons, findsNWidgets(2));
+        expect(
+          tester.getBottomLeft(buttons.first).dy,
+          tester.getBottomLeft(buttons.last).dy,
+        );
+      });
+    }
+
+    testWidgets("cards' sub-text is 14, as on the website", (tester) async {
+      await pump(tester);
+      for (final text in ['Mixed · Club', 'Boulder, CO · 24 mi']) {
+        expect(
+          tester.widget<Text>(find.text(text).first).style!.fontSize,
+          14,
+          reason: text,
+        );
+      }
+    });
+
+    testWidgets('"See all" fits at 200% text', (tester) async {
+      await loadAppFonts(tester);
+      final vm = model();
+      await vm.opened();
+      for (final kind in NearbyKind.values) {
+        await expectNoOverflowWithLargeText(
+          tester,
+          NearbyListScreen(viewModel: vm, kind: kind),
+          height: 900,
+        );
+      }
+    });
+
+    testWidgets('offline with old results says so above them', (tester) async {
+      var now = DateTime(2027);
+      final vm = NearbyViewModel(
+        nearbyRepository: repo,
+        locationService: location,
+        authRepository: FakeAuthRepository(user: testUser),
+        teamRepository: teams,
+        followRepository: follows,
+        clock: () => now,
+      );
+      addTearDown(vm.dispose);
+      const words = "You're offline. Check your connection and try again.";
+      await pump(tester, viewModel: vm);
+      expect(find.text(words), findsNothing);
+
+      Future<void> again(Exception? error) async {
+        repo.nearbyError = error;
+        now = now.add(const Duration(minutes: 11));
+        await vm.opened();
+        await tester.pumpAndSettle();
+      }
+
+      await again(_offline);
+      expect(find.text(words), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(words)).dy,
+        lessThan(tester.getTopLeft(find.text('Communities to join')).dy),
+      );
+      await again(null);
+      expect(find.text(words), findsNothing);
+      await again(const ApiException('internal', 'It broke.'));
+      expect(find.text(words), findsNothing);
+      expect(find.text('Communities to join'), findsOneWidget);
+    });
+
+    testWidgets('nothing within reach: farther away before athletes, '
+        'and it fits at 200%', (tester) async {
+      await loadAppFonts(tester);
+      repo
+        ..nearest = alamosa
+        ..pageFor = (_, miles) => NearbyPage(
+          place: alamosa,
+          miles: miles,
+          athletes: const [sam],
+          farther: [community('c1', 'Denver Open Pickup', miles: 165)],
+        );
+      await expectNoOverflowWithLargeText(tester, page(model()), height: 3000);
+      expect(
+        tester.getTopLeft(find.text('Farther away')).dy,
+        lessThan(tester.getTopLeft(find.text('Athletes to follow')).dy),
+      );
+    });
+  });
+
   group('layout and accessibility', () {
     testWidgets('a tablet shows more of each row', (tester) async {
       await pump(tester, width: 768);

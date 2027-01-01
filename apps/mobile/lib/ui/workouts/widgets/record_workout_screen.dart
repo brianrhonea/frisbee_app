@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -19,10 +20,14 @@ import '../../core/ui/status_views.dart';
 import '../../posts/widgets/post_composer.dart';
 import '../../posts/widgets/post_widgets.dart' show workoutIcon;
 import '../view_models/record_workout_viewmodel.dart';
+import 'exercise_list.dart' show announce;
 import '../../groups/widgets/osm_tiles.dart';
 import 'route_map_layers.dart';
 import 'route_widgets.dart';
 import '../../core/ui/app_segmented_button.dart';
+
+const _gpsErrorText =
+    "Can't find your location. Check that location is on, and try outside.";
 
 /// Records a run or ride: a live map of the route, the clock, distance and
 /// pace, and start, pause and finish. Finishing opens the composer to share
@@ -57,14 +62,30 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
   @override
   void initState() {
     super.initState();
-    vm.addListener(_onChange);
+    vm.addListener(_onVm);
   }
 
   @override
   void dispose() {
-    vm.removeListener(_onChange);
+    vm.removeListener(_onVm);
     _map.dispose();
     super.dispose();
+  }
+
+  bool _gpsSaid = false;
+
+  /// iPhone has no live regions: the GPS error is announced there.
+  void _sayGpsError() {
+    final failed = vm.gpsError != null;
+    if (failed && !_gpsSaid && defaultTargetPlatform == TargetPlatform.iOS) {
+      announce(context, _gpsErrorText);
+    }
+    _gpsSaid = failed;
+  }
+
+  void _onVm() {
+    _sayGpsError();
+    _onChange();
   }
 
   /// Moves the map once the card has its new size.
@@ -420,13 +441,11 @@ class _TopBar extends StatelessWidget {
               const SizedBox(width: 48),
           ],
         ),
-        if (vm.weakSignal && vm.here != null || vm.gpsError != null) ...[
+        if (vm.weakSignal && vm.here != null && vm.gpsError == null) ...[
           const SizedBox(height: 8),
-          Chip(
-            avatar: const Icon(Icons.gps_not_fixed, size: 18),
-            label: Text(
-              vm.gpsError != null ? 'GPS error' : 'Waiting for a GPS signal…',
-            ),
+          const Chip(
+            avatar: Icon(Icons.gps_not_fixed, size: 18),
+            label: Text('Waiting for a GPS signal…'),
           ),
         ],
       ],
@@ -508,6 +527,13 @@ class _StatsCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Here, not under the top bar: with large text it is
+                  // several lines, and the card scrolls rather than cover
+                  // anything.
+                  if (vm.gpsError != null) ...[
+                    const _GpsError(),
+                    const SizedBox(height: 12),
+                  ],
                   if (vm.canChangeActivity) ...[
                     _ActivityPicker(vm: vm),
                     const SizedBox(height: 12),
@@ -523,6 +549,32 @@ class _StatsCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Why there's no position, and what to do about it.
+class _GpsError extends StatelessWidget {
+  const _GpsError();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Row(
+        children: [
+          Icon(Icons.gps_not_fixed, size: 18, color: c.ink),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _gpsErrorText,
+              style: AppText.label.copyWith(color: c.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The live route. Built again only when the recorder has something new to
@@ -639,34 +691,53 @@ class _Stats extends StatelessWidget {
     // One height for every number, so the labels under them line up when
     // a wide one has shrunk.
     final valueHeight = MediaQuery.textScalerOf(context).scale(28) * 1.25;
+    // A screen reader hears each number with its name, as one item.
+    Widget read(String label, String value, Widget child) => Semantics(
+      container: true,
+      label: '$label, $value',
+      excludeSemantics: true,
+      child: child,
+    );
     Widget stat(String label, String value) => Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          children: [
-            SizedBox(
-              height: valueHeight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ScoreText(value, size: 28),
+        child: read(
+          label,
+          value,
+          Column(
+            children: [
+              SizedBox(
+                height: valueHeight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ScoreText(value, size: 28),
+                ),
               ),
-            ),
-            // Shrinks rather than breaking a word in three narrow columns.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label, style: muted, softWrap: false),
-            ),
-          ],
+              // Shrinks rather than breaking a word in three narrow columns.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: muted, softWrap: false),
+              ),
+            ],
+          ),
         ),
       ),
     );
     return Column(
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ScoreText(vm.timeLabel, size: 56),
+        read(
+          'Time',
+          vm.timeLabel,
+          Column(
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ScoreText(vm.timeLabel, size: 56),
+              ),
+              Text('Time', style: muted),
+            ],
+          ),
         ),
-        Text('Time', style: muted),
         const Divider(height: 24),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,

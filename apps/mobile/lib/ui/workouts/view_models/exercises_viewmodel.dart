@@ -243,6 +243,19 @@ class ExercisesViewModel extends ChangeNotifier {
     return -1;
   }
 
+  /// What a screen reader hears while a name is typed (as the website);
+  /// null when there's nothing to suggest for.
+  String? get suggestionCount {
+    if (!_suggesting || !_letter.hasMatch(_name)) return null;
+    return switch (suggestions.length) {
+      0 => 'No suggestions',
+      1 => '1 suggestion',
+      final n => '$n suggestions',
+    };
+  }
+
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+
   void pick(String suggestion) {
     _name = suggestion;
     _suggesting = false;

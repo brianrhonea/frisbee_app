@@ -153,30 +153,36 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
       showDragHandle: true,
+      // Large text or a phone on its side: the rows scroll.
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (value, icon, label) in [
-              ('post', Icons.edit_outlined, 'New post'),
-              if (PlatformSupport.recordWorkouts) ('record', null, ''),
-              ('event', Icons.event_outlined, 'Add event'),
-              ('team', Icons.group_add_outlined, 'Create or join a team'),
-            ])
-              if (icon == null)
-                _RecordRow(
-                  key: Key('add-$value'),
-                  onTap: () => Navigator.pop(context, value),
-                )
-              else
-                ListRow(
-                  key: Key('add-$value'),
-                  leading: Icon(icon, color: AppColors.of(context).muted),
-                  title: label,
-                  onTap: () => Navigator.pop(context, value),
-                ),
-            const SizedBox(height: AppSpace.sm),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (value, icon, label) in [
+                ('post', Icons.edit_outlined, 'New post'),
+                if (PlatformSupport.recordWorkouts) ('record', null, ''),
+                ('event', Icons.event_outlined, 'Add event'),
+              ])
+                if (icon == null)
+                  _RecordRow(
+                    key: Key('add-$value'),
+                    onTap: () => Navigator.pop(context, value),
+                  )
+                else
+                  ListRow(
+                    key: Key('add-$value'),
+                    leading: Icon(icon, color: AppColors.of(context).muted),
+                    title: label,
+                    onTap: () => Navigator.pop(context, value),
+                  ),
+              _TeamRow(
+                key: const Key('add-team'),
+                onTap: () => Navigator.pop(context, 'team'),
+              ),
+              const SizedBox(height: AppSpace.sm),
+            ],
+          ),
         ),
       ),
     );
@@ -851,6 +857,47 @@ class _Footer extends StatelessWidget {
 
 /// "Record a workout" in the + menu, or how the recording in progress is
 /// going (its clock runs while the menu is open).
+/// The + menu's last row. A [ListRow] in shape, but its long title wraps
+/// as far as large text needs instead of being cut at two lines.
+class _TeamRow extends StatelessWidget {
+  const _TeamRow({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: ListRow.minHeight),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.sm + 2,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.group_add_outlined, color: c.muted),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Text(
+                    'Create or join a team or community',
+                    style: AppText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RecordRow extends StatelessWidget {
   const _RecordRow({super.key, required this.onTap});
 

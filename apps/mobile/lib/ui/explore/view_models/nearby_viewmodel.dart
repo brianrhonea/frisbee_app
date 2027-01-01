@@ -115,6 +115,19 @@ class NearbyViewModel extends ChangeNotifier {
   Object? _error;
   Object? get error => _error;
 
+  /// What shows couldn't be read again for want of a connection.
+  bool get offline => _offline;
+  bool _offline = false;
+
+  static bool _unreachable(Object error) =>
+      error is ApiException && error.code == 'unavailable';
+
+  void _setOffline(bool value) {
+    if (_offline == value) return;
+    _offline = value;
+    _changed();
+  }
+
   /// The read was refused because the account isn't finished.
   bool get accountIncomplete => switch (_error) {
     ApiException(accountIncomplete: true) => true,
@@ -207,7 +220,9 @@ class NearbyViewModel extends ChangeNotifier {
     if (_disposed || generation != _generation) return;
     switch (found) {
       case _Found(:final place):
-        if (settled && _fresh(_loadedAt) && place.id == _place?.id) return;
+        if (settled && _fresh(_loadedAt) && place.id == _place?.id) {
+          return _setOffline(false);
+        }
         await _load(place);
       case _Nowhere():
         _place = null;
@@ -216,7 +231,9 @@ class NearbyViewModel extends ChangeNotifier {
         _changed();
       case _Failed(:final error):
         // What shows beats an error, unless the endpoint has gone.
-        if (_page != null && !_missing(error)) return;
+        if (_page != null && !_missing(error)) {
+          return _setOffline(_unreachable(error));
+        }
         _page = null;
         _fail(error);
     }
@@ -306,6 +323,7 @@ class NearbyViewModel extends ChangeNotifier {
         _page != null && _place?.id == place.id && _page!.miles == distance;
     _place = place;
     if (!same) {
+      _offline = false;
       _page = null;
       _status = NearbyStatus.loading;
     }
@@ -323,6 +341,7 @@ class NearbyViewModel extends ChangeNotifier {
         _page = value;
         _place = value.place;
         _error = null;
+        _offline = false;
         _loadedAt = _now();
         _status = NearbyStatus.ready;
         _done.clear();
@@ -332,7 +351,9 @@ class NearbyViewModel extends ChangeNotifier {
           return _forget(place);
         }
         // An old page beats an error, unless the endpoint has gone.
-        if (same && !_missing(error)) return;
+        if (same && !_missing(error)) {
+          return _setOffline(_unreachable(error));
+        }
         _page = null;
         _fail(error);
     }

@@ -587,6 +587,7 @@ class _PostComposerState extends State<PostComposer> {
             Expanded(
               child: WorkoutField(
                 label: 'Minutes',
+                besideLabel: 'Distance (optional)',
                 child: TextFormField(
                   controller: _minutes,
                   keyboardType: TextInputType.number,
@@ -607,15 +608,13 @@ class _PostComposerState extends State<PostComposer> {
             Expanded(
               child: WorkoutField(
                 label: 'Distance (optional)',
+                besideLabel: 'Minutes',
                 child: TextFormField(
                   controller: _distance,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'e.g. 3.1',
-                    suffixText: _unit.label,
-                  ),
+                  decoration: distanceDecoration(context, _unit.label),
                   validator: (v) {
                     final t = v?.trim().replaceAll(',', '.') ?? '';
                     if (t.isEmpty) return null;

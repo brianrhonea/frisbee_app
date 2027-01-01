@@ -40,7 +40,10 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
-    _name.addListener(() => vm.setName(_name.text));
+    _name.addListener(() {
+      vm.setName(_name.text);
+      _sayCount();
+    });
     _sets.addListener(() => vm.setSets(_sets.text));
     _reps.addListener(() => vm.setReps(_reps.text));
     _weight.addListener(() => vm.setWeight(_weight.text));
@@ -78,6 +81,30 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     }
   }
 
+  /// The suggestion count last said.
+  String? _said;
+
+  /// Says how many suggestions there are, when that changes.
+  void _sayCount() {
+    final count = _nameFocus.hasFocus ? vm.suggestionCount : null;
+    if (count == _said) return;
+    _said = count;
+    if (count != null) announce(context, count);
+  }
+
+  /// Puts the cursor in the box the message is about; false when there is
+  /// none.
+  bool _focusProblem() {
+    final focus = switch (vm.error) {
+      ExercisesViewModel.nameMissing => _nameFocus,
+      ExercisesViewModel.setsOutOfRange => _setsFocus,
+      ExercisesViewModel.repsOutOfRange => _repsFocus,
+      _ => null,
+    };
+    focus?.requestFocus();
+    return focus != null;
+  }
+
   void _added(String? name) {
     if (name == null) return;
     announce(context, '$name added');
@@ -97,14 +124,18 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   void _add() {
     final result = vm.submit();
     _added(result.added);
-    // Back to the name for the next one, or to fill it in.
-    if (result.ok || vm.name.trim().isEmpty) _nameFocus.requestFocus();
+    // Back to the name for the next one, or to the box that needs fixing.
+    if (result.ok) {
+      _nameFocus.requestFocus();
+    } else {
+      _focusProblem();
+    }
   }
 
   void _done() {
     final result = vm.commitPending();
     if (!result.ok) {
-      if (vm.name.trim().isEmpty) _nameFocus.requestFocus();
+      _focusProblem();
       return;
     }
     if (result.added case final name?) announce(context, '$name added');
@@ -114,7 +145,8 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   void _edit(int index) {
     final result = vm.edit(index);
     _added(result.added);
-    _nameFocus.requestFocus();
+    // A line that couldn't be left keeps the cursor on what's wrong.
+    if (result.ok || !_focusProblem()) _nameFocus.requestFocus();
   }
 
   void _pick(String suggestion) {
@@ -274,6 +306,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     int? maxLength,
     bool number = false,
     bool autofocus = false,
+    bool wrong = false,
     TextCapitalization capitals = TextCapitalization.none,
   }) => TextField(
     controller: controller,
@@ -291,6 +324,18 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       counterText: '',
       // Narrow, so "Reps" fits in a quarter of a small phone.
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+      enabledBorder: wrong ? _wrongBorder(context) : null,
+      focusedBorder: wrong ? _wrongBorder(context) : null,
+    ),
+  );
+
+  /// The box a message is about. A border, not `errorText`: the four keep
+  /// one height.
+  InputBorder _wrongBorder(BuildContext context) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(controlRadius),
+    borderSide: BorderSide(
+      color: Theme.of(context).colorScheme.error,
+      width: 2,
     ),
   );
 
@@ -300,6 +345,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       focus: _setsFocus,
       label: 'Sets',
       number: true,
+      wrong: vm.error == ExercisesViewModel.setsOutOfRange,
       onNext: _repsFocus.requestFocus,
     );
     final repsField = _field(
@@ -307,6 +353,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       focus: _repsFocus,
       label: 'Reps',
       number: true,
+      wrong: vm.error == ExercisesViewModel.repsOutOfRange,
       onNext: _weightFocus.requestFocus,
     );
     final weightField = _field(

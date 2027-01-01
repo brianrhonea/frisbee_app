@@ -110,46 +110,54 @@ class _ExerciseListState extends State<ExerciseList> {
   Widget _line(BuildContext context, int i, WorkoutExercise e) {
     final c = AppColors.of(context);
     final isMarked = i == widget.marked;
-    return Ink(
-      color: isMarked ? c.accentSoft : null,
-      child: Row(
-        children: [
-          Expanded(
-            child: MergeSemantics(
-              child: Semantics(
-                button: true,
-                selected: isMarked,
-                child: InkWell(
-                  focusNode: _lines[i],
-                  onTap: () => widget.onTap(i),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        heightFactor: 1,
-                        // The numbers drop under a name too long to share
-                        // its line.
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            children: [
-                              Text(
-                                e.name,
-                                style: AppText.label.copyWith(color: c.ink),
-                              ),
-                              if (e.summary.isNotEmpty)
+    // Over the line, so that marking it moves nothing.
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: isMarked ? Border.all(color: c.accent, width: 2) : null,
+        borderRadius: BorderRadius.circular(controlRadius),
+      ),
+      child: Ink(
+        color: isMarked ? c.accentSoft : null,
+        child: Row(
+          children: [
+            Expanded(
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  selected: isMarked,
+                  child: InkWell(
+                    focusNode: _lines[i],
+                    onTap: () => widget.onTap(i),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          heightFactor: 1,
+                          // The numbers drop under a name too long to share
+                          // its line.
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              children: [
                                 Text(
-                                  e.summary,
-                                  style: AppText.secondary.copyWith(
-                                    color: c.muted,
-                                  ),
+                                  e.name,
+                                  style: AppText.label.copyWith(color: c.ink),
                                 ),
-                            ],
+                                if (e.summary.isNotEmpty)
+                                  Text(
+                                    e.summary,
+                                    style: AppText.secondary.copyWith(
+                                      color: c.muted,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -158,15 +166,15 @@ class _ExerciseListState extends State<ExerciseList> {
                 ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Remove ${e.name}',
-            iconSize: 18,
-            color: c.muted,
-            onPressed: () => _remove(i),
-            icon: const Icon(Icons.close),
-          ),
-        ],
+            IconButton(
+              tooltip: 'Remove ${e.name}',
+              iconSize: 18,
+              color: c.muted,
+              onPressed: () => _remove(i),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
       ),
     );
   }
