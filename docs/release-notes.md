@@ -14,6 +14,7 @@ Firebase project; App Store builds come from `main` and use production.
 
 - **Near you:** Discover now suggests communities to join, teams and athletes to follow around your city, or any city or ZIP code you pick. The app asks for your location once; only the city is kept.
 - **Suggest me to players nearby:** a new Privacy setting, off until you turn it on.
+- **Workout map:** the map fills the screen while you record, with your route, mile or kilometre markers and a finish flag. Maps are sharper, with a dark version in dark mode.
 
 ## 0.0.125
 
