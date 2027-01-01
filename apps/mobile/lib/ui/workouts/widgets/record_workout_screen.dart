@@ -86,6 +86,8 @@ class _RecordWorkoutScreenState extends State<RecordWorkoutScreen> {
       final path = vm.path;
       if (_fitted || path.length < 2) return;
       _fitted = true;
+      // The route is all in view: nothing to offer until they pan away.
+      if (!_follow) setState(() => _follow = true);
       // Never so much padding that no map is left to fit into.
       final tall = (top + bottom + 56).clamp(1.0, double.infinity);
       final room = screen.height - 80;

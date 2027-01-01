@@ -253,6 +253,28 @@ void main() {
       await done(tester, run);
     });
 
+    testWidgets('panned while recording, finishing shows the route as fitted', (
+      tester,
+    ) async {
+      await tiled(tester);
+      final run = await start(tester);
+      await show(tester, run);
+      await record(tester, run, loop(40));
+      await tester.drag(find.byType(FlutterMap), const Offset(120, 0));
+      await settle(tester);
+      expect(find.byTooltip('Center on me'), findsOneWidget);
+
+      run.recorder.finish();
+      await tester.pumpAndSettle();
+      expect(find.text('Finished'), findsOneWidget);
+      expect(find.byTooltip('Show the whole route'), findsNothing);
+      // Panned away again, it is offered.
+      await tester.drag(find.byType(FlutterMap), const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Show the whole route'), findsOneWidget);
+      await done(tester, run);
+    });
+
     testWidgets('kilometres for those who use them', (tester) async {
       await tiled(tester);
       final run = await start(tester, unit: DistanceUnit.km);
