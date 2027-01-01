@@ -55,3 +55,10 @@ ZIP code. Design: swipe rows ("A"), mockups at https://claude.ai/artifact/ChckvV
 - Setting, under Privacy on both: "Suggest me to players nearby" (off at first): "Other players near your city can find
   and follow you in Discover. They see your name, photo and city, never your exact location or how far away you are."
   When on: "Shown in {profile Location}", or "Add a Location to your profile to be suggested.", or "Your profile is private, so you won't be suggested."
+
+## 5. Settled during the build (2027-01-01)
+- An unknown `place` answers 400 with code `unknown_place`, never 404. Clients forget the saved place and fall back as if none was chosen.
+- The profile's Location becomes a place through `GET /v1/places?q={Location}`: clients take the answer only when there is exactly one, else show the first-visit card.
+- `requested: true` on a listing the member already asked to join: the button shows "Requested".
+- The 5x rule compares with the next city more than 50 miles away, so "Kansas City" resolves. Springfield and the like still don't.
+- Search answers never repeat a label; the larger place is kept. `farther` stops at 500 miles.
