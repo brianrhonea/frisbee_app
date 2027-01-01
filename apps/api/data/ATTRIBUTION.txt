@@ -1,0 +1,7 @@
+places.tsv.gz is built from GeoNames (https://www.geonames.org) by apps/api/scripts/build-places.ts:
+cities5000, admin1CodesASCII, countryInfo and the US postal code file.
+
+Place data from GeoNames, licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). It has been filtered, merged and shortened.
+
+Built from the files published on 2027-01-01.

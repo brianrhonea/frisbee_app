@@ -243,3 +243,14 @@ describe("My teams", () => {
     expect(document.querySelector(".cover-card")).toBeNull();
   });
 });
+
+it("My teams: a team whose community holds an empty link to it stays under Your teams", () => {
+  mine = {
+    data: [
+      { id: "g1", name: "Denver Club", kind: "organization", members: { me: "player" }, linkedTeams: { t1: null } },
+      { id: "t1", name: "Haze", kind: "team", members: { me: "player" }, orgId: "g1", orgName: "Denver Club", orgLinked: true },
+    ],
+  };
+  render(<MyTeams />);
+  expect(screen.getByRole("link", { name: "Haze" })).toBeInTheDocument();
+});

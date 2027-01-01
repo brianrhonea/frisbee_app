@@ -24,6 +24,8 @@ export const routeWriteLimits: Record<string, Limit[]> = {
   "POST /v1/uploads/:id/complete": [{ max: 30, windowMs: minute }],
   "POST /v1/calendars/:id/invites": [{ max: 20, windowMs: minute }, { max: 200, windowMs: day }],
   "PUT /v1/me/identity": [{ max: 10, windowMs: minute }],
+  // Opting in or out of being suggested to players nearby.
+  "PUT /v1/me/suggest-nearby": [{ max: 10, windowMs: minute }],
   // Each full save is a KMS encrypt and decrypt (the locked-birth-date check), and a
   // refused under-18 date writes a refusal record (F3).
   "PUT /v1/me/personal": [{ max: 5, windowMs: minute }, { max: 20, windowMs: day }],
