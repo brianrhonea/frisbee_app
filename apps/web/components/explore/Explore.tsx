@@ -30,16 +30,14 @@ import {
 } from "@stall10/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, getPublicApi } from "@/lib/client";
 import { type Doc, useLiveDoc, useLiveQuery } from "@/lib/live";
 import { listingSubtitle } from "@/lib/site";
 import { useAuth } from "../AuthProvider";
 import { Avatar } from "../Avatar";
-import { EventsBrowser } from "../EventsBrowser";
 import { LocalTime } from "../LocalTime";
 import { type DivisionRanking, isShownRanking, type PlayerRanking, rankingLabel, whole } from "../Rankings";
-import { ScheduleLink } from "../ScheduleLink";
 import { type CardTournament, datesLabel, TournamentCard, tournamentHref, useUpcomingTournaments } from "../tournaments/TournamentLists";
 import { usePublicEvents } from "../usePublicEvents";
 import { useNow } from "../tournaments/useLiveScores";
@@ -567,9 +565,9 @@ function LiveNow({ list, initial }: { list: CardTournament[] | undefined; initia
 }
 
 /**
- * What's coming up (the old Events page and Find tournaments): the next
- * hosted tournaments and leagues, then public team events and community
- * tournaments on a week strip. The chips narrow it as they do the search.
+ * What's coming up, as the app's Discover shows it: the next hosted
+ * tournaments and leagues in one card, then the public team events and
+ * community tournaments as a plain list. The chips narrow both.
  */
 function ComingUp({
   only,
@@ -590,19 +588,15 @@ function ComingUp({
   const shown = hostedFor(hosted ?? [], only)
     .filter((t) => !eventIsLive(t, now))
     .slice(0, previewCount);
-  const title = only === "leagues" ? "Leagues" : only === "tournaments" ? "Tournaments" : "Tournaments & leagues";
+  const pickup = only === "pickup";
   return (
-    <section className="explore-coming" id="coming-up" aria-labelledby="coming-up-title">
-      <div className="explore-section-head">
-        <h2 className="section-title" id="coming-up-title">
-          Coming up
-        </h2>
-        <ScheduleLink />
-      </div>
+    <div className="explore-coming" id="coming-up">
       {showHosted && (
-        <section className="card">
+        <section className="card" aria-labelledby="coming-up-title">
           <div className="card-head">
-            <h3 className="card-title">{title}</h3>
+            <h2 className="card-title" id="coming-up-title">
+              Coming up
+            </h2>
             <Link href="/tournaments" className="explore-card-link">
               See all
             </Link>
@@ -622,18 +616,41 @@ function ComingUp({
           )}
         </section>
       )}
-      {showEvents &&
-        (events === undefined ? (
-          <LoadingState label="Loading events…" />
-        ) : events === null ? (
-          <ErrorState>Couldn&apos;t load events. Try again.</ErrorState>
-        ) : (
-          <EventsBrowser
-            events={eventsFor(events.events, only)}
-            tournaments={only === "pickup" ? [] : events.tournaments}
-          />
-        ))}
-    </section>
+      {showEvents && (
+        <section className="card" aria-labelledby="team-events-title">
+          <h2 className="card-title" id="team-events-title">{pickup ? "Pickup games" : "Team events"}</h2>
+          {events === undefined ? (
+            <LoadingState label="Loading events…" />
+          ) : events === null ? (
+            <ErrorState>Couldn&apos;t load events. Try again.</ErrorState>
+          ) : (
+            <PublicEvents events={eventsFor(events.events, only)} tournaments={pickup ? [] : events.tournaments} pickup={pickup} />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Public team events and community tournaments, soonest first. */
+function PublicEvents({ events, tournaments, pickup }: EventsPage & { pickup: boolean }) {
+  const rows = [
+    ...events.map((e) => ({ key: `e-${e.teamId}-${e.id}`, at: e.startsAt ?? "", row: <TeamEventRow e={e} /> })),
+    ...tournaments.map((t, i) => ({ key: `t-${t.groupId}-${t.tournamentId ?? i}`, at: t.startsAt ?? "", row: <GroupTournamentRow t={t} /> })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  if (rows.length === 0) {
+    return (
+      <EmptyState quiet>
+        {pickup ? "No pickup games coming up yet. Pickup communities post theirs here when they open them to everyone." : "Nothing coming up."}
+      </EmptyState>
+    );
+  }
+  return (
+    <div className="stack explore-list">
+      {rows.map((r) => (
+        <Fragment key={r.key}>{r.row}</Fragment>
+      ))}
+    </div>
   );
 }
 
@@ -804,12 +821,12 @@ const shortcuts = [
   { href: "/teams/new?kind=community", title: "Start a pickup community", sub: "Open sign-ups, pickup and tournaments" },
 ];
 
-/** Shortcuts (Jump in). */
+/** Shortcuts (Jump in), each an outlined button. */
 function JumpIn() {
   return (
     <section className="card">
       <h2 className="card-title">Jump in</h2>
-      <ul className="explore-rows">
+      <ul className="explore-jump">
         {shortcuts.map((s) => (
           <li key={s.title}>
             <ListRow href={s.href} title={s.title} subtitle={s.sub} />

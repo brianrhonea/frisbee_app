@@ -294,6 +294,25 @@ describe("signing out", () => {
     expect(rows()).toEqual([]);
   });
 
+  it("asks about another open tab's post on its first way out, and stops it there", async () => {
+    const one = await tab();
+    const two = await tab();
+    await (await post(one, "x")).done;
+    await (await post(two, "y")).done;
+    net.calls = [];
+    const answers = held();
+    const { done } = await post(two, "p");
+    button(one);
+    await click("Log out");
+    expect(screen.getByText("You have 1 unsent item. It'll be deleted from this device.")).toBeInTheDocument();
+    await click("Sign out and delete");
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(net.calls[0]!.signal?.aborted).toBe(true);
+    await act(async () => answers[0]!.fail(new Error("aborted")));
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(rows()).toEqual([]);
+  });
+
   it("a post that got through is not asked about", async () => {
     const t = await tab();
     await (await post(t, "p")).done;

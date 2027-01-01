@@ -78,6 +78,16 @@ const queuedListeners = new Set<(job: WebOutboxJob) => void>();
 const inFlight = new Map<string, { uid: string; abort: AbortController }>();
 /** Being sent by submitOutbox and not saved yet: only if it can't get through. */
 const direct = new Map<string, { uid: string; abort: AbortController }>();
+/** The browser lock a tab holds while a submitOutbox send is on its way, so every tab can count it. Gone if the tab closes. */
+const sendingLock = (member: string, id: string) => `stall10-sending:${member}:${id}`;
+/** Ids of [member]'s posts and comments on their first way out, from any open tab. */
+async function sendingNow(member: string): Promise<Set<string>> {
+  const ids = new Set([...direct].filter(([, d]) => d.uid === member).map(([id]) => id));
+  const prefix = sendingLock(member, "");
+  const locks = navigator.locks?.query ? await within<LockManagerSnapshot | null>(navigator.locks.query(), null) : null;
+  for (const lock of locks?.held ?? []) if (lock.name?.startsWith(prefix)) ids.add(lock.name.slice(prefix.length));
+  return ids;
+}
 /** Purge counts, for when localStorage can't hold them. */
 const generations = new Map<string, number>();
 const purgeKey = (member: string) => `stall10.outboxPurged.${member}`;
@@ -266,7 +276,7 @@ export async function unsentOutbox(member: string): Promise<{ messages: number; 
   const found = new Map([...(stored ?? jobs), ...unsaved.values()].map((j) => [j.id, j]));
   const mine = [...found.values()].filter((j) => j.uid === member && !removed.has(j.id) && !unusable(j));
   // Posts and comments on their first way out.
-  const sending = [...direct].filter(([id, d]) => d.uid === member && !mine.some((j) => j.id === id)).length;
+  const sending = [...(await sendingNow(member))].filter((id) => !mine.some((j) => j.id === id)).length;
   return { messages: mine.filter(isMessage).length, total: mine.length + sending };
 }
 
@@ -350,10 +360,14 @@ export async function submitOutbox(
   const gen = generationOf(user.uid);
   const abort = new AbortController();
   direct.set(req.id, { uid: user.uid, abort });
+  let finished = () => {};
+  const until = new Promise<void>((resolve) => (finished = resolve));
+  void navigator.locks?.request(sendingLock(user.uid, req.id), () => until).catch(() => {});
   try {
     return await submitDirect(user, req, gen, abort.signal);
   } finally {
     direct.delete(req.id);
+    finished();
   }
 }
 

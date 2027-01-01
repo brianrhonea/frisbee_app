@@ -6,9 +6,11 @@ here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
 ## 0.99.13 — 2026-12-31
 
+Discover (owner-approved): the week calendar, the big Coming up heading and the Your schedule button are gone. It shows the app's two cards, Coming up (tournaments and leagues, with See all) and Team events (Pickup games under the Pickup chip; community tournaments are listed there too). The Jump in shortcuts are outlined buttons. Test: `tests/unit/DiscoverEvents.test.tsx`.
+
 Rankings has a "‹ Discover" link back, as the app's back button. Test: `tests/unit/RankingsBack.test.tsx`.
 
-Signing out while a post or comment is on its first way out asks about it too ("1 unsent item"). Confirmed, the send is stopped and nothing is saved to go out later; before, one that then failed was kept in the browser. A post whose photos finish uploading after the sign-out is never sent. Only this tab's own sends are counted; one from another open tab is stopped too, but isn't in the number.
+Signing out while a post or comment is on its first way out asks about it too ("1 unsent item"). Confirmed, the send is stopped and nothing is saved to go out later; before, one that then failed was kept in the browser. A post whose photos finish uploading after the sign-out is never sent. Sends from other open tabs count and are stopped too (each holds a browser lock while it's on its way).
 
 The app does the same (0.0.124). Tests: `tests/unit/chat/SignOutUnsent.test.tsx`.
 
