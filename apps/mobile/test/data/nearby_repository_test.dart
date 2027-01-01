@@ -56,7 +56,7 @@ void main() {
   T ok<T>(Result<T> r) => (r as Ok<T>).value;
 
   test('searches places by name or ZIP code', () async {
-    api.on('GET /v1/places', {
+    api.on('POST /v1/places/search', {
       'places': [
         {'id': 'p1', 'label': 'Boulder, CO', 'detail': 'ZIP code 80302'},
         {'id': 7, 'label': 'broken'},
@@ -65,17 +65,23 @@ void main() {
     final found = ok(await repo().searchPlaces(' 80302 '));
     expect(found.single.place, const Place(id: 'p1', label: 'Boulder, CO'));
     expect(found.single.detail, 'ZIP code 80302');
-    expect(api.sent.single.path, '/v1/places?q=80302');
+    expect(api.sent.single.method, 'POST');
+    // Nothing typed is in the address.
+    expect(api.sent.single.path, '/v1/places/search');
+    expect(api.bodyOf('POST /v1/places/search'), {'q': '80302'});
   });
 
   test('a query too short to search sends nothing', () async {
-    expect(ok(await repo().searchPlaces('B')), isEmpty);
+    for (final q in ['B', '  ', 'B.', "-'", ', CO', 'a, Colorado']) {
+      expect(ok(await repo().searchPlaces(q)), isEmpty, reason: q);
+      expect(ok(await repo().resolveText(q)), isNull, reason: q);
+    }
     expect(api.sent, isEmpty);
   });
 
   test('a query is cut to what the API takes', () async {
     await repo().searchPlaces('a' * 90);
-    expect(Uri.parse(api.sent.single.path).queryParameters['q'], 'a' * 60);
+    expect(api.bodyOf('POST /v1/places/search'), {'q': 'a' * 60});
   });
 
   test('a position leaves rounded to two decimals, in a POST body', () async {
@@ -100,7 +106,7 @@ void main() {
   });
 
   test('reads what is nearby', () async {
-    api.on('GET /v1/me/nearby', {
+    api.on('POST /v1/me/nearby', {
       'place': {'id': 'p1', 'label': 'Denver, CO'},
       'miles': 50,
       'communities': [
@@ -136,7 +142,9 @@ void main() {
       'farther': [],
     });
     final page = ok(await repo().nearby('p1', 50));
-    expect(api.sent.single.path, '/v1/me/nearby?place=p1&miles=50');
+    expect(api.sent.single.method, 'POST');
+    expect(api.sent.single.path, '/v1/me/nearby');
+    expect(api.bodyOf('POST /v1/me/nearby'), {'place': 'p1', 'miles': 50});
     expect(page.miles, 50);
     final c = page.communities.single;
     expect(c.placeLine, 'Boulder, CO · 24 mi');
@@ -152,7 +160,7 @@ void main() {
   });
 
   test('a server without the endpoint answers not_found', () async {
-    api.on('GET /v1/me/nearby', apiError(404, 'not_found', 'No such.'));
+    api.on('POST /v1/me/nearby', apiError(404, 'not_found', 'No such.'));
     final r = await repo().nearby('p1', 25);
     expect((r as Error).error, isA<ApiException>());
     expect((r as Error<NearbyPage>).error.toString(), 'No such.');
@@ -175,15 +183,16 @@ void main() {
     };
 
     test('one answer is the place', () async {
-      api.on('GET /v1/places', {
+      api.on('POST /v1/places/search', {
         'places': [place('p1', 'Denver, CO')],
       });
       expect(ok(await repo().resolveText(' Denver, CO '))?.id, 'p1');
-      expect(api.sent.single.path, '/v1/places?q=Denver%2C+CO');
+      expect(api.sent.single.path, '/v1/places/search');
+      expect(api.bodyOf('POST /v1/places/search'), {'q': 'Denver, CO'});
     });
 
     test('none or several are not', () async {
-      api.on('GET /v1/places', [
+      api.on('POST /v1/places/search', [
         {'places': <Object>[]},
         {
           'places': [place('p1', 'Portland, OR'), place('p2', 'Portland, ME')],
@@ -207,11 +216,21 @@ void main() {
 
   test('an unknown place keeps its own code', () async {
     api.on(
-      'GET /v1/me/nearby',
+      'POST /v1/me/nearby',
       apiError(400, unknownPlaceCode, 'Choose a place again.'),
     );
     final r = await repo().nearby('gone', 25);
     expect(((r as Error).error as ApiException).code, 'unknown_place');
+  });
+
+  test('too many requests is an error, sent once', () async {
+    api.on(
+      'POST /v1/me/nearby',
+      apiError(429, 'resource_exhausted', 'Too many. Wait a minute.'),
+    );
+    final r = await repo().nearby('p1', 25);
+    expect((r as Error).error.toString(), 'Too many. Wait a minute.');
+    expect(api.sent, hasLength(1));
   });
 
   test('a listing says when the member has already asked', () {

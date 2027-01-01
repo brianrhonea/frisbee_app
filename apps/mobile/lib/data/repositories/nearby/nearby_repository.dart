@@ -12,7 +12,11 @@ abstract class NearbyRepository {
   /// False in a build with no API: there is nothing to show.
   bool get available;
 
-  /// Cities and US ZIP codes matching [query] (`GET /v1/places`).
+  // Places and positions only ever travel in request bodies: URLs end up in
+  // the hosting platform's logs (contract section 6).
+
+  /// Cities and US ZIP codes matching [query] (`POST /v1/places/search`).
+  /// Nothing is sent for text [canSearchPlaces] turns down.
   Future<Result<List<PlaceMatch>>> searchPlaces(String query);
 
   /// The city around a device's position (`POST /v1/places/nearest`), which
@@ -23,7 +27,7 @@ abstract class NearbyRepository {
     required double lng,
   });
 
-  /// What is around [placeId] (`GET /v1/me/nearby`).
+  /// What is around [placeId] (`POST /v1/me/nearby`).
   Future<Result<NearbyPage>> nearby(String placeId, int miles);
 
   /// The city a profile's Location text means: the place search's answer
@@ -85,11 +89,8 @@ class NearbyRepositoryApi implements NearbyRepository {
       guard(() async {
         var q = query.trim();
         if (q.length > placeQueryMax) q = q.substring(0, placeQueryMax).trim();
-        if (q.length < placeQueryMin) return const <PlaceMatch>[];
-        final json = await _api.required.send(
-          'GET',
-          Uri(path: '/v1/places', queryParameters: {'q': q}).toString(),
-        );
+        if (!canSearchPlaces(q)) return const <PlaceMatch>[];
+        final json = await _api.required.post('/v1/places/search', {'q': q});
         return [
           for (final m in (json['places'] as List?) ?? const [])
             if (Place.fromJson(m) case final place?)
@@ -120,20 +121,17 @@ class NearbyRepositoryApi implements NearbyRepository {
   @override
   Future<Result<NearbyPage>> nearby(String placeId, int miles) =>
       guard(() async {
-        final json = await _api.required.send(
-          'GET',
-          Uri(
-            path: '/v1/me/nearby',
-            queryParameters: {'place': placeId, 'miles': '$miles'},
-          ).toString(),
-        );
+        final json = await _api.required.post('/v1/me/nearby', {
+          'place': placeId,
+          'miles': miles,
+        });
         return NearbyPage.fromJson(json);
       });
 
   @override
   Future<Result<Place?>> resolveText(String text) async {
     final q = text.trim();
-    if (q.length < placeQueryMin) return const Result.ok(null);
+    if (!canSearchPlaces(q)) return const Result.ok(null);
     return switch (await searchPlaces(q)) {
       // Only an answer with one place: anything else is unclear.
       Ok(:final value) => Result.ok(

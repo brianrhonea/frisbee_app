@@ -210,12 +210,19 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                   padding: EdgeInsets.symmetric(vertical: AppSpace.md),
                   child: LinearProgressIndicator(semanticsLabel: 'Searching…'),
                 )
-              else if (_picker.error case final error?)
+              else if (_picker.error case final error?) ...[
                 _note(
                   context,
                   nearbyProblem(error, "Couldn't search. Try again."),
-                )
-              else if (_picker.noMatches)
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _picker.retry,
+                    child: const Text('Retry'),
+                  ),
+                ),
+              ] else if (_picker.noMatches)
                 _note(context, 'No places found.')
               else if (_picker.results.isNotEmpty)
                 // Said by screen readers; the list shows it to the eye.

@@ -10,9 +10,16 @@ const unknownPlaceCode = 'unknown_place';
 const nearbyMiles = [10, 25, 50, 100];
 const defaultNearbyMiles = 25;
 
-/// Shortest and longest text `GET /v1/places?q=` takes.
+/// Shortest and longest text the place search takes.
 const placeQueryMin = 2;
 const placeQueryMax = 60;
+
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// Whether [query] is worth sending: the name (before any comma) needs
+/// [placeQueryMin] letters or digits.
+bool canSearchPlaces(String query) =>
+    _letterOrDigit.allMatches(query.split(',').first).length >= placeQueryMin;
 
 /// A city people can look around.
 class Place {

@@ -281,6 +281,22 @@ void main() {
       expect(find.text('Communities to join'), findsOneWidget);
     });
 
+    testWidgets('too many requests: Retry, and nothing on its own', (
+      tester,
+    ) async {
+      repo.nearbyError = const ApiException(
+        'resource_exhausted',
+        'Too many. Wait a minute.',
+      );
+      await pump(tester);
+      expect(find.text('Too many. Wait a minute.'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 1));
+      expect(repo.loads, hasLength(1));
+      await press(tester, find.text('Retry'));
+      expect(repo.loads, hasLength(2));
+      expect(find.text('Too many. Wait a minute.'), findsOneWidget);
+    });
+
     testWidgets('offline', (tester) async {
       repo.nearbyError = _offline;
       await pump(tester);
@@ -472,6 +488,19 @@ void main() {
       repo.searchError = _offline;
       await type(tester, 'Elsewhere');
       expect(find.textContaining("Couldn't reach the server"), findsOneWidget);
+      repo.searchError = null;
+      final sent = repo.searches.length;
+      await press(tester, find.text('Retry'));
+      expect(repo.searches, hasLength(sent + 1));
+      expect(find.text('No places found.'), findsOneWidget);
+    });
+
+    testWidgets('punctuation alone is not searched', (tester) async {
+      await pump(tester, height: 900);
+      await openSheet(tester);
+      await type(tester, 'a.');
+      expect(repo.searches, isEmpty);
+      expect(find.text('No places found.'), findsNothing);
     });
 
     testWidgets('says how many places it found', (tester) async {

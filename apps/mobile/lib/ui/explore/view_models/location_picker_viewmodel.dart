@@ -38,7 +38,7 @@ class LocationPickerViewModel extends ChangeNotifier {
 
   /// The search for the text typed answered with nothing.
   bool get noMatches =>
-      _query.length >= placeQueryMin &&
+      canSearchPlaces(_query) &&
       !_searching &&
       _error == null &&
       _results.isEmpty;
@@ -61,7 +61,7 @@ class LocationPickerViewModel extends ChangeNotifier {
     _picked = null;
     final generation = ++_generation;
     _error = null;
-    if (q.length < placeQueryMin) {
+    if (!canSearchPlaces(q)) {
       _results = const [];
       _searching = false;
       notifyListeners();
@@ -70,6 +70,15 @@ class LocationPickerViewModel extends ChangeNotifier {
     _searching = true;
     notifyListeners();
     _debounce = Timer(searchDelay, () => unawaited(_search(q, generation)));
+  }
+
+  /// Sends the same text again after a failure.
+  void retry() {
+    if (_error == null) return;
+    _error = null;
+    _searching = true;
+    notifyListeners();
+    unawaited(_search(_query, _generation));
   }
 
   Future<void> _search(String q, int generation) async {
