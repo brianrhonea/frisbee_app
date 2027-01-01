@@ -46,12 +46,13 @@ void main() {
           uid: 'u1',
           name: 'Jamie Carter',
           username: 'jamiecarter',
-          details: const ProfileDetails(
+          details: ProfileDetails(
             bio: 'Captain and ultimate fanatic. Handler, sometimes cutter.',
             hometown: 'Seattle, WA',
             school: 'UW',
             pronouns: 'she/her',
-            playingSince: 2014,
+            // 13 seasons in any year, so the goldens don't age.
+            playingSince: DateTime.now().year - 12,
           ),
           summary: ProfileSummary(
             teams: const [
