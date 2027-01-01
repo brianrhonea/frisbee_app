@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 
+import '../../../data/services/map_tile_cache.dart';
 import '../../core/themes/theme.dart';
 
 /// OpenStreetMap tiles. Their tile policy asks apps to identify themselves,
@@ -21,6 +23,18 @@ bool debugDisableMapTiles = false;
 /// Draws the tiles from here instead of the network, for tests.
 @visibleForTesting
 TileProvider? debugTileProvider;
+
+/// Fetches tiles, keeping them in [MapTileCache]. A tile that fails is left
+/// blank and never thrown: the error would carry its address, which shows
+/// where someone is, into a crash report.
+NetworkTileProvider osmTileProvider({
+  http.Client? httpClient,
+  MapCachingProvider? cache,
+}) => NetworkTileProvider(
+  httpClient: httpClient,
+  silenceExceptions: true,
+  cachingProvider: cache ?? MapTileCache.instance,
+);
 
 /// The map's tiles, or nothing when [debugDisableMapTiles].
 List<Widget> osmTileLayers() => [if (!debugDisableMapTiles) const OsmTiles()];
@@ -94,8 +108,16 @@ final darkMapMatrix = [
 
 /// The tile layer, calmed in light mode and darkened in dark mode, with
 /// sharp tiles on dense screens. Only what is in view is asked for.
-class OsmTiles extends StatelessWidget {
+class OsmTiles extends StatefulWidget {
   const OsmTiles({super.key});
+
+  @override
+  State<OsmTiles> createState() => _OsmTilesState();
+}
+
+class _OsmTilesState extends State<OsmTiles> {
+  /// One for the layer's life; the layer closes it.
+  late final TileProvider _tiles = debugTileProvider ?? osmTileProvider();
 
   @override
   Widget build(BuildContext context) => ColorFiltered(
@@ -113,7 +135,7 @@ class OsmTiles extends StatelessWidget {
       retinaMode: RetinaMode.isHighDensity(context),
       // Nothing beyond the view is asked for (OSM's tile rules).
       panBuffer: 0,
-      tileProvider: debugTileProvider,
+      tileProvider: _tiles,
     ),
   );
 }
