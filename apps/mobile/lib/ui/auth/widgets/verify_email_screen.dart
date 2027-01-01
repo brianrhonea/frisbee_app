@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../view_models/verify_email_viewmodel.dart';
 import 'auth_layout.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// "Verify your email": shown when a write was refused because the email
 /// isn't verified. Resend the email, then "I've verified" to carry on.
@@ -70,7 +71,9 @@ class VerifyEmailScreen extends StatelessWidget {
               ),
               TextButton(
                 key: const Key('verify-email-sign-out'),
-                onPressed: busy ? null : vm.signOut.execute,
+                onPressed: busy
+                    ? null
+                    : () => signOutAsking(context, vm.signOut),
                 child: const Text('Sign out'),
               ),
             ],

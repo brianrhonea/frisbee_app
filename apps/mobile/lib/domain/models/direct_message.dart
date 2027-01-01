@@ -330,6 +330,11 @@ class Conversation {
   bool isRequestFor(String me) =>
       status == ConversationStatus.request && requestedOf == me;
 
+  /// A message request [me] hasn't accepted, or has declined: the server
+  /// refuses their reactions.
+  bool isUnansweredBy(String me) =>
+      status != ConversationStatus.accepted && requestedOf == me;
+
   /// A request [me] sent that hasn't been accepted (or was quietly
   /// declined: the sender can't tell).
   bool isPendingFrom(String me) =>

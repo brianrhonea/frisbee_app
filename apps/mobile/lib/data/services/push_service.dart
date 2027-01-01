@@ -114,6 +114,12 @@ class PushService {
     }
   }
 
+  /// This device's installation ID as its `devices` document is named,
+  /// whether or not it registered since the app started; null where push
+  /// isn't supported.
+  Future<String?> currentId() async =>
+      isSupported ? await _installationId() : null;
+
   Future<String> _installationId() =>
       (_installations ?? FirebaseInstallations.instance).getId();
 

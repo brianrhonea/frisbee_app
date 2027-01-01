@@ -67,6 +67,9 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
        _now = now ?? DateTime.now {
     _connectivity.addListener(_onConnectivity);
     _auth.addListener(_onAuth);
+    // Deleting the account takes its queue with it. A lost session doesn't:
+    // that only changes who is signed in ([_onAuth]).
+    _auth.addAccountDeletedListener(discardFor);
     _loaded = _load();
   }
 
@@ -110,6 +113,16 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
 
   /// Seen in their thread while still going out.
   final _echoed = <String>{};
+
+  /// Accounts signing out: nothing of theirs starts meanwhile.
+  final _held = <String>{};
+
+  /// Items deleted by [discardFor]: never saved or sent again.
+  final _dropped = <String>{};
+
+  /// How many times each account's queue has been deleted, so a send that
+  /// started before a deletion doesn't queue itself after it.
+  final _discards = <String, int>{};
 
   /// The save in progress: saves go one after another.
   Future<void>? _lastSave;
@@ -158,6 +171,13 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
             !(online && _fresh.contains(j.id)),
       )
       .length;
+
+  /// Everything of the signed-in user's that hasn't gone out, waiting,
+  /// sending or failed: what signing out deletes.
+  List<OutboxJob> get unsent => [
+    for (final j in jobs)
+      if (!_echoed.contains(j.id)) j,
+  ];
 
   /// Items the server turned down.
   int get failedCount =>
@@ -282,6 +302,8 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
 
   @override
   Future<void> markReady(String jobId, int index, ReadyUpload upload) async {
+    // Deleted while its files went up: stops before it's posted.
+    if (_dropped.contains(jobId)) throw Exception('Deleted before sending.');
     final job = _jobs.where((j) => j.id == jobId).firstOrNull;
     if (job == null) {
       (_ready[jobId] ??= {})[index] = upload;
@@ -300,10 +322,98 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
 
   Future<void> _load() async {
     final saved = await _store.load();
-    _jobs = [..._jobs, ...saved.where((s) => !_jobs.any((j) => j.id == s.id))];
+    // Deleted last time, but the device couldn't finish removing them.
+    var discarded = const <String>{};
+    try {
+      discarded = await _store.loadDiscarded();
+    } catch (_) {}
+    _dropped.addAll(discarded);
+    _jobs = [
+      ..._jobs,
+      ...saved.where(
+        (s) => !discarded.contains(s.id) && !_jobs.any((j) => j.id == s.id),
+      ),
+    ];
     _isLoaded = true;
     _notify();
+    if (discarded.isNotEmpty) await _erase(discarded);
     unawaited(drain());
+  }
+
+  /// Signs the current user out with [signOut] (true once they're out),
+  /// then deletes their queue. The person has agreed to lose it.
+  ///
+  /// The order matters: nothing of theirs starts while signing out, and
+  /// nothing is deleted unless it succeeded.
+  Future<bool> signOutDiscarding(Future<bool> Function() signOut) async {
+    final uid = _uid;
+    if (uid.isEmpty) return signOut();
+    _held.add(uid);
+    try {
+      final out = await signOut();
+      if (out) await discardFor(uid);
+      return out;
+    } finally {
+      _held.remove(uid);
+      unawaited(drain());
+    }
+  }
+
+  /// Deletes everything [uid] has queued, with its files, including what's
+  /// going out now. Other accounts' items aren't touched. Never throws:
+  /// what the device can't remove now is noted and removed at next start.
+  Future<void> discardFor(String uid) async {
+    await _loaded.catchError((Object _) {});
+    _discards[uid] = (_discards[uid] ?? 0) + 1;
+    final ids = {
+      for (final j in _jobs)
+        if (j.uid == uid) j.id,
+      for (final j in _delivered.values)
+        if (j.uid == uid) j.id,
+    };
+    if (ids.isEmpty) return;
+    _dropped.addAll(ids);
+    final saving = [for (final id in ids) ?_saving[id]];
+    _jobs = _jobs.where((j) => !ids.contains(j.id)).toList();
+    for (final id in ids) {
+      _fresh.remove(id);
+      _untried.remove(id);
+      _unsaved.remove(id);
+      _saving.remove(id);
+      _echoed.remove(id);
+      _ready.remove(id);
+      _forgetDelivered(id);
+    }
+    _notify();
+    try {
+      await _store.saveDiscarded({...await _store.loadDiscarded(), ...ids});
+    } catch (_) {}
+    // Files still being written are written before they're removed.
+    await Future.wait(saving).catchError((Object _) => <void>[]);
+    await _erase(ids);
+  }
+
+  /// Removes the deleted [ids] from the device, and the note about them
+  /// once that's all done.
+  Future<void> _erase(Set<String> ids) async {
+    var clean = true;
+    for (final id in ids) {
+      try {
+        await _store.deleteFiles(id);
+      } catch (_) {
+        clean = false;
+      }
+    }
+    try {
+      await _save();
+    } catch (_) {
+      clean = false;
+    }
+    if (!clean) return;
+    try {
+      final noted = await _store.loadDiscarded();
+      await _store.saveDiscarded(noted.difference(ids));
+    } catch (_) {}
   }
 
   void _notify() {
@@ -468,8 +578,10 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
     await _loaded;
     final uid = _uid;
     if (uid.isEmpty) return sendNow();
+    final discards = _discards[uid] ?? 0;
     try {
       return await _submit(
+        discards: discards,
         uid: uid,
         kind: kind,
         id: id,
@@ -486,6 +598,7 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
   }
 
   Future<Result<void>> _submit({
+    required int discards,
     required String uid,
     required OutboxKind kind,
     required String id,
@@ -512,6 +625,7 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
             : null,
       ),
       files,
+      discards,
     );
     if (!online) return queue(OutboxFailure.network);
     // A message never overtakes an earlier one to the same place.
@@ -555,6 +669,7 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
   Future<Result<void>> _enqueue(
     OutboxJob job,
     List<NewAttachment> files,
+    int discards,
   ) async {
     final mine = jobs;
     final bytes = files.fold(0, (n, f) => n + f.size);
@@ -582,10 +697,15 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
         attempts: job.attempts,
         nextTryAt: job.nextTryAt,
       );
+      // Its account's queue was deleted while this one was being sent.
+      if ((_discards[job.uid] ?? 0) != discards) {
+        await _store.deleteFiles(job.id);
+        return Result.error(Exception('Signed out before it was sent.'));
+      }
       _jobs = [..._jobs.where((j) => j.id != job.id), queued];
       await _save();
       _notify();
-      if (!_queued.isClosed) _queued.add(queued);
+      if (!_queued.isClosed && !_dropped.contains(job.id)) _queued.add(queued);
       _schedule(_now());
       return const Result.ok(null);
     } catch (e) {
@@ -673,7 +793,11 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
     final now = _now();
     final uid = _uid;
     final author = _auth.currentUser;
-    if (!_disposed && online && !_stalled && author != null) {
+    if (!_disposed &&
+        online &&
+        !_stalled &&
+        author != null &&
+        !_held.contains(uid)) {
       for (final job in dueJobs(_jobs, uid, now)) {
         if (!_handlers.containsKey(job.kind)) continue;
         final lane = _laneOf(job);
@@ -729,6 +853,8 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
               for (final f in job.files)
                 NewAttachment(name: f.name, bytes: await _store.readFile(f)),
             ];
+        // Deleted while it was being looked up or read.
+        if (_dropped.contains(job.id)) return;
         // Kept to show until the message arrives back.
         if (_inThread(job.kind) && files.isNotEmpty) {
           _memory[job.id] = files;
@@ -761,6 +887,8 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
       failure = outboxFailureFor(e);
       message = _messageOf(e);
     }
+    // Deleted while it was going out: nothing of it is kept or tried again.
+    if (_dropped.contains(job.id)) return;
     // Another account took over mid-send, so a refusal says nothing about
     // this item: it goes again when its sender is back.
     if (job.uid != _uid && failure != null && failure != OutboxFailure.sent) {
@@ -842,6 +970,7 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
     _idle = null;
     _connectivity.removeListener(_onConnectivity);
     _auth.removeListener(_onAuth);
+    _auth.removeAccountDeletedListener(discardFor);
     unawaited(_queued.close());
     super.dispose();
   }

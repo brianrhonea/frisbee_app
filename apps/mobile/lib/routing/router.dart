@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import '../data/repositories/auth/auth_repository.dart';
 import '../data/repositories/agreement/agreement_repository.dart';
 import '../data/repositories/personal/personal_repository.dart';
+import '../domain/models/follow_list.dart';
 import '../domain/models/model_utils.dart';
 import '../domain/models/team.dart';
 import '../ui/calendar/view_models/calendars_viewmodel.dart';
@@ -213,6 +214,23 @@ GoRouter router(
         state.pageKey,
         _chatRoomSettings(state, state.pathParameters['roomId']),
       ),
+    ),
+    // A player's followers and following lists, over the page they were
+    // opened from. A route of their own, not children of a tab's page:
+    // pushing one of those from over the tabs would build the tabs twice.
+    GoRoute(
+      path: '/people/:uid/:list(followers|following)',
+      builder: (_, state) => followListsPage(
+        state.pathParameters['uid']!,
+        FollowListKind.values.byName(state.pathParameters['list']!),
+      ),
+    ),
+    // The website's addresses for the same lists.
+    GoRoute(
+      path: '/players/:uid/:list(followers|following)',
+      redirect: (_, state) =>
+          '/people/${state.pathParameters['uid']}/'
+          '${state.pathParameters['list']}',
     ),
     // People's posts, over the shell. `/posts` alone goes Home, where the
     // feed is. The composer is an overlay, not a route.

@@ -55,6 +55,9 @@ import { uploadRoutes } from "./media/routes.js";
 import { type TranscodeQueue, UploadService } from "./media/service.js";
 import type { ImageChecker } from "./media/vision.js";
 import type { MediaStorage } from "./media/storage.js";
+import { followListRoutes } from "./follows/list_routes.js";
+import type { FollowerQueries } from "./follows/list_queries.js";
+import { FollowListService } from "./follows/lists.js";
 import { followRoutes } from "./follows/routes.js";
 import { ServiceRemover } from "./moderation/remover.js";
 import { moderationRoutes } from "./moderation/routes.js";
@@ -105,7 +108,7 @@ export interface AppDeps {
   reactorQueries?: ReactorQueries;
   /** A secret every instance shares (WEB_SERVER_KEY): seals the "who reacted" page markers. Without one, each process has its own key. */
   cursorSecret?: string;
-  me?: { repo: MeRepository; imageUrl: (path: string) => string; /** With [store], enables `GET /v1/me/suggested`. */ suggested?: SuggestedQueries };
+  me?: { repo: MeRepository; imageUrl: (path: string) => string; /** With [store], enables `GET /v1/me/suggested`. */ suggested?: SuggestedQueries; /** With [store], enables `GET /v1/players/:uid/followers`, `/following` and `/followed-by`. */ followers?: FollowerQueries };
   /** "Download your data" (`GET /v1/me/export`); with [store], else off. */
   exports?: ExportRepository;
   browse?: {
@@ -226,7 +229,13 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   if (deps.me) {
     const suggested =
       deps.me.suggested && deps.store ? new SuggestedService(deps.store, deps.me.suggested, adults, deps.me.imageUrl, deps.now, blockLookup) : undefined;
-    meRoutes(app, new MeService(deps.me.repo, deps.me.imageUrl, deps.now, blockLookup), deps.writeLimits !== false ? writes : undefined, suggested);
+    const me = new MeService(deps.me.repo, deps.me.imageUrl, deps.now, blockLookup);
+    meRoutes(app, me, deps.writeLimits !== false ? writes : undefined, suggested);
+    if (deps.me.followers && deps.store && blockLookup) {
+      const queries = deps.queries ?? listDocQueries(deps.store);
+      const lists = new FollowListService(deps.store, me, deps.me.repo, queries, deps.me.followers, adults, blockLookup, deps.now);
+      followListRoutes(app, lists, deps.writeLimits !== false ? writes : undefined);
+    }
   }
   if (deps.browse) {
     const buckets = deps.browse.photoBuckets ?? [];

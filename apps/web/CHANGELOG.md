@@ -4,6 +4,21 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.12 — 2026-12-31
+
+Signing out with unsent messages asks first (owner, 2026-12-31). Every Log out and Sign out button goes through `lib/signOut.ts`. If anything of yours is still in the outbox (waiting, on its way or failed): "Sign out and delete unsent messages?", "You have N unsent message(s). They'll be deleted from this device.", Stay signed in / Sign out and delete ("unsent items" when posts or comments are among them). Confirmed, your queue is deleted here and in other open tabs, a send under way is stopped, and nothing from before is saved or sent again. With nothing waiting, sign-out is unchanged. Deleting the account clears the queue without asking. A session that ends by itself keeps the queue for that account only; other accounts' queues are never touched or counted.
+
+Security: member requests are only made to paths under `/v1/` on the API's own origin (`apiUrl` in `lib/client.ts`); a stored queue item pointing anywhere else is dropped.
+
+The app asks the same question (0.0.123). Tests: `tests/unit/chat/SignOutUnsent.test.tsx`, `tests/unit/ApiPath.test.ts`, `tests/e2e/zz-signout-unsent.world.spec.ts`.
+
+## 0.99.11 — 2026-12-31
+
+Followers and following lists (owner, 2026-12-31; `docs/specifications/contracts/follow-lists.md`). Needs API 0.69.1.
+
+On a player's profile, Followers and Following open the lists when you may see them (public profiles, private ones you're approved for, your own), with a "Followed by" line under the name. The list is a dialog over the profile on wide screens and the whole screen on a phone, at `/players/{uid}/followers` and `/following` (not indexed), so back returns to the profile where you left it. Search, "People you follow" / "You both follow" first, Follow, Following or Requested on each row, and Show more. Your own Followers can be removed (with a confirmation); your own Following stays in Settings. The private-profile notice says what following gets you and when your request is waiting, and a private profile you can't open shows its number of posts (up to 50+).
+- A search shows at most 50 people and says so. A chat no longer offers React where the server refuses it (a blocked chat, a message request not accepted or declined).
+
 ## 0.99.10 — 2026-12-31
 
 Chat sending, receipts and the app's thread look (owner, 2026-12-31). No rules or data changes from the website.

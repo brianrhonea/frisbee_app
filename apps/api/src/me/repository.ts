@@ -30,6 +30,8 @@ export interface MeRepository {
   startedEvents(teamId: string, since: number, now: number, limit: number): Promise<Doc[]>;
   /** Ids of the people [uid] follows (users/{uid}/follows, type user). */
   followedUsers(uid: string): Promise<string[]>;
+  /** Whether [uid] follows the person [other], however many they follow (followedUsers stops at followReadLimit). */
+  followsPerson?(uid: string, other: string): Promise<boolean>;
   /** Newest posts by [authors] before [before] ms if given, merged. */
   postsBy(authors: string[], before: number | null, limit: number): Promise<Doc[]>;
   /** One post (a repost's original); readable by anyone signed in. */
@@ -95,6 +97,10 @@ export class FirestoreMeRepository implements MeRepository {
       .limit(limit)
       .get();
     return snap.docs.map(doc);
+  }
+
+  async followsPerson(uid: string, other: string) {
+    return (await this.db.doc(`users/${uid}/follows/user_${other}`).get()).exists;
   }
 
   async followedUsers(uid: string) {

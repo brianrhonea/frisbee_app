@@ -39,7 +39,7 @@ function build() {
     store: new FakeStore(() => now),
     media: new FakeMediaStorage(),
     personal: new FakeCipher(),
-    me: { repo: stub, imageUrl: (p: string) => p },
+    me: { repo: stub, imageUrl: (p: string) => p, followers: stub },
     exports: stub,
     browse: { repo: stub, limiter: { admit: async () => true }, imageUrl: (p: string) => p },
     publicTournaments: stub,

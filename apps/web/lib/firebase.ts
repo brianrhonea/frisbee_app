@@ -110,7 +110,8 @@ export async function appCheckToken(): Promise<string | null> {
  * `account-deleteAccount` function (as the app does). With
  * [loginOnlyFallback] (a brand-new account, which has nothing else yet), if
  * that can't be reached, just the login; otherwise its error is thrown.
- * Needs a recent sign-in.
+ * Needs a recent sign-in. Once deleted, anything still waiting to send in this
+ * browser goes too, without asking.
  */
 export async function deleteOwnAccount({ loginOnlyFallback = true } = {}): Promise<void> {
   const a = firebaseAuth();
@@ -120,6 +121,7 @@ export async function deleteOwnAccount({ loginOnlyFallback = true } = {}): Promi
     import("firebase/functions"),
     import("firebase/auth"),
   ]);
+  let deleted = true;
   try {
     startAppCheck();
     const functions = getFunctions(firebaseApp(), "us-central1");
@@ -131,8 +133,12 @@ export async function deleteOwnAccount({ loginOnlyFallback = true } = {}): Promi
   } catch (e) {
     // An existing account has data the login alone would leave behind.
     if (!loginOnlyFallback) throw e;
-    await deleteUser(user).catch(() => undefined);
+    await deleteUser(user).catch(() => {
+      deleted = false;
+    });
   }
+  // Loaded here: the outbox itself imports this file.
+  if (deleted) await import("./outbox").then((o) => o.purgeOutbox(user.uid)).catch(() => undefined);
   await signOut(a).catch(() => undefined);
 }
 

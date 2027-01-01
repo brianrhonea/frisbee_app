@@ -530,6 +530,8 @@ function ConversationView({
   // group, their messages aren't shown.
   const other = group ? null : (info.others[0] ?? null);
   const blockedHere = !!other && blocks.hides(other);
+  // The API refuses a reaction across a block (403) and on a request not accepted, or declined (412).
+  const canReact = !blockedHere && !info.unanswered;
   const list = (messages.list ?? []).filter(
     (m) => (Number.isNaN(hiddenBefore) || ms(m.createdAt) > hiddenBefore) && !(group && blocks.hides(m.authorId)),
   );
@@ -700,7 +702,7 @@ function ConversationView({
             <div
               className={`message${grouped ? " grouped" : ""}${place.endsRun ? " run-end" : ""}${own ? " mine" : ""}${selected === m.id ? " selected" : ""}${job ? outgoingClass(job) : ""}`}
               onClick={job ? undefined : (e) => selectRow(e, m.id)}
-              onDoubleClick={!job && m.createdAt ? () => setReacting(m.id) : undefined}
+              onDoubleClick={canReact && !job && m.createdAt ? () => setReacting(m.id) : undefined}
             >
               {grouped && !stamp && (
                 <span className="message-time">
@@ -740,6 +742,7 @@ function ConversationView({
                   mine={m.reactions?.[me] ?? null}
                   canDelete={m.authorId === me}
                   onReply={info.requestForMe ? undefined : () => setReplyTo(m)}
+                  canReact={canReact}
                   onDeleted={() => messages.removed(m.id)}
                   picking={reacting === m.id}
                   onPickingChange={(open) => setReacting(open ? m.id : null)}

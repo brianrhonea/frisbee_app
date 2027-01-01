@@ -119,6 +119,13 @@ List<SingleChildWidget> get firebaseProviders => [
       projectId: DefaultFirebaseOptions.currentPlatform.projectId,
     ),
   ),
+  // Above the auth repository: a provider only finds the ones before it,
+  // and signing out stops this phone's notifications.
+  Provider(create: (_) => PushService()),
+  Provider<NotificationRepository>(
+    create: (context) =>
+        NotificationRepositoryFirebase(push: context.read<PushService>()),
+  ),
   ChangeNotifierProvider<AuthRepository>(
     create: (context) => AuthRepositoryFirebase(
       authService: context.read<AuthService>(),
@@ -359,11 +366,6 @@ List<SingleChildWidget> get firebaseProviders => [
       chats: context.read(),
       auth: context.read(),
     ),
-  ),
-  Provider(create: (_) => PushService()),
-  Provider<NotificationRepository>(
-    create: (context) =>
-        NotificationRepositoryFirebase(push: context.read<PushService>()),
   ),
   Provider<StatsRepository>(
     create: (context) =>

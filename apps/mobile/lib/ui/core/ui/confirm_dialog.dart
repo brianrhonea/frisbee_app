@@ -31,6 +31,8 @@ class ConfirmDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    // A long question at large text on a small phone scrolls.
+    scrollable: true,
     title: Text(title),
     content: Text(message),
     actions: [

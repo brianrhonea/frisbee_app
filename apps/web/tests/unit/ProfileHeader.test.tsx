@@ -91,9 +91,9 @@ describe("stats card", () => {
     rerender(<ProfileStats uid="u1" isMe={false} posts={4} showPosts={false} />);
     expect(screen.queryByText("Posts")).toBeNull();
   });
-  it("links Followers and Following to the follow list on your own profile only", () => {
+  it("links your own Followers to the new list and Following to settings; plain numbers when the lists can't be opened", () => {
     const { rerender } = render(<ProfileStats uid="me" isMe posts={1} />);
-    expect(screen.getByRole("link", { name: /Followers/ })).toHaveAttribute("href", "/settings/following");
+    expect(screen.getByRole("link", { name: /Followers/ })).toHaveAttribute("href", "/players/me/followers");
     expect(screen.getByRole("link", { name: /Following/ })).toHaveAttribute("href", "/settings/following");
     rerender(<ProfileStats uid="u1" isMe={false} posts={1} />);
     expect(screen.queryByRole("link")).toBeNull();

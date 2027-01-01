@@ -28,7 +28,7 @@ import type { MediaStorage } from "../media/storage.js";
 import { authorOf, checkNotMuted } from "../posts/author.js";
 import { type Data, type DocStore, deleteField, serverTime, type Tx } from "../store.js";
 import { clip, mapOf, strings } from "../teams/access.js";
-import { blockedBetween, checkNotBlocked } from "../moderation/service.js";
+import { blockedBetween, blockedMessage, checkNotBlocked } from "../moderation/service.js";
 
 const p = {
   conv: (id: string) => `conversations/${id}`,
@@ -36,6 +36,7 @@ const p = {
   reads: (uid: string, id: string) => `users/${uid}/dmReads/${id}`,
   user: (uid: string) => `users/${uid}`,
   profile: (uid: string) => `profiles/${uid}`,
+  block: (owner: string, other: string) => `users/${owner}/blocks/${other}`,
   follow: (follower: string, followed: string) => `users/${follower}/follows/user_${followed}`,
 };
 
@@ -90,6 +91,17 @@ async function sharesReads(tx: Tx, id: string, uid: string): Promise<boolean> {
   if (isGroupId(id)) return true;
   const user = await tx.get(p.user(uid));
   return user?.readReceipts !== false && mapOf(user?.receiptsOff)[id] !== true;
+}
+
+/**
+ * Whether [uid] and the other person in a direct conversation blocked each
+ * other, either way (a block writes both people's documents). Nothing shared
+ * is written then. Group and tournament chats are never blocked.
+ */
+async function blockedInDirect(tx: Tx, id: string, uid: string): Promise<boolean> {
+  if (isGroupId(id)) return false;
+  const other = id.split("_").find((u) => u !== uid);
+  return !!other && (await tx.get(p.block(uid, other))) !== null;
 }
 
 const without = (m: unknown, key: string): Data => {
@@ -352,13 +364,16 @@ export class ConversationService {
       200,
     );
     await this.store.transact(async (tx) => {
-      const [now, existing, share] = await Promise.all([
+      const [now, existing, share, blocked] = await Promise.all([
         tx.get(p.conv(id)),
         tx.get(p.message(id, messageId)),
         sharesReads(tx, id, caller.uid),
+        blockedInDirect(tx, id, caller.uid),
       ]);
       if (!now || !inConversation(id, now, caller.uid)) throw noConversation();
       if (awaiting(now, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to reply.");
+      // A block that landed since the check above.
+      if (blocked) throw new ApiError("permission_denied", blockedMessage);
       if (existing) throw new ApiError("already_exists", "That message was already sent.");
       tx.create(p.message(id, messageId), {
         authorId: caller.uid,
@@ -391,9 +406,12 @@ export class ConversationService {
     const messageId = docIdParam(rawMessage);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
-      const [conv, message] = await Promise.all([tx.get(p.conv(id)), tx.get(p.message(id, messageId))]);
+      const [conv, message, blocked] = await Promise.all([tx.get(p.conv(id)), tx.get(p.message(id, messageId)), blockedInDirect(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       if (!message) throw noMessage();
+      // Clearing one is always allowed.
+      if (emoji && blocked) throw new ApiError("permission_denied", blockedMessage);
+      if (emoji && unanswered(conv, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to react.");
       const reactions = emoji ? { ...mapOf(message.reactions), [caller.uid]: emoji } : without(message.reactions, caller.uid);
       tx.update(p.message(id, messageId), { reactions });
     });
@@ -415,31 +433,37 @@ export class ConversationService {
 
   /**
    * `POST /v1/conversations/:id/received`: the caller's app or website has the
-   * newest message. Writes their deliveredAt only when it's behind.
+   * newest message. Writes their deliveredAt only when it's behind, and
+   * never in a direct conversation where either blocked the other.
    */
   async received(caller: Caller, rawId: unknown): Promise<void> {
     const { id, conv } = await this.mine(caller, rawId);
     // Most repeats find nothing to do: no transaction for those.
     if (!undelivered(conv, caller.uid)) return;
     await this.store.transact(async (tx) => {
-      const now = await tx.get(p.conv(id));
+      const [now, blocked] = await Promise.all([tx.get(p.conv(id)), blockedInDirect(tx, id, caller.uid)]);
       if (!now || !inConversation(id, now, caller.uid)) throw noConversation();
-      if (undelivered(now, caller.uid)) tx.merge(p.conv(id), { deliveredAt: { [caller.uid]: serverTime } });
+      if (!blocked && undelivered(now, caller.uid)) tx.merge(p.conv(id), { deliveredAt: { [caller.uid]: serverTime } });
     });
   }
 
   /**
    * `POST /v1/conversations/:id/read`: their own read time always; the shared
    * receipt when sharesReads() says so; and deliveredAt if it's behind.
-   * Nothing shared from a request they haven't accepted.
+   * Nothing shared from a request they haven't accepted, or a direct
+   * conversation where either blocked the other.
    */
   async markRead(caller: Caller, rawId: unknown): Promise<void> {
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
-      const [conv, share] = await Promise.all([tx.get(p.conv(id)), sharesReads(tx, id, caller.uid)]);
+      const [conv, share, blocked] = await Promise.all([
+        tx.get(p.conv(id)),
+        sharesReads(tx, id, caller.uid),
+        blockedInDirect(tx, id, caller.uid),
+      ]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       tx.merge(p.reads(caller.uid, id), { readAt: serverTime });
-      if (unanswered(conv, caller.uid)) return;
+      if (blocked || unanswered(conv, caller.uid)) return;
       const shared: Data = {
         ...(share && { readAt: { [caller.uid]: serverTime } }),
         ...(undelivered(conv, caller.uid) && { deliveredAt: { [caller.uid]: serverTime } }),
@@ -473,20 +497,27 @@ export class ConversationService {
     const { accept } = parseBody(answerRequestSchema, body);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
-      const conv = await tx.get(p.conv(id));
+      const [conv, blocked] = await Promise.all([tx.get(p.conv(id)), blockedInDirect(tx, id, caller.uid)]);
       if (!conv || !inConversation(id, conv, caller.uid)) throw noConversation();
       if (!awaiting(conv, caller.uid)) throw new ApiError("failed_precondition", "There's no request waiting on you here.");
+      if (accept && blocked) throw new ApiError("permission_denied", blockedMessage);
       tx.update(p.conv(id), { status: accept ? "accepted" : "declined" });
       // Declining also clears it for them, so nothing lingers.
       if (!accept) tx.merge(p.reads(caller.uid, id), { clearedAt: serverTime });
     });
   }
 
-  /** `PUT /v1/conversations/:id/typing`: marks or clears the caller's typing (the typing rule). */
+  /**
+   * `PUT /v1/conversations/:id/typing`: marks or clears the caller's typing
+   * (the typing rule). Across a block, or in a request they haven't accepted,
+   * nothing is marked and the answer is the same.
+   */
   async setTyping(caller: Caller, rawId: unknown, body: unknown): Promise<void> {
     const { typing } = parseBody(typingRequestSchema, body);
     const { id } = await this.mine(caller, rawId);
     await this.store.transact(async (tx) => {
+      const [conv, blocked] = await Promise.all([tx.get(p.conv(id)), blockedInDirect(tx, id, caller.uid)]);
+      if (typing && (!conv || blocked || unanswered(conv, caller.uid))) return;
       if (typing) tx.set(`conversations/${id}/typing/${caller.uid}`, { at: serverTime });
       else tx.delete(`conversations/${id}/typing/${caller.uid}`);
     });

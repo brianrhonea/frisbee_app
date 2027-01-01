@@ -91,6 +91,11 @@ abstract final class Routes {
   /// Everything the user follows, with each bell.
   static const following = '/profile/following';
 
+  /// A player's followers and following lists, over whatever page they're
+  /// opened from (`context.push`), so back returns there.
+  static String followersOf(String uid) => '/people/$uid/followers';
+  static String followingOf(String uid) => '/people/$uid/following';
+
   // People's posts open over the shell; use `context.push`. The composer
   // is an overlay: see `showPostComposer`.
   static const postsPath = '/posts';

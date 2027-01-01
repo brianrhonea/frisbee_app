@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../config/legal_links.dart';
 import '../view_models/account_check_viewmodel.dart';
 import 'auth_layout.dart';
+import '../../outbox/widgets/sign_out.dart';
 
 /// Blocks the app when the account's sign-up checks couldn't be read: Try
 /// again, Sign out, and the legal pages (which the app opens in the
@@ -60,7 +61,9 @@ class AccountCheckScreen extends StatelessWidget {
             const SizedBox(height: 4),
             TextButton(
               key: const Key('account-check-sign-out'),
-              onPressed: busy ? null : viewModel.signOut.execute,
+              onPressed: busy
+                  ? null
+                  : () => signOutAsking(context, viewModel.signOut),
               child: const Text('Sign out'),
             ),
             // A column, not a Wrap: AuthLayout sizes by intrinsic height.
