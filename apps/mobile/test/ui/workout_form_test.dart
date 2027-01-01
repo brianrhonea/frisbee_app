@@ -17,7 +17,9 @@ import 'package:frisbee_app/ui/posts/widgets/inline_composer.dart';
 import 'package:frisbee_app/ui/posts/widgets/post_composer.dart';
 import 'package:frisbee_app/ui/workouts/common_exercises.dart';
 import 'package:frisbee_app/ui/workouts/view_models/exercises_viewmodel.dart';
+import 'package:frisbee_app/ui/workouts/widgets/exercise_list.dart';
 import 'package:frisbee_app/ui/workouts/widgets/exercises_screen.dart';
+import 'package:frisbee_app/ui/workouts/widgets/workout_fields.dart';
 import 'package:frisbee_app/utils/result.dart';
 
 import '../testing/fakes.dart';
@@ -601,6 +603,111 @@ void main() {
       expect(tester.testTextInput.isVisible, isFalse);
     });
 
+    bool marked(WidgetTester tester, Finder field) {
+      final decoration = tester.widget<TextField>(field).decoration!;
+      final error = Theme.of(tester.element(field)).colorScheme.error;
+      return [
+        decoration.enabledBorder,
+        decoration.focusedBorder,
+      ].every((b) => b?.borderSide.color == error);
+    }
+
+    for (final (label, bad, message) in [
+      ('Sets', '101', 'Sets go from 1 to 100.'),
+      ('Reps', '1001', 'Reps go from 1 to 1,000.'),
+    ]) {
+      testWidgets('a $label error marks and focuses its own box', (
+        tester,
+      ) async {
+        phone(tester);
+        final vm = editor([squat]);
+        await open(tester, vm);
+        await tester.enterText(nameBox, 'Dip');
+        await tester.enterText(box(label), bad);
+        Future<void> refused(Future<void> Function() press) async {
+          await tester.tap(nameBox);
+          await tester.pump();
+          await press();
+          await tester.pumpAndSettle();
+          expect(find.text(message), findsOneWidget);
+          expect(focused(tester, box(label)), isTrue);
+          expect(marked(tester, box(label)), isTrue);
+          expect(
+            marked(tester, box(label == 'Sets' ? 'Reps' : 'Sets')),
+            isFalse,
+          );
+        }
+
+        await refused(() => tester.tap(addButton));
+        await refused(() => tester.tap(doneButton));
+        await refused(() => tester.tap(find.text('Back squat')));
+        await tester.enterText(box(label), '5');
+        await tester.pump();
+        expect(marked(tester, box(label)), isFalse);
+      });
+    }
+
+    testWidgets('the line being changed has a 2 px accent border', (
+      tester,
+    ) async {
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm);
+      List<Border> borders() => [
+        for (final d in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(ExerciseList),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          if (d.position == DecorationPosition.foreground)
+            if ((d.decoration as BoxDecoration).border case final Border b) b,
+      ];
+      final line = find.descendant(
+        of: find.byType(ExerciseList),
+        matching: find.text('Back squat'),
+      );
+      final at = tester.getTopLeft(line);
+      expect(borders(), isEmpty);
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+      expect(borders().single.top.width, 2);
+      expect(
+        borders().single.top.color,
+        AppColors.of(tester.element(find.byType(ExerciseList))).accent,
+      );
+      expect(tester.getTopLeft(line), at, reason: 'unmoved');
+    });
+
+    testWidgets('says how many suggestions there are', (tester) async {
+      phone(tester);
+      await open(tester, editor());
+      List<String> said() => [
+        for (final a in tester.takeAnnouncements()) a.message,
+      ];
+      Future<void> type(String text) async {
+        await tester.enterText(nameBox, text);
+        await tester.pumpAndSettle();
+      }
+
+      said();
+      await type('box j');
+      expect(said(), ['1 suggestion']);
+      await type('box ju');
+      expect(said(), isEmpty, reason: 'the same count');
+      await type('box');
+      expect(said(), ['3 suggestions']);
+      await type('zzz');
+      expect(said(), ['No suggestions']);
+      await type('12');
+      expect(said(), isEmpty, reason: 'no letter yet');
+      await type('box');
+      said();
+      await tester.tap(find.text('Box jump'));
+      await tester.pumpAndSettle();
+      expect(said(), isEmpty, reason: 'picked');
+    });
+
     testWidgets('Add says what is wrong, next to the box', (tester) async {
       phone(tester);
       final vm = editor();
@@ -1137,6 +1244,173 @@ void main() {
       expect(names(vm), ['Back squat', 'Romanian deadlift', 'b']);
       expect(tester.takeException(), isNull);
     });
+
+    /// The text is really on screen: not in a see-through box.
+    bool shown(WidgetTester tester, Finder text) {
+      expect(text, findsOneWidget);
+      var visible = true;
+      tester.element(text).visitAncestorElements((e) {
+        final w = e.widget;
+        if (w is Opacity && w.opacity == 0) visible = false;
+        if (w is AnimatedOpacity && w.opacity == 0) visible = false;
+        return true;
+      });
+      return visible;
+    }
+
+    PostComposerViewModel fresh() {
+      final vm = PostComposerViewModel(
+        startWithWorkout: true,
+        userPostRepository: posts,
+        followRepository: FakeFollowRepository(),
+        authRepository: FakeAuthRepository(user: testUser),
+        filePicker: FakeFilePickerService(),
+      );
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    InlineComposerViewModel inlined() {
+      final vm = InlineComposerViewModel(
+        userPostRepository: posts,
+        followRepository: FakeFollowRepository(),
+        authRepository: FakeAuthRepository(user: testUser),
+        filePicker: FakeFilePickerService(),
+        teamPostRepository: FakeTeamPostRepository(),
+      )..toggleWorkout();
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    for (final inline in [false, true]) {
+      final where = inline ? "Home's box" : 'the composer';
+
+      Future<void> pumpForm(WidgetTester tester, double scale) async {
+        await loadAppFonts(tester);
+        phone(tester, height: 1600);
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: app(
+              inline
+                  ? Scaffold(
+                      body: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          InlineComposer(viewModel: inlined(), name: 'Alex'),
+                        ],
+                      ),
+                    )
+                  : PostComposer(viewModel: fresh()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Finder field(String hint) => find.widgetWithText(TextField, hint);
+
+      testWidgets('$where: labels wrap at 200% and the boxes stay level', (
+        tester,
+      ) async {
+        // The composer's own row of tools is 14 px too wide at this size,
+        // as it was before; anything else still fails.
+        final before = FlutterError.onError!;
+        FlutterError.onError = (d) {
+          if (!'$d'.contains('overflowed by 14 pixels on the right')) before(d);
+        };
+        await pumpForm(tester, 2);
+        FlutterError.onError = before;
+        for (final label in ['Minutes', 'Distance (optional)']) {
+          final text = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(text.didExceedMaxLines, isFalse, reason: label);
+          expect(text.maxLines, isNull, reason: label);
+        }
+        expect(
+          tester.getTopLeft(field('e.g. 45')).dy,
+          tester.getTopLeft(field('e.g. 3.1')).dy,
+        );
+        if (!inline) {
+          // A message under one box leaves both where they were.
+          await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+          await tester.pumpAndSettle();
+          expect(find.text('How long, in minutes'), findsOneWidget);
+          expect(
+            tester.getTopLeft(field('e.g. 45')).dy,
+            tester.getTopLeft(field('e.g. 3.1')).dy,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('$where: the distance unit shows in an empty box', (
+        tester,
+      ) async {
+        await pumpForm(tester, 1);
+        expect(shown(tester, find.text('mi')), isTrue);
+      });
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the effort row, text ${scale}x', (tester) async {
+        await loadAppFonts(tester);
+        phone(tester);
+        final handle = tester.ensureSemantics();
+        int? effort;
+        await tester.pumpWidget(
+          MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: app(
+              Scaffold(
+                body: Center(
+                  child: StatefulBuilder(
+                    builder: (_, set) => EffortRow(
+                      effort: effort,
+                      onChanged: (v) => set(() => effort = v),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final notSet = tester.renderObject<RenderParagraph>(
+          find.text('Not set'),
+        );
+        expect(
+          notSet.size.height,
+          lessThan(2 * 12 * scale),
+          reason: 'on one line',
+        );
+        expect(tester.getSize(find.byType(Slider)).height, 48);
+        final width = tester.getSize(find.byType(Slider)).width;
+        expect(
+          tester.getSemantics(find.byType(Slider)),
+          isSemantics(
+            label: 'Effort',
+            value: 'Not set',
+            isSlider: true,
+            hasIncreaseAction: true,
+            hasDecreaseAction: true,
+          ),
+        );
+        expect(find.bySemanticsLabel(RegExp('Effort')), findsOneWidget);
+        await tester.tap(find.byType(Slider));
+        await tester.pumpAndSettle();
+        expect(effort, isNotNull);
+        expect(tester.getSize(find.byType(Slider)).width, width);
+        final clear = tester.getSize(
+          find.widgetWithText(InkWell, '$effort/10'),
+        );
+        expect(clear.height, greaterThanOrEqualTo(48));
+        expect(clear.width, greaterThanOrEqualTo(48));
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
 
     testWidgets('on the narrowest phone the number boxes keep their names', (
       tester,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/ui/posts/view_models/home_feed.dart';
@@ -849,7 +850,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('New post'), findsOneWidget);
       expect(find.text('Add event'), findsNWidgets(2));
-      expect(find.text('Create or join a team'), findsOneWidget);
+      expect(find.text('Create or join a team or community'), findsOneWidget);
       // The event choice goes to the same place as the Coming up link.
       await tester.tap(find.byKey(const Key('add-event')));
       await tester.pumpAndSettle();
@@ -942,6 +943,54 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
+    }
+
+    for (final (name, size, scale) in [
+      ('200% text', const Size(360, 640), 2.0),
+      ('landscape', const Size(780, 360), 1.0),
+      ('landscape at 200% text', const Size(780, 360), 2.0),
+    ]) {
+      testWidgets('the + menu scrolls to its last row, $name', (tester) async {
+        await loadAppFonts(tester);
+        final vm = await tester.runAsync(load);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final recorder = WorkoutRecorder(location: FakeLocationService());
+        addTearDown(recorder.dispose);
+        await tester.pumpWidget(
+          ChangeNotifierProvider<WorkoutRecorder?>.value(
+            value: recorder,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: home(vm!),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // Home itself is checked elsewhere; only the menu's layout here.
+        tester.takeException();
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final last = find.text('Create or join a team or community');
+        await tester.ensureVisible(last);
+        await tester.pumpAndSettle();
+        final words = tester.renderObject<RenderParagraph>(last);
+        expect(words.didExceedMaxLines, isFalse);
+        expect(words.maxLines, isNull);
+        expect(tester.getRect(last).bottom, lessThanOrEqualTo(size.height));
+        await tester.tap(last);
+        await tester.pumpAndSettle();
+        expect(find.text('Create or join'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('the + button opens the workout recorder', (tester) async {

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../routing/routes.dart';
 import '../../core/themes/theme.dart';
-import '../../core/ui/scoreboard.dart' show SectionHeader;
 import '../../core/ui/skeleton.dart';
 import '../../core/ui/status_views.dart';
 import '../view_models/nearby_viewmodel.dart';
@@ -123,11 +122,13 @@ class _NearbySectionState extends State<NearbySection> {
       ],
       NearbyStatus.ready when page == null => const [],
       NearbyStatus.ready when page!.nothingFound => [
+        if (vm.offline) const _OfflineLine(),
         _NothingFound(viewModel: vm),
-        if (page.athletes.isNotEmpty) _row(NearbyKind.athletes),
         if (page.farther.isNotEmpty) _row(NearbyKind.farther),
+        if (page.athletes.isNotEmpty) _row(NearbyKind.athletes),
       ],
       NearbyStatus.ready => [
+        if (vm.offline) const _OfflineLine(),
         for (final kind in const [
           NearbyKind.communities,
           NearbyKind.teams,
@@ -168,6 +169,74 @@ class _Loading extends StatelessWidget {
   );
 }
 
+/// Over results that couldn't be read again (the website's words).
+class _OfflineLine extends StatelessWidget {
+  const _OfflineLine();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpace.sm),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        "You're offline. Check your connection and try again.",
+        style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
+      ),
+    ),
+  );
+}
+
+/// A row's name, and "See all" when there are more than fit. As tall with
+/// the button as without, so rows are evenly spaced.
+class _RowHeader extends StatelessWidget {
+  const _RowHeader(this.title, {this.onSeeAll});
+
+  final String title;
+  final VoidCallback? onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: AppText.bodyStrong.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  color: c.ink,
+                ),
+              ),
+            ),
+          ),
+          if (onSeeAll != null)
+            Semantics(
+              button: true,
+              label: 'See all: $title',
+              onTap: onSeeAll,
+              excludeSemantics: true,
+              child: TextButton(
+                onPressed: onSeeAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: c.accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(48, 48),
+                  textStyle: AppText.label.copyWith(fontSize: 13),
+                ),
+                child: const Text('See all'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One kind's cards, swiped sideways, with "See all" when they don't fit.
 class _NearbyRow extends StatelessWidget {
   const _NearbyRow({super.key, required this.viewModel, required this.kind});
@@ -187,30 +256,24 @@ class _NearbyRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(
+            _RowHeader(
               kind.title,
-              actionLabel: overflows ? 'See all' : null,
-              onAction: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      NearbyListScreen(viewModel: viewModel, kind: kind),
-                ),
-              ),
+              onSeeAll: overflows
+                  ? () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            NearbyListScreen(viewModel: viewModel, kind: kind),
+                      ),
+                    )
+                  : null,
             ),
             // Every card is built, so screen readers reach all of them.
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, card)
-                      in kind
-                          .cards(viewModel, limit: NearbySection.rowLimit)
-                          .indexed) ...[
-                    if (i > 0) const SizedBox(width: gap),
-                    SizedBox(width: width, child: card),
-                  ],
-                ],
+              child: NearbyCardLine(
+                cards: kind.cards(viewModel, limit: NearbySection.rowLimit),
+                width: width,
+                gap: gap,
               ),
             ),
           ],
@@ -262,13 +325,19 @@ class _LocationBar extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: c.accent,
-              minimumSize: const Size(48, 48),
+          Semantics(
+            button: true,
+            label: 'Change location',
+            onTap: () => showChooseLocation(context, viewModel),
+            excludeSemantics: true,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: c.accent,
+                minimumSize: const Size(48, 48),
+              ),
+              onPressed: () => showChooseLocation(context, viewModel),
+              child: const Text('Change'),
             ),
-            onPressed: () => showChooseLocation(context, viewModel),
-            child: const Text('Change'),
           ),
         ],
       ),
@@ -332,7 +401,8 @@ class _FirstVisit extends StatelessWidget {
             backgroundColor: c.field,
             foregroundColor: c.muted,
           ),
-          onPressed: () => showChooseLocation(context, viewModel),
+          onPressed: () =>
+              showChooseLocation(context, viewModel, focusSearch: true),
           icon: const Icon(Icons.place_outlined, size: 18),
           label: const Text('City or ZIP code'),
         ),

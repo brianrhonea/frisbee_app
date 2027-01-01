@@ -3,7 +3,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../domain/models/nearby.dart';
 import '../../core/themes/theme.dart';
-import '../../core/ui/filter_chips.dart';
 import '../view_models/location_picker_viewmodel.dart';
 import '../view_models/nearby_viewmodel.dart';
 
@@ -19,15 +18,17 @@ final geonamesUri = Uri.parse('https://www.geonames.org');
 
 Future<void> showChooseLocation(
   BuildContext context,
-  NearbyViewModel viewModel,
-) => showModalBottomSheet<void>(
+  NearbyViewModel viewModel, {
+  bool focusSearch = false,
+}) => showModalBottomSheet<void>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
   sheetAnimationStyle: AppMotion.sheetStyle(context),
-  builder: (_) => ChooseLocationSheet(viewModel: viewModel),
+  builder: (_) =>
+      ChooseLocationSheet(viewModel: viewModel, focusSearch: focusSearch),
 );
 
 /// "Use my current location", and what stopped it when it couldn't: location
@@ -83,7 +84,15 @@ class _UseCurrentLocationState extends State<UseCurrentLocation> {
             minimumSize: const Size.fromHeight(48),
           ),
           onPressed: _running ? null : _use,
-          icon: const Icon(Icons.my_location, size: 18),
+          icon: _running
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Finding your location…',
+                  ),
+                )
+              : const Icon(Icons.my_location, size: 18),
           label: const Text(
             'Use my current location',
             textAlign: TextAlign.center,
@@ -119,9 +128,13 @@ class ChooseLocationSheet extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.openLink,
+    this.focusSearch = false,
   });
 
   final NearbyViewModel viewModel;
+
+  /// Opens with the box ready to type in.
+  final bool focusSearch;
 
   /// Opens the GeoNames credit; a parameter for tests.
   final Future<bool> Function(Uri url)? openLink;
@@ -195,7 +208,9 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                 label: 'City or ZIP code',
                 child: TextField(
                   controller: _text,
+                  autofocus: widget.focusSearch,
                   onChanged: _picker.search,
+                  onSubmitted: (_) => _picker.submit(),
                   textInputAction: TextInputAction.search,
                   autocorrect: false,
                   maxLength: placeQueryMax,
@@ -270,9 +285,8 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                 runSpacing: AppSpace.sm,
                 children: [
                   for (final miles in nearbyMiles)
-                    AppFilterChip(
-                      label: '$miles mi',
-                      semanticsLabel: '$miles miles',
+                    _DistanceChip(
+                      miles: miles,
                       selected: _picker.miles == miles,
                       onSelected: () => _picker.setMiles(miles),
                     ),
@@ -283,9 +297,12 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
-                // Needs a place: one picked here, or the one showing.
+                // Needs a place: one picked here, or the one showing. Not
+                // while typed text waits for a pick, which it would drop.
                 onPressed:
-                    _picker.picked != null || widget.viewModel.place != null
+                    !_picker.typedWithoutPick &&
+                        (_picker.picked != null ||
+                            widget.viewModel.place != null)
                     ? _show
                     : null,
                 child: const Text(
@@ -331,6 +348,35 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
         text,
         style: AppText.secondary.copyWith(color: AppColors.of(context).ink2),
       ),
+    ),
+  );
+}
+
+/// A filter chip without the check mark: with it the four distances don't
+/// fit on one line of a small phone.
+class _DistanceChip extends StatelessWidget {
+  const _DistanceChip({
+    required this.miles,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final int miles;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$miles miles',
+    button: true,
+    selected: selected,
+    onTap: onSelected,
+    excludeSemantics: true,
+    child: ChoiceChip(
+      showCheckmark: false,
+      label: Text('$miles mi'),
+      selected: selected,
+      onSelected: (_) => onSelected(),
     ),
   );
 }

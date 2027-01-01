@@ -36,6 +36,21 @@ class LocationPickerViewModel extends ChangeNotifier {
   Place? get picked => _picked;
   int get miles => _miles;
 
+  /// Text in the box with no city picked for it: it would be dropped.
+  bool get typedWithoutPick => _query.isNotEmpty && _picked == null;
+
+  /// The keyboard's Search came before the answer.
+  bool _pickFirst = false;
+
+  /// The keyboard's Search key: the first result, now or when it arrives.
+  /// A failed search is sent again.
+  void submit() {
+    if (_picked != null || !canSearchPlaces(_query)) return;
+    if (_results.isNotEmpty && !_searching) return pick(_results.first.place);
+    _pickFirst = true;
+    retry();
+  }
+
   /// The search for the text typed answered with nothing.
   bool get noMatches =>
       canSearchPlaces(_query) &&
@@ -59,6 +74,7 @@ class LocationPickerViewModel extends ChangeNotifier {
     if (q == _query) return;
     _query = q;
     _picked = null;
+    _pickFirst = false;
     final generation = ++_generation;
     _error = null;
     if (!canSearchPlaces(q)) {
@@ -88,6 +104,8 @@ class LocationPickerViewModel extends ChangeNotifier {
     switch (result) {
       case Ok(:final value):
         _results = value;
+        if (_pickFirst && value.isNotEmpty) _picked = value.first.place;
+        _pickFirst = false;
       case Error(:final error):
         _results = const [];
         _error = error;

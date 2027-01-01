@@ -157,7 +157,8 @@ class OsmCredit extends StatelessWidget {
   static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
 
   static TextStyle _style(Color color) =>
-      AppText.caption.copyWith(fontSize: 11, color: color);
+      // Tighter lines: two of them must still clear a route's marks.
+      AppText.caption.copyWith(height: 1.2, color: color);
 
   /// The room the credit takes when it may be [maxWidth] wide.
   static Size sizeIn(BuildContext context, double maxWidth) {

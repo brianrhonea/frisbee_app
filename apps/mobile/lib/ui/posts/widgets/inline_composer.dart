@@ -625,6 +625,7 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
                 Expanded(
                   child: WorkoutField(
                     label: 'Minutes',
+                    besideLabel: 'Distance (optional)',
                     child: TextField(
                       controller: _minutes,
                       keyboardType: TextInputType.number,
@@ -640,15 +641,16 @@ class _WorkoutFieldsState extends State<_WorkoutFields> {
                 Expanded(
                   child: WorkoutField(
                     label: 'Distance (optional)',
+                    besideLabel: 'Minutes',
                     child: TextField(
                       controller: _distance,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: InputDecoration(
+                      decoration: distanceDecoration(
+                        context,
+                        vm.unit.label,
                         isDense: true,
-                        hintText: 'e.g. 3.1',
-                        suffixText: vm.unit.label,
                       ),
                     ),
                   ),

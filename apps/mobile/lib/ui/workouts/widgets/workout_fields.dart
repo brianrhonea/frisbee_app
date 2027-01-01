@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../domain/models/workout.dart';
@@ -89,9 +91,21 @@ class EffortRow extends StatelessWidget {
     final c = AppColors.of(context);
     final style = Theme.of(context).textTheme.bodyMedium;
     final value = effort;
+    final up = math.min(10, (value ?? 5) + 1);
+    final down = math.max(1, (value ?? 5) - 1);
+    String said(int? v) => v == null ? 'Not set' : '$v out of 10';
+    // Room for "Not set" at this text size; fixed, so the slider doesn't
+    // change length under the finger.
+    final valueWidth = math.max(
+      52.0,
+      MediaQuery.textScalerOf(context).scale(12) / 12 * 56,
+    );
     return Row(
       children: [
-        Text('Effort', style: style?.copyWith(color: c.muted)),
+        // The slider says it.
+        ExcludeSemantics(
+          child: Text('Effort', style: style?.copyWith(color: c.muted)),
+        ),
         Expanded(
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
@@ -101,20 +115,33 @@ class EffortRow extends StatelessWidget {
               activeTrackColor: value == null ? c.border : null,
               thumbColor: value == null ? c.muted : null,
             ),
-            child: Slider(
-              value: (value ?? 5).toDouble(),
-              min: 1,
-              max: 10,
-              divisions: 9,
-              label: '${value ?? 5}',
-              semanticFormatterCallback: (v) =>
-                  value == null ? 'Not set' : '${v.round()} out of 10',
-              onChanged: (v) => onChanged(v.round()),
+            // Said here: the slider's own words would add its bubble's number.
+            child: Semantics(
+              container: true,
+              slider: true,
+              label: 'Effort',
+              value: said(value),
+              increasedValue: said(up),
+              decreasedValue: said(down),
+              onIncrease: () => onChanged(up),
+              onDecrease: () => onChanged(down),
+              excludeSemantics: true,
+              child: SizedBox(
+                height: 48,
+                child: Slider(
+                  value: (value ?? 5).toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '${value ?? 5}',
+                  onChanged: (v) => onChanged(v.round()),
+                ),
+              ),
             ),
           ),
         ),
         SizedBox(
-          width: 52,
+          width: valueWidth,
           child: value == null
               ? Text(
                   'Not set',
@@ -128,12 +155,15 @@ class EffortRow extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(6),
                     onTap: () => onChanged(null),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        '$value/10',
-                        textAlign: TextAlign.end,
-                        style: style?.copyWith(fontWeight: FontWeight.w600),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        heightFactor: 1,
+                        child: Text(
+                          '$value/10',
+                          style: style?.copyWith(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ),
                   ),
@@ -144,17 +174,51 @@ class EffortRow extends StatelessWidget {
   }
 }
 
+/// The distance box's decoration. The unit is always in view: a
+/// `suffixText` only shows once the box is focused or filled.
+InputDecoration distanceDecoration(
+  BuildContext context,
+  String unit, {
+  bool? isDense,
+}) => InputDecoration(
+  isDense: isDense,
+  hintText: 'e.g. 3.1',
+  suffixIcon: Padding(
+    padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+    child: Text(
+      unit,
+      style: Theme.of(
+        context,
+      ).textTheme.bodyLarge?.copyWith(color: AppColors.of(context).muted),
+    ),
+  ),
+  suffixIconConstraints: const BoxConstraints(),
+);
+
 /// A workout box with what it's for written above it, always shown: a
 /// label inside a short box on a phone is cut off or gone once typed in.
 class WorkoutField extends StatelessWidget {
-  const WorkoutField({super.key, required this.label, required this.child});
+  const WorkoutField({
+    super.key,
+    required this.label,
+    required this.child,
+    this.besideLabel,
+  });
 
   final String label;
   final Widget child;
 
+  /// The label of the equally wide field beside this one: room is kept for
+  /// it too, so both boxes start level when one label wraps.
+  final String? besideLabel;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: c.muted,
+      fontWeight: FontWeight.w600,
+    );
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,14 +226,26 @@ class WorkoutField extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 4),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: c.muted,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Stack(
+              alignment: AlignmentDirectional.bottomStart,
+              children: [
+                if (besideLabel case final other?)
+                  Visibility(
+                    visible: false,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    // Not a Text: it is only room, never a second label.
+                    child: RichText(
+                      text: TextSpan(
+                        text: other,
+                        style: DefaultTextStyle.of(context).style.merge(style),
+                      ),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    ),
+                  ),
+                Text(label, style: style),
+              ],
             ),
           ),
           child,

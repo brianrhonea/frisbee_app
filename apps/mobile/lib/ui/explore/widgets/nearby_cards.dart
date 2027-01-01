@@ -9,6 +9,7 @@ import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
 import '../../core/ui/cover_strip.dart';
 import '../../core/ui/layout.dart' show PersonAvatar, TeamBadge;
+import '../../workouts/widgets/exercise_list.dart' show announce;
 import '../view_models/nearby_viewmodel.dart';
 
 /// The three kinds of card in "Near you".
@@ -115,7 +116,7 @@ class _PlaceLine extends StatelessWidget {
             text,
             maxLines: _lines(context, 1),
             overflow: TextOverflow.ellipsis,
-            style: AppText.caption.copyWith(color: c.muted),
+            style: AppText.secondary.copyWith(color: c.muted),
           ),
         ),
       ],
@@ -145,6 +146,12 @@ class _CardButton extends StatelessWidget {
   Future<void> _press(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final result = await send();
+    // The website's words: "Joined: Denver Open Pickup".
+    if (result is Ok && context.mounted) {
+      if (viewModel.doneFor(id) case final done?) {
+        announce(context, '${done.label}: $name');
+      }
+    }
     if (result case Error(:final error)) {
       messenger
         ..hideCurrentSnackBar()
@@ -216,6 +223,8 @@ class NearbyListingCard extends StatelessWidget {
     return _CardSurface(
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        // A row's cards are one height: the button sits at the foot.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
@@ -228,10 +237,15 @@ class NearbyListingCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CoverStrip(
-                          docId: t.id,
-                          coverPreset: t.coverPreset,
+                        // Its height, said here: the strip's
+                        // LayoutBuilder can't be asked for one.
+                        SizedBox(
                           height: _cover,
+                          child: CoverStrip(
+                            docId: t.id,
+                            coverPreset: t.coverPreset,
+                            height: _cover,
+                          ),
                         ),
                         const SizedBox(height: _mark / 2),
                       ],
@@ -276,7 +290,7 @@ class NearbyListingCard extends StatelessWidget {
                         t.details,
                         maxLines: _lines(context, 1),
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.caption.copyWith(color: c.muted),
+                        style: AppText.secondary.copyWith(color: c.muted),
                       ),
                       const SizedBox(height: 2),
                       _PlaceLine(item.placeLine),
@@ -330,6 +344,8 @@ class NearbyAthleteCard extends StatelessWidget {
     return _CardSurface(
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        // A row's cards are one height: the button sits at the foot.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
@@ -379,6 +395,29 @@ class NearbyAthleteCard extends StatelessWidget {
   }
 }
 
+/// Cards side by side, as tall as the tallest.
+class NearbyCardLine extends StatelessWidget {
+  const NearbyCardLine({
+    super.key,
+    required this.cards,
+    required this.width,
+    required this.gap,
+  });
+
+  final List<Widget> cards;
+  final double width;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: gap,
+      children: [for (final card in cards) SizedBox(width: width, child: card)],
+    ),
+  );
+}
+
 /// "See all": every card of one kind, in as many columns as fit.
 class NearbyListScreen extends StatelessWidget {
   const NearbyListScreen({
@@ -406,14 +445,19 @@ class NearbyListScreen extends StatelessWidget {
               ((available + gap) / (fit + gap)).floor(),
             );
             final width = (available - gap * (columns - 1)) / columns;
+            final cards = kind.cards(viewModel);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpace.pageEdge),
-              child: Wrap(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: gap,
-                runSpacing: gap,
                 children: [
-                  for (final card in kind.cards(viewModel))
-                    SizedBox(width: width, child: card),
+                  for (var i = 0; i < cards.length; i += columns)
+                    NearbyCardLine(
+                      cards: cards.skip(i).take(columns).toList(),
+                      width: width,
+                      gap: gap,
+                    ),
                 ],
               ),
             );

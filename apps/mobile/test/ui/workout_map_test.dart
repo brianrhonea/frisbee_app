@@ -1,7 +1,9 @@
 // The full-screen recording map and the route maps in posts.
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/repositories/workout_recorder/workout_recorder.dart';
@@ -296,7 +298,58 @@ void main() {
       expect(find.text('Waiting for a GPS signal…'), findsOneWidget);
       run.location.fixes!.addError(Exception('gps'));
       await settle(tester);
-      expect(find.text('GPS error'), findsOneWidget);
+      const words =
+          "Can't find your location. Check that location is on, and try "
+          'outside.';
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('GPS error'), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text(words),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && (w.properties.liveRegion ?? false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeAnnouncements(), isEmpty, reason: 'the live region');
+      await done(tester, run);
+    });
+
+    testWidgets('iPhone has no live regions: a GPS error is announced once', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await tiled(tester);
+      final run = await start(tester);
+      await show(tester, run, reducedMotion: true);
+      run.fix(loop(2).first);
+      run.location.fixes!.addError(Exception('gps'));
+      await settle(tester);
+      run.location.fixes!.addError(Exception('gps'));
+      await settle(tester);
+      expect(
+        [for (final a in tester.takeAnnouncements()) a.message],
+        [
+          "Can't find your location. Check that location is on, and try outside.",
+        ],
+      );
+      await done(tester, run);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('each number is read with its name', (tester) async {
+      await tiled(tester);
+      final run = await start(tester);
+      final handle = tester.ensureSemantics();
+      await show(tester, run, reducedMotion: true);
+      await record(tester, run, loop(40));
+      for (final name in ['Time', 'Distance', 'Avg pace', 'Pace']) {
+        final item = labelled(RegExp('^$name, .*[0-9–-]'));
+        expect(item, findsOneWidget, reason: name);
+        expect(labelled(name), findsNothing, reason: 'not on its own');
+      }
+      handle.dispose();
       await done(tester, run);
     });
 
@@ -388,6 +441,19 @@ void main() {
           await tester.dragFrom(const Offset(40, 130), const Offset(0, 30));
           await settle(tester);
           expect(find.byTooltip('Center on me'), findsOneWidget);
+          expectClear(tester, entry.value);
+          run.location.fixes!.addError(Exception('gps'));
+          await settle(tester);
+          expect(tester.takeException(), isNull, reason: 'GPS error');
+          final message = find.textContaining("Can't find your location");
+          final words = tester.renderObject<RenderParagraph>(message);
+          expect(words.didExceedMaxLines, isFalse);
+          expect(words.maxLines, isNull);
+          // It starts in view and covers nothing: the card holds it.
+          expect(
+            (Offset.zero & entry.value).contains(tester.getTopLeft(message)),
+            isTrue,
+          );
           expectClear(tester, entry.value);
           run.recorder.finish();
           await settle(tester);
@@ -502,6 +568,10 @@ void main() {
         expect(labelled('Finish'), findsOneWidget);
         expect(labelled('Mile 1'), findsNothing);
         expect(find.text(OsmCredit.text), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text(OsmCredit.text)).style!.fontSize,
+          12,
+        );
         expect(labelled(RegExp('^Map of the route')), findsOneWidget);
         expect(find.byType(PositionDot), findsNothing);
       });
