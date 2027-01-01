@@ -142,6 +142,8 @@ Plain-language notes for testers are in
 
 ## 0.0.126 — Near you on Discover
 
+- Privacy: with "Hide your start and finish" on, a route too short to trim is left off the post (it was posted whole).
+  Time, distance and pace are kept.
 - Discover has "Near you" under the search chips: communities to join, teams to follow and athletes to follow around
   the device's city, a chosen city or ZIP code, or the profile's Location (`docs/specifications/contracts/near-you.md`).
 - The app asks for location permission once, on Home, after the notification offer. It never asks by itself again.

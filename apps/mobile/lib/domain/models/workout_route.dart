@@ -167,12 +167,16 @@ class WorkoutRoute {
     elevationGainMeters: elevationGain([for (final t in track) ?t.altitude]),
   );
 
+  /// Whether [withoutEnds] would have nothing left to draw. Such a route
+  /// can't be trimmed, so a post that hides its ends leaves it out.
+  bool tooShortToHide([double meters = privacyMeters]) =>
+      path.length < 2 || pathMeters <= meters * 2 + 10 + 0.01;
+
   /// The same route with the first and last [meters] of the path cut, so
   /// it doesn't show where someone lives. Splits are unchanged. A route
-  /// too short to trim is returned as is, since there'd be nothing left to
-  /// draw.
+  /// too short to trim ([tooShortToHide]) is returned as is: check first.
   WorkoutRoute withoutEnds([double meters = privacyMeters]) {
-    if (path.length < 2 || pathMeters <= meters * 2 + 10) return this;
+    if (tooShortToHide(meters)) return this;
     final trimmed = _trimStart(
       _trimStart(path, meters).reversed.toList(),
       meters,

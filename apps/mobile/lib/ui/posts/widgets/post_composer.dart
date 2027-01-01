@@ -225,10 +225,18 @@ class _PostComposerState extends State<PostComposer> {
       durationSeconds: _seconds,
       distanceKm: _routeKm,
       effort: _effort,
-      route: vm.isNew && _hideEnds ? route.withoutEnds() : route,
+      route: _sentRoute(route),
     ),
     null => _manualWorkout,
   };
+
+  /// The route as it will be posted, and drawn in the preview: null when
+  /// its ends are to be hidden and nothing would be left. A post being
+  /// edited keeps its route.
+  WorkoutRoute? _sentRoute(WorkoutRoute route) {
+    if (!vm.isNew || !_hideEnds) return route;
+    return route.tooShortToHide() ? null : route.withoutEnds();
+  }
 
   Workout get _manualWorkout => Workout(
     activity: _activity,
@@ -483,7 +491,7 @@ class _PostComposerState extends State<PostComposer> {
   List<Widget> _routeFields(BuildContext context) {
     final theme = Theme.of(context);
     final route = _route!;
-    final preview = vm.isNew && _hideEnds ? route.withoutEnds() : route;
+    final preview = _sentRoute(route);
     final meters = (_routeKm ?? 0) * 1000;
     final secs = (_seconds ?? 0).toDouble();
     final stats = [
@@ -495,17 +503,25 @@ class _PostComposerState extends State<PostComposer> {
         ('Pace', formatPace(secs, meters, _unit) ?? '–'),
     ];
     return [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.control),
-        child: SizedBox(
-          height: 180,
-          child: RouteMap(
-            // A new map when the trim changes, so it re-frames the path.
-            key: ValueKey(preview.path.length),
-            path: preview.path,
+      if (preview == null)
+        Text(
+          'Too short to hide your start and finish, so the map is left out.',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        )
+      else
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          child: SizedBox(
+            height: 180,
+            child: RouteMap(
+              // A new map when the trim changes, so it re-frames the path.
+              key: ValueKey(preview.path.length),
+              path: preview.path,
+            ),
           ),
         ),
-      ),
       const SizedBox(height: 10),
       Row(
         children: [
