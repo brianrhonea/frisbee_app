@@ -109,14 +109,14 @@ void main() {
         ..setActivity(WorkoutActivity.gym)
         ..setMinutes('45')
         ..setDistance('2')
-        ..setEffort(7)
-        ..addExercise();
-      vm.updateExercise(vm.workout!.exercises.single, sets: '3');
+        ..setEffort(7);
+      vm.workout!.exercises.setSets('3');
       expect(vm.post.error, isFalse, reason: 'a change clears the error');
       await vm.post.execute();
-      expect(errorText(vm), 'Name each exercise');
+      expect(errorText(vm), 'Name the exercise.');
 
-      vm.updateExercise(vm.workout!.exercises.single, name: 'Squat');
+      // Left in the add box: Send takes it.
+      vm.workout!.exercises.setName('Squat');
       await vm.post.execute();
       final w = userPosts.posts.single.workout!;
       expect(w.activity, WorkoutActivity.gym);
@@ -431,35 +431,27 @@ void main() {
       expect(tester.takeException(), isNull);
       vm.pickAudience(null);
       vm.toggleWorkout();
-      vm.addExercise();
+      vm.workout!.exercises.load(const [
+        WorkoutExercise(name: 'Bulgarian split squat', sets: 3, reps: 8),
+      ]);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 
     testWidgets("a workout's fields have room on a phone", (tester) async {
       final vm = await pump(tester);
-      vm
-        ..toggleWorkout()
-        ..addExercise();
+      vm.toggleWorkout();
       await tester.pumpAndSettle();
       // Every box says what it's for, above it, even once typed in.
-      final sets = tester.getSize(
-        find.descendant(
-          of: find.widgetWithText(WorkoutField, 'Sets'),
-          matching: find.byType(TextField),
-        ),
-      );
-      expect(sets.width, greaterThan(56));
       for (final label in [
+        'Type of workout',
         'Minutes',
         'Distance (optional)',
-        'Reps',
-        'Weight',
       ]) {
         expect(find.widgetWithText(WorkoutField, label), findsOneWidget);
       }
-      expect(find.text('Exercise 1'), findsOneWidget);
-      expect(find.text(ExerciseHints.name), findsOneWidget);
+      expect(find.text('Exercises'), findsOneWidget);
+      expect(find.text('Add exercises'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

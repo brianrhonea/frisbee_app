@@ -267,24 +267,25 @@ void main() {
       await tester.pump();
       expect(find.text('How long, in minutes'), findsOneWidget);
 
-      // The activities scroll sideways in one row.
-      await tester.ensureVisible(find.text('Gym'));
+      // The types are in a drop-down.
+      await tester.tap(find.byType(DropdownButton<WorkoutActivity>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Gym'));
+      await tester.tap(find.text('Gym').last);
+      await tester.pumpAndSettle();
       await tester.enterText(workoutBox('Minutes'), '45');
-      await tester.tap(find.text('Add exercise'));
-      await tester.pump();
+      // Exercises have a page of their own.
+      await tester.ensureVisible(find.text('Add exercises'));
+      await tester.tap(find.text('Add exercises'));
+      await tester.pumpAndSettle();
       await tester.enterText(
-        find
-            .descendant(
-              of: find.byType(ExerciseCard),
-              matching: find.byType(TextFormField),
-            )
-            .first,
+        find.widgetWithText(TextField, 'First exercise'),
         'Deadlift',
       );
-      await tester.enterText(workoutBox('Sets'), '5');
-      await tester.enterText(workoutBox('Reps'), '3');
+      await tester.enterText(find.widgetWithText(TextField, 'Sets'), '5');
+      await tester.enterText(find.widgetWithText(TextField, 'Reps'), '3');
+      // Done adds what's in the box.
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Notes (optional)'),
         'Heavy day',

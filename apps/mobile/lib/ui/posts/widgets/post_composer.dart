@@ -13,6 +13,8 @@ import '../../core/ui/overlay_panel.dart';
 import '../../core/ui/status_views.dart';
 import '../../core/ui/view_model_host.dart';
 import '../../teams/widgets/team_post_widgets.dart';
+import '../../workouts/view_models/exercises_viewmodel.dart';
+import '../../workouts/widgets/exercises_section.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../../workouts/widgets/workout_fields.dart';
 import '../view_models/post_composer_viewmodel.dart';
@@ -72,36 +74,6 @@ class PostComposer extends StatefulWidget {
   State<PostComposer> createState() => _PostComposerState();
 }
 
-/// One editable exercise row.
-class _ExerciseRow {
-  _ExerciseRow([WorkoutExercise? e])
-    : name = TextEditingController(text: e?.name),
-      sets = TextEditingController(text: e?.sets?.toString()),
-      reps = TextEditingController(text: e?.reps?.toString()),
-      weight = TextEditingController(text: e?.weight);
-
-  final TextEditingController name, sets, reps, weight;
-
-  WorkoutExercise get value => WorkoutExercise(
-    name: name.text.trim(),
-    sets: int.tryParse(sets.text.trim()),
-    reps: int.tryParse(reps.text.trim()),
-    weight: weight.text.trim(),
-  );
-
-  bool get isBlank =>
-      name.text.trim().isEmpty &&
-      sets.text.trim().isEmpty &&
-      reps.text.trim().isEmpty &&
-      weight.text.trim().isEmpty;
-
-  void dispose() {
-    for (final c in [name, sets, reps, weight]) {
-      c.dispose();
-    }
-  }
-}
-
 class _PostComposerState extends State<PostComposer> {
   PostComposerViewModel get vm => widget.viewModel;
 
@@ -109,7 +81,7 @@ class _PostComposerState extends State<PostComposer> {
   final _body = TextEditingController();
   final _minutes = TextEditingController();
   final _distance = TextEditingController();
-  final _exercises = <_ExerciseRow>[];
+  late final _exercises = ExercisesViewModel(recent: vm.recentExercises);
   // Links from before the link field went (editing an older post): kept,
   // and can be removed. New ones go in the text.
   final _links = <String>[];
@@ -145,7 +117,7 @@ class _PostComposerState extends State<PostComposer> {
   /// Closes the composer, first asking to discard any changes.
   Future<void> _close() async {
     final nav = Navigator.of(context);
-    if (_changed &&
+    if ((_changed || _exercises.changed) &&
         !await confirmDialog(
           context,
           title: vm.isNew ? 'Discard this post?' : 'Discard your changes?',
@@ -175,9 +147,7 @@ class _PostComposerState extends State<PostComposer> {
     for (final c in [_body, _minutes, _distance]) {
       c.dispose();
     }
-    for (final r in _exercises) {
-      r.dispose();
-    }
+    _exercises.dispose();
     super.dispose();
   }
 
@@ -206,7 +176,7 @@ class _PostComposerState extends State<PostComposer> {
           final m => _trim(m / _unit.meters),
         };
         _effort = w.effort;
-        _exercises.addAll(w.exercises.map(_ExerciseRow.new));
+        _exercises.load(w.exercises);
       }
     });
   }
@@ -270,14 +240,16 @@ class _PostComposerState extends State<PostComposer> {
       final d => d * _unit.meters / 1000,
     },
     effort: _effort,
-    exercises: [
-      for (final r in _exercises)
-        if (!r.isBlank) r.value,
-    ],
+    exercises: _exercises.exercises,
   );
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    // Anything still in the add box goes in first.
+    if (_workout && _route == null && !_exercises.commitPending().ok) {
+      showSnackBar(context, _exercises.error!);
+      return;
+    }
     final post = (vm.initial ?? const UserPost(id: '')).copyWith(
       body: _body.text.trim(),
       links: List.of(_links),
@@ -570,9 +542,8 @@ class _PostComposerState extends State<PostComposer> {
   }
 
   List<Widget> _workoutFields(BuildContext context) {
-    final theme = Theme.of(context);
     return [
-      ActivityPicker(
+      WorkoutTypeDropdown(
         activities: _route == null
             ? WorkoutActivity.values
             : WorkoutActivity.tracked,
@@ -633,91 +604,12 @@ class _PostComposerState extends State<PostComposer> {
             ),
           ],
         ),
-      const SizedBox(height: 12),
-      const SizedBox(height: 4),
+      const SizedBox(height: 16),
       EffortRow(effort: _effort, onChanged: (v) => _edit(() => _effort = v)),
-      if (_route == null)
-        Row(
-          children: [
-            Text('Exercises', style: theme.textTheme.titleSmall),
-            const Spacer(),
-            TextButton.icon(
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-              onPressed: _exercises.length >= Workout.maxExercises
-                  ? null
-                  : () => _edit(() => _exercises.add(_ExerciseRow())),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add exercise'),
-            ),
-          ],
-        ),
-      for (final (i, r) in _exercises.indexed)
-        ExerciseCard(
-          key: ObjectKey(r),
-          index: i,
-          onRemove: () => _edit(() {
-            _exercises.remove(r);
-            r.dispose();
-          }),
-          name: TextFormField(
-            controller: r.name,
-            maxLength: WorkoutExercise.maxNameLength,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: ExerciseHints.name,
-              counterText: '',
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty) && !r.isBlank
-                ? 'Name it'
-                : null,
-          ),
-          sets: _NumberField(
-            controller: r.sets,
-            hint: ExerciseHints.sets,
-            max: 100,
-          ),
-          reps: _NumberField(
-            controller: r.reps,
-            hint: ExerciseHints.reps,
-            max: 1000,
-          ),
-          weight: TextFormField(
-            controller: r.weight,
-            maxLength: WorkoutExercise.maxWeightLength,
-            decoration: const InputDecoration(
-              hintText: ExerciseHints.weight,
-              counterText: '',
-            ),
-          ),
-        ),
-      const SizedBox(height: 8),
+      if (_route == null) ExercisesSection(viewModel: _exercises),
+      const SizedBox(height: 12),
     ];
   }
-}
-
-class _NumberField extends StatelessWidget {
-  const _NumberField({
-    required this.controller,
-    required this.hint,
-    required this.max,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: controller,
-    keyboardType: TextInputType.number,
-    decoration: InputDecoration(hintText: hint),
-    validator: (v) {
-      final t = v?.trim() ?? '';
-      if (t.isEmpty) return null;
-      final n = int.tryParse(t);
-      return n == null || n < 1 || n > max ? '1–$max' : null;
-    },
-  );
 }
 
 class _Removable extends StatelessWidget {

@@ -13,6 +13,7 @@ import '../../../domain/models/workout.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
+import '../../workouts/view_models/exercises_viewmodel.dart';
 
 /// Writes a new post or workout, or edits [postId].
 class PostComposerViewModel extends ChangeNotifier {
@@ -63,6 +64,10 @@ class PostComposerViewModel extends ChangeNotifier {
       );
     }
   }
+
+  /// Exercise names from the user's own posts, for suggestions.
+  Future<List<String>> recentExercises() =>
+      recentExerciseNames(_posts, _auth.currentUser?.uid);
 
   final String? postId;
 

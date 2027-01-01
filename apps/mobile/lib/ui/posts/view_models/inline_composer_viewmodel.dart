@@ -17,33 +17,19 @@ import '../../../domain/models/workout_route.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
-
-/// One exercise of a [WorkoutDraft], as typed.
-class ExerciseDraft {
-  ExerciseDraft({
-    this.name = '',
-    this.sets = '',
-    this.reps = '',
-    this.weight = '',
-  });
-
-  String name, sets, reps, weight;
-
-  bool get isBlank =>
-      name.trim().isEmpty &&
-      sets.trim().isEmpty &&
-      reps.trim().isEmpty &&
-      weight.trim().isEmpty;
-}
+import '../../workouts/view_models/exercises_viewmodel.dart';
 
 /// A workout as typed in the inline composer: numbers stay text until it's
 /// posted (the website's WorkoutDraft).
 class WorkoutDraft {
+  WorkoutDraft(this.exercises);
+
+  /// The exercises, with whatever is in their add box.
+  final ExercisesViewModel exercises;
   WorkoutActivity activity = WorkoutActivity.run;
   String minutes = '';
   String distance = '';
   int? effort;
-  final exercises = <ExerciseDraft>[];
 }
 
 /// The inline composer on Home (the website's Composer): a draft that
@@ -108,7 +94,7 @@ class InlineComposerViewModel extends ChangeNotifier {
     if (to?.id == _teamId) return;
     _teamId = to?.id;
     if (to != null) {
-      _workout = null;
+      _dropWorkout();
       _tagKey = null;
       _tagName = null;
     }
@@ -199,35 +185,27 @@ class InlineComposerViewModel extends ChangeNotifier {
   /// Adds a blank workout, or removes the one there.
   void toggleWorkout() {
     if (!offersWorkout) return;
-    _set(() => _workout = _workout == null ? WorkoutDraft() : null);
+    _set(() {
+      if (_workout != null) return _dropWorkout();
+      _workout = WorkoutDraft(
+        ExercisesViewModel(recent: recentExercises)..addListener(_touch),
+      );
+    });
   }
+
+  void _dropWorkout() {
+    _workout?.exercises.dispose();
+    _workout = null;
+  }
+
+  /// Exercise names from the user's own posts, for suggestions.
+  Future<List<String>> recentExercises() =>
+      recentExerciseNames(_userPosts, _auth.currentUser?.uid);
 
   void setActivity(WorkoutActivity a) => _setWorkout((w) => w.activity = a);
   void setMinutes(String v) => _setWorkout((w) => w.minutes = v);
   void setDistance(String v) => _setWorkout((w) => w.distance = v);
   void setEffort(int? v) => _setWorkout((w) => w.effort = v);
-
-  bool get canAddExercise =>
-      (_workout?.exercises.length ?? 0) < Workout.maxExercises;
-  void addExercise() {
-    if (canAddExercise) _setWorkout((w) => w.exercises.add(ExerciseDraft()));
-  }
-
-  void removeExercise(ExerciseDraft e) =>
-      _setWorkout((w) => w.exercises.remove(e));
-
-  void updateExercise(
-    ExerciseDraft e, {
-    String? name,
-    String? sets,
-    String? reps,
-    String? weight,
-  }) => _setWorkout((_) {
-    if (name != null) e.name = name;
-    if (sets != null) e.sets = sets;
-    if (reps != null) e.reps = reps;
-    if (weight != null) e.weight = weight;
-  });
 
   void _setWorkout(void Function(WorkoutDraft) fn) {
     final w = _workout;
@@ -354,37 +332,16 @@ class InlineComposerViewModel extends ChangeNotifier {
       }
       km = n * unit.meters / 1000;
     }
-    final exercises = <WorkoutExercise>[];
-    for (final e in w.exercises) {
-      if (e.isBlank) continue;
-      if (e.name.trim().isEmpty) {
-        return Result.error(Exception('Name each exercise'));
-      }
-      int? whole(String v, int max) {
-        if (v.trim().isEmpty) return null;
-        final n = int.tryParse(v.trim());
-        return n == null || n < 1 || n > max ? -1 : n;
-      }
-
-      final sets = whole(e.sets, 100);
-      final reps = whole(e.reps, 1000);
-      if (sets == -1) return Result.error(Exception('Sets go from 1 to 100'));
-      if (reps == -1) return Result.error(Exception('Reps go from 1 to 1,000'));
-      exercises.add(
-        WorkoutExercise(
-          name: e.name.trim(),
-          sets: sets,
-          reps: reps,
-          weight: e.weight.trim(),
-        ),
-      );
+    // Anything still in the add box goes in first.
+    if (!w.exercises.commitPending().ok) {
+      return Result.error(Exception(w.exercises.error));
     }
     final workout = Workout(
       activity: w.activity,
       durationMinutes: minutes,
       distanceKm: km,
       effort: w.effort,
-      exercises: exercises,
+      exercises: w.exercises.exercises,
     );
     if (workout.problem case final p?) return Result.error(Exception(p));
     return Result.ok(workout);
@@ -398,7 +355,7 @@ class InlineComposerViewModel extends ChangeNotifier {
     _public = false;
     _photos.clear();
     _notice = null;
-    _workout = null;
+    _dropWorkout();
     _tagKey = null;
     _tagName = null;
     notifyListeners();
@@ -425,6 +382,7 @@ class InlineComposerViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _workout?.exercises.dispose();
     _followSub?.cancel();
     post
       ..removeListener(notifyListeners)
