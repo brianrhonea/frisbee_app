@@ -214,7 +214,7 @@ function drop(id: string) {
 /** Drops everything of [member]'s that this tab holds, and stops what it is sending for them. */
 function forget(member: string, gen: number) {
   generations.set(member, Math.max(gen, generations.get(member) ?? 0));
-  for (const request of inFlight.values()) if (request.uid === member) request.abort.abort();
+  for (const request of [...inFlight.values(), ...direct.values()]) if (request.uid === member) request.abort.abort();
   for (const held of [jobs, [...unsaved.values()], [...accepted.values()]]) {
     for (const job of held) {
       if (job.uid !== member) continue;
@@ -240,7 +240,6 @@ export async function purgeOutbox(member: string): Promise<void> {
   }
   // Before anything is awaited, so nothing more of theirs starts.
   forget(member, gen);
-  for (const request of direct.values()) if (request.uid === member) request.abort.abort();
   // Opens the channel if this tab hadn't looked at the queue yet.
   void start();
   channel?.postMessage({ purge: member, gen });

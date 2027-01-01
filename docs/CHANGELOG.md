@@ -142,6 +142,7 @@ Plain-language notes for testers are in
 
 - Signing out without a connection: the phone notes that it still has to unregister from push and does it when the connection returns or at the next start with nobody signed in (`UnregisterRetry`, `finishUnregister`). Someone signing in first takes the phone over. A registration waits for an unregister in progress, and one that finishes after a sign-out is undone.
 - A post or comment on its first way out counts as unsent: signing out asks, and once confirmed it isn't saved to go out later.
+- Profile photo and name: at launch the app copied what the phone remembered onto the profile, undoing a change made on the website or another phone (the old photo's file is deleted, so the profile showed initials). It now reads the current ones first, and writes nothing if it can't. Test: `test/data/profile_photo_fresh_test.dart`.
 - Tests: `test/data/unregister_retry_test.dart`, `test/data/sign_out_unsent_test.dart`. No API, rules or function changes.
 
 ## 0.0.123 — Sign out with unsent items

@@ -224,14 +224,17 @@ class NotificationRepositoryFirebase implements NotificationRepository {
 
   @override
   Future<Result<PushStatus>> enablePush(String uid) => guard(() async {
+    _registeredFor = uid;
     final status = await _push.requestPermission();
     if (status == PushStatus.enabled) await _register(uid);
     return status;
   });
 
   @override
-  Future<Result<void>> registerDevice(String uid) =>
-      guard(() => _register(uid));
+  Future<Result<void>> registerDevice(String uid) => guard(() {
+    _registeredFor = uid;
+    return _register(uid);
+  });
 
   @override
   Future<bool> shouldOfferPush() async {
@@ -259,6 +262,7 @@ class NotificationRepositoryFirebase implements NotificationRepository {
 
   @override
   Future<void> syncDevice(String uid) async {
+    _registeredFor = uid;
     try {
       // Reminders are worded in the user's local time.
       await _merge(uid, {
@@ -270,8 +274,9 @@ class NotificationRepositoryFirebase implements NotificationRepository {
     }
   }
 
+  /// The caller sets [_registeredFor] before it waits for anything, so a
+  /// sign-out meanwhile isn't missed.
   Future<void> _register(String uid) async {
-    _registeredFor = uid;
     await _dropping;
     if (_registeredFor != uid) return;
     final fid = await _push.register();

@@ -3,12 +3,14 @@
 import 'dart:async';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/repositories/notification/notification_repository_firebase.dart';
 import 'package:frisbee_app/data/repositories/notification/unregister_retry.dart';
 import 'package:frisbee_app/data/services/connectivity_service.dart';
 import 'package:frisbee_app/data/services/push_service.dart';
 import 'package:frisbee_app/data/services/shared_preferences_service.dart';
+import 'package:frisbee_app/domain/models/notification.dart';
 
 import '../testing/fakes.dart';
 
@@ -26,6 +28,13 @@ class _Push extends Fake implements PushService {
   String get platform => 'iOS';
   @override
   Stream<String> get registrations => const Stream.empty();
+  Completer<void>? holdStatus;
+  @override
+  Future<PushStatus> status() async {
+    await holdStatus?.future;
+    return PushStatus.enabled;
+  }
+
   @override
   Future<String?> currentId() async => 'this-phone';
 
@@ -55,6 +64,7 @@ class _Prefs extends Fake implements SharedPreferencesService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeFirebaseFirestore db;
   late _Push push;
   late _Prefs prefs;
@@ -149,6 +159,18 @@ void main() {
     expect(prefs.values, isEmpty);
   });
 
+  test('signing out before registering has begun stops it', () async {
+    final repo = launch();
+    push.holdStatus = Completer();
+    final a = repo.syncDevice('a');
+    await pumpEventQueue();
+    await repo.unregisterDevice('a');
+    push.holdStatus!.complete();
+    await a;
+    expect(push.calls, ['unregister']);
+    expect(await deviceOf('a'), isFalse);
+  });
+
   test(
     'tried at start and on reconnecting, only with nobody signed in',
     () async {
@@ -185,6 +207,18 @@ void main() {
       expect(notifications.finished, 1);
       auth.setUser(null);
       expect(notifications.finished, 2);
+
+      // Opened again: one that failed while online gets another go.
+      final binding = TestWidgetsFlutterBinding.instance;
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(s);
+      }
+      expect(notifications.finished, 3);
     },
   );
 }
