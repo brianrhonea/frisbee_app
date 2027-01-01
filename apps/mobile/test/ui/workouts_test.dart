@@ -141,7 +141,13 @@ void main() {
     expect(saved.durationSeconds, 600);
     expect(saved.distanceKm, 2);
     expect(saved.route!.splitsKm, [300, 300]);
-    expect(saved.route!.pathMeters, closeTo(1600, 2));
+    // Each end is cut by a circle of 200 m or a little more.
+    expect(saved.route!.pathMeters, inInclusiveRange(1220, 1530));
+    for (final end in [w.route!.path.first, w.route!.path.last]) {
+      for (final p in saved.route!.path) {
+        expect(distanceBetween(end, p), greaterThanOrEqualTo(200));
+      }
+    }
   });
 
   testWidgets('records, pauses, finishes and posts a run', (tester) async {

@@ -17,7 +17,8 @@ import '../testing/fakes.dart';
 import '../testing/social_fakes.dart';
 
 const tooShort =
-    'Too short to hide your start and finish, so the map is left out.';
+    'Too much of this route is near your start or finish, so the map is left '
+    'out.';
 
 /// A run in a straight line, [meters] long.
 Workout runOf(double meters) => Workout.recorded(
@@ -76,12 +77,19 @@ void main() {
   for (final (meters, hasMap) in [
     (300.0, false),
     (410.0, false),
-    (411.0, true),
+    (411.0, false),
     (1000.0, true),
   ]) {
     testWidgets('a ${meters.round()} m route with hiding on', (tester) async {
       await open(tester, runOf(meters));
       expect(find.byType(RouteMap), hasMap ? findsOneWidget : findsNothing);
+      final drawn = hasMap
+          ? tester.widget<RouteMap>(find.byType(RouteMap)).path
+          : null;
+      expect(
+        find.textContaining('Hides everything within about 650 ft'),
+        findsOneWidget,
+      );
       expect(find.text(tooShort), hasMap ? findsNothing : findsOneWidget);
       // The switch stays, so hiding can still be turned off.
       expect(find.text('Hide your start and finish'), findsOneWidget);
@@ -92,7 +100,9 @@ void main() {
       expect(saved.durationSeconds, 300);
       expect(saved.distanceKm, closeTo(meters / 1000, 1e-9));
       if (hasMap) {
-        expect(saved.route!.pathMeters, closeTo(meters - 400, 2));
+        // Exactly what was drawn.
+        expect(saved.route!.path, drawn);
+        expect(saved.route!.pathMeters, inInclusiveRange(220, 530));
       } else {
         expect(saved.route, isNull);
         expect(saved.isValid, isTrue);

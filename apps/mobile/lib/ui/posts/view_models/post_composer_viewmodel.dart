@@ -4,12 +4,15 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/repositories/auth/auth_repository.dart';
 import '../../../data/repositories/follow/follow_repository.dart';
+import '../../../data/repositories/route_privacy/route_privacy_repository.dart';
 import '../../../data/repositories/user_post/user_post_repository.dart';
 import '../../../data/services/file_picker_service.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/follow.dart';
+import '../../../domain/models/route_privacy.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../domain/models/workout.dart';
+import '../../../domain/models/workout_route.dart';
 import '../../../utils/command.dart';
 import '../../../utils/result.dart';
 import '../../teams/view_models/team_home_viewmodel.dart' show pickPostImages;
@@ -25,11 +28,15 @@ class PostComposerViewModel extends ChangeNotifier {
     required FollowRepository followRepository,
     required AuthRepository authRepository,
     required FilePickerService filePicker,
+    RoutePrivacyRepository? routePrivacy,
   }) : _posts = userPostRepository,
        _auth = authRepository,
        _picker = filePicker {
     save = Command1<String, UserPostDraft>(_save);
     final uid = _auth.currentUser?.uid;
+    if (recorded?.route case final route? when isNew) {
+      unawaited(_hide(route, uid, routePrivacy));
+    }
     if (uid != null) {
       _subs.add(
         followRepository.watchFollows(uid).listen((f) {
@@ -86,6 +93,31 @@ class PostComposerViewModel extends ChangeNotifier {
   Object? _loadError;
   UserPost? _initial;
   List<FollowTarget> _tournaments = const [];
+
+  /// Works out [hiddenRoute], once, so the preview and the post are the
+  /// same route.
+  Future<void> _hide(
+    WorkoutRoute route,
+    String? uid,
+    RoutePrivacyRepository? privacy,
+  ) async {
+    final secret = privacy == null || uid == null
+        ? RoutePrivacyRepository.fresh()
+        : await privacy.secretFor(uid);
+    _hiddenRoute = hideEnds(route, secret);
+    _routeHidden = true;
+    if (!_disposed) notifyListeners();
+  }
+
+  WorkoutRoute? _hiddenRoute;
+  bool _routeHidden = false;
+
+  /// Whether [hiddenRoute] has been worked out.
+  bool get routeHidden => _routeHidden;
+
+  /// The [recorded] route with its start and finish hidden; null when too
+  /// little of it would be left.
+  WorkoutRoute? get hiddenRoute => _hiddenRoute;
 
   /// Followed tournaments from a week before they start to their last day
   /// (the API's list); a build without it offers them all. An edited

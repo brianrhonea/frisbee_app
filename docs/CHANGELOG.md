@@ -142,8 +142,11 @@ Plain-language notes for testers are in
 
 ## 0.0.126 — Near you on Discover
 
-- Privacy: with "Hide your start and finish" on, a route too short to trim is left off the post (it was posted whole).
-  Time, distance and pace are kept.
+- Privacy: "Hide your start and finish" now saves only the longest unbroken stretch of the route that stays outside a
+  circle around each true end (`domain/models/route_privacy.dart`): 200 m plus a secret offset of up to 75 m from a
+  50 m grid cell, so the cut doesn't give the spot away. Under 100 m left, the post has no route (a short one was
+  posted whole before). Time, distance, pace, splits and climb on the workout are computed as before; a post without a
+  route shows no splits. Posts already shared don't change. The website records no routes.
 - Discover has "Near you" under the search chips: communities to join, teams to follow and athletes to follow around
   the device's city, a chosen city or ZIP code, or the profile's Location (`docs/specifications/contracts/near-you.md`).
 - The app asks for location permission once, on Home, after the notification offer. It never asks by itself again.

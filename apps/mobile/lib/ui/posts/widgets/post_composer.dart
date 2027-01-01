@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'add_photos_button.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/route_privacy/route_privacy_repository.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/user_post.dart';
 import '../../../domain/models/workout.dart';
@@ -41,6 +42,7 @@ Future<String?> showPostComposer(
       followRepository: c.read(),
       authRepository: c.read(),
       filePicker: c.read(),
+      routePrivacy: c.read<RoutePrivacyRepository?>(),
     ),
     builder: (_, vm) => PostComposer(viewModel: vm, fitContent: fit),
   );
@@ -231,12 +233,14 @@ class _PostComposerState extends State<PostComposer> {
   };
 
   /// The route as it will be posted, and drawn in the preview: null when
-  /// its ends are to be hidden and nothing would be left. A post being
+  /// its ends are to be hidden and too little would be left. A post being
   /// edited keeps its route.
-  WorkoutRoute? _sentRoute(WorkoutRoute route) {
-    if (!vm.isNew || !_hideEnds) return route;
-    return route.tooShortToHide() ? null : route.withoutEnds();
-  }
+  WorkoutRoute? _sentRoute(WorkoutRoute route) =>
+      vm.isNew && _hideEnds ? vm.hiddenRoute : route;
+
+  /// Still working out what to hide, so there is nothing to post yet.
+  bool get _hiding =>
+      vm.isNew && _hideEnds && vm.recorded?.route != null && !vm.routeHidden;
 
   Workout get _manualWorkout => Workout(
     activity: _activity,
@@ -253,6 +257,7 @@ class _PostComposerState extends State<PostComposer> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    if (_workout && _hiding) return;
     // Anything still in the add box goes in first.
     if (_workout && _route == null && !_exercises.commitPending().ok) {
       showSnackBar(context, _exercises.error!);
@@ -316,7 +321,9 @@ class _PostComposerState extends State<PostComposer> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton(
-                onPressed: vm.save.running ? null : _submit,
+                onPressed: vm.save.running || (_workout && _hiding)
+                    ? null
+                    : _submit,
                 child: Text(vm.isNew ? 'Post' : 'Save'),
               ),
             ),
@@ -503,9 +510,12 @@ class _PostComposerState extends State<PostComposer> {
         ('Pace', formatPace(secs, meters, _unit) ?? '–'),
     ];
     return [
-      if (preview == null)
+      if (_hiding)
+        const SizedBox(height: 180, child: LoadingState())
+      else if (preview == null)
         Text(
-          'Too short to hide your start and finish, so the map is left out.',
+          'Too much of this route is near your start or finish, so the map is '
+          'left out.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -517,7 +527,7 @@ class _PostComposerState extends State<PostComposer> {
             height: 180,
             child: RouteMap(
               // A new map when the trim changes, so it re-frames the path.
-              key: ValueKey(preview.path.length),
+              key: ObjectKey(preview),
               path: preview.path,
             ),
           ),
@@ -549,9 +559,10 @@ class _PostComposerState extends State<PostComposer> {
           onChanged: (v) => _edit(() => _hideEnds = v),
           title: const Text('Hide your start and finish'),
           subtitle: Text(
-            'Cuts the first and last '
-            '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} from the map '
-            "so it doesn't show where you live. Your stats stay the same.",
+            'Hides everything within about '
+            '${_unit == DistanceUnit.mi ? '650 ft' : '200 m'} of your start '
+            "and finish, so the map doesn't show where you live. Your stats "
+            'stay the same.',
           ),
         ),
     ];
