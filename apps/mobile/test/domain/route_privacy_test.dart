@@ -95,8 +95,8 @@ void main() {
 
   test('a straight route loses each end at its circle', () {
     final out = hidden(legs([(0, 0), (2000, 0)]))!;
-    // Between 200 m and about 390 m goes from each end.
-    expect(out.pathMeters, inInclusiveRange(1220, 1530));
+    // Between 202 m and 423 m goes from each end, whatever the secret.
+    expect(out.pathMeters, inInclusiveRange(1150, 1600));
   });
 
   test('out and back', () {

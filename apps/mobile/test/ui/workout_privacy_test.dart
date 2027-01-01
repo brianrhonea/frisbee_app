@@ -102,7 +102,8 @@ void main() {
       if (hasMap) {
         // Exactly what was drawn.
         expect(saved.route!.path, drawn);
-        expect(saved.route!.pathMeters, inInclusiveRange(220, 530));
+        // The secret here is random; each end loses 202 to 423 m.
+        expect(saved.route!.pathMeters, inInclusiveRange(150, 600));
       } else {
         expect(saved.route, isNull);
         expect(saved.isValid, isTrue);

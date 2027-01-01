@@ -141,8 +141,8 @@ void main() {
     expect(saved.durationSeconds, 600);
     expect(saved.distanceKm, 2);
     expect(saved.route!.splitsKm, [300, 300]);
-    // Each end is cut by a circle of 200 m or a little more.
-    expect(saved.route!.pathMeters, inInclusiveRange(1220, 1530));
+    // The secret here is random; each end loses 202 to 423 m.
+    expect(saved.route!.pathMeters, inInclusiveRange(1150, 1600));
     for (final end in [w.route!.path.first, w.route!.path.last]) {
       for (final p in saved.route!.path) {
         expect(distanceBetween(end, p), greaterThanOrEqualTo(200));
