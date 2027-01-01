@@ -194,10 +194,9 @@ test("a server without it shows no section", async ({ page }) => {
   await expect(near(page)).toHaveCount(0);
 });
 
-test("that the browser was asked is remembered, with no position kept", async ({ page }) => {
+test("that the browser was asked is remembered", async ({ page }) => {
   await stub(page);
   await open(page, "/dev/near-you");
   await expect(page.getByRole("heading", { name: "Find ultimate near you" })).toBeVisible();
   expect(await page.evaluate(() => ({ ...localStorage }))).toMatchObject({ "hylite.near.asked": "1" });
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("hylite.near.v1:")))).toEqual([]);
 });

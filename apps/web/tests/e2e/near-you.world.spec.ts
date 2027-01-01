@@ -11,7 +11,7 @@ test.use({ permissions: ["geolocation"], geolocation: { latitude: 44.0582, longi
 
 const FS = process.env.FIRESTORE_EMULATOR_HOST || process.env.E2E_FIRESTORE_HOST || "127.0.0.1:8080";
 const city = "Bend, OR";
-const made: { id: string; name: string }[] = [];
+const made: { id: string; name: string; owner: "ben" | "cam" }[] = [];
 let stamp = "";
 
 /** Ben's profile Location, written straight to the emulator ("" takes it away again). */
@@ -27,28 +27,33 @@ async function setHometown(uid: string, hometown: string) {
 test.beforeAll(async ({}, info) => {
   // One set per width: a group can only be joined once.
   stamp = `${info.project.name}-${Date.now().toString(36)}`;
+  // Two owners: team creation is limited per person per minute.
   const cam = await personFor(world().users.cam.email);
-  for (const body of [
-    { name: `Bend Open Group ${stamp}`, kind: "community", city, description: "Open pickup." },
-    { name: `Bend Approval Group ${stamp}`, kind: "organization", city, requiresApproval: true },
-    { name: `Bend Team ${stamp}`, division: "open", level: "college", city },
-  ]) {
-    const t = await api(cam, "POST", "/v1/teams", body);
-    made.push({ id: t.id as string, name: body.name });
+  const ben = await personFor(world().users.ben.email);
+  for (const [owner, body] of [
+    [cam, { name: `Bend Open Group ${stamp}`, kind: "community", city, description: "Open pickup." }],
+    [cam, { name: `Bend Approval Group ${stamp}`, kind: "organization", city, requiresApproval: true }],
+    [ben, { name: `Bend Team ${stamp}`, division: "open", level: "college", city }],
+  ] as const) {
+    const t = await api(owner, "POST", "/v1/teams", body);
+    made.push({ id: t.id as string, name: body.name, owner: owner === ben ? "ben" : "cam" });
   }
   await setHometown(world().users.ben.uid, city);
-  const ben = await personFor(world().users.ben.email);
   await api(ben, "PUT", "/v1/me/suggest-nearby", { on: true });
 });
 
+// Everything is put back: Ada follows no one and is on none of these, and no one is left suggested.
 test.afterAll(async () => {
+  const quiet = (e: unknown) => console.error(String(e));
   const ada = await personFor(world().users.ada.email);
-  await api(ada, "DELETE", `/v1/follows/user_${world().users.ben.uid}`).catch(() => undefined);
-  const ben = await personFor(world().users.ben.email);
-  await api(ben, "PUT", "/v1/me/suggest-nearby", { on: false }).catch(() => undefined);
+  const owners = { ben: await personFor(world().users.ben.email), cam: await personFor(world().users.cam.email) };
+  await api(ada, "DELETE", `/v1/follows/user_${world().users.ben.uid}`).catch(quiet);
+  for (const t of made) await api(ada, "DELETE", `/v1/follows/team_${t.id}`).catch(() => undefined);
+  await api(ada, "PUT", "/v1/me/suggest-nearby", { on: false }).catch(quiet);
+  await api(owners.ben, "PUT", "/v1/me/suggest-nearby", { on: false }).catch(quiet);
   await setHometown(world().users.ben.uid, "");
-  const cam = await personFor(world().users.cam.email);
-  for (const t of made.splice(0)) await api(cam, "DELETE", `/v1/teams/${t.id}`, { name: t.name }).catch((e) => console.error(String(e)));
+  // Deleting a group takes Ada's membership and request with it.
+  for (const t of made.splice(0)) await api(owners[t.owner], "DELETE", `/v1/teams/${t.id}`, { name: t.name }).catch(quiet);
 });
 
 test("finds the city from the browser's position, then joins, asks and follows", async ({ page }) => {
@@ -86,6 +91,12 @@ test("a ZIP code finds its city, and the switch in Privacy saves", async ({ page
   await expect(page.getByRole("option", { name: /ZIP code 97701/ })).toBeVisible();
   await box.press("Enter");
   await expect(box).toHaveValue(city);
+  // A chosen city stays across a reload.
+  if (page.viewportSize()!.width < 720) await page.getByRole("button", { name: "Show what's nearby" }).click();
+  await openMember(page, "/explore", "light");
+  if (page.viewportSize()!.width < 720) await expect(near.locator(".near-bar b")).toHaveText(city);
+  else await expect(box).toHaveValue(city);
+  expect(await page.evaluate((uid) => localStorage.getItem(`hylite.near.v1:${uid}`), world().users.ada.uid)).toContain('"mode":"chosen"');
 
   await openMember(page, "/settings/privacy", "light");
   const toggle = page.getByRole("switch", { name: /Suggest me to players nearby/ });
