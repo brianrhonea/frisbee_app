@@ -112,6 +112,16 @@ describe("Suggest me to players nearby", () => {
     expect(reads()).toBe(before + 1);
     expect(toggle()).toBeChecked();
     expect(screen.queryByRole("alert")).toBeNull();
+    // The button that had focus is gone: the switch takes it.
+    expect(toggle()).toHaveFocus();
+  });
+
+  it("a Retry that fails again keeps the cursor on Retry", () => {
+    refused = ["users/me"];
+    render(<SuggestNearbySetting />);
+    expect(document.body).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus();
   });
 
   it("an account that can't be read can still be turned off", async () => {
@@ -121,6 +131,7 @@ describe("Suggest me to players nearby", () => {
     expect(callApi).toHaveBeenCalledWith({ uid: "me" }, "/v1/me/suggest-nearby", { method: "PUT", body: { on: false } });
     await waitFor(() => expect(toggle()).not.toBeChecked());
     expect(toggle()).toBeEnabled();
+    await waitFor(() => expect(toggle()).toHaveFocus());
     expect(screen.queryByText("Couldn't check whether you're being suggested.")).toBeNull();
   });
 

@@ -196,13 +196,29 @@ test("a phone's See all shows only when the cards overflow the row", async ({ pa
   await open(page, "/dev/near-you");
   const more = page.getByRole("button", { name: "See all: Communities to join" });
   await expect(page.getByRole("button", { name: "Join: Denver Open Pickup" })).toBeVisible();
-  // Two cards side by side fit here, and so do four athletes; on a narrow phone the cards don't.
+  // Two cards side by side fit here; on a narrow phone they don't.
   await expect(more).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(more).toBeVisible();
   await page.setViewportSize({ width: 640, height: 900 });
   await expect(more).toHaveCount(0);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the switch's card when the account can't be read, 320 ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await stub(page);
+    await open(page, "/dev/near-you?unread=1", theme);
+    await switchTheme(page, theme);
+    await expect(page.getByText("Couldn't check whether you're being suggested.")).toBeVisible();
+    for (const name of ["Turn off", "Retry"]) {
+      expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    }
+    await noSideways(page);
+    await clean(page);
+    await page.locator("div.switch-row").locator("..").screenshot({ path: `${shots}/setting-unread-${theme}.png` });
+  });
+}
 
 test("the switch that is off is drawn in the outline colour", async ({ page }) => {
   await stub(page);

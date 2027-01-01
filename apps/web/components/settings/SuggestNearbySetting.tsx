@@ -1,7 +1,7 @@
 "use client";
 // "Suggest me to players nearby" (users/{uid}.suggestNearby, off unless turned on), saved through the API.
 import type { User } from "firebase/auth";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { callApi, problem } from "@/lib/client";
 import { useLiveDoc } from "@/lib/live";
 import { useAuth } from "../AuthProvider";
@@ -33,12 +33,17 @@ const About = () => (
 
 /**
  * The switch itself; [saved] is the stored value, shown ahead of the save and back again if it fails.
- * [loading] holds it off and disabled while the account is read again.
+ * [loading] holds it off and disabled while the account is read again; [takeFocus] puts the cursor on it when
+ * the button that brought it here is gone.
  */
-export function SuggestNearbyCard({ user, saved, line, loading = false }: { user: User; saved: boolean; line: string | null; loading?: boolean }) {
+export function SuggestNearbyCard({ user, saved, line, loading = false, takeFocus = false }: { user: User; saved: boolean; line: string | null; loading?: boolean; takeFocus?: boolean }) {
   const [asked, setAsked] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (takeFocus && !loading && document.activeElement === document.body) input.current?.focus();
+  }, [takeFocus, loading]);
   // Saved: follow the stored value again.
   useEffect(() => {
     if (!busy && asked === saved) setAsked(null);
@@ -61,7 +66,7 @@ export function SuggestNearbyCard({ user, saved, line, loading = false }: { user
     <div className="card">
       <label className="switch-row">
         <About />
-        <input type="checkbox" role="switch" checked={on} disabled={busy || loading} onChange={(e) => void set(e.target.checked)} />
+        <input ref={input} type="checkbox" role="switch" checked={on} disabled={busy || loading} onChange={(e) => void set(e.target.checked)} />
       </label>
       {on && line && (
         <p className="suggest-line small">
@@ -75,9 +80,14 @@ export function SuggestNearbyCard({ user, saved, line, loading = false }: { user
 }
 
 /** The account couldn't be read, so the switch's state is unknown: turning it off must still be possible. */
-function SuggestNearbyUnread({ user, onOff, onRetry }: { user: User; onOff: () => void; onRetry: () => void }) {
+export function SuggestNearbyUnread({ user, retried = false, onOff, onRetry }: { user: User; retried?: boolean; onOff: () => void; onRetry: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // A Retry that failed again: back to the button that was pressed.
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (retried && document.activeElement === document.body) retry.current?.focus();
+  }, [retried]);
   async function turnOff() {
     setBusy(true);
     setError("");
@@ -90,16 +100,16 @@ function SuggestNearbyUnread({ user, onOff, onRetry }: { user: User; onOff: () =
     }
   }
   return (
-    <div className="card">
+    <div className="card stack">
       <div className="switch-row">
         <About />
       </div>
       <ErrorNote>Couldn&apos;t check whether you&apos;re being suggested.</ErrorNote>
       <div className="form-actions">
-        <Button size="small" loading={busy} onClick={() => void turnOff()}>
+        <Button loading={busy} onClick={() => void turnOff()}>
           Turn off
         </Button>
-        <Button size="small" onClick={onRetry}>
+        <Button ref={retry} onClick={onRetry}>
           Retry
         </Button>
       </div>
@@ -115,10 +125,10 @@ function SuggestNearbyAccount({ user, retried, onRetry }: { user: User; retried:
   // Turned off without having been read: known to be off from then on.
   const [turnedOff, setTurnedOff] = useState(false);
   const line = profile ? suggestLine(profile) : null;
-  if (doc.data !== undefined) return <SuggestNearbyCard user={user} saved={doc.data?.suggestNearby === true} line={line} />;
-  if (turnedOff) return <SuggestNearbyCard user={user} saved={false} line={line} />;
-  if (doc.error) return <SuggestNearbyUnread user={user} onOff={() => setTurnedOff(true)} onRetry={onRetry} />;
-  return retried ? <SuggestNearbyCard user={user} saved={false} line={null} loading /> : null;
+  if (doc.data !== undefined) return <SuggestNearbyCard user={user} saved={doc.data?.suggestNearby === true} line={line} takeFocus={retried} />;
+  if (turnedOff) return <SuggestNearbyCard user={user} saved={false} line={line} takeFocus />;
+  if (doc.error) return <SuggestNearbyUnread user={user} retried={retried} onOff={() => setTurnedOff(true)} onRetry={onRetry} />;
+  return retried ? <SuggestNearbyCard user={user} saved={false} line={null} loading takeFocus /> : null;
 }
 
 export function SuggestNearbySetting() {

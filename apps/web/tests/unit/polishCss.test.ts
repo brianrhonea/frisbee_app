@@ -23,6 +23,11 @@ describe.each(themeNames)("the switch that is off, %s", (theme) => {
   });
 });
 
+it.each(themeNames)("the user menu's switch that is off stands out too, %s", (theme) => {
+  const track = resolveColor(decl(rule("components/ui/ui.css", ".ui-menu-switch"), "background")!, theme)!;
+  expect(contrast(track, themes[theme]["--card"]!)).toBeGreaterThanOrEqual(3);
+});
+
 it("the route map's space is field-coloured while it loads", () => {
   expect(decl(rule("components/workout/route_map.css", ".route-slot"), "background")).toBe("var(--field)");
 });
