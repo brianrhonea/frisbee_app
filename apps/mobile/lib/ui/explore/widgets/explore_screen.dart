@@ -851,30 +851,72 @@ class _Shortcuts extends StatelessWidget {
         () => context.go(Routes.createGroup),
       ),
     ];
-    final c = AppColors.of(context);
     return SectionCard(
       title: 'Jump in',
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (icon, title, subtitle, onTap) in items)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              minLeadingWidth: 0,
-              leading: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(controlRadius),
-                ),
-                child: Icon(icon, size: 19, color: c.ink),
-              ),
-              title: Text(title, style: AppText.label),
-              subtitle: Text(subtitle, style: AppText.caption),
+          for (final (i, (icon, title, subtitle, onTap)) in items.indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _ShortcutButton(
+              icon: icon,
+              title: title,
+              subtitle: subtitle,
               onTap: onTap,
             ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// One Jump in option: an outlined button, as the website's.
+class _ShortcutButton extends StatelessWidget {
+  const _ShortcutButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: c.field,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
+          side: BorderSide(color: c.border2, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 4,
+          ),
+          minLeadingWidth: 0,
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(controlRadius),
+            ),
+            child: Icon(icon, size: 19, color: c.ink),
+          ),
+          title: Text(title, style: AppText.label),
+          subtitle: Text(subtitle, style: AppText.caption),
+          trailing: Icon(Icons.chevron_right, color: c.muted),
+          onTap: onTap,
+        ),
       ),
     );
   }
