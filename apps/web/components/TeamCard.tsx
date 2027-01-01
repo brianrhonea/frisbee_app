@@ -100,9 +100,18 @@ export function TeamCard({ id, name, kind = "team", division, level, city, membe
                     <TeamLogo name={t.name} size={32} />
                   </span>
                   <span className="team-card-team">
-                    <b>{t.name}</b>
-                    <small>{divisionLabels[t.division ?? ""]}</small>
-                    {t.mine ? <small className="team-card-mine">You&apos;re on it</small> : null}
+                    <span className="team-card-team-name">
+                      <b>{t.name}</b>
+                      <small>{divisionLabels[t.division ?? ""]}</small>
+                    </span>
+                    {t.mine ? (
+                      <small className="team-card-mine">
+                        <svg {...svg} strokeWidth={3}>
+                          <path d="M5 12l5 5L20 7" />
+                        </svg>
+                        You&apos;re on it
+                      </small>
+                    ) : null}
                   </span>
                   <svg {...svg} width={20} height={20}>
                     <path d="M9 6l6 6-6 6" />

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { axeViolations, describeViolations, openMember, switchTheme } from "./helpers";
-import { setLinkedTeams, teamIdByName } from "./worldApi";
+import { setLinkedTeams, teamIdByName, world } from "./worldApi";
 
 // Cover cards (COV-2/4/6): Discover search results and My teams at 375 and 1280 px, light and dark, saved to
 // review/web/cover-cards/. Needs the world (emulators + API, tests/e2e/world/start.md); it skips when the
@@ -41,7 +41,7 @@ for (const size of sizes) {
   });
 
   test(`My teams shows cover cards at ${size.width}`, async ({ page }) => {
-    await setLinkedTeams(await teamIdByName(community), { "linked-a": "Cascade Linked A", "linked-b": "Cascade Linked Team With A Longer Name B" });
+    await setLinkedTeams(await teamIdByName(community), { [world().teamId]: "Seattle Sidewinders", "linked-b": "Cascade Linked Team With A Longer Name B" });
     await page.setViewportSize(size);
     await openMember(page, "/teams", "light");
     const cards = page.locator(".cover-card");
@@ -55,6 +55,7 @@ for (const size of sizes) {
     await toggle.click();
     const linked = page.locator(".team-card-teams a:visible").first();
     await expect(linked).toBeVisible();
+    await expect(page.locator(".team-card-teams a", { hasText: "Seattle Sidewinders" })).toContainText("You're on it");
     expect((await linked.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 

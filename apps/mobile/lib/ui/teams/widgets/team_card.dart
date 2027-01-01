@@ -255,22 +255,38 @@ class _TeamCardState extends State<TeamCard> {
             TeamInitials(name: t.name, kind: TeamKind.team, size: 32),
             const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              // The tick goes under the name when they don't fit side by side.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.sm,
                 children: [
-                  Text(t.name, style: AppText.label.copyWith(color: c.ink)),
-                  Text(
-                    t.division.label,
-                    style: AppText.caption.copyWith(color: c.muted),
-                  ),
-                  // Under the name, so a long name or big text keeps its room.
-                  if (widget.isOn?.call(t.id) ?? false)
-                    Text(
-                      "You're on it",
-                      style: AppText.caption.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: c.accent,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.name, style: AppText.label.copyWith(color: c.ink)),
+                      Text(
+                        t.division.label,
+                        style: AppText.caption.copyWith(color: c.muted),
                       ),
+                    ],
+                  ),
+                  if (widget.isOn?.call(t.id) ?? false)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check, size: 16, color: c.positive),
+                        const SizedBox(width: AppSpace.xs),
+                        Flexible(
+                          child: Text(
+                            "You're on it",
+                            style: AppText.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: c.positive,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),

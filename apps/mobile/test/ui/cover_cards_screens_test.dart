@@ -228,6 +228,18 @@ void main() {
             'x2': LinkedTeam(id: 'x2', name: 'Front Range Open'),
           },
         ),
+        // One of the club's teams, which the user is on.
+        Team(
+          id: 'x1',
+          name: 'Front Range Fury',
+          division: Division.mixed,
+          level: CompetitionLevel.club,
+          ownerId: me,
+          members: {me: TeamRole.owner},
+          orgId: 'o1',
+          orgName: 'Front Range Ultimate',
+          orgLinked: true,
+        ),
       ];
       for (final t in all) {
         teams.teams[t.id] = t;
