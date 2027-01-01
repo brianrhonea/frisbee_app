@@ -107,9 +107,8 @@ class GeolocatorLocationService implements LocationService {
   );
 
   @override
-  Stream<LocationFix> track() => Geolocator.getPositionStream(
-    locationSettings: _settings(),
-  ).map(_fix);
+  Stream<LocationFix> track() =>
+      Geolocator.getPositionStream(locationSettings: _settings()).map(_fix);
 
   LocationSettings _settings() => switch (defaultTargetPlatform) {
     TargetPlatform.android => AndroidSettings(

@@ -71,13 +71,11 @@ class NearbyListing {
 
   static TeamListing _listing(String id, Map<Object?, Object?> m) {
     String text(String key) => m[key] is String ? m[key] as String : '';
-    final kind =
-        TeamKind.values.asNameMap()[text('kind')] ?? TeamKind.team;
+    final kind = TeamKind.values.asNameMap()[text('kind')] ?? TeamKind.team;
     return TeamListing(
       id: id,
       name: text('name'),
-      division:
-          Division.values.asNameMap()[text('division')] ?? Division.mixed,
+      division: Division.values.asNameMap()[text('division')] ?? Division.mixed,
       level:
           CompetitionLevel.values.asNameMap()[text('level')] ??
           CompetitionLevel.club,

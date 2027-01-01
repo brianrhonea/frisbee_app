@@ -64,7 +64,7 @@ class _SuggestNearbyGroupState extends State<SuggestNearbyGroup> {
               leading: ExcludeSemantics(
                 child: SizedBox(
                   width: 32,
-                  child: Icon(Icons.info_outline, size: 18, color: c.accent),
+                  child: Icon(Icons.place_outlined, size: 18, color: c.accent),
                 ),
               ),
               title: Text(line),

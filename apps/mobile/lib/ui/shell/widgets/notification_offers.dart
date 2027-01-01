@@ -40,11 +40,8 @@ class _NotificationOffersState extends State<NotificationOffers> {
   bool _clear = false;
   AppLifecycleListener? _lifecycle;
 
-  Listenable get _changes => Listenable.merge([
-    vm,
-    vm.answerPushOffer,
-    vm.answerTeamOffer,
-  ]);
+  Listenable get _changes =>
+      Listenable.merge([vm, vm.answerPushOffer, vm.answerTeamOffer]);
   late final Listenable _listening = _changes;
 
   @override

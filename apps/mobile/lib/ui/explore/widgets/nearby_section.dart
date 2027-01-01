@@ -104,11 +104,7 @@ class _NearbySectionState extends State<NearbySection> {
       ],
       NearbyStatus.firstVisit => [_FirstVisit(viewModel: vm)],
       NearbyStatus.offline => [
-        ErrorState(
-          title: "You're offline",
-          error: vm.error,
-          onRetry: vm.retry,
-        ),
+        ErrorState(title: "You're offline", error: vm.error, onRetry: vm.retry),
       ],
       NearbyStatus.error => [ErrorState(error: vm.error, onRetry: vm.retry)],
       NearbyStatus.ready when page == null => const [],
@@ -241,7 +237,11 @@ class _LocationBar extends StatelessWidget {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.title, required this.text, required this.actions});
+  const _Panel({
+    required this.title,
+    required this.text,
+    required this.actions,
+  });
 
   final String title;
   final String text;
@@ -282,8 +282,7 @@ class _FirstVisit extends StatelessWidget {
     final c = AppColors.of(context);
     return _Panel(
       title: 'Find ultimate near you',
-      text:
-          'Pick a place to see communities, teams and athletes around it.',
+      text: 'Pick a place to see communities, teams and athletes around it.',
       actions: [
         // Looks like the field it opens.
         OutlinedButton.icon(
@@ -298,10 +297,7 @@ class _FirstVisit extends StatelessWidget {
           label: const Text('City or ZIP code'),
         ),
         const SizedBox(height: AppSpace.md),
-        UseCurrentLocation(
-          viewModel: viewModel,
-          miles: () => viewModel.miles,
-        ),
+        UseCurrentLocation(viewModel: viewModel, miles: () => viewModel.miles),
         const SizedBox(height: AppSpace.md),
         Text(
           locationPrivacyNote,

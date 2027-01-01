@@ -339,6 +339,19 @@ void main() {
       expect(vm.page, isNotNull);
     });
 
+    test('a failed re-read of the place keeps the page', () async {
+      location.access = LocationAccess.denied;
+      hometown('Boulder, CO');
+      repo.resolutions['Boulder, CO'] = boulder;
+      final vm = build();
+      await vm.opened();
+      repo.resolveError = offline;
+      hometown('Golden, CO');
+      await vm.opened();
+      expect(vm.status, NearbyStatus.ready);
+      expect(vm.place, boulder);
+    });
+
     test('no API: nothing at all', () async {
       repo.available = false;
       final vm = build();
@@ -417,10 +430,7 @@ void main() {
       ]) {
         expect(result, isA<Error<void>>());
       }
-      expect(
-        ['c1', 'c2', 't1', 'a1'].map(vm.doneFor),
-        everyElement(isNull),
-      );
+      expect(['c1', 'c2', 't1', 'a1'].map(vm.doneFor), everyElement(isNull));
       expect(vm.busy('c1'), isFalse);
     });
 

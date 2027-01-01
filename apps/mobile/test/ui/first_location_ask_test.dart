@@ -173,9 +173,7 @@ void main() {
     });
 
     testWidgets('not while the app is in the background', (tester) async {
-      tester.binding.handleAppLifecycleStateChanged(
-        AppLifecycleState.inactive,
-      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await pump(tester);
       expect(location.requests, 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

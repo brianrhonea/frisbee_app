@@ -59,11 +59,7 @@ enum NearbyKind {
       teams => listings(page.teams, follow: true),
       athletes => [
         for (final a in page.athletes.take(limit ?? page.athletes.length))
-          NearbyAthleteCard(
-            key: ValueKey(a.uid),
-            viewModel: vm,
-            athlete: a,
-          ),
+          NearbyAthleteCard(key: ValueKey(a.uid), viewModel: vm, athlete: a),
       ],
     };
   }
@@ -304,8 +300,7 @@ class NearbyListingCard extends StatelessWidget {
                   ? 'Ask to join'
                   : 'Join',
               outlined: !follow && t.requiresApproval,
-              send: () =>
-                  follow ? viewModel.followTeam(t) : viewModel.join(t),
+              send: () => follow ? viewModel.followTeam(t) : viewModel.join(t),
             ),
           ),
         ],

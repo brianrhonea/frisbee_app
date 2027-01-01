@@ -287,6 +287,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                     minimumSize: const Size(48, 48),
                     padding: EdgeInsets.zero,
                     textStyle: AppText.caption,
+                    foregroundColor: c.accent,
                   ),
                   onPressed: () =>
                       (widget.openLink ??

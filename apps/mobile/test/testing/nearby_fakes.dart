@@ -48,11 +48,7 @@ NearbyListing team(
 );
 
 const sam = NearbyAthlete(uid: 'a1', name: 'Sam Ortiz', place: 'Denver, CO');
-const priya = NearbyAthlete(
-  uid: 'a2',
-  name: 'Priya Nair',
-  place: 'Denver, CO',
-);
+const priya = NearbyAthlete(uid: 'a2', name: 'Priya Nair', place: 'Denver, CO');
 
 /// The mockups' Denver.
 NearbyPage denverPage({Place place = denver, int miles = 25}) => NearbyPage(

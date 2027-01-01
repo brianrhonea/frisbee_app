@@ -9,20 +9,32 @@ import 'package:frisbee_app/data/services/user_cache_guard.dart';
 import 'package:frisbee_app/domain/models/nearby.dart';
 import 'package:frisbee_app/domain/models/team.dart';
 import 'package:frisbee_app/utils/result.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../testing/api_fakes.dart';
 import '../testing/nearby_fakes.dart';
 
+/// Device settings held in memory.
+class _Prefs implements SharedPreferencesService {
+  final values = <String, String>{};
+
+  @override
+  Future<String?> getString(String key) async => values[key];
+
+  @override
+  Future<void> setString(String key, String value) async => values[key] = value;
+
+  @override
+  Future<void> remove(String key) async => values.remove(key);
+}
+
 void main() {
+  late _Prefs prefs;
   late FakeApi api;
   late Directory dir;
   late DateTime now;
 
   setUp(() {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
+    prefs = _Prefs();
     api = FakeApi();
     dir = Directory.systemTemp.createTempSync('nearby_repository_test');
     now = DateTime(2027, 1, 1, 12);
@@ -37,7 +49,7 @@ void main() {
           now: () => now,
           maxAge: const Duration(days: 3650),
         ),
-        prefs: SharedPreferencesService(),
+        prefs: prefs,
         suggestField: field,
       );
 
@@ -150,17 +162,16 @@ void main() {
     final none = NearbyRepositoryApi(
       api: null,
       cache: JsonCache(root: () async => dir),
-      prefs: SharedPreferencesService(),
+      prefs: prefs,
     );
     expect(none.available, isFalse);
   });
 
   group('the profile Location', () {
-    PlaceMatch m(String label, [String detail = 'United States']) =>
-        PlaceMatch(
-          place: Place(id: label, label: label),
-          detail: detail,
-        );
+    PlaceMatch m(String label, [String detail = 'United States']) => PlaceMatch(
+      place: Place(id: label, label: label),
+      detail: detail,
+    );
     String? match(String text, List<PlaceMatch> matches) =>
         NearbyRepositoryApi.matchPlace(text, matches)?.label;
 
@@ -245,9 +256,7 @@ void main() {
         'place': {'id': 'p1', 'label': 'Denver, CO'},
       });
       final r = repo();
-      final place = ok(
-        await r.nearestPlace(lat: 39.739236, lng: -104.990251),
-      );
+      final place = ok(await r.nearestPlace(lat: 39.739236, lng: -104.990251));
       await r.saveChoice('u1', NearbyChoice(place: place, locatedAt: now));
       final written = [
         for (final f in dir.listSync(recursive: true).whereType<File>())

@@ -189,6 +189,9 @@ class NearbyViewModel extends ChangeNotifier {
         _status = NearbyStatus.firstVisit;
         _changed();
       case _Failed(:final error):
+        // What shows beats an error, unless the endpoint has gone.
+        if (_page != null && !_missing(error)) return;
+        _page = null;
         _fail(error);
     }
   }
@@ -377,7 +380,10 @@ class NearbyViewModel extends ChangeNotifier {
     final me = _auth.currentUser;
     if (me == null) return Result.error(Exception('Not signed in'));
     if (t.requiresApproval) {
-      return _outcome(await _teams.requestToJoin(t.id, me), NearbyDone.requested);
+      return _outcome(
+        await _teams.requestToJoin(t.id, me),
+        NearbyDone.requested,
+      );
     }
     return _outcome(await _teams.joinGroup(t.id, me), NearbyDone.joined);
   });

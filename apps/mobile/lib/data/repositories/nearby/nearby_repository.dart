@@ -81,25 +81,26 @@ class NearbyRepositoryApi implements NearbyRepository {
   bool get available => _api != null;
 
   @override
-  Future<Result<List<PlaceMatch>>> searchPlaces(String query) => guard(() async {
-    var q = query.trim();
-    if (q.length > placeQueryMax) q = q.substring(0, placeQueryMax).trim();
-    if (q.length < placeQueryMin) return const <PlaceMatch>[];
-    final json = await _api.required.send(
-      'GET',
-      Uri(path: '/v1/places', queryParameters: {'q': q}).toString(),
-    );
-    return [
-      for (final m in (json['places'] as List?) ?? const [])
-        if (Place.fromJson(m) case final place?)
-          PlaceMatch(
-            place: place,
-            detail: (m as Map)['detail'] is String
-                ? m['detail'] as String
-                : '',
-          ),
-    ];
-  });
+  Future<Result<List<PlaceMatch>>> searchPlaces(String query) =>
+      guard(() async {
+        var q = query.trim();
+        if (q.length > placeQueryMax) q = q.substring(0, placeQueryMax).trim();
+        if (q.length < placeQueryMin) return const <PlaceMatch>[];
+        final json = await _api.required.send(
+          'GET',
+          Uri(path: '/v1/places', queryParameters: {'q': q}).toString(),
+        );
+        return [
+          for (final m in (json['places'] as List?) ?? const [])
+            if (Place.fromJson(m) case final place?)
+              PlaceMatch(
+                place: place,
+                detail: (m as Map)['detail'] is String
+                    ? m['detail'] as String
+                    : '',
+              ),
+        ];
+      });
 
   /// Two decimals, about a kilometre: all that leaves the device.
   static double _rounded(double degrees) => (degrees * 100).round() / 100;
@@ -176,30 +177,67 @@ class NearbyRepositoryApi implements NearbyRepository {
     if (region != null) region = _states[region] ?? region;
     final found = [
       for (final m in matches)
-        if (plain(m.place.label).split(', ') case [final c, ...final rest]
-            when c == city && (region == null || rest.join(', ') == region))
+        if (plain(m.place.label).split(', ') case [
+          final c,
+          ...final rest,
+        ] when c == city && (region == null || rest.join(', ') == region))
           m.place,
     ];
     return found.length == 1 ? found.single : null;
   }
 
   static const _states = {
-    'alabama': 'al', 'alaska': 'ak', 'arizona': 'az', 'arkansas': 'ar',
-    'california': 'ca', 'colorado': 'co', 'connecticut': 'ct',
-    'delaware': 'de', 'district of columbia': 'dc', 'florida': 'fl',
-    'georgia': 'ga', 'hawaii': 'hi', 'idaho': 'id', 'illinois': 'il',
-    'indiana': 'in', 'iowa': 'ia', 'kansas': 'ks', 'kentucky': 'ky',
-    'louisiana': 'la', 'maine': 'me', 'maryland': 'md',
-    'massachusetts': 'ma', 'michigan': 'mi', 'minnesota': 'mn',
-    'mississippi': 'ms', 'missouri': 'mo', 'montana': 'mt',
-    'nebraska': 'ne', 'nevada': 'nv', 'new hampshire': 'nh',
-    'new jersey': 'nj', 'new mexico': 'nm', 'new york': 'ny',
-    'north carolina': 'nc', 'north dakota': 'nd', 'ohio': 'oh',
-    'oklahoma': 'ok', 'oregon': 'or', 'pennsylvania': 'pa',
-    'rhode island': 'ri', 'south carolina': 'sc', 'south dakota': 'sd',
-    'tennessee': 'tn', 'texas': 'tx', 'utah': 'ut', 'vermont': 'vt',
-    'virginia': 'va', 'washington': 'wa', 'west virginia': 'wv',
-    'wisconsin': 'wi', 'wyoming': 'wy',
+    'alabama': 'al',
+    'alaska': 'ak',
+    'arizona': 'az',
+    'arkansas': 'ar',
+    'california': 'ca',
+    'colorado': 'co',
+    'connecticut': 'ct',
+    'delaware': 'de',
+    'district of columbia': 'dc',
+    'florida': 'fl',
+    'georgia': 'ga',
+    'hawaii': 'hi',
+    'idaho': 'id',
+    'illinois': 'il',
+    'indiana': 'in',
+    'iowa': 'ia',
+    'kansas': 'ks',
+    'kentucky': 'ky',
+    'louisiana': 'la',
+    'maine': 'me',
+    'maryland': 'md',
+    'massachusetts': 'ma',
+    'michigan': 'mi',
+    'minnesota': 'mn',
+    'mississippi': 'ms',
+    'missouri': 'mo',
+    'montana': 'mt',
+    'nebraska': 'ne',
+    'nevada': 'nv',
+    'new hampshire': 'nh',
+    'new jersey': 'nj',
+    'new mexico': 'nm',
+    'new york': 'ny',
+    'north carolina': 'nc',
+    'north dakota': 'nd',
+    'ohio': 'oh',
+    'oklahoma': 'ok',
+    'oregon': 'or',
+    'pennsylvania': 'pa',
+    'rhode island': 'ri',
+    'south carolina': 'sc',
+    'south dakota': 'sd',
+    'tennessee': 'tn',
+    'texas': 'tx',
+    'utah': 'ut',
+    'vermont': 'vt',
+    'virginia': 'va',
+    'washington': 'wa',
+    'west virginia': 'wv',
+    'wisconsin': 'wi',
+    'wyoming': 'wy',
   };
 
   @override
@@ -228,7 +266,6 @@ class NearbyRepositoryApi implements NearbyRepository {
       _suggestField(uid).map((v) => v == true);
 
   @override
-  Future<Result<void>> setSuggestNearby(bool on) => guard(
-    () => _api.required.put('/v1/me/suggest-nearby', {'on': on}),
-  );
+  Future<Result<void>> setSuggestNearby(bool on) =>
+      guard(() => _api.required.put('/v1/me/suggest-nearby', {'on': on}));
 }

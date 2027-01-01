@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frisbee_app/data/repositories/calendar/calendar_repository.dart';
 import 'package:frisbee_app/data/repositories/notification/notification_repository.dart';
+import 'package:frisbee_app/data/repositories/nearby/nearby_repository.dart';
 import 'package:frisbee_app/data/repositories/auth/auth_repository.dart';
 import 'package:frisbee_app/data/repositories/personal/personal_repository.dart';
 import 'package:frisbee_app/data/repositories/chat/chat_repository.dart';
@@ -64,6 +65,9 @@ Future<AppFakes> pumpFullApp(
   /// Wraps the app in the cold-start intro, as main.dart does, and leaves
   /// the clock to the test (nothing is settled).
   bool intro = false,
+
+  /// Provides "Near you"; without it there is no section and no ask.
+  NearbyRepository? nearby,
 }) async {
   final location = FakeLocationService();
   late FakeUserPostRepository userPosts;
@@ -149,6 +153,7 @@ Future<AppFakes> pumpFullApp(
         ),
         Provider<YouTubeInfoService>.value(value: FakeYouTubeInfoService()),
         Provider<LocationService>.value(value: location),
+        if (nearby != null) Provider<NearbyRepository>.value(value: nearby),
         ChangeNotifierProvider<WorkoutRecorder>(
           create: (_) => WorkoutRecorder(location: location),
         ),
