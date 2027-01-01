@@ -56,7 +56,7 @@ export interface NearbyListing {
   place: string;
   /** Whole miles between the two cities; null when it's the same city (the card shows no distance). */
   miles: number | null;
-  /** Present when the member already asked to join: the card shows "Requested". */
+  /** Present when the member already asked to join this community (never on a team, whose button follows): the card shows "Requested". */
   requested?: true;
 }
 

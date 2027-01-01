@@ -193,7 +193,7 @@ export class NearbyService {
       // A group that approves who joins never shows where it meets.
       if (listing.requiresApproval === true) delete view.location;
       const miles = place.id === from.id ? null : Math.max(1, Math.round(distance));
-      out.push({ listing: view, place: place.label, miles, ...(asked[i] && { requested: true as const }), distance });
+      out.push({ listing: view, place: place.label, miles, ...(group && asked[i] && { requested: true as const }), distance });
     });
     return out.sort((a, b) => a.distance - b.distance || a.listing.id.localeCompare(b.listing.id)).map(({ distance: _distance, ...l }) => l);
   }

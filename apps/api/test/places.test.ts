@@ -247,6 +247,10 @@ describe("the shipped list", () => {
 
   it("narrows a search by a state or country, half typed or not", () => {
     expect(list.search("Portland, ME")[0]!.label).toBe("Portland, ME");
+    // Written out, a city is the one answer: clients place a profile's Location only then.
+    expect(list.search("New York, NY").map((p) => p.label)).toEqual(["New York City, NY"]);
+    expect(list.search("Washington, DC").map((p) => p.label)).toEqual(["Washington, DC"]);
+    expect(list.search("Springfield, M").length).toBeGreaterThan(1);
     expect(list.search("portland, ma")[0]!.label).toBe("Portland, ME");
     expect(list.search("boulder co")[0]!.label).toBe("Boulder, CO");
     expect(list.search("london, canada")[0]!.label).toBe("London, Canada");

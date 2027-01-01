@@ -279,7 +279,13 @@ export class PlaceIndex {
     const [name, ...others] = typed.split(",").map(fold);
     const rest = others.filter(Boolean);
     if (!name) return [];
-    if (rest.length > 0) return this.searchNames(name, rest.slice(0, 3));
+    if (rest.length > 0) {
+      // "New York, NY" written out is that city alone, not also New York Mills: a profile's Location is looked
+      // up here and used only when one place answers.
+      const meant = this.resolve(typed);
+      if (meant) return [{ id: meant.id, label: meant.label, detail: this.detail(meant.index) }];
+      return this.searchNames(name, rest.slice(0, 3));
+    }
     let words = name.split(" ");
     const qualifiers: string[] = [];
     // "boulder co": when nothing is called that, the last word narrows it.

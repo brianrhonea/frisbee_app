@@ -175,7 +175,7 @@ describe("GET /v1/me/nearby", () => {
     expect(res.headers["cache-control"]).toBe("private, no-store");
   });
 
-  it("says when the caller has already asked to join, read fresh, and only to them", async () => {
+  it("says when the caller has already asked to join a community (never a team), read fresh, and only to them", async () => {
     s.community("c1", "Denver, CO", { requiresApproval: true });
     s.team("t1", "Denver, CO", { allowJoinRequests: true });
     const requested = async (uid = "me") => {
@@ -186,10 +186,10 @@ describe("GET /v1/me/nearby", () => {
     // No time passes: the candidates are cached, the request is not.
     s.store.put("teams/c1/joinRequests/me", { name: "Me", createdAt: "2027-01-01T00:00:00.000Z" });
     s.store.put("teams/t1/joinRequests/me", { name: "Me" });
-    expect(await requested()).toEqual([true, true]);
+    expect(await requested()).toEqual([true, undefined]);
     expect(await requested("other")).toEqual([undefined, undefined]);
     s.store.docs.delete("teams/c1/joinRequests/me");
-    expect(await requested()).toEqual([undefined, true]);
+    expect(await requested()).toEqual([undefined, undefined]);
   });
 
   it("looks no farther than 500 miles", async () => {
