@@ -297,6 +297,19 @@ void main() {
       expect(find.text('Too many. Wait a minute.'), findsOneWidget);
     });
 
+    testWidgets('an unfinished account: its refusal, not asked again', (
+      tester,
+    ) async {
+      repo.nearbyError = const ApiException(
+        accountIncompleteCode,
+        'Finish setting up your account.',
+      );
+      await pump(tester);
+      expect(find.text('Finish setting up your account.'), findsOneWidget);
+      await tester.pump(const Duration(minutes: 1));
+      expect(repo.loads, hasLength(1));
+    });
+
     testWidgets('offline', (tester) async {
       repo.nearbyError = _offline;
       await pump(tester);
