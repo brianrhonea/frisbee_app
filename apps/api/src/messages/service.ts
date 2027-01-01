@@ -411,7 +411,7 @@ export class ConversationService {
       if (!message) throw noMessage();
       // Clearing one is always allowed.
       if (emoji && blocked) throw new ApiError("permission_denied", blockedMessage);
-      if (emoji && awaiting(conv, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to react.");
+      if (emoji && unanswered(conv, caller.uid)) throw new ApiError("failed_precondition", "Accept the request to react.");
       const reactions = emoji ? { ...mapOf(message.reactions), [caller.uid]: emoji } : without(message.reactions, caller.uid);
       tx.update(p.message(id, messageId), { reactions });
     });

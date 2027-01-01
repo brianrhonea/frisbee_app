@@ -505,7 +505,11 @@ void main() {
 
       await tester.tap(inRow('Sam Ortiz', 'Remove'));
       await tester.pumpAndSettle();
-      expect(find.text('Remove follower?'), findsOneWidget);
+      expect(find.text('Remove Sam Ortiz?'), findsOneWidget);
+      expect(
+        find.text("They'll stop following you. They can follow you again."),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(world.follows.removedFollowers, isEmpty);

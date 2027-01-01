@@ -335,14 +335,14 @@ describe("the list", () => {
     api(lists(listPage({ mutual: [], mutualCount: 0, people: [] })));
     view();
     expect(within(dialog()).getByRole("status")).toHaveTextContent("Loading…");
-    expect(await within(dialog()).findByText("Maya has no followers yet.")).toBeInTheDocument();
+    expect(await within(dialog()).findByText("Maya has no followers to show yet.")).toBeInTheDocument();
   });
 
   it("says when Following is empty", async () => {
     pathname = "/players/maya/following";
     api(lists(listPage({ mutual: [], mutualCount: 0, people: [] })));
     view();
-    expect(await within(dialog()).findByText("Maya isn't following anyone yet.")).toBeInTheDocument();
+    expect(await within(dialog()).findByText("Maya has no one to show here yet.")).toBeInTheDocument();
   });
 
   it("an error offers a retry that reads again", async () => {
@@ -668,7 +668,7 @@ describe("your own followers", () => {
   it("says when you have none", async () => {
     api(lists(listPage({ mutual: [], mutualCount: 0, people: [] })));
     open();
-    expect(await within(dialog()).findByText("No followers yet.")).toBeInTheDocument();
+    expect(await within(dialog()).findByText("People who follow you show here.")).toBeInTheDocument();
   });
 
   it("your own Following address goes to the settings list", () => {

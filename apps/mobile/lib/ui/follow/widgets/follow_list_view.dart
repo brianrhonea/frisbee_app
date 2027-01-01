@@ -24,6 +24,7 @@ class FollowListView extends StatefulWidget {
     required this.viewModel,
     required this.ownList,
     required this.firstName,
+    this.ownPrivate = false,
     this.connectivity,
   });
 
@@ -34,6 +35,9 @@ class FollowListView extends StatefulWidget {
 
   /// The player's first name, for what an empty or private list says.
   final String firstName;
+
+  /// The member's own profile is private: someone removed has to ask.
+  final bool ownPrivate;
 
   final ConnectivityService? connectivity;
 
@@ -93,8 +97,9 @@ class _FollowListViewState extends State<FollowListView>
           context,
           title: 'Unfollow ${p.name}?',
           message: p.isPrivate
-              ? "You'll have to ask again to see their posts."
-              : "Their posts won't show on your Home any more.",
+              ? "Their profile is private, so you'd have to ask to follow "
+                    'again.'
+              : "You won't see their posts on Home.",
           confirmLabel: 'Unfollow',
           destructive: true,
         );
@@ -104,8 +109,11 @@ class _FollowListViewState extends State<FollowListView>
       case FollowRowAction.remove:
         final sure = await confirmDialog(
           context,
-          title: 'Remove follower?',
-          message: '${p.name} will stop following you.',
+          title: 'Remove ${p.name}?',
+          message: widget.ownPrivate
+              ? "They'll stop following you. To follow you again they'd have "
+                    'to ask.'
+              : "They'll stop following you. They can follow you again.",
           confirmLabel: 'Remove',
           destructive: true,
         );
@@ -293,7 +301,7 @@ class _FollowListViewState extends State<FollowListView>
       return EmptyState(
         icon: Icons.search_off,
         title: 'No matches',
-        message: 'No one here matches "${vm.query}".',
+        message: 'No one matches “${vm.query}”.',
       );
     }
     return EmptyState(
@@ -314,8 +322,8 @@ class _FollowListViewState extends State<FollowListView>
           icon: Icons.lock_outline,
           title: 'This profile is private',
           message:
-              'Only approved followers can see who follows '
-              '${widget.firstName} and who ${widget.firstName} follows.',
+              "${widget.firstName}'s followers and following are only shown "
+              'to people they approve.',
         );
       case FollowListProblem.notFound:
         return const EmptyState(

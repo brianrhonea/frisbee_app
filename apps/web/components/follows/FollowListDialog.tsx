@@ -189,7 +189,7 @@ function FollowList({ uid, kind, name, isMe, isPrivate, onClose }: { uid: string
       () => set(p.uid, "none"),
       () => set(p.uid, "requested"),
       () => callApi(user, `/v1/follows/requests/${encodeURIComponent(p.uid)}`, { method: "DELETE" }),
-      `Couldn't take back your request to ${nameOf(p)}.`,
+      `Couldn't cancel your request to ${nameOf(p)}.`,
     );
   }
 
@@ -265,8 +265,14 @@ function FollowList({ uid, kind, name, isMe, isPrivate, onClose }: { uid: string
     content = <LoadingState label={q ? "Searching…" : "Loading…"} />;
   } else if (mutual.length === 0 && people.length === 0 && !page.next) {
     content = (
-      <EmptyState>
-        {q ? `No one matches “${q}”.` : isMe ? "No followers yet." : kind === "followers" ? `${first} has no followers yet.` : `${first} isn't following anyone yet.`}
+      <EmptyState title={q ? "No matches" : kind === "followers" ? "No followers yet" : "Not following any people yet"}>
+        {q
+          ? `No one matches “${q}”.`
+          : isMe
+            ? "People who follow you show here."
+            : kind === "followers"
+              ? `${first} has no followers to show yet.`
+              : `${first} has no one to show here yet.`}
       </EmptyState>
     );
   } else {

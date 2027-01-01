@@ -39,6 +39,7 @@ describe("React in a one-to-one chat", () => {
 
   it.each([
     ["a request the member hasn't accepted", { status: "request", requestedOf: "me" }, []],
+    ["a request the member declined", { status: "declined", requestedOf: "me" }, []],
     ["a blocked chat", {}, ["ben"]],
   ])("is not offered on %s, by button or double-click", async (_name, conv, blocked) => {
     await shown(conv, blocked);

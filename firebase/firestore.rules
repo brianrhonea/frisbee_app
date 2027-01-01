@@ -3213,8 +3213,11 @@ service cloud.firestore {
       // As the API's unanswered(): a request they haven't answered, or
       // declined, whose sender is told nothing.
       function unansweredByMe() {
-        return resource.data.get('requestedOf', null) == uid()
-          && resource.data.get('status', 'accepted') in ['request', 'declined'];
+        return unansweredIn(resource.data);
+      }
+      function unansweredIn(conv) {
+        return conv.get('requestedOf', null) == uid()
+          && conv.get('status', 'accepted') in ['request', 'declined'];
       }
       // Nothing one person does shows the other across a block.
       function noBlock() {
@@ -3340,10 +3343,11 @@ service cloud.firestore {
           && (request.resource.data.text.size() > 0
               || request.resource.data.attachments.size() > 0)
           && request.resource.data.createdAt == request.time;
-        // Anyone in the conversation reacts; across a block, only to clear
-        // their own.
+        // Anyone in the conversation reacts; across a block, or on a request
+        // they haven't accepted, only to clear their own.
         allow update: if accountOk() && inConversation() && reactsOnlyAsMe()
-          && (!(uid() in request.resource.data.get('reactions', {})) || noBlock());
+          && (!(uid() in request.resource.data.get('reactions', {}))
+              || (noBlock() && !unansweredIn(get(convPath()).data)));
         allow delete: if accountOk() && resource.data.authorId == uid();
       }
 
@@ -3355,6 +3359,7 @@ service cloud.firestore {
           && userId == uid()
           && exists(convPath())
           && noBlock()
+          && !unansweredIn(get(convPath()).data)
           && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time;
         allow delete: if accountOk() && userId == uid();

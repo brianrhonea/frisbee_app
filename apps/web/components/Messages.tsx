@@ -530,8 +530,8 @@ function ConversationView({
   // group, their messages aren't shown.
   const other = group ? null : (info.others[0] ?? null);
   const blockedHere = !!other && blocks.hides(other);
-  // The API refuses a reaction across a block (403) and on a request not yet accepted (412).
-  const canReact = !blockedHere && !info.requestForMe;
+  // The API refuses a reaction across a block (403) and on a request not accepted, or declined (412).
+  const canReact = !blockedHere && !info.unanswered;
   const list = (messages.list ?? []).filter(
     (m) => (Number.isNaN(hiddenBefore) || ms(m.createdAt) > hiddenBefore) && !(group && blocks.hides(m.authorId)),
   );

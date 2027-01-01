@@ -46,14 +46,12 @@ class FollowListsViewModel extends ChangeNotifier {
         notifyListeners();
       }, onError: (Object _) {}),
     );
-    if (!isMe) {
-      _subs.add(
-        profileRepository.watchProfile(uid).listen((p) {
-          _profile = p;
-          notifyListeners();
-        }, onError: (Object _) {}),
-      );
-    }
+    _subs.add(
+      profileRepository.watchProfile(uid).listen((p) {
+        _profile = p;
+        notifyListeners();
+      }, onError: (Object _) {}),
+    );
   }
 
   final String uid;
@@ -73,6 +71,9 @@ class FollowListsViewModel extends ChangeNotifier {
   /// Their name; empty until the profile has loaded.
   String get name =>
       isMe ? (_auth.currentUser?.label ?? '') : (_profile?.name ?? '');
+
+  /// Whether their profile is private; false until it has loaded.
+  bool get isPrivate => _profile?.isPrivate ?? false;
 
   String? get username =>
       isMe ? _auth.currentUser?.username : _profile?.username;

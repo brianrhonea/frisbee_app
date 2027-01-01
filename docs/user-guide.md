@@ -734,8 +734,9 @@ from the right (on a computer, as a panel; click outside to close it).
   the owner and people whose role has **Manage team**.
 - **Direct messages** are visible only to the two people in them. Anyone
   signed in can find you by name or @username to message you; your email
-  is never shown. With read receipts off, nobody sees when you've read
-  their messages.
+  is never shown. With read receipts off, the other person doesn't
+  see when you've read their messages; group chats always show who has
+  seen a message.
 - **Your username** is public to anyone signed in, and only you can set
   it.
 - **Chat rooms**, their messages, photos and files are visible only to the

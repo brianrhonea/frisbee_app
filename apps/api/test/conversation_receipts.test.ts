@@ -59,6 +59,16 @@ describe("a declined request", () => {
     }
   });
 
+  it("takes no reaction from whoever declined, but clears one", async () => {
+    store.put(CONV, { ...conv(), status: "declined", requestedOf: "ben" });
+    store.put(`${CONV}/messages/m1`, { authorId: "amy", text: "yo", reactions: { ben: "🔥" } });
+    const react = (emoji: string | null) => call("PUT", `${base}/messages/m1/reaction`, { emoji }, "ben");
+    expect((await react("👍")).statusCode).toBe(412);
+    expect(store.doc(`${CONV}/messages/m1`)?.reactions).toEqual({ ben: "🔥" });
+    expect((await react(null)).statusCode).toBe(204);
+    expect(store.doc(`${CONV}/messages/m1`)?.reactions).toEqual({});
+  });
+
   it("still records the person who sent it", async () => {
     store.put(CONV, { ...conv(), status: "declined", requestedOf: "ben", lastSenderId: "ben" });
     const at = tick();

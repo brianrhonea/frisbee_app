@@ -20,7 +20,10 @@ import '../testing/instant_send_harness.dart';
 import '../testing/moderation_fakes.dart';
 
 void main() {
-  Future<FakeModerationRepository> open(WidgetTester tester) async {
+  Future<FakeModerationRepository> open(
+    WidgetTester tester, {
+    ConversationStatus status = ConversationStatus.accepted,
+  }) async {
     final dms = FakeDirectMessageRepository();
     final auth = FakeAuthRepository(user: testUser);
     final moderation = FakeModerationRepository();
@@ -34,6 +37,15 @@ void main() {
       author: const AppUser(uid: 'jo', displayName: 'Jo Park'),
       text: 'Who drives?',
     );
+    if (status != ConversationStatus.accepted) {
+      dms.conversations['c-1'] = Conversation(
+        id: 'c-1',
+        participants: [testUser.uid, 'jo'],
+        names: {testUser.uid: 'Me', 'jo': 'Jo Park'},
+        status: status,
+        requestedOf: testUser.uid,
+      );
+    }
     final vm = DirectChatViewModel(
       conversationId: 'c-1',
       directMessageRepository: dms,
@@ -83,6 +95,23 @@ void main() {
     expect(react(), findsOneWidget);
     expect(find.text('Reply'), findsOneWidget);
   });
+
+  for (final status in [
+    ConversationStatus.request,
+    ConversationStatus.declined,
+  ]) {
+    testWidgets('no reactions on a message request (${status.name})', (
+      tester,
+    ) async {
+      await open(tester, status: status);
+      await doubleTap(tester);
+      expect(react(), findsNothing);
+      await tester.longPress(find.text('Who drives?'));
+      await tester.pumpAndSettle();
+      expect(react(), findsNothing);
+      expect(find.textContaining('Copy'), findsOneWidget);
+    });
+  }
 
   testWidgets('and not once either has blocked the other', (tester) async {
     final moderation = await open(tester);

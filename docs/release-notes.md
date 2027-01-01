@@ -16,7 +16,7 @@ Firebase project; App Store builds come from `main` and use production.
 - **Deleting your account** also removes anything still waiting to send.
 - **Blocked chats:** reactions and replies are no longer offered where they'd be refused.
 - **A message's long-press menu** scrolls when it doesn't fit (sideways, or very large text).
-- **Notifications after signing out:** the phone stops getting that account's notifications. Before, they could keep coming.
+- **Notifications after signing out:** the phone stops getting that account's notifications, also when it was started offline. Before, they could keep coming.
 - **Searching followers or following:** a search shows up to 50 people and tells you to type more when there may be others.
 
 ## 0.0.122

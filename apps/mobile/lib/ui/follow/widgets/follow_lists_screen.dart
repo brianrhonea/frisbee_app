@@ -97,6 +97,7 @@ class FollowListsScreen extends StatelessWidget {
                 FollowListView(
                   viewModel: vm.followers,
                   ownList: vm.isMe,
+                  ownPrivate: vm.isMe && vm.isPrivate,
                   firstName: firstName,
                   connectivity: connectivity,
                 ),

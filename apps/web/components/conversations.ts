@@ -51,6 +51,8 @@ export function describe(c: Doc<Conversation>, mine: Mine | undefined, me: strin
     title,
     others,
     requestForMe,
+    /** A request they haven't accepted, or declined: the API refuses a reaction. */
+    unanswered: requestForMe || declinedByMe,
     pendingFromMe: c.status !== "accepted" && !!c.requestedOf && c.requestedOf !== me,
     inInbox: listed && !requestForMe && !declinedByMe && !archived && !cleared,
     inRequests: requestForMe && listed,

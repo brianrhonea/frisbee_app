@@ -271,7 +271,8 @@ class _MessageThreadViewState extends State<MessageThreadView>
     context.push(Routes.personOver(uid));
   }
 
-  bool _canReply(ChatMessage m) => vm.canWrite && _canReact(m);
+  bool _canReply(ChatMessage m) =>
+      vm.canWrite && widget.footer == null && vm.isOnServer(m);
 
   Future<void> _actions(ChatMessage m) async {
     HapticFeedback.mediumImpact();

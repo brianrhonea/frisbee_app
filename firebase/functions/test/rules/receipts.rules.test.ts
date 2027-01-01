@@ -310,6 +310,23 @@ describe("across a block, and before a request is answered", () => {
     });
   }
 
+  for (const status of ["request", "declined"]) {
+    it(`only clears a reaction or typing mark on a ${status} waiting on them`, async () => {
+      await request(status);
+      await seed(`conversations/${CONV}/typing/${ME}`, { at: new Date() });
+      await assertFails(updateDoc(message(), { [`reactions.${ME}`]: "👍" }));
+      await assertSucceeds(updateDoc(message(), { [`reactions.${ME}`]: deleteField() }));
+      await assertFails(setDoc(typing(), { at: serverTimestamp() }));
+      await assertSucceeds(deleteDoc(typing()));
+    });
+
+    it(`lets the sender of a ${status} react and type, so it tells them nothing`, async () => {
+      await seed(`conversations/${CONV}`, { participants: [ME, THEM], names: {}, readAt: {}, status, requestedOf: THEM });
+      await assertSucceeds(updateDoc(message(), { [`reactions.${ME}`]: "👍" }));
+      await assertSucceeds(setDoc(typing(), { at: serverTimestamp() }));
+    });
+  }
+
   it("leaves groups alone", async () => {
     await seedGroup();
     await seed(`conversations/${GROUP}/messages/m1`, { authorId: THEM, text: "yo" });
