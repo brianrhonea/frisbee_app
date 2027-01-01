@@ -50,14 +50,20 @@ class WorkoutExercise {
       (sets == null || (sets! >= 1 && sets! <= 100)) &&
       (reps == null || (reps! >= 1 && reps! <= 1000));
 
+  String get _volume => switch ((sets, reps)) {
+    (final s?, final r?) => '$s × $r',
+    (final s?, null) => '$s sets',
+    (null, final r?) => '$r reps',
+    _ => '',
+  };
+
+  /// A line of the workout form: "3 × 5 · 185 lb", only the parts set.
+  String get summary =>
+      [_volume, weight.trim()].where((part) => part.isNotEmpty).join(' · ');
+
   /// "3 × 5 @ 100 kg", or empty when only the name is known.
   String get detail {
-    final volume = switch ((sets, reps)) {
-      (final s?, final r?) => '$s × $r',
-      (final s?, null) => '$s sets',
-      (null, final r?) => '$r reps',
-      _ => '',
-    };
+    final volume = _volume;
     final w = weight.trim();
     return [if (volume.isNotEmpty) volume, if (w.isNotEmpty) '@ $w'].join(' ');
   }
