@@ -507,6 +507,70 @@ void main() {
       });
     }
 
+    // A 390 by 160 map: these corners of the route sit in its corners.
+    const topLeft = RoutePoint(40.002, -105.0084);
+    const topRight = RoutePoint(40.002, -105.0);
+    const bottomRight = RoutePoint(40.0, -105.0);
+    const bottomLeft = RoutePoint(40.0, -105.0084);
+
+    const middle = RoutePoint(40.001, -105.0042);
+
+    for (final (name, route, corner) in [
+      (
+        'nothing in the way',
+        [middle, topLeft, bottomRight, middle],
+        Alignment.bottomRight,
+      ),
+      ('ends bottom right', [topLeft, bottomRight], Alignment.topRight),
+      (
+        'starts top right, ends bottom right',
+        [topRight, topLeft, bottomRight],
+        Alignment.bottomLeft,
+      ),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('the credit keeps off the ends: $name, text ${scale}x', (
+          tester,
+        ) async {
+          await tiled(tester);
+          await loadAppFonts(tester);
+          await pumpInApp(
+            tester,
+            MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Center(
+                child: SizedBox(
+                  width: 390,
+                  height: 160,
+                  child: RouteMap(path: route),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final map = tester.getRect(find.byType(FlutterMap));
+          final credit = tester.getRect(find.byType(OsmCredit));
+          expect(map.contains(credit.topLeft), isTrue);
+          expect(map.contains(credit.bottomRight - const Offset(1, 1)), isTrue);
+          for (final mark in ['Start', 'Finish']) {
+            expect(
+              credit.overlaps(tester.getRect(labelled(mark))),
+              isFalse,
+              reason: mark,
+            );
+          }
+          expect(
+            corner.y > 0 ? map.bottom - credit.bottom : credit.top - map.top,
+            AppSpace.xs,
+          );
+          expect(
+            corner.x > 0 ? map.right - credit.right : credit.left - map.left,
+            AppSpace.xs,
+          );
+        });
+      }
+    }
+
     testWidgets('the meeting place has the same tiles and credit', (
       tester,
     ) async {

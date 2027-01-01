@@ -76,12 +76,77 @@ class RouteMap extends StatelessWidget {
               finishMarker(context, points.last),
           ],
         ),
-        osmAttribution(),
+        _RouteCredit([
+          if (points.isNotEmpty) points.first,
+          if (here != null) here else if (points.length >= 2) points.last,
+        ]),
       ],
     );
     // Names the map's own node, which would otherwise read as the credit.
     return Semantics(label: 'Map of the route', child: map);
   }
+}
+
+/// The map credit, in the first corner that covers none of [marks] (the
+/// start, and the finish or where the user is): bottom right, top right,
+/// bottom left, then top left.
+class _RouteCredit extends StatelessWidget {
+  const _RouteCredit(this.marks);
+
+  final List<LatLng> marks;
+
+  /// Half the largest of those marks, and its shadow. "You are here" has a
+  /// wider, faint halo, which may pass under the credit.
+  static const _reach = 15.0;
+
+  static const _corners = [
+    Alignment.bottomRight,
+    Alignment.topRight,
+    Alignment.bottomLeft,
+    Alignment.topLeft,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuilds as the map moves.
+    final camera = MapCamera.of(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        const pad = AppSpace.xs;
+        final area = (Offset.zero & box.biggest).deflate(pad);
+        final dots = [
+          for (final mark in marks)
+            Rect.fromCircle(
+              center: camera.latLngToScreenOffset(mark),
+              radius: _reach,
+            ),
+        ];
+        // On one line where there's room; with large text, on two.
+        for (final width in [area.width, area.width * 0.6]) {
+          final size = OsmCredit.sizeIn(context, width);
+          for (final corner in _corners) {
+            if (!dots.any(corner.inscribe(size, area).overlaps)) {
+              return _at(corner, width);
+            }
+          }
+        }
+        // A map too small to clear them all keeps the usual corner: the
+        // credit is drawn over the marks, so it is readable anywhere.
+        return _at(_corners.first, area.width);
+      },
+    );
+  }
+
+  Widget _at(Alignment corner, double width) => Align(
+    alignment: corner,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.xs),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: const OsmCredit(),
+      ),
+    ),
+  );
 }
 
 /// How long each mile (or kilometre) took, with a bar for how fast it was

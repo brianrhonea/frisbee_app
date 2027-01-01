@@ -154,6 +154,28 @@ class OsmCredit extends StatelessWidget {
 
   static const text = '© OpenStreetMap contributors';
 
+  static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 2);
+
+  static TextStyle _style(Color color) =>
+      AppText.caption.copyWith(fontSize: 11, color: color);
+
+  /// The room the credit takes when it may be [maxWidth] wide.
+  static Size sizeIn(BuildContext context, double maxWidth) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_style(AppColors.of(context).ink2)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(0, maxWidth - _padding.horizontal));
+    final size = _padding.inflateSize(painter.size);
+    painter.dispose();
+    return size;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -163,11 +185,8 @@ class OsmCredit extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          text,
-          style: AppText.caption.copyWith(fontSize: 11, color: c.ink2),
-        ),
+        padding: _padding,
+        child: Text(text, style: _style(c.ink2)),
       ),
     );
   }
