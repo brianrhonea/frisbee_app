@@ -90,6 +90,11 @@ for (const width of [320, 375, 1440]) {
         }
         await picture(card, `${id}-${width}-${theme}`);
       }
+      // Time and distance but no route: the numbers alone, from the top of the box.
+      const bare = sample(page, "noroute").locator(".recorded");
+      await expect(bare.locator(".route-map")).toHaveCount(0);
+      expect((await bare.locator(".recorded-body").boundingBox())!.y - (await bare.boundingBox())!.y).toBeLessThanOrEqual(2);
+      await picture(sample(page, "noroute"), `noroute-${width}-${theme}`);
       await expect(sample(page, "loop").getByRole("img")).toHaveAccessibleName("Map of a 2.21 mi run");
       // Only the site's origin goes to the tile server, never the page's address.
       expect(asked.length).toBeGreaterThan(0);

@@ -126,6 +126,42 @@ describe("a recorded workout", () => {
     expect(stats()).toContain("Time 24:18");
   });
 
+  it("time and distance with no route: the numbers alone, no map or space, and the same while editing", async () => {
+    stored = () => Promise.resolve({ workout: { durationSeconds: 1458, distanceKm: 5 } });
+    const post = recorded({ authorId: "me", body: "old" });
+    const first = render(<PostCard post={post} />);
+    await act(async () => {});
+    const bare = () => {
+      expect(map()).toBeNull();
+      expect(document.querySelector(".recorded")!.firstElementChild).toHaveClass("recorded-body");
+      expect(stats()).toEqual(["Distance 3.11 mi", "Time 24:18", "Pace 7:49 /mi"]);
+      expect(document.querySelector(".recorded")!.textContent).not.toMatch(/hidden|start|route|map/i);
+    };
+    bare();
+    fireEvent.click(screen.getByText("Edit", { selector: "button" }));
+    bare();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(patched[0]!.body).not.toHaveProperty("workout");
+    bare();
+    // Shown again: known to have no route, so no space is kept and nothing is read twice.
+    first.unmount();
+    render(<PostCard post={post} />);
+    bare();
+    expect(reads).toHaveLength(1);
+  });
+
+  it("a failed read is tried again the next time", async () => {
+    stored = () => Promise.reject(new Error("offline"));
+    const post = recorded();
+    const first = render(<PostCard post={post} />);
+    await act(async () => {});
+    first.unmount();
+    stored = withRoute;
+    render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(reads).toHaveLength(2);
+  });
+
   it("a repost maps the original", async () => {
     const original = recorded();
     render(<PostCard post={{ id: "rp", authorId: "b", kind: "repost", likeCount: 0, repostCount: 0, repostOf: { postId: original.id, authorId: "a" }, original }} />);

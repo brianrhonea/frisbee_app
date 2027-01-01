@@ -7,10 +7,12 @@ import { useEffect, useState } from "react";
 import { firestoreDb } from "@/lib/firebase";
 import { type RouteData, routeOf } from "@/lib/routeMap";
 
-const seen = new Map<string, RouteData>();
+// A post read and found to have no route (too short to hide its start, say) is kept too, so no space flashes
+// for it again. A read that failed is not kept.
+const seen = new Map<string, RouteData | null>();
 
 /** For the development preview page, which has no database: a route as if [uid] had read it. */
-export function keepRoute(uid: string, postId: string, route: RouteData) {
+export function keepRoute(uid: string, postId: string, route: RouteData | null) {
   seen.set(`${uid}/${postId}`, route);
 }
 
@@ -20,24 +22,26 @@ export function useRoute(uid: string | undefined, postId: string, wanted: boolea
   const [found, setFound] = useState<{ key: string; route: RouteData | null } | null>(null);
   useEffect(() => {
     if (!uid || !wanted) return;
-    const kept = seen.get(key);
-    if (kept) return setFound({ key, route: kept });
+    if (seen.has(key)) return setFound({ key, route: seen.get(key)! });
     let live = true;
     void (async () => {
       const db = firestoreDb();
-      if (!db) return null;
+      if (!db) throw new Error("no database");
       return routeOf((await getDoc(doc(db, "posts", postId))).data());
-    })()
-      // Refused, offline or unreadable: the post shows without a map.
-      .catch(() => null)
-      .then((route) => {
-        if (route) seen.set(key, route);
+    })().then(
+      (route) => {
+        seen.set(key, route);
         if (live) setFound({ key, route });
-      });
+      },
+      // Refused, offline or unreadable: the post shows without a map.
+      () => {
+        if (live) setFound({ key, route: null });
+      },
+    );
     return () => {
       live = false;
     };
   }, [uid, postId, wanted, key]);
   if (!uid) return null;
-  return found?.key === key ? found.route : (seen.get(key) ?? undefined);
+  return found?.key === key ? found.route : seen.get(key);
 }

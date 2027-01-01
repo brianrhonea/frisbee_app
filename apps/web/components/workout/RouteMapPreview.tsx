@@ -15,10 +15,11 @@ const loop: Point[] = Array.from({ length: 49 }, (_, i) => {
   return [39.7024 + 0.0068 * Math.cos(a), -104.9697 + 0.0031 * Math.sin(a)];
 });
 
-const samples: Array<{ id: string; route: RouteData; workout: { activity: string; durationSeconds: number; distanceKm?: number; effort?: number } }> = [
+const samples: Array<{ id: string; route: RouteData | null; workout: { activity: string; durationSeconds: number; distanceKm?: number; effort?: number } }> = [
   { id: "loop", route: { points: loop, elevationGainM: 42 }, workout: { activity: "run", durationSeconds: 1458, distanceKm: 3.56, effort: 7 } },
   { id: "short", route: { points: [[39.7, -104.97], [39.70003, -104.97002]] }, workout: { activity: "walk", durationSeconds: 12 } },
   { id: "long", route: { points: [[39.74, -104.99], [39.1, -94.58], [41.88, -87.63], [40.71, -74.0]] }, workout: { activity: "ride", durationSeconds: 86000, distanceKm: 990 } },
+  { id: "noroute", route: null, workout: { activity: "run", durationSeconds: 95, distanceKm: 0.31 } },
   { id: "dateline", route: { points: [[-16.78, 179.97], [-16.79, 179.995], [-16.8, -179.99], [-16.81, -179.965]] }, workout: { activity: "hike", durationSeconds: 5400, distanceKm: 8 } },
 ];
 
@@ -64,7 +65,7 @@ function Cards() {
       {/* Far enough down that its tiles wait until it is scrolled near. */}
       <div style={{ height: 1600 }} />
       <div className="dash" data-sample="far">
-        <PostCard post={post("dateline", samples[3]!.workout)} commentsIn="sheet" />
+        <PostCard post={post("dateline", samples.find((s) => s.id === "dateline")!.workout)} commentsIn="sheet" />
       </div>
     </div>
   );
