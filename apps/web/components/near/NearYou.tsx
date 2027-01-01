@@ -4,7 +4,7 @@
 import { type FollowResult, type NearbyMiles, nearbyMiles, type NearbyPage, type Place, unknownPlaceCode } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
-import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, callApi, problem } from "@/lib/client";
 import { checkOnline, offlineRetryText, useOnline } from "@/lib/online";
 import { Dialog } from "../Dialog";
@@ -19,7 +19,25 @@ import { type NearPlace, useNearPlace } from "./useNearPlace";
 import "./near_you.css";
 
 /** Cards a phone's swipe row holds; the rest are under "See all". */
-const swipeMax = 10;
+const swipeMax = 20;
+
+/** Whether the swipe row's cards are wider than it: the app's rule for "See all". Read again as it resizes. */
+function useOverflows(row: HTMLElement | null, count: number): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    if (!row) return;
+    // A hidden section measures 0 and 0; the observer reads it again once it shows.
+    const measure = () => setOverflows(row.scrollWidth > row.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(row);
+    // Larger text widens the cards without resizing the row.
+    for (const card of row.children) watch.observe(card);
+    return () => watch.disconnect();
+  }, [row, count]);
+  return overflows;
+}
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -122,9 +140,13 @@ function ChooseDialog({ user, near, onClose }: { user: User; near: NearPlace; on
 
 function Row({ title, count, fit, computer, active, athletes = false, cards }: { title: string; count: number; fit: number; computer: boolean; active: boolean; athletes?: boolean; cards: ReactNode[] }) {
   const [all, setAll] = useState(false);
+  const [row, setRow] = useState<HTMLUListElement | null>(null);
+  const overflows = useOverflows(row, count);
   if (count === 0) return null;
-  const list = (items: ReactNode[], cls: string) => (
-    <ul className={`${cls}${athletes ? " near-athletes" : ""}`} aria-label={title}>
+  // A computer's grid holds [fit]; a phone's row is measured, and never holds more than [swipeMax].
+  const more = computer ? count > fit : overflows || count > swipeMax;
+  const list = (items: ReactNode[], cls: string, ref?: (el: HTMLUListElement | null) => void) => (
+    <ul ref={ref} className={`${cls}${athletes ? " near-athletes" : ""}`} aria-label={title}>
       {items.map((card, i) => (
         <li key={i}>{card}</li>
       ))}
@@ -134,13 +156,13 @@ function Row({ title, count, fit, computer, active, athletes = false, cards }: {
     <div className="near-row-block">
       <div className="near-row-head">
         <h3>{title}</h3>
-        {count > fit && (
+        {more && (
           <button type="button" className="link-button near-see-all" aria-label={`See all: ${title}`} onClick={() => setAll(true)}>
             See all
           </button>
         )}
       </div>
-      {list(cards.slice(0, computer ? fit : swipeMax), "near-row")}
+      {list(cards.slice(0, computer ? fit : swipeMax), "near-row", setRow)}
       {/* Never left open behind a hidden section: a modal there would leave the page inert. */}
       {all && active && (
         <Dialog label={title} onClose={() => setAll(false)} className="near-sheet near-all" dialogClassName="near-all-dialog" dismissOnBackdrop>
@@ -249,7 +271,8 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
 
   const current = loaded && loaded.key === key ? loaded : null;
   const page = current && "page" in current ? current.page : null;
-  const fits = { listings: computer ? (wide ? 3 : 2) : 1, athletes: computer ? (wide ? 4 : 3) : 2 };
+  // Cards in the computer grid's one line.
+  const fits = { listings: wide ? 3 : 2, athletes: wide ? 4 : 3 };
   const listings = (title: string, list: NearbyPage["teams"]) => (
     <Row title={title} count={list.length} fit={fits.listings} computer={computer} active={active} cards={list.map((item) => <ListingCard key={item.listing.id} item={item} actions={actions} />)} />
   );

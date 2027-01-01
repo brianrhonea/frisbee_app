@@ -1,5 +1,7 @@
 /* The route map on a recorded workout. Line, marker and filter values are the ones the app's map redesign uses. */
-.route-map { position: relative; height: 160px; overflow: hidden; background: var(--field); isolation: isolate; --route: #4F46E5; --route-case: #FFFFFF; --route-ink: #18181B; --route-card: #FFFFFF; }
+/* The map's space, in the field colour while the map is on its way. */
+.route-slot { background: var(--field); }
+.route-map { position: relative; height: 160px; overflow: hidden; background: var(--field); isolation: isolate; --route: #4F46E5; --route-case: #FFFFFF; --route-ink: var(--ink); --route-card: var(--card); }
 .route-picture { position: absolute; inset: 0; }
 .route-tiles { position: absolute; inset: 0; filter: saturate(0.45) brightness(1.04) contrast(0.92); }
 .route-tiles img { position: absolute; display: block; max-width: none; }
@@ -18,16 +20,16 @@
 /* A 24 px target round the 20 px label. */
 .route-map .route-credit::after { content: ""; position: absolute; inset: -2px 0; }
 .route-map .route-credit:hover { text-decoration: underline; }
-.route-credit.bottom-right { right: 4px; bottom: 4px; }
-.route-credit.top-right { right: 4px; top: 4px; }
-.route-credit.bottom-left { left: 4px; bottom: 4px; }
-.route-credit.top-left { left: 4px; top: 4px; }
+.route-credit.bottom-right { right: var(--space-xs); bottom: var(--space-xs); }
+.route-credit.top-right { right: var(--space-xs); top: var(--space-xs); }
+.route-credit.bottom-left { left: var(--space-xs); bottom: var(--space-xs); }
+.route-credit.top-left { left: var(--space-xs); top: var(--space-xs); }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .route-map { --route: #A5B4FC; --route-case: #1E1B4B; --route-ink: #FAFAFA; --route-card: #18181B; }
+  :root:not([data-theme="light"]) .route-map { --route: #A5B4FC; --route-case: #1E1B4B; }
   :root:not([data-theme="light"]) .route-tiles { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.82) contrast(0.88); }
 }
-:root[data-theme="dark"] .route-map { --route: #A5B4FC; --route-case: #1E1B4B; --route-ink: #FAFAFA; --route-card: #18181B; }
+:root[data-theme="dark"] .route-map { --route: #A5B4FC; --route-case: #1E1B4B; }
 :root[data-theme="dark"] .route-tiles { filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.82) contrast(0.88); }
 
 /* The recorded workout's box: the map to its edges, then the activity and its numbers. */

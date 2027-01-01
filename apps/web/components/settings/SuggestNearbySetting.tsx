@@ -6,6 +6,7 @@ import { callApi, problem } from "@/lib/client";
 import { useLiveDoc } from "@/lib/live";
 import { useAuth } from "../AuthProvider";
 import { pinIcon } from "../near/icons";
+import { Button } from "../ui/Button";
 import { ErrorNote } from "@/components/StatusViews";
 import { useMyProfile } from "./useMyProfile";
 
@@ -16,8 +17,25 @@ export function suggestLine(profile: { private?: boolean; hometown?: string }): 
   return location ? `Shown in ${location}` : "Add a Location to your profile to be suggested.";
 }
 
-/** The switch itself; [saved] is the stored value, shown ahead of the save and back again if it fails. */
-export function SuggestNearbyCard({ user, saved, line }: { user: User; saved: boolean; line: string | null }) {
+const title = "Suggest me to players nearby";
+const explanation =
+  "Other players near your city can find and follow you in Discover. They see your name, photo and city, never your exact location or how far away you are.";
+
+const save = (user: User, on: boolean) => callApi(user, "/v1/me/suggest-nearby", { method: "PUT", body: { on } });
+const saveFailed = (e: unknown) => problem(e, "Couldn't save. Try again.");
+
+const About = () => (
+  <span>
+    <b>{title}</b>
+    <small className="muted">{explanation}</small>
+  </span>
+);
+
+/**
+ * The switch itself; [saved] is the stored value, shown ahead of the save and back again if it fails.
+ * [loading] holds it off and disabled while the account is read again.
+ */
+export function SuggestNearbyCard({ user, saved, line, loading = false }: { user: User; saved: boolean; line: string | null; loading?: boolean }) {
   const [asked, setAsked] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,10 +49,10 @@ export function SuggestNearbyCard({ user, saved, line }: { user: User; saved: bo
     setBusy(true);
     setError("");
     try {
-      await callApi(user, "/v1/me/suggest-nearby", { method: "PUT", body: { on: next } });
+      await save(user, next);
     } catch (e) {
       setAsked(null);
-      setError(problem(e, "Couldn't save. Try again."));
+      setError(saveFailed(e));
     } finally {
       setBusy(false);
     }
@@ -42,13 +60,8 @@ export function SuggestNearbyCard({ user, saved, line }: { user: User; saved: bo
   return (
     <div className="card">
       <label className="switch-row">
-        <span>
-          <b>Suggest me to players nearby</b>
-          <small className="muted">
-            Other players near your city can find and follow you in Discover. They see your name, photo and city, never your exact location or how far away you are.
-          </small>
-        </span>
-        <input type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
+        <About />
+        <input type="checkbox" role="switch" checked={on} disabled={busy || loading} onChange={(e) => void set(e.target.checked)} />
       </label>
       {on && line && (
         <p className="suggest-line small">
@@ -61,10 +74,57 @@ export function SuggestNearbyCard({ user, saved, line }: { user: User; saved: bo
   );
 }
 
+/** The account couldn't be read, so the switch's state is unknown: turning it off must still be possible. */
+function SuggestNearbyUnread({ user, onOff, onRetry }: { user: User; onOff: () => void; onRetry: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function turnOff() {
+    setBusy(true);
+    setError("");
+    try {
+      await save(user, false);
+      onOff();
+    } catch (e) {
+      setError(saveFailed(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card">
+      <div className="switch-row">
+        <About />
+      </div>
+      <ErrorNote>Couldn&apos;t check whether you&apos;re being suggested.</ErrorNote>
+      <div className="form-actions">
+        <Button size="small" loading={busy} onClick={() => void turnOff()}>
+          Turn off
+        </Button>
+        <Button size="small" onClick={onRetry}>
+          Retry
+        </Button>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </div>
+  );
+}
+
+/** One read of the account; [retried] keeps the card in place while it is read again. */
+function SuggestNearbyAccount({ user, retried, onRetry }: { user: User; retried: boolean; onRetry: () => void }) {
+  const doc = useLiveDoc<{ suggestNearby?: unknown }>(`users/${user.uid}`);
+  const { profile } = useMyProfile();
+  // Turned off without having been read: known to be off from then on.
+  const [turnedOff, setTurnedOff] = useState(false);
+  const line = profile ? suggestLine(profile) : null;
+  if (doc.data !== undefined) return <SuggestNearbyCard user={user} saved={doc.data?.suggestNearby === true} line={line} />;
+  if (turnedOff) return <SuggestNearbyCard user={user} saved={false} line={line} />;
+  if (doc.error) return <SuggestNearbyUnread user={user} onOff={() => setTurnedOff(true)} onRetry={onRetry} />;
+  return retried ? <SuggestNearbyCard user={user} saved={false} line={null} loading /> : null;
+}
+
 export function SuggestNearbySetting() {
   const { user } = useAuth();
-  const doc = useLiveDoc<{ suggestNearby?: unknown }>(user ? `users/${user.uid}` : null);
-  const { profile } = useMyProfile();
-  if (!user || doc.data === undefined) return null;
-  return <SuggestNearbyCard user={user} saved={doc.data?.suggestNearby === true} line={profile ? suggestLine(profile) : null} />;
+  // A failed listener is over: reading again is a fresh mount.
+  const [attempt, setAttempt] = useState(0);
+  if (!user) return null;
+  return <SuggestNearbyAccount key={`${user.uid}:${attempt}`} user={user} retried={attempt > 0} onRetry={() => setAttempt((n) => n + 1)} />;
 }

@@ -100,7 +100,14 @@ beforeEach(() => {
   Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: async () => (permission === null ? Promise.reject(new Error("no")) : { state: permission }) } });
   screenWidth(375);
 });
+/** jsdom has no layout: every swipe row is [content] px of cards in [shown] px. */
+function rowWidths(content: number, shown: number) {
+  Object.defineProperty(HTMLUListElement.prototype, "scrollWidth", { configurable: true, get: () => content });
+  Object.defineProperty(HTMLUListElement.prototype, "clientWidth", { configurable: true, get: () => shown });
+}
 afterEach(() => {
+  Reflect.deleteProperty(HTMLUListElement.prototype, "scrollWidth");
+  Reflect.deleteProperty(HTMLUListElement.prototype, "clientWidth");
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -321,6 +328,7 @@ describe("cards, rows and states", () => {
 
   it("hides an empty row, and shows See all with the same cards and state when there are more than fit", async () => {
     answers.nearby = () => page({ teams: [] });
+    rowWidths(900, 343);
     show();
     await waitFor(() => row("Communities to join"));
     expect(screen.queryByRole("list", { name: "Teams to follow" })).toBeNull();
@@ -331,6 +339,27 @@ describe("cards, rows and states", () => {
     expect(within(dialog).getByRole("button", { name: "Joined: Open Pickup", hidden: true })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(within(dialog).getByRole("button", { name: "Close", hidden: true }));
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  });
+
+  it("on a phone, See all follows whether the cards overflow the row, as the app does", async () => {
+    // Three communities that fit: every card is there to see.
+    rowWidths(343, 343);
+    const view = show();
+    await waitFor(() => row("Communities to join"));
+    expect(screen.queryByRole("button", { name: /^See all/ })).toBeNull();
+    view.unmount();
+    rowWidths(344.5, 343);
+    show();
+    expect(await screen.findByRole("button", { name: "See all: Communities to join" })).toBeInTheDocument();
+  });
+
+  it("a phone row holds 20 cards, and See all has them all", async () => {
+    answers.nearby = () => page({ communities: Array.from({ length: 23 }, (_, i) => listing(`c${i}`)) });
+    show();
+    await waitFor(() => expect(within(row("Communities to join")).getAllByRole("listitem")).toHaveLength(20));
+    fireEvent.click(screen.getByRole("button", { name: "See all: Communities to join" }));
+    const dialog = screen.getByRole("dialog", { name: "Communities to join", hidden: true });
+    expect(within(dialog).getAllByRole("listitem", { hidden: true })).toHaveLength(23);
   });
 
   it("shows three communities on a computer with See all only past that", async () => {

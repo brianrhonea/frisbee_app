@@ -56,7 +56,7 @@ async function targets(page: Page) {
   const small = await page.locator(".workout-fields :is(input, select, button, [role=option])").evaluateAll((els) =>
     els
       .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent ?? el.tagName, box: el.getBoundingClientRect() }))
-      .filter((x) => x.box.width > 0 && (x.box.height < 43.5 || x.box.width < 43.5))
+      .filter((x) => x.box.width > 0 && (x.box.height < 47.5 || x.box.width < 47.5))
       .map((x) => `${x.name} ${x.box.width}x${x.box.height}`),
   );
   expect(small).toEqual([]);
@@ -142,6 +142,12 @@ test("six suggestions under an empty list are all reachable at 320 px", async ({
   await nameBox(page).fill("b");
   const list = page.getByRole("listbox", { name: "Suggested exercises" });
   await expect(list.getByRole("option")).toHaveCount(6);
+  // The typed part is bold, and the words keep their spaces.
+  for (const option of await list.getByRole("option").all()) {
+    await expect(option.locator("b")).toHaveText(/^b$/i);
+    expect(await option.innerText()).toBe(await option.textContent());
+  }
+  await expect(page.getByRole("combobox", { name: "Effort" }).locator("option").first()).toHaveText("Not set");
   await noSideScroll(page);
   await targets(page);
   const last = list.getByRole("option").last();

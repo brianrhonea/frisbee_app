@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const callApi = vi.fn();
 let docs: Record<string, unknown> = {};
+// Paths whose read fails, and how often each was read from the start.
+let refused: string[] = [];
+const subscribed: string[] = [];
 let auth: { user: { uid: string } | null | undefined } = { user: { uid: "me" } };
 
 vi.mock("@/lib/client", async () => {
@@ -10,7 +14,11 @@ vi.mock("@/lib/client", async () => {
   return { ...actual, callApi: (...a: unknown[]) => callApi(...a), getPublicApi: async () => ({ teams: [], tournaments: [] }) };
 });
 vi.mock("@/lib/live", () => ({
-  useLiveDoc: (path: string | null) => ({ data: path ? docs[path] : undefined, error: null }),
+  useLiveDoc: (path: string | null) => {
+    useEffect(() => void (path && subscribed.push(path)), [path]);
+    const failed = !!path && refused.includes(path);
+    return { data: path && !failed ? docs[path] : undefined, error: failed ? "Couldn't load this." : null };
+  },
   useLiveQuery: () => ({ data: [], error: null }),
 }));
 vi.mock("@/components/AuthProvider", () => ({ useAuth: () => auth }));
@@ -39,6 +47,8 @@ beforeEach(() => {
   callApi.mockReset();
   callApi.mockResolvedValue({ players: [], teams: [] });
   auth = { user: { uid: "me" } };
+  refused = [];
+  subscribed.length = 0;
   docs = { "users/me": {}, "profiles/me": { hometown: "Denver, CO" } };
 });
 
@@ -87,6 +97,42 @@ describe("Discover shows Near you", () => {
 
 describe("Suggest me to players nearby", () => {
   const toggle = () => screen.getByRole("switch", { name: /Suggest me to players nearby/ });
+
+  it("an account that can't be read says so, and Retry reads it again", () => {
+    refused = ["users/me"];
+    docs["users/me"] = { suggestNearby: true };
+    render(<SuggestNearbySetting />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't check whether you're being suggested.");
+    expect(screen.getByText("Suggest me to players nearby")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    const reads = () => subscribed.filter((p) => p === "users/me").length;
+    const before = reads();
+    refused = [];
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reads()).toBe(before + 1);
+    expect(toggle()).toBeChecked();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an account that can't be read can still be turned off", async () => {
+    refused = ["users/me"];
+    render(<SuggestNearbySetting />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(callApi).toHaveBeenCalledWith({ uid: "me" }, "/v1/me/suggest-nearby", { method: "PUT", body: { on: false } });
+    await waitFor(() => expect(toggle()).not.toBeChecked());
+    expect(toggle()).toBeEnabled();
+    expect(screen.queryByText("Couldn't check whether you're being suggested.")).toBeNull();
+  });
+
+  it("a Turn off that fails says why and stays", async () => {
+    refused = ["users/me"];
+    callApi.mockRejectedValueOnce(new ApiError("Try later.", 500));
+    render(<SuggestNearbySetting />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(await screen.findByText("Try later.")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByRole("button", { name: "Turn off" })).not.toHaveAttribute("aria-disabled");
+  });
 
   it("is off unless the stored value is exactly true, with no line", () => {
     docs["users/me"] = { suggestNearby: "yes" };
