@@ -22,8 +22,11 @@ export interface Place {
   label: string;
 }
 
-/** `GET /v1/places?q=`: a city's name or a ZIP code. */
-export const placesQuerySchema = z.object({ q: z.string().trim().min(2).max(60) });
+/**
+ * `POST /v1/places/search`: a city's name or a ZIP code. Places travel in bodies, never in URLs, because the
+ * hosting platform logs URLs (security review L1).
+ */
+export const placesSearchRequestSchema = z.strictObject({ q: z.string().trim().min(2).max(60) });
 export interface PlacesPage {
   places: Array<Place & { /** "United States", or "ZIP code 80302" when that is what matched. */ detail: string }>;
 }
@@ -41,12 +44,10 @@ export interface NearestPlace {
   place: Place | null;
 }
 
-/** `GET /v1/me/nearby?place=&miles=`. */
-export const nearbyQuerySchema = z.object({
+/** `POST /v1/me/nearby`. */
+export const nearbyRequestSchema = z.strictObject({
   place: z.string().trim().min(1).max(40),
-  miles: z.coerce
-    .number()
-    .refine((n): n is NearbyMiles => (nearbyMiles as readonly number[]).includes(n), "Choose 10, 25, 50 or 100 miles."),
+  miles: z.number().refine((n): n is NearbyMiles => (nearbyMiles as readonly number[]).includes(n), "Choose 10, 25, 50 or 100 miles."),
 });
 
 /** A team or community near the place. */

@@ -62,3 +62,11 @@ ZIP code. Design: swipe rows ("A"), mockups at https://claude.ai/artifact/ChckvV
 - `requested: true` on a listing the member already asked to join: the button shows "Requested".
 - The 5x rule compares with the next city more than 50 miles away, so "Kansas City" resolves. Springfield and the like still don't.
 - Search answers never repeat a label; the larger place is kept. `farther` stops at 500 miles.
+
+## 6. After the security review (2027-01-01; replaces the GETs above)
+- `POST /v1/places/search` `{q}` replaces `GET /v1/places?q=`; `POST /v1/me/nearby` `{place, miles}` replaces the GET. Same
+  answers and errors. Places and positions are only ever in request bodies, so no platform log holds them.
+- `POST /v1/me/nearby` needs a complete account whatever the account gate's mode. Search and nearest stay open to any signed-in account.
+- Limits per member: nearby 20 a minute and 300 a day, search 60 a minute. The name part of a search needs 2 letters or digits.
+- Teams and communities whose owner is suspended are left out.
+- Every answer, refusals included, is `private, no-store`.
