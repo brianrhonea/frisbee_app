@@ -26,6 +26,7 @@ export * from "./routes.js";
 export * from "./hub.js";
 export * from "./chat_reactions.js";
 export * from "./account.js";
+export * from "./nearby.js";
 export * from "./password.js";
 export * from "./playbook.js";
 export * from "./videos.js";

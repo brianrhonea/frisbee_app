@@ -96,8 +96,11 @@ class ApiClient {
 
   /// POSTs [body] as JSON to [path] (like `/v1/teams`) and returns the
   /// decoded JSON answer.
-  Future<Map<String, Object?>> post(String path, Map<String, Object?> body) =>
-      send('POST', path, body);
+  Future<Map<String, Object?>> post(
+    String path,
+    Map<String, Object?> body, {
+    bool routeIfIncomplete = true,
+  }) => send('POST', path, body, _timeout, routeIfIncomplete);
 
   /// PUTs [body] as JSON to [path]; returns the decoded answer.
   Future<Map<String, Object?>> put(String path, Map<String, Object?> body) =>
@@ -124,25 +127,30 @@ class ApiClient {
   /// nothing to refresh): [onAccountIncomplete] hears which steps are
   /// missing and the [ApiException] is thrown. No loop: one retry only.
   /// Any answer with `refreshToken: true` refreshes the ID token.
+  ///
+  /// With [routeIfIncomplete] false, [onAccountIncomplete] hears nothing:
+  /// for reads a page makes on its own, which must never move the person.
   Future<Map<String, Object?>> send(
     String method,
     String path, [
     Map<String, Object?>? body,
     Duration timeout = _timeout,
+    bool routeIfIncomplete = true,
   ]) async {
+    final report = routeIfIncomplete ? onAccountIncomplete : null;
     try {
       return await _sendOnce(method, path, body, timeout);
     } on ApiException catch (e) {
       if (!e.accountIncomplete || path == _statusPath) rethrow;
       final refreshed = await refreshFromAccountStatus();
       if (!refreshed) {
-        onAccountIncomplete?.call(e.fields);
+        report?.call(e.fields);
         rethrow;
       }
       try {
         return await _sendOnce(method, path, body, timeout);
       } on ApiException catch (again) {
-        if (again.accountIncomplete) onAccountIncomplete?.call(again.fields);
+        if (again.accountIncomplete) report?.call(again.fields);
         rethrow;
       }
     }

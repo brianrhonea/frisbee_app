@@ -3,34 +3,13 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../domain/models/team.dart';
+import '../../core/themes/theme.dart';
 import '../../core/ui/directions_sheet.dart';
+import 'osm_tiles.dart';
 
-/// OpenStreetMap tiles. Their tile policy asks apps to identify themselves,
-/// which flutter_map does with [_packageName] in the User-Agent.
-const _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const _packageName = 'app.hylite';
-
-/// Widget tests have no network; they turn tiles off so maps render
-/// without trying to download them.
-@visibleForTesting
-bool debugDisableMapTiles = false;
+export 'osm_tiles.dart';
 
 LatLng latLngOf(GroupLocation l) => LatLng(l.latitude, l.longitude);
-
-/// The map's tiles, or nothing in widget tests.
-List<Widget> osmTileLayers() => [
-  if (!debugDisableMapTiles)
-    TileLayer(urlTemplate: _tileUrl, userAgentPackageName: _packageName),
-];
-
-/// The OpenStreetMap credit their licence asks for. Small type so it fits
-/// narrow cards; it can't wrap.
-Widget osmAttribution() => DefaultTextStyle.merge(
-  style: const TextStyle(fontSize: 12),
-  child: const SimpleAttributionWidget(
-    source: Text('OpenStreetMap contributors'),
-  ),
-);
 
 /// A map centred on [center] with a pin on [pin], if any. Read only
 /// unless [onTap] is given.
@@ -58,6 +37,8 @@ class GroupMap extends StatelessWidget {
       options: MapOptions(
         initialCenter: center,
         initialZoom: zoom,
+        // Plain ground while tiles are missing (offline).
+        backgroundColor: AppColors.of(context).field,
         onTap: onTap == null ? null : (_, point) => onTap!(point),
         interactionOptions: InteractionOptions(
           // A read-only map in a scrolling page shouldn't steal scrolls.

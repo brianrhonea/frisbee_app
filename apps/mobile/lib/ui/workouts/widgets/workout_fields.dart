@@ -4,10 +4,10 @@ import '../../../domain/models/workout.dart';
 import '../../core/themes/theme.dart';
 import '../../posts/widgets/post_widgets.dart' show workoutIcon;
 
-/// The activity picker for a workout: one row of small chips that scrolls
-/// sideways, instead of a block of wrapped chips.
-class ActivityPicker extends StatelessWidget {
-  const ActivityPicker({
+/// "Type of workout": a drop-down of [activities] with their icons, the
+/// current one ticked.
+class WorkoutTypeDropdown extends StatelessWidget {
+  const WorkoutTypeDropdown({
     super.key,
     required this.selected,
     required this.onSelected,
@@ -21,28 +21,56 @@ class ActivityPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    final style = AppText.bodyStrong.copyWith(color: c.ink);
+    // The current one is always there, whatever the list offers.
+    final offered = [
+      ...activities,
+      if (!activities.contains(selected)) selected,
+    ];
+    Widget row(WorkoutActivity a, {required bool menu}) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
-          for (final a in activities)
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                labelPadding: const EdgeInsets.only(right: 4),
-                avatar: Icon(
-                  workoutIcon(a),
-                  size: 16,
-                  color: selected == a ? c.onAccent : c.muted,
-                ),
-                label: Text(a.label),
-                selected: selected == a,
-                showCheckmark: false,
-                onSelected: (_) => onSelected(a),
-              ),
-            ),
+          Icon(workoutIcon(a), size: 20, color: c.accent),
+          const SizedBox(width: 12),
+          Expanded(child: Text(a.label, style: style)),
+          if (menu && a == selected)
+            Icon(Icons.check, size: 20, color: c.accent),
         ],
+      ),
+    );
+    return WorkoutField(
+      label: 'Type of workout',
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          contentPadding: EdgeInsets.symmetric(horizontal: 14),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<WorkoutActivity>(
+            value: selected,
+            isExpanded: true,
+            itemHeight: null,
+            icon: Icon(Icons.keyboard_arrow_down, color: c.muted),
+            dropdownColor: c.card,
+            borderRadius: BorderRadius.circular(controlRadius),
+            items: [
+              for (final a in offered)
+                DropdownMenuItem(
+                  value: a,
+                  child: Semantics(
+                    selected: a == selected,
+                    child: row(a, menu: true),
+                  ),
+                ),
+            ],
+            selectedItemBuilder: (_) => [
+              for (final a in offered) row(a, menu: false),
+            ],
+            onChanged: (a) {
+              if (a != null) onSelected(a);
+            },
+          ),
+        ),
       ),
     );
   }
@@ -149,98 +177,4 @@ class WorkoutField extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One exercise as its own small card: "Exercise 1" and a remove button,
-/// the name across the full width, then sets, reps and weight, each with
-/// its name above it.
-class ExerciseCard extends StatelessWidget {
-  const ExerciseCard({
-    super.key,
-    required this.index,
-    required this.name,
-    required this.sets,
-    required this.reps,
-    required this.weight,
-    required this.onRemove,
-  });
-
-  final int index;
-  final Widget name;
-  final Widget sets;
-  final Widget reps;
-  final Widget weight;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(10, 2, 2, 10),
-      decoration: BoxDecoration(
-        border: Border.all(color: c.border),
-        borderRadius: BorderRadius.circular(controlRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Exercise ${index + 1}',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Remove exercise',
-                visualDensity: VisualDensity.compact,
-                iconSize: 18,
-                onPressed: onRemove,
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                name,
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: WorkoutField(label: 'Sets', child: sets),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: WorkoutField(label: 'Reps', child: reps),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 3,
-                      child: WorkoutField(label: 'Weight', child: weight),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Hints for an exercise's boxes, so an empty box shows what goes in it.
-abstract final class ExerciseHints {
-  static const name = 'What you did, e.g. Squats';
-  static const sets = 'e.g. 3';
-  static const reps = 'e.g. 10';
-  static const weight = 'e.g. 135 lb';
 }

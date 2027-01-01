@@ -25,8 +25,10 @@ import '../../tournaments/widgets/hosted_tournament_screen.dart'
 import '../../tournaments/widgets/hosted_tournaments_list.dart'
     show HostedStatusFilterBar;
 import '../view_models/explore_viewmodel.dart';
+import '../view_models/nearby_viewmodel.dart';
 import '../view_models/player_search_viewmodel.dart';
 import 'explore_cards.dart';
+import 'nearby_section.dart';
 import '../../core/ui/app_search_field.dart';
 import '../../core/ui/skeleton.dart';
 import '../../shell/widgets/app_shell.dart' show ProfileButton, SearchField;
@@ -44,6 +46,7 @@ class ExploreScreen extends StatefulWidget {
     required this.players,
     this.explore,
     this.events,
+    this.nearby,
     this.initialQuery = '',
     this.initialFilter,
   });
@@ -57,6 +60,10 @@ class ExploreScreen extends StatefulWidget {
   /// Every upcoming tournament and league, to filter by status and search
   /// (what "Find events" listed); null shows Explore's preview instead.
   final HostedTournamentsViewModel? events;
+
+  /// "Near you", under the search box with the All chip and an empty box;
+  /// null where there's none.
+  final NearbyViewModel? nearby;
 
   /// Search text from the top bar's search field.
   final String initialQuery;
@@ -194,6 +201,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           final searching = _ready(_text.text);
           final top = [
             _searchBox(),
+            if (widget.nearby case final nearby?
+                when _only == null && _text.text.trim().isEmpty)
+              NearbySection(key: const ValueKey('nearby'), viewModel: nearby),
             if (searching) ..._results() else ..._browse(context),
           ];
           final side = [

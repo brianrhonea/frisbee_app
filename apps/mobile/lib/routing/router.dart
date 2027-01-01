@@ -13,6 +13,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repositories/auth/auth_repository.dart';
+import '../data/repositories/nearby/nearby_repository.dart';
+import '../data/services/location_service.dart';
+import '../ui/explore/view_models/first_location_ask.dart';
 import '../data/repositories/agreement/agreement_repository.dart';
 import '../data/repositories/personal/personal_repository.dart';
 import '../domain/models/follow_list.dart';
@@ -742,6 +745,7 @@ GoRouter router(
           directMessageRepository: c.read(),
           notificationRepository: c.read(),
           chatRepository: c.read<ChatRepository?>(),
+          locationAsk: _firstLocationAsk(c),
         ),
         builder: (_, vm) => AppShell(
           viewModel: vm,
@@ -1367,5 +1371,17 @@ Widget _chatRoomSettings(GoRouterState state, String? roomId) {
       authRepository: c.read(),
     ),
     builder: (_, vm) => ChatRoomSettingsScreen(viewModel: vm),
+  );
+}
+
+/// The first run's location ask, where "Near you" and the device's location
+/// are provided (tests give only what they need).
+FirstLocationAsk? _firstLocationAsk(BuildContext c) {
+  final repository = readOptional<NearbyRepository>(c);
+  final location = readOptional<LocationService>(c);
+  if (repository == null || location == null) return null;
+  return FirstLocationAsk(
+    nearbyRepository: repository,
+    locationService: location,
   );
 }

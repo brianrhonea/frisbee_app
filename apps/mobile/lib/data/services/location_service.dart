@@ -28,6 +28,17 @@ abstract class LocationService {
   /// Asks for permission if needed.
   Future<LocationAccess> requestAccess();
 
+  /// Where permission stands now, without asking. Android answers
+  /// [LocationAccess.denied] both before and after a refusal.
+  Future<LocationAccess> checkAccess();
+
+  /// One rough reading, in the foreground only: enough to tell which city
+  /// this is. Null when there's none within [timeLimit]. Call it only with
+  /// access granted.
+  Future<LocationFix?> currentCoarse({
+    Duration timeLimit = const Duration(seconds: 10),
+  });
+
   /// Fixes as the device moves, until the subscription is cancelled. On
   /// Android this runs a foreground service (with a notification) and on
   /// iOS keeps going in the background, so recording survives a locked
@@ -49,25 +60,55 @@ class GeolocatorLocationService implements LocationService {
     if (p == LocationPermission.denied) {
       p = await Geolocator.requestPermission();
     }
-    return switch (p) {
-      LocationPermission.always ||
-      LocationPermission.whileInUse => LocationAccess.granted,
-      LocationPermission.deniedForever => LocationAccess.deniedForever,
-      _ => LocationAccess.denied,
-    };
+    return _access(p);
   }
 
   @override
-  Stream<LocationFix> track() =>
-      Geolocator.getPositionStream(locationSettings: _settings()).map(
-        (p) => LocationFix(
-          lat: p.latitude,
-          lng: p.longitude,
-          accuracy: p.accuracy,
-          time: p.timestamp,
-          altitude: p.altitude,
+  Future<LocationAccess> checkAccess() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return LocationAccess.serviceOff;
+    }
+    return _access(await Geolocator.checkPermission());
+  }
+
+  static LocationAccess _access(LocationPermission p) => switch (p) {
+    LocationPermission.always ||
+    LocationPermission.whileInUse => LocationAccess.granted,
+    LocationPermission.deniedForever => LocationAccess.deniedForever,
+    _ => LocationAccess.denied,
+  };
+
+  @override
+  Future<LocationFix?> currentCoarse({
+    Duration timeLimit = const Duration(seconds: 10),
+  }) async {
+    try {
+      // Plain settings: no foreground service and no background updates.
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: timeLimit,
         ),
       );
+      return _fix(p);
+    } on Object {
+      // Timed out, or the service was switched off meanwhile. Nothing about
+      // the position is logged.
+      return null;
+    }
+  }
+
+  static LocationFix _fix(Position p) => LocationFix(
+    lat: p.latitude,
+    lng: p.longitude,
+    accuracy: p.accuracy,
+    time: p.timestamp,
+    altitude: p.altitude,
+  );
+
+  @override
+  Stream<LocationFix> track() =>
+      Geolocator.getPositionStream(locationSettings: _settings()).map(_fix);
 
   LocationSettings _settings() => switch (defaultTargetPlatform) {
     TargetPlatform.android => AndroidSettings(

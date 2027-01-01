@@ -4,6 +4,28 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.15 — 2027-01-01
+
+Near you on Discover (`docs/specifications/contracts/near-you.md`), for signed-in members, under the search card while
+the All chip is on and the search box is empty: communities to join, teams to follow and athletes to follow around a
+city, found from the browser's location (asked once; rounded to about a kilometre and never stored) or typed as a city
+or ZIP code, within 10, 25, 50 or 100 miles. Phones get swipe rows and a "Choose a location" sheet; computers a grid
+with the field in the section. The chosen place and distance stay in this browser until sign-out. Settings, Privacy:
+"Suggest me to players nearby" (off at first). Needs the API's near-you routes; without them the section is hidden.
+Place data from GeoNames. The app does the same. Tests: `tests/unit/near/`, `tests/e2e/near-you.spec.ts`,
+`tests/e2e/near-you.world.spec.ts`.
+
+Near you never moves an unfinished account by itself: the section says why, and only "Finish setting up" goes on.
+
+Workout form (`docs/specifications/contracts/workout-form.md`): "Type of workout", and exercises are added from one box
+above a list with a line each, with suggestions; tapping a line changes it. Same as the app's Exercises page. Tests:
+`tests/unit/workout/`, `tests/e2e/workout-form.spec.ts`.
+
+Recorded workouts show their route on a still map, with time, distance, pace or speed, climb and effort. Members only:
+the browser reads the route from the post itself, which the rules allow only to those who may see the post; visitors
+get the numbers. OpenStreetMap is asked for the pictures, with the site's origin and never the page. Tests:
+`tests/e2e/route-map.spec.ts`, `tests/e2e/route-map.world.spec.ts`.
+
 ## 0.99.14 — 2026-12-31
 
 The Teams page's own teams and communities are the app's new cards (`components/TeamCard.tsx`): a taller cover, the
