@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.124
+
+- **Profile photo:** a photo or name you changed on the website is no longer replaced by an older one when you open the app.
+- **Signing out with no signal:** the phone stops that account's notifications as soon as it's back online.
+- **Signing out while a post is sending:** you're asked first, and if you go ahead it isn't kept on the phone.
+
 ## 0.0.123
 
 - **Signing out with something unsent:** you're asked first, "Sign out and delete unsent messages?". **Stay signed in** keeps them; **Sign out and delete** removes them from the phone.

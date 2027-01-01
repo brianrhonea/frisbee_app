@@ -5,6 +5,14 @@
 .explore-search-form .btn { flex: none; }
 .explore-rows { list-style: none; margin: 0; padding: 0; }
 .explore-rows .ui-row:last-child { border-bottom: 0; }
+/* Jump in: each shortcut is an outlined button. */
+.explore-jump { list-style: none; margin: var(--space-md) 0 0; padding: 0; display: grid; gap: 10px; }
+.explore-jump .ui-row { border: 0; }
+.explore-jump .ui-row-main { padding: var(--space-md) var(--space-lg); border: 2px solid var(--line-2); border-radius: var(--radius-control); background: var(--field); }
+.explore-jump .ui-row-main:hover { border-color: var(--accent); }
+.explore-jump .ui-row-main:hover .ui-row-title { text-decoration: none; }
+.explore-jump .ui-row-main:active { background: var(--accent-soft); }
+.explore-jump .ui-row-main::after { content: "›" / ""; flex: none; color: var(--accent-ink); font-size: 1.4rem; line-height: 1; }
 .explore-chips { margin-bottom: 12px; }
 .explore-results { display: grid; gap: 8px; }
 .explore-hint { text-align: center; padding: 14px 0; margin: 0; }
@@ -47,8 +55,6 @@
 /* Discover: the visitor's note under the chips, and the Coming up section (the old Events page). */
 .explore-people-note { margin: 0 0 10px; }
 .explore-coming { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; scroll-margin-top: 80px; }
-.explore-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.explore-section-head .section-title, .explore-section-head p { margin: 0; }
 
 /* Restyle (Turf & Disc): search and chips, Live now on the scoreboard navy. */
 .explore-heading { font-weight: 800; }
@@ -57,7 +63,6 @@
 .explore-ranks li { border-radius: 10px; }
 .explore-rank { font-family: var(--font-score); font-size: 1.2rem; font-variant-numeric: normal; }
 .explore-card-link { color: var(--accent); font-weight: 700; }
-.explore-coming > .section-title, .explore-section-head .section-title { font-size: 1.15rem; }
 .explore-live { background: var(--board); color: var(--on-board); border-color: var(--line); }
 .explore-live .card-title { display: flex; align-items: center; gap: 8px; color: var(--on-board); }
 .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 30%, transparent); }

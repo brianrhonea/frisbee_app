@@ -255,6 +255,82 @@ describe("signing out", () => {
     expect(rows()).toEqual([]);
   });
 
+  it("a post on its first way out is asked about, then stopped and not saved", async () => {
+    const t = await tab();
+    const answers = held();
+    const { done } = await post(t, "p");
+    button(t);
+    await click("Log out");
+    expect(screen.getByText("You have 1 unsent item. It'll be deleted from this device.")).toBeInTheDocument();
+    await click("Stay signed in");
+    expect(signOut).not.toHaveBeenCalled();
+    expect(net.calls[0]!.signal?.aborted).toBe(false);
+
+    await click("Log out");
+    await click("Sign out and delete");
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(net.calls[0]!.signal?.aborted).toBe(true);
+    await act(async () => answers[0]!.fail(new Error("aborted")));
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(rows()).toEqual([]);
+    expect(net.online).toBe(true);
+  });
+
+  it("stops another open tab's post on its first way out, and that tab doesn't save it", async () => {
+    const one = await tab();
+    const two = await tab();
+    // Opens both tabs' channels.
+    void one.submitOutbox(user(), { kind: "userPost", id: "x", target: "posts", label: "Post", path: "/v1/posts", body: {}, preview: "x" });
+    await settle();
+    await (await post(two, "y")).done;
+    net.calls = [];
+    const answers = held();
+    const { done } = await post(two, "p");
+    void one.purgeOutbox("me");
+    await settle();
+    expect(net.calls[0]!.signal?.aborted).toBe(true);
+    await act(async () => answers[0]!.fail(new Error("aborted")));
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(rows()).toEqual([]);
+  });
+
+  it("asks about another open tab's post on its first way out, and stops it there", async () => {
+    const one = await tab();
+    const two = await tab();
+    await (await post(one, "x")).done;
+    await (await post(two, "y")).done;
+    net.calls = [];
+    const answers = held();
+    const { done } = await post(two, "p");
+    button(one);
+    await click("Log out");
+    expect(screen.getByText("You have 1 unsent item. It'll be deleted from this device.")).toBeInTheDocument();
+    await click("Sign out and delete");
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(net.calls[0]!.signal?.aborted).toBe(true);
+    await act(async () => answers[0]!.fail(new Error("aborted")));
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(rows()).toEqual([]);
+  });
+
+  it("a post that got through is not asked about", async () => {
+    const t = await tab();
+    await (await post(t, "p")).done;
+    button(t);
+    await click("Log out");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("a post whose photos finish after the sign-out is never sent", async () => {
+    const t = await tab();
+    net.uid = null;
+    const { done } = await post(t, "p");
+    await expect(done).rejects.toMatchObject({ code: "signed_out" });
+    expect(net.calls).toEqual([]);
+    expect(rows()).toEqual([]);
+  });
+
   it("reaches another open tab, including what that tab is sending", async () => {
     const one = await tab();
     const two = await tab();

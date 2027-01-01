@@ -2970,6 +2970,12 @@ class FakeNotificationRepository implements NotificationRepository {
   @override
   Future<void> unregisterDevice(String uid) async => unregistered.add(uid);
 
+  /// Times [finishUnregister] was asked for.
+  int finished = 0;
+
+  @override
+  Future<void> finishUnregister() async => finished++;
+
   @override
   Stream<String> get openedRoutes => opened.stream;
 }

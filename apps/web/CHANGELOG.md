@@ -4,6 +4,16 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.13 — 2026-12-31
+
+Discover (owner-approved): the week calendar, the big Coming up heading and the Your schedule button are gone. It shows the app's two cards, Coming up (tournaments and leagues, with See all) and Team events (Pickup games under the Pickup chip; community tournaments are listed there too). The Jump in shortcuts are outlined buttons. Test: `tests/unit/DiscoverEvents.test.tsx`.
+
+Rankings has a "‹ Discover" link back, as the app's back button. Test: `tests/unit/RankingsBack.test.tsx`.
+
+Signing out while a post or comment is on its first way out asks about it too ("1 unsent item"). Confirmed, the send is stopped and nothing is saved to go out later; before, one that then failed was kept in the browser. A post whose photos finish uploading after the sign-out is never sent. Sends from other open tabs count and are stopped too (each holds a browser lock while it's on its way).
+
+The app does the same (0.0.124). Tests: `tests/unit/chat/SignOutUnsent.test.tsx`.
+
 ## 0.99.12 — 2026-12-31
 
 Signing out with unsent messages asks first (owner, 2026-12-31). Every Log out and Sign out button goes through `lib/signOut.ts`. If anything of yours is still in the outbox (waiting, on its way or failed): "Sign out and delete unsent messages?", "You have N unsent message(s). They'll be deleted from this device.", Stay signed in / Sign out and delete ("unsent items" when posts or comments are among them). Confirmed, your queue is deleted here and in other open tabs, a send under way is stopped, and nothing from before is saved or sent again. With nothing waiting, sign-out is unchanged. Deleting the account clears the queue without asking. A session that ends by itself keeps the queue for that account only; other accounts' queues are never touched or counted.

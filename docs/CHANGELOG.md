@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
 | 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
 | 0.0.122 | 2026-12-31 | `feature/follow-lists-app` (followers and following lists, Followed by; needs API 0.69.0) |                     |
 | 0.0.121 | 2026-12-31 | `fix/own-profile-blank`                     |                     |
@@ -136,6 +137,13 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.124 — Two sign-out gaps
+
+- Signing out without a connection: the phone notes that it still has to unregister from push and does it when the connection returns or at the next start with nobody signed in (`UnregisterRetry`, `finishUnregister`). Someone signing in first takes the phone over. A registration waits for an unregister in progress, and one that finishes after a sign-out is undone.
+- A post or comment on its first way out counts as unsent: signing out asks, and once confirmed it isn't saved to go out later.
+- Profile photo and name: at launch the app copied what the phone remembered onto the profile, undoing a change made on the website or another phone (the old photo's file is deleted, so the profile showed initials). It now reads the current ones first, and writes nothing if it can't. Test: `test/data/profile_photo_fresh_test.dart`.
+- Tests: `test/data/unregister_retry_test.dart`, `test/data/sign_out_unsent_test.dart`. No API, rules or function changes.
 
 ## 0.0.123 — Sign out with unsent items
 

@@ -51,7 +51,7 @@ Firebase Hosting used to serve (Hosting now has only the static pages in
 - **Version:** `version` in `package.json`, shown in the footer. Bump it
   and add an entry to `CHANGELOG.md` with every change (`pnpm test` checks).
 - Types come from `@stall10/shared` (`browse.ts`).
-- Styles: `app/site.css` (ported from `firebase/hosting/site.css`, follows
+- Styles: `app/site.css` (follows
   the saved Light or Dark choice, first taken from the system setting) and `app/app.css`.
 
 ## Running
@@ -167,4 +167,4 @@ changing them.
   `https://stall10.app`.
 - Add a firewall rate-limit rule for visitors (the API trusts this server
   through `WEB_SERVER_KEY`).
-- Keep store URLs in step: `lib/site.ts`, `content/about.html`, `firebase/hosting/about.html` and `join.html`.
+- Keep store URLs in step: `lib/site.ts`, `content/about.html` and `firebase/hosting/join.html`.

@@ -42,7 +42,7 @@ describe("Team history card", () => {
     render(<TeamHistory uid="ada" isMe />);
     expect(await screen.findByRole("heading", { name: "Team history" })).toBeInTheDocument();
     expect(callApi).toHaveBeenCalledWith(user, "/v1/players/ada/team-history");
-    const names = screen.getAllByText(/^(Hawks|Owls)$/).map((n) => n.textContent);
+    const names = (await screen.findAllByText(/^(Hawks|Owls)$/)).map((n) => n.textContent);
     expect(names).toEqual(["Hawks", "Owls"]);
     expect(screen.getByText("Ada Rivers · #7")).toBeInTheDocument();
     expect(screen.getByText("2026").parentElement).toHaveTextContent("2026 3 games · 10 points · 4 goals · 2 assists · 1 block");
