@@ -58,6 +58,8 @@ function screenWidth(px: number) {
 }
 
 const paths = (start: string) => calls.filter((c) => c.path.startsWith(start));
+const asked = () => paths("/v1/me/nearby").map((c) => c.body);
+const searched = () => paths("/v1/places/search").map((c) => (c.body as { q: string }).q);
 const show = (location: string | undefined = "", active = true) => render(<NearYou user={me} location={location} active={active} />);
 const row = (name: string) => screen.getByRole("list", { name });
 const chosen = (over = {}) => savePrefs("me", { mode: "chosen", place: denver, miles: 25, at: 0, ...over });
@@ -87,9 +89,11 @@ beforeEach(() => {
   callApi.mockImplementation(async (_user: User, path: string, init: { method?: string; body?: unknown } = {}) => {
     const call = { path, method: init.method ?? "GET", body: init.body };
     calls.push(call);
-    if (path.startsWith("/v1/me/nearby")) return answers.nearby(path);
+    // The answers are keyed on what is asked for, which travels in the body.
+    const body = init.body as { place?: string; miles?: number; q?: string } | undefined;
+    if (path === "/v1/me/nearby") return answers.nearby(`${body!.place}|${body!.miles}`);
     if (path === "/v1/places/nearest") return answers.nearest();
-    if (path.startsWith("/v1/places")) return answers.places(path);
+    if (path === "/v1/places/search") return answers.places(body!.q!);
     return answers.act(call);
   });
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: geo } });
@@ -109,7 +113,8 @@ describe("finding the place", () => {
     expect(geo).toHaveBeenCalledTimes(1);
     expect(geo.mock.calls[0]![2]).toMatchObject({ enableHighAccuracy: false, timeout: 10_000 });
     expect(paths("/v1/places/nearest")).toEqual([{ path: "/v1/places/nearest", method: "POST", body: { lat: 39.74, lng: -104.99 } }]);
-    await waitFor(() => expect(paths("/v1/me/nearby")[0]!.path).toBe("/v1/me/nearby?place=p-den&miles=25"));
+    await waitFor(() => expect(asked()[0]).toEqual({ place: "p-den", miles: 25 }));
+    expect(paths("/v1/me/nearby")[0]).toMatchObject({ path: "/v1/me/nearby", method: "POST" });
     expect(loadPrefs("me")).toMatchObject({ mode: "current", place: denver });
     const stored = JSON.stringify(localStorage);
     for (const secret of ["39.7", "104.9", "lat", "lng"]) expect(stored).not.toContain(secret);
@@ -185,7 +190,7 @@ describe("finding the place", () => {
     answers.places = () => ({ places: [{ ...boulder, detail: "United States" }] });
     show("Boulder, CO");
     expect(await screen.findByText("Boulder, CO", { selector: ".near-bar b" })).toBeInTheDocument();
-    expect(paths("/v1/places?q=")[0]!.path).toBe("/v1/places?q=Boulder%2C%20CO");
+    expect(paths("/v1/places/search")[0]).toEqual({ path: "/v1/places/search", method: "POST", body: { q: "Boulder, CO" } });
     // It follows the profile: nothing is kept.
     expect(loadPrefs("me").place).toBeNull();
   });
@@ -212,7 +217,7 @@ describe("finding the place", () => {
     answers.places = () => ({ places: [{ ...denver, detail: "United States" }] });
     const view = show(undefined);
     await waitFor(() => expect(geo).toHaveBeenCalled());
-    expect(paths("/v1/places?q=")).toEqual([]);
+    expect(searched()).toEqual([]);
     view.rerender(<NearYou user={me} location="Denver, CO" />);
     expect(await screen.findByText("Denver, CO", { selector: ".near-bar b" })).toBeInTheDocument();
   });
@@ -254,7 +259,7 @@ describe("a place the server no longer has", () => {
   it("is forgotten, and the profile's Location takes over as if none was chosen", async () => {
     chosen({ place: boulder, miles: 50 });
     localStorage.setItem("hylite.near.asked", "1");
-    answers.nearby = (path) => (path.includes("p-bou") ? gone() : page());
+    answers.nearby = (path) => (path.startsWith("p-bou") ? gone() : page());
     answers.places = () => ({ places: [{ ...denver, detail: "United States" }] });
     show("Denver, CO");
     expect(await screen.findByText("Denver, CO", { selector: ".near-bar b" })).toBeInTheDocument();
@@ -267,7 +272,7 @@ describe("a place the server no longer has", () => {
   it("gives way to the current location when that is allowed", async () => {
     chosen({ place: boulder });
     permission = "granted";
-    answers.nearby = (path) => (path.includes("p-bou") ? gone() : page());
+    answers.nearby = (path) => (path.startsWith("p-bou") ? gone() : page());
     show();
     await waitFor(() => row("Teams to follow"));
     expect(loadPrefs("me")).toMatchObject({ mode: "current", place: denver });
@@ -390,7 +395,7 @@ describe("cards, rows and states", () => {
   });
 
   it("says when nothing is near, offers 100 miles and a pickup community, then Farther away and athletes", async () => {
-    answers.nearby = (path) => (path.endsWith("miles=100") ? page() : page({ communities: [], teams: [], farther: [listing("Far Pickup", {}, 165)] }));
+    answers.nearby = (path) => (path.endsWith("|100") ? page() : page({ communities: [], teams: [], farther: [listing("Far Pickup", {}, 165)] }));
     show();
     expect(await screen.findByText("Nothing within 25 miles yet")).toBeInTheDocument();
     expect(screen.getByText("Look a little farther, or start something for players in Denver.")).toBeInTheDocument();
@@ -454,7 +459,7 @@ describe("cards, rows and states", () => {
   it("goes back to a distance whose answer it holds after another one failed", async () => {
     screenWidth(1440);
     answers.nearby = (path) => {
-      if (path.endsWith("miles=50")) throw new ApiError("No.", 500);
+      if (path.endsWith("|50")) throw new ApiError("No.", 500);
       return page();
     };
     show();
@@ -468,7 +473,7 @@ describe("cards, rows and states", () => {
   it("ignores an older distance's answer", async () => {
     screenWidth(1440);
     let late!: (p: NearbyPage) => void;
-    answers.nearby = (path) => (path.endsWith("miles=25") ? new Promise((r) => (late = r)) : page({ teams: [listing("Fifty", { kind: "team" })] }));
+    answers.nearby = (path) => (path.endsWith("|25") ? new Promise((r) => (late = r)) : page({ teams: [listing("Fifty", { kind: "team" })] }));
     show();
     await waitFor(() => expect(paths("/v1/me/nearby")).toHaveLength(1));
     fireEvent.click(screen.getByRole("radio", { name: "50 mi" }));
@@ -523,7 +528,7 @@ describe("choosing a location", () => {
     fireEvent.click(inside.getByRole("radio", { name: "10 mi", hidden: true }));
     expect(paths("/v1/me/nearby")).toHaveLength(1);
     fireEvent.click(inside.getByRole("button", { name: "Show what's nearby", hidden: true }));
-    await waitFor(() => expect(paths("/v1/me/nearby").at(-1)!.path).toBe("/v1/me/nearby?place=p-bou&miles=10"));
+    await waitFor(() => expect(asked().at(-1)).toEqual({ place: "p-bou", miles: 10 }));
     expect(loadPrefs("me")).toMatchObject({ mode: "chosen", place: boulder, miles: 10 });
     expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
@@ -561,9 +566,9 @@ describe("choosing a location", () => {
     fireEvent.change(box, { target: { value: "Bo" } });
     fireEvent.change(box, { target: { value: "Boul" } });
     await act(async () => void vi.advanceTimersByTime(299));
-    expect(paths("/v1/places?q=")).toEqual([]);
+    expect(searched()).toEqual([]);
     await act(async () => void vi.advanceTimersByTime(1));
-    expect(paths("/v1/places?q=").map((c) => c.path)).toEqual(["/v1/places?q=Boul"]);
+    expect(searched()).toEqual(["Boul"]);
     expect(box).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("2 places found.")).toHaveAttribute("role", "status");
     fireEvent.keyDown(box, { key: "ArrowDown" });
@@ -587,7 +592,7 @@ describe("choosing a location", () => {
     screenWidth(1440);
     chosen();
     const waiting: Record<string, (v: unknown) => void> = {};
-    answers.places = (path) => new Promise((r) => (waiting[path.split("q=")[1]!] = r));
+    answers.places = (path) => new Promise((r) => (waiting[path] = r));
     show();
     const box = await screen.findByRole("combobox");
     fireEvent.change(box, { target: { value: "Den" } });
@@ -613,6 +618,105 @@ describe("choosing a location", () => {
     };
     fireEvent.change(box, { target: { value: "Zzzz" } });
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches.");
+  });
+});
+
+describe("places stay out of addresses, history and error reports", () => {
+  it("through a lookup, a ZIP search and a choice, including failures", async () => {
+    screenWidth(1440);
+    chosen();
+    const push = vi.spyOn(window.history, "pushState");
+    const replace = vi.spyOn(window.history, "replaceState");
+    const beacon = vi.fn(async () => new Response());
+    vi.stubGlobal("fetch", beacon);
+    const before = window.location.href;
+    show("80302");
+    const box = await screen.findByRole("combobox");
+    fireEvent.change(box, { target: { value: "80302" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Boulder, CO/ }));
+    answers.nearby = () => {
+      throw new ApiError("Something broke.", 500);
+    };
+    fireEvent.click(screen.getByRole("radio", { name: "50 mi" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Use my current location" }));
+    await waitFor(() => expect(paths("/v1/places/nearest")).toHaveLength(1));
+    // Every request's address is fixed text; what was asked for is only in bodies.
+    for (const c of calls) expect(["/v1/me/nearby", "/v1/places/search", "/v1/places/nearest"]).toContain(c.path);
+    expect(window.location.href).toBe(before);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    // Nothing was reported as a client error.
+    expect(beacon).not.toHaveBeenCalled();
+  });
+});
+
+describe("too many requests, and short searches", () => {
+  const tooMany = () => {
+    throw new ApiError("Too many requests. Try again in a minute.", 429);
+  };
+
+  it("nearby: the error with Retry, asked once until Retry", async () => {
+    chosen();
+    answers.nearby = tooMany;
+    const view = show();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+    view.rerender(<NearYou user={me} location="" />);
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(asked()).toHaveLength(1);
+    answers.nearby = () => page();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => row("Teams to follow"));
+    expect(asked()).toHaveLength(2);
+  });
+
+  it("search: the error with Retry", async () => {
+    screenWidth(1440);
+    chosen();
+    answers.places = tooMany;
+    show();
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "Boul" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(searched()).toHaveLength(1);
+    answers.places = () => ({ places: [{ ...boulder, detail: "United States" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("option", { name: /Boulder, CO/ })).toBeInTheDocument();
+    expect(searched()).toHaveLength(2);
+  });
+
+  it("the profile's Location lookup: the error with Retry", async () => {
+    refuse(1);
+    answers.places = tooMany;
+    show("Denver, CO");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(searched()).toHaveLength(1);
+    answers.places = () => ({ places: [{ ...denver, detail: "United States" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Denver, CO", { selector: ".near-bar b" })).toBeInTheDocument();
+    expect(searched()).toHaveLength(2);
+  });
+
+  it("the location button says so", async () => {
+    localStorage.setItem("hylite.near.asked", "1");
+    answers.nearest = tooMany;
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Use my current location" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
+    expect(paths("/v1/places/nearest")).toHaveLength(1);
+  });
+
+  it("searches only with 2 letters or digits", async () => {
+    screenWidth(1440);
+    chosen();
+    show("- ,.");
+    const box = await screen.findByRole("combobox");
+    for (const value of ["a", "a.", "- ,", " 8 "]) fireEvent.change(box, { target: { value } });
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    expect(searched()).toEqual([]);
+    fireEvent.change(box, { target: { value: "St" } });
+    await waitFor(() => expect(searched()).toEqual(["St"]));
   });
 });
 

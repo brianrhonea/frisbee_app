@@ -52,6 +52,8 @@ test.afterAll(async () => {
   await api(ada, "PUT", "/v1/me/suggest-nearby", { on: false }).catch(quiet);
   await api(owners.ben, "PUT", "/v1/me/suggest-nearby", { on: false }).catch(quiet);
   await setHometown(world().users.ben.uid, "");
+  // A group with other members can't be deleted: Ada leaves the open groups she joined first.
+  for (const t of made) await api(ada, "DELETE", `/v1/teams/${t.id}/members/${world().users.ada.uid}`).catch(() => undefined);
   // Deleting a group takes Ada's membership and request with it.
   for (const t of made.splice(0)) await api(owners[t.owner], "DELETE", `/v1/teams/${t.id}`, { name: t.name }).catch(quiet);
 });

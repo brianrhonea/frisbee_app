@@ -24,7 +24,9 @@
 .near-card { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--card-raised); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
 .near-card .cover-strip { aspect-ratio: auto; height: 76px; max-height: none; }
 .near-card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 var(--space-md) var(--space-md); overflow-wrap: anywhere; }
-.near-card-mark { position: relative; display: inline-flex; margin: -22px 0 var(--space-xs); padding: 3px; border-radius: 16px; background: var(--card-raised); }
+/* The ring follows the logo's shape, as on the Teams tab's cards: round for communities and schools, a rounded square for teams. */
+.near-card-mark { position: relative; display: inline-flex; margin: -22px 0 var(--space-xs); padding: 3px; border-radius: 50%; background: var(--card-raised); }
+.near-card-mark-team { border-radius: 15px; }
 .near-card-athlete .near-card-body { align-items: center; text-align: center; padding-top: var(--space-md); }
 .near-card-link { color: var(--ink); font-weight: 700; text-decoration: none; }
 .near-card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card); }
@@ -66,6 +68,8 @@
 .near-options svg { flex: none; color: var(--muted); }
 .near-search-overlay .near-options { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-control); box-shadow: var(--shadow); }
 .near-search-note { margin: 0; }
+.near-search-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.near-search-error p { margin: 0; }
 
 .near-far { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); min-width: 0; }
 /* All four distances stay in view: they wrap rather than scroll. */
@@ -86,16 +90,23 @@ dialog.dialog.near-all-dialog { width: min(100% - 32px, 760px); }
 }
 
 @media (min-width: 720px) {
-  .near { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  /* The controls lay out by the section's width, which the side menu and right column decide, not the window's. */
+  .near { container: near / inline-size; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
   .near-title { font-size: var(--text-body-size); }
   .near-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
-  .near-controls .near-search { flex: 1 1 11rem; }
-  .near-controls .near-far { flex: none; max-width: 100%; }
-  .near-controls .near-miles.ui-chips { flex-wrap: nowrap; }
+  .near-controls .near-search { flex: 1 1 100%; }
   .near-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .near-row.near-athletes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
   .near-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .near-row.near-athletes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* Room for the four distances in a row; then for the field beside them and the button. */
+@container near (min-width: 340px) {
+  .near-controls .near-far { flex: none; }
+  .near-controls .near-miles.ui-chips { flex-wrap: nowrap; width: max-content; max-width: none; }
+}
+@container near (min-width: 750px) {
+  .near-controls .near-search { flex: 1 1 11rem; }
 }

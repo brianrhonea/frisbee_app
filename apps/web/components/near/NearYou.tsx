@@ -186,7 +186,7 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
     if (!place || !key || !online || (loaded?.key === key && "page" in loaded)) return;
     let live = true;
     const failed = (error: string) => setLoaded({ key, error });
-    callApi<NearbyPage>(user, `/v1/me/nearby?place=${encodeURIComponent(place.id)}&miles=${miles}`, { timeoutMs: 30_000 }).then(
+    callApi<NearbyPage>(user, "/v1/me/nearby", { method: "POST", body: { place: place.id, miles }, timeoutMs: 30_000 }).then(
       (page) => {
         if (!live) return;
         if (!isPage(page)) return failed("Couldn't load what's near you.");
@@ -262,6 +262,15 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
   let content: ReactNode;
   if (!place && !online) {
     content = offline;
+  } else if (!place && near.limited) {
+    content = (
+      <>
+        <ErrorState retryLabel="Retry" onRetry={near.retryProfile}>
+          {near.limited}
+        </ErrorState>
+        {!computer && search(false, "City or ZIP code")}
+      </>
+    );
   } else if (!place) {
     content = near.finding ? (
       <LoadingState label="Finding your location…" />

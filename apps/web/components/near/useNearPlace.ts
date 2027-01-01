@@ -23,6 +23,13 @@ export function profilePlace(places: PlacesPage["places"]): Place | null {
   return only ? { id: only.id, label: only.label } : null;
 }
 
+/** The server's search needs 2 letters or digits. */
+export const searchable = (q: string) => (q.match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 2;
+
+/** City or ZIP search. In a body, never an address: places are kept out of every log. */
+export const searchPlaces = (user: User, q: string, signal?: AbortSignal) =>
+  callApi<PlacesPage>(user, "/v1/places/search", { method: "POST", body: { q }, signal, timeoutMs: 20_000 });
+
 export async function nearestPlace(user: User, at: { lat: number; lng: number }): Promise<Place | null> {
   const res = await callApi<NearestPlace>(user, "/v1/places/nearest", { method: "POST", body: { lat: at.lat, lng: at.lng }, timeoutMs: 20_000 });
   return res?.place ?? null;
@@ -40,6 +47,9 @@ export function useNearPlace(user: User, location: string | undefined) {
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState("");
   const [missing, setMissing] = useState(false);
+  // The server's "too many" message for the profile's Location lookup; Retry asks again, nothing else does.
+  const [limited, setLimited] = useState("");
+  const tooMany = useRef("");
   // Bumped by anything the member does: an answer that was on its way by itself is then dropped.
   const turn = useRef(0);
   const alive = useRef(true);
@@ -62,11 +72,13 @@ export function useNearPlace(user: User, location: string | undefined) {
   /** The city for a position: a place, null when none is near, undefined when it couldn't be asked. */
   const cityAt = useCallback(
     async (at: Located): Promise<Place | null | undefined> => {
+      tooMany.current = "";
       if (!at.ok) return undefined;
       try {
         return await nearestPlace(user, at);
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) setMissing(true);
+        if (e instanceof ApiError && e.status === 429) tooMany.current = e.message;
         return undefined;
       }
     },
@@ -126,7 +138,7 @@ export function useNearPlace(user: User, location: string | undefined) {
   useEffect(() => {
     if (!fallback || location === undefined) return;
     const q = location.trim().slice(0, 60);
-    if (q.length < 2) {
+    if (!searchable(q)) {
       setFinding(false);
       return;
     }
@@ -138,10 +150,11 @@ export function useNearPlace(user: User, location: string | undefined) {
       else setFinding(false);
       setFallback(false);
     };
-    callApi<PlacesPage>(user, `/v1/places?q=${encodeURIComponent(q)}`, { timeoutMs: 20_000 }).then(
+    searchPlaces(user, q).then(
       (r) => done(usable(profilePlace(Array.isArray(r?.places) ? r.places : []))),
       (e) => {
         if (e instanceof ApiError && e.status === 404) setMissing(true);
+        if (e instanceof ApiError && e.status === 429 && turn.current === mine) setLimited(e.message);
         done(null);
       },
     );
@@ -152,6 +165,7 @@ export function useNearPlace(user: User, location: string | undefined) {
     turn.current += 1;
     setFallback(false);
     setFinding(false);
+    setLimited("");
     setMessage("");
     setLocating(false);
     return turn.current;
@@ -169,6 +183,12 @@ export function useNearPlace(user: User, location: string | undefined) {
     },
     [uid, take, begin],
   );
+
+  const retryProfile = useCallback(() => {
+    setLimited("");
+    setFinding(true);
+    setFallback(true);
+  }, []);
 
   const clearMessage = useCallback(() => setMessage(""), []);
 
@@ -206,13 +226,13 @@ export function useNearPlace(user: User, location: string | undefined) {
         apply({ mode: "current", place, miles: miles ?? latest.current.miles, at: Date.now() });
         return true;
       }
-      setMessage(!at.ok ? (at.reason === "denied" ? deniedText : unavailableText) : place === null ? noCityText : unavailableText);
+      setMessage(!at.ok ? (at.reason === "denied" ? deniedText : unavailableText) : place === null ? noCityText : tooMany.current || unavailableText);
       return false;
     },
     [apply, cityAt, take],
   );
 
-  return { place: prefs.place, miles: prefs.miles, finding, locating, message, missing, setMissing, choose, setMiles, locateMe, clearMessage, forget };
+  return { place: prefs.place, miles: prefs.miles, finding, locating, message, missing, setMissing, choose, setMiles, locateMe, clearMessage, forget, limited, retryProfile };
 }
 
 export type NearPlace = ReturnType<typeof useNearPlace>;

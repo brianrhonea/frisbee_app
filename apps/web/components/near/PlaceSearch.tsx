@@ -3,8 +3,10 @@
 import { type Place, type PlacesPage, placesMax } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import { useEffect, useId, useRef, useState } from "react";
-import { ApiError, callApi, problem } from "@/lib/client";
+import { ApiError, problem } from "@/lib/client";
+import { Button } from "../ui/Button";
 import { pinIcon, searchIcon } from "./icons";
+import { searchable, searchPlaces } from "./useNearPlace";
 
 const pauseMs = 300;
 
@@ -42,11 +44,11 @@ export function PlaceSearch({
   const q = (typed ?? "").trim();
 
   useEffect(() => {
-    if (q.length < 2) return;
+    if (!searchable(q)) return;
     const cancel = new AbortController();
     let live = true;
     const timer = setTimeout(() => {
-      callApi<PlacesPage>(user, `/v1/places?q=${encodeURIComponent(q)}`, { signal: cancel.signal, timeoutMs: 20_000 }).then(
+      searchPlaces(user, q, cancel.signal).then(
         (r) => {
           // An answer for text that has since changed is dropped.
           if (!live) return;
@@ -67,7 +69,7 @@ export function PlaceSearch({
     };
   }, [user, q, retry]);
 
-  const current = found && found.q === q && q.length >= 2 ? found : null;
+  const current = found && found.q === q && searchable(q) ? found : null;
   const places = current && "places" in current ? current.places : [];
   const error = current && "error" in current ? current.error : "";
   const expanded = open && places.length > 0;
@@ -80,7 +82,7 @@ export function PlaceSearch({
     onPick({ id: p.id, label: p.label });
   }
 
-  const status = !open || q.length < 2 ? "" : !current ? "Searching…" : error ? "" : places.length === 0 ? "No places found." : `${places.length} ${places.length === 1 ? "place" : "places"} found.`;
+  const status = !open || !searchable(q) ? "" : !current ? "Searching…" : error ? "" : places.length === 0 ? "No places found." : `${places.length} ${places.length === 1 ? "place" : "places"} found.`;
 
   return (
     <div
@@ -163,9 +165,20 @@ export function PlaceSearch({
           ))}
       </ul>
       {open && error ? (
-        <p className="near-search-note form-error" role="alert">
-          {error}
-        </p>
+        <div className="near-search-note near-search-error">
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+          <Button
+            size="small"
+            onClick={() => {
+              setFound(null);
+              setRetry((n) => n + 1);
+            }}
+          >
+            Retry
+          </Button>
+        </div>
       ) : open && current && !error && places.length === 0 ? (
         <p className="near-search-note muted">No places found.</p>
       ) : null}
