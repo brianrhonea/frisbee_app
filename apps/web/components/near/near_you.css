@@ -1,0 +1,99 @@
+/* "Near you" on Discover. Phones: a location bar and swipe rows. From 720px: one card, inline controls and a grid. Existing tokens only. */
+.near { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); min-width: 0; }
+.near[hidden] { display: none; }
+.near > * { min-width: 0; }
+.near h2, .near h3, .near-sheet h2 { margin: 0; }
+.near-title { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+
+.near-bar { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-sm) var(--space-lg); border: 2px solid var(--line-2); border-radius: var(--radius-control); background: var(--card); }
+.near-bar-pin { display: inline-flex; color: var(--accent); }
+.near-bar-text { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.near-change, .near-see-all { min-height: 48px; font-weight: 700; text-decoration: none; }
+
+.near-row-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); min-width: 0; }
+.near-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 48px; }
+.near-row-head h3 { font-size: var(--text-body-size); font-weight: 800; }
+
+.near-row, .near-list { list-style: none; margin: 0; padding: 0; }
+.near-row { display: flex; gap: var(--space-md); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: var(--space-xs); }
+.near-row > li { flex: 0 0 min(76%, 240px); scroll-snap-align: start; display: grid; }
+.near-row.near-athletes > li { flex-basis: 160px; }
+.near-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--space-md); }
+.near-list > li { display: grid; }
+
+.near-card { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--card-raised); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+.near-card .cover-strip { aspect-ratio: auto; height: 76px; max-height: none; }
+.near-card-body { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 var(--space-md) var(--space-md); overflow-wrap: anywhere; }
+.near-card-mark { position: relative; display: inline-flex; margin: -22px 0 var(--space-xs); padding: 3px; border-radius: 16px; background: var(--card-raised); }
+.near-card-athlete .near-card-body { align-items: center; text-align: center; padding-top: var(--space-md); }
+.near-card-link { color: var(--ink); font-weight: 700; text-decoration: none; }
+.near-card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card); }
+.near-card-link:hover { text-decoration: underline; }
+.near-card-link:focus-visible { outline: none; }
+.near-card-link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.near-card-sub, .near-place { color: var(--muted); font-size: var(--text-secondary-size); }
+.near-place { display: flex; align-items: flex-start; gap: var(--space-xs); }
+.near-place svg { flex: none; margin-top: 3px; }
+/* The button sits at the foot of the card, above the card's link. */
+.near-action { position: relative; z-index: 1; align-self: stretch; margin-top: auto; padding-top: var(--space-sm); }
+.near-action p { margin: var(--space-xs) 0 0; }
+.near-button { width: 100%; min-height: 48px; justify-content: center; }
+.near-button[aria-disabled="true"] { cursor: default; }
+
+.near-note { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding: var(--space-lg); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card); }
+.near-note p { margin: 0; }
+.near-note h3 { font-size: 1.1rem; font-weight: 800; }
+.near-note .btn { justify-content: center; min-height: 48px; }
+.near-message { margin: 0; }
+.near-privacy { margin: 0; }
+.near-credit { margin: 0; }
+.near-credit a { display: inline-block; min-height: 24px; color: inherit; text-decoration: underline; }
+
+.near-search { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); min-width: 0; }
+.near-search label, .near-far > span { font-size: var(--text-secondary-size); font-weight: 700; }
+.near-search-box { display: flex; align-items: center; gap: var(--space-sm); min-height: 48px; padding: 0 var(--space-md); border: 1px solid var(--line-2); border-radius: var(--radius-control); background: var(--field); }
+.near-search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.near-search-box svg { flex: none; color: var(--muted); }
+.near-search-box input { flex: 1; min-width: 0; min-height: 46px; border: 0; border-radius: 0; padding: 0; background: none; color: var(--ink); font: inherit; box-shadow: none; }
+.near-search-box input:focus, .near-search-box input:focus-visible { outline: none; box-shadow: none; }
+.near-options { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.near-options[hidden] { display: none; }
+.near-options li { display: flex; align-items: center; gap: var(--space-md); min-height: 48px; padding: var(--space-sm); border-bottom: 1px solid var(--line); cursor: pointer; }
+.near-options li:hover { background: var(--field); }
+.near-options li[aria-selected="true"] { background: var(--field); box-shadow: inset 0 0 0 2px var(--accent); }
+.near-options li span { display: grid; min-width: 0; }
+.near-options small { color: var(--muted); }
+.near-options svg { flex: none; color: var(--muted); }
+.near-search-overlay .near-options { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-control); box-shadow: var(--shadow); }
+.near-search-note { margin: 0; }
+
+.near-far { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); min-width: 0; }
+/* All four distances stay in view: they wrap rather than scroll. */
+.near-miles.ui-chips { flex-wrap: wrap; overflow: visible; }
+.near-miles > button .ui-face { min-width: 56px; justify-content: center; }
+.near-locate { min-height: 48px; justify-content: center; }
+
+/* "Choose a location" and "See all": a bottom sheet on a phone, a centred modal wider. */
+.near-sheet { background: var(--card); border-radius: var(--radius); padding: var(--space-lg); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-md); box-shadow: var(--shadow); }
+.near-sheet > p { margin: 0; }
+.near-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.near-sheet-head h2 { font-size: 1.2rem; font-weight: 800; }
+.near-sheet > .btn { justify-content: center; min-height: 48px; }
+dialog.dialog.near-all-dialog { width: min(100% - 32px, 760px); }
+@media (max-width: 719px) {
+  dialog.dialog:has(.near-sheet) { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 90dvh; }
+  dialog.dialog:has(.near-sheet) > .near-sheet { max-height: 90dvh; overflow-y: auto; border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (min-width: 720px) {
+  .near { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  .near-title { font-size: var(--text-body-size); }
+  .near-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
+  .near-controls .near-search { flex: 1 1 14rem; }
+  .near-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .near-row.near-athletes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .near-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .near-row.near-athletes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

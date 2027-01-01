@@ -4,6 +4,7 @@ import { callApi, problem } from "@/lib/client";
 import { useAuth } from "../AuthProvider";
 import { MessagePolicySettings } from "./MessagePolicySettings";
 import { ReadReceiptsSetting } from "./ReadReceiptsSetting";
+import { SuggestNearbySetting } from "./SuggestNearbySetting";
 import { searchTagsFor, useMyProfile } from "./useMyProfile";
 import { ErrorNote } from "@/components/StatusViews";
 
@@ -59,6 +60,7 @@ export function PrivacySettings() {
       </div>
       <MessagePolicySettings />
       <ReadReceiptsSetting />
+      <SuggestNearbySetting />
       <div className="card">
         <h2 className="card-title">Show on my profile</h2>
         {sections.map(([key, label, hint]) => (

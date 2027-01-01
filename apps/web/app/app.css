@@ -1990,3 +1990,7 @@ mark.mention.mention-me { background: color-mix(in srgb, var(--accent) 24%, tran
 .rankings-page .back-link { margin: 0 0 4px; font-size: 0.9rem; }
 .rankings-page .back-link a { display: inline-flex; align-items: center; min-height: 44px; padding-right: 12px; color: var(--muted); font-weight: 600; text-decoration: none; }
 .rankings-page .back-link a:hover { color: var(--ink); text-decoration: underline; }
+
+/* Privacy: where "Suggest me to players nearby" shows you (components/settings/SuggestNearbySetting.tsx). */
+.suggest-line { display: flex; align-items: center; gap: var(--space-sm); margin: 0; padding-top: var(--space-md); border-top: 1px solid var(--line); font-weight: 600; overflow-wrap: anywhere; }
+.suggest-line svg { flex: none; color: var(--accent); }
