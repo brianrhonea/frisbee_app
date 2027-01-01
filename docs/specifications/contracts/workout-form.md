@@ -19,7 +19,7 @@ Approved by the product owner on 2027-01-01 from mockups. Saved data, limits, ru
   person's own recent exercises (from their own newest posts, read once; if that fails, leave them out), then the list below.
   One already in this workout is left out. Picking one fills the name and moves to Sets. Anything can still be typed.
 - A new exercise never copies numbers from an earlier one.
-- Screen readers hear "Back squat added" and "Back squat removed". Targets are at least 44 px.
+- Screen readers hear "Back squat added" and "Back squat removed". Targets are at least 48 px.
 
 ## App
 "Add exercises" under the list opens a full-screen **Exercises** page: the list, "2 of 20. Tap one to change it.", and the add box
