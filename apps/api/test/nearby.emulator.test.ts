@@ -89,6 +89,18 @@ describe("near you on the emulator", () => {
     expect((await get()).athletes).toEqual(["ny-pat"]);
   });
 
+  it("marks a group the member has asked to join", async () => {
+    expect((await get()).page.communities.find((c) => c.listing.id === "ny-club")!.requested).toBeUndefined();
+    await db.doc("teams/ny-club/joinRequests/ny-me").set({ name: "Me", createdAt: new Date() });
+    expect((await get()).page.communities.find((c) => c.listing.id === "ny-club")!.requested).toBe(true);
+  });
+
+  it("answers 400 unknown_place to a place the list doesn't have", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/me/nearby?place=t000000000000&miles=25", headers });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("unknown_place");
+  });
+
   it("drops a team as soon as its page is off", async () => {
     await db.doc("teams/ny-team").update({ publicPage: false });
     expect((await get()).teams).toEqual([]);

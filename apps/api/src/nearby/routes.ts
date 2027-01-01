@@ -1,13 +1,13 @@
 // The "Near you" reads (docs/specifications/contracts/near-you.md). A device's position arrives only in the
 // body of `POST /v1/places/nearest` and is used once: never logged, stored, cached or sent back.
-import { nearestPlaceRequestSchema, type NearestPlace, placesQuerySchema, type PlacesPage } from "@stall10/shared";
+import { nearestPlaceRequestSchema, type NearestPlace, placesQuerySchema, type PlacesPage, unknownPlaceCode } from "@stall10/shared";
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { type Caller, requireCaller } from "../auth.js";
 import { ApiError, parseBody } from "../errors.js";
 import { limited, type MemoryRateLimiter } from "../limits/memory.js";
 import { meReadLimits } from "../me/routes.js";
 import { type PlaceIndex, places } from "../places/places.js";
-import type { NearbyService } from "./service.js";
+import { type NearbyService, UnknownPlace } from "./service.js";
 
 const noStore = (reply: FastifyReply) => reply.header("cache-control", "private, no-store");
 
@@ -52,6 +52,12 @@ export function nearbyRoutes(app: FastifyInstance, nearby: NearbyService, limite
   // Names and towns of other members: complete (so age-checked) accounts only, as follow lists are.
   app.get("/v1/me/nearby", { config: { accountGate: "reads" } }, async (req, reply) => {
     const c = caller(req, "nearby");
-    return noStore(reply).send(await nearby.nearby(c, req.query));
+    try {
+      return noStore(reply).send(await nearby.nearby(c, req.query));
+    } catch (err) {
+      if (!(err instanceof UnknownPlace)) throw err;
+      // Its own code (nearby.ts), not one of ApiErrorCode's: clients forget the saved place.
+      return noStore(reply).status(400).send({ error: { code: unknownPlaceCode, message: "Choose a place again." } });
+    }
   });
 }

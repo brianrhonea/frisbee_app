@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { placesMax } from "@stall10/shared";
 import { describe, expect, it } from "vitest";
 import { fold, milesBetween } from "../src/places/fold.js";
-import { PlaceIndex, places } from "../src/places/places.js";
+import { PlaceIndex, places, warmPlaces } from "../src/places/places.js";
 
 describe("fold", () => {
   it("ignores accents, case and punctuation, and reads St. as Saint", () => {
@@ -55,6 +55,17 @@ const small = new PlaceIndex(
     row("tccc", "Mars", "", "US", "PA", 40.7, -80.01, "", "16046"),
     row("10", "Twin", "", "US", "CO", 39.0, -105.0, 9000, ""),
     row("11", "Twin", "", "US", "CO", 38.0, -105.0, 8000, ""),
+    // Neighbours (about 14 miles apart) with another far off.
+    row("12", "Border", "", "US", "CO", 37.0, -104.0, 100000, ""),
+    row("13", "Border", "", "US", "GA", 37.2, -104.0, 90000, ""),
+    row("14", "Border", "", "US", "PA", 41.0, -79.0, 15000, ""),
+    // A neighbour, and a far one that is too big to pass over.
+    row("15", "Pair", "", "US", "CO", 37.0, -103.0, 100000, ""),
+    row("16", "Pair", "", "US", "GA", 37.2, -103.0, 90000, ""),
+    row("17", "Pair", "", "US", "PA", 41.0, -78.0, 30000, ""),
+    // Two of one label, far apart.
+    row("18", "Echo", "", "US", "PA", 40.0, -75.0, 20000, "19001"),
+    row("19", "Echo", "", "US", "PA", 41.0, -80.0, 6000, "19002"),
   ].join("\n"),
 );
 const label = (text: string) => small.resolve(text)?.label ?? null;
@@ -91,6 +102,21 @@ describe("resolving free text (made-up list)", () => {
 
   it("leaves two of a name in one state alone", () => {
     expect(label("Twin, CO")).toBeNull();
+  });
+
+  it("compares with the next of the name more than 50 miles away, not a neighbour", () => {
+    expect(label("Border")).toBe("Border, CO");
+    expect(label("Pair")).toBeNull();
+    expect(label("Pair, GA")).toBe("Pair, GA");
+  });
+
+  it("never repeats a label in a search, keeping the larger; the other still resolves and is found", () => {
+    expect(small.search("echo")).toEqual([{ id: "18", label: "Echo, PA", detail: "United States" }]);
+    expect(small.search("1900")).toEqual([{ id: "18", label: "Echo, PA", detail: "ZIP code 19001" }]);
+    expect(small.search("19002")).toEqual([{ id: "19", label: "Echo, PA", detail: "ZIP code 19002" }]);
+    expect(small.resolve("19002")?.id).toBe("19");
+    expect(small.nearest(41.0, -80.0)?.id).toBe("19");
+    expect(small.get("19")?.label).toBe("Echo, PA");
   });
 
   it("takes a ZIP code, alone or after the city", () => {
@@ -139,6 +165,26 @@ describe("the nearest city (made-up list)", () => {
   });
 });
 
+describe("loading ahead", () => {
+  const log = () => {
+    const lines: Array<[string, string]> = [];
+    return { lines, info: (_o: object, m: string) => void lines.push(["info", m]), error: (_o: object, m: string) => void lines.push(["error", m]) };
+  };
+
+  it("loads after the caller has carried on, and only logs a failure", async () => {
+    const ok = log();
+    warmPlaces(ok, () => small);
+    expect(ok.lines).toEqual([]);
+    const bad = log();
+    warmPlaces(bad, () => {
+      throw new Error("no file");
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(ok.lines).toEqual([["info", "place list loaded"]]);
+    expect(bad.lines).toEqual([["error", "place list failed to load"]]);
+  });
+});
+
 describe("the shipped list", () => {
   const list = places();
   const of = (text: string) => list.resolve(text)?.label ?? null;
@@ -173,11 +219,13 @@ describe("the shipped list", () => {
     ["Springfield, IL", "Springfield, IL"],
     ["London, England", "London, United Kingdom"],
     ["Vancouver, BC", "Vancouver, Canada"],
+    // Missouri's and Kansas's are one area.
+    ["Kansas City", "Kansas City, MO"],
   ])("%s is %s", (text, expected) => {
     expect(of(text)).toBe(expected);
   });
 
-  it.each(["Springfield", "Kansas City", "Colorado", "Georgia", "Washington", "Ultimate", "Denver, Ontario"])("%s is left out", (text) => {
+  it.each(["Springfield", "Columbus", "Colorado", "Georgia", "Washington", "Ultimate", "Denver, Ontario"])("%s is left out", (text) => {
     expect(of(text)).toBeNull();
   });
 
@@ -189,6 +237,12 @@ describe("the shipped list", () => {
     expect(springfields.slice(0, 3).map((p) => p.label)).toEqual(["Springfield, MO", "Springfield, MA", "Springfield, IL"]);
     expect(list.search("montré")[0]!.label).toBe("Montréal, Canada");
     expect(list.search("st lou")[0]!.label).toBe("St. Louis, MO");
+  });
+
+  it.each(["spring", "springfield, pa", "dengz", "san", "1906"])("never repeats a label for %s", (q) => {
+    const labels = list.search(q).map((p) => p.label);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 
   it("narrows a search by a state or country, half typed or not", () => {

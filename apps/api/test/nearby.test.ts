@@ -1,7 +1,7 @@
 // "Near you" (docs/specifications/contracts/near-you.md): GET /v1/places, POST /v1/places/nearest,
 // GET /v1/me/nearby and PUT /v1/me/suggest-nearby, with every exclusion of contract section 2. The real
 // place list; FakeStore for everything else.
-import { nearbyMax, type NearbyPage, termsVersion } from "@stall10/shared";
+import { nearbyMax, type NearbyPage, termsVersion, unknownPlaceCode } from "@stall10/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.js";
 import { configurePhotoTrust } from "../src/media/photo_url.js";
@@ -168,10 +168,36 @@ describe("GET /v1/me/nearby", () => {
     },
   );
 
-  it.each(["999999999999", "__proto__", "..%2F..", "t000000000000"])("answers 404 to the unknown place %s", async (place) => {
+  it.each(["999999999999", "__proto__", "..%2F..", "t000000000000"])("answers 400 unknown_place, never 404, to %s", async (place) => {
     const res = await s.call("GET", `/v1/me/nearby?place=${place}&miles=25`);
-    expect(res.statusCode).toBe(404);
-    expect(res.json().error).toEqual({ code: "not_found", message: "No such place." });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toEqual({ code: unknownPlaceCode, message: "Choose a place again." });
+    expect(res.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("says when the caller has already asked to join, read fresh, and only to them", async () => {
+    s.community("c1", "Denver, CO", { requiresApproval: true });
+    s.team("t1", "Denver, CO", { allowJoinRequests: true });
+    const requested = async (uid = "me") => {
+      const page = await s.nearby(denver, 25, uid);
+      return [...page.communities, ...page.teams].map((l) => l.requested);
+    };
+    expect(await requested()).toEqual([undefined, undefined]);
+    // No time passes: the candidates are cached, the request is not.
+    s.store.put("teams/c1/joinRequests/me", { name: "Me", createdAt: "2027-01-01T00:00:00.000Z" });
+    s.store.put("teams/t1/joinRequests/me", { name: "Me" });
+    expect(await requested()).toEqual([true, true]);
+    expect(await requested("other")).toEqual([undefined, undefined]);
+    s.store.docs.delete("teams/c1/joinRequests/me");
+    expect(await requested()).toEqual([undefined, true]);
+  });
+
+  it("looks no farther than 500 miles", async () => {
+    // From Denver: Salt Lake City is about 370 miles, Los Angeles about 830.
+    s.community("near-enough", "Salt Lake City, UT");
+    s.community("too-far", "Los Angeles, CA");
+    expect((await s.nearby(denver, 100)).farther.map((f) => f.listing.id)).toEqual(["near-enough"]);
+    expect((await s.nearby(fairbanks, 100)).farther).toEqual([]);
   });
 
   it("splits teams from communities and organizations, and says where each is", async () => {
@@ -293,7 +319,7 @@ describe("GET /v1/me/nearby", () => {
     const page = await s.nearby(denver, 10);
     expect(page.athletes).toHaveLength(1);
     expect(page.farther.map((f) => f.listing.id)).toEqual(["far"]);
-    expect((await s.nearby(fairbanks, 10)).farther.map((f) => f.listing.id)).toEqual(["far"]);
+    expect((await s.nearby(boulder, 10)).farther.map((f) => f.listing.id)).toEqual(["far"]);
   });
 });
 

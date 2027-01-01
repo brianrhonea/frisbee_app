@@ -18,8 +18,10 @@ const cityPreferredMiles = 10;
  * so one outside it (a ZIP code town) is taken to be no bigger, never as nobody at all.
  */
 const unknownPopulation = 5000;
-/** Without a state, the largest of a name must have this many times the next's people. */
+/** The largest of a name must have this many times the people of the next one that isn't its neighbour. */
 const dominance = 5;
+/** Places of one name this close are one area ("Kansas City" in Missouri and Kansas): the largest stands for both. */
+const neighbourMiles = 50;
 
 /** Names people write for countries, beside GeoNames' own. */
 const countryNames: Record<string, string> = {
@@ -179,9 +181,10 @@ export class PlaceIndex {
 
   /** The one place [candidates] mean, or null when it's anyone's guess. */
   private one(candidates: number[]): number | null {
-    if (candidates.length <= 1) return candidates[0] ?? null;
-    const [first, second] = [...candidates].sort((a, b) => this.people(b) - this.people(a)) as [number, number];
-    return this.people(first) >= dominance * this.people(second) ? first : null;
+    const [first, ...others] = [...candidates].sort((a, b) => this.people(b) - this.people(a));
+    if (first === undefined) return null;
+    const next = others.find((i) => milesBetween(this.lat[first]!, this.lng[first]!, this.lat[i]!, this.lng[i]!) > neighbourMiles);
+    return next === undefined || this.people(first) >= dominance * this.people(next) ? first : null;
   }
 
   /**
@@ -300,15 +303,16 @@ export class PlaceIndex {
   }
 
   private searchNames(prefix: string, qualifiers: string[]): PlacesPage["places"] {
-    const out: PlacesPage["places"] = [];
-    // The list is biggest first, so the first ones found are the answer.
-    for (let i = 0; i < this.ids.length && out.length < placesMax; i++) {
+    // By label, which an answer never repeats: the list is biggest first, so the larger place is the one kept.
+    const found = new Map<string, PlacesPage["places"][number]>();
+    for (let i = 0; i < this.ids.length && found.size < placesMax; i++) {
       const keys = this.keys[i]!;
       const hit = typeof keys === "string" ? keys.startsWith(prefix) : keys.some((k) => k.startsWith(prefix));
       if (!hit || !qualifiers.every((q) => this.fits(i, q))) continue;
-      out.push({ id: this.ids[i]!, label: this.label(i), detail: this.detail(i) });
+      const label = this.label(i);
+      if (!found.has(label)) found.set(label, { id: this.ids[i]!, label, detail: this.detail(i) });
     }
-    return out;
+    return [...found.values()];
   }
 
   private searchZip(digits: string): PlacesPage["places"] {
@@ -325,10 +329,12 @@ export class PlaceIndex {
       const i = this.byZip.get(this.zips[n]!)!;
       if (!found.has(i)) found.set(i, this.zips[n]!);
     }
-    return [...found]
-      .sort(([a], [b]) => a - b)
-      .slice(0, placesMax)
-      .map(([i, zip]) => ({ id: this.ids[i]!, label: this.label(i), detail: `ZIP code ${zip}` }));
+    const byLabel = new Map<string, PlacesPage["places"][number]>();
+    for (const [i, zip] of [...found].sort(([a], [b]) => a - b)) {
+      const label = this.label(i);
+      if (byLabel.size < placesMax && !byLabel.has(label)) byLabel.set(label, { id: this.ids[i]!, label, detail: `ZIP code ${zip}` });
+    }
+    return [...byLabel.values()];
   }
 }
 
@@ -340,4 +346,19 @@ let loaded: PlaceIndex | undefined;
 /** The shipped list, read and unpacked the first time it is asked for. */
 export function places(): PlaceIndex {
   return (loaded ??= new PlaceIndex(gunzipSync(readFileSync(dataFile)).toString("utf8")));
+}
+
+/**
+ * Loads the list ahead of the first request that needs it: server.ts calls this once it is listening.
+ * A failure is logged and left for that request to meet again.
+ */
+export function warmPlaces(log: { info(o: object, m: string): void; error(o: object, m: string): void }, load: () => PlaceIndex = places): void {
+  setImmediate(() => {
+    const start = Date.now();
+    try {
+      log.info({ places: load().size, ms: Date.now() - start }, "place list loaded");
+    } catch (err) {
+      log.error({ err }, "place list failed to load");
+    }
+  });
 }

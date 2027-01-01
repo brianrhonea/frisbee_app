@@ -12,8 +12,9 @@ The running version is in `GET /health` and in every response's
 Near you (`docs/specifications/contracts/near-you.md`).
 
 - New `GET /v1/places?q=` (a city's name or a ZIP code) and `POST /v1/places/nearest` (the city around a device's rough position; the position is never logged, stored or returned).
-- New `GET /v1/me/nearby?place=&miles=`: communities to join, teams to follow and athletes who chose to be suggested, around a city. Complete accounts only (the account gate, as follow lists). An unknown place answers 404.
+- New `GET /v1/me/nearby?place=&miles=`: communities to join, teams to follow and athletes who chose to be suggested, around a city. Complete accounts only (the account gate, as follow lists). An unknown place answers 400 `unknown_place`. A listing the member already asked to join carries `requested: true`; `farther` stops at 500 miles.
 - New `PUT /v1/me/suggest-nearby` (`users/{uid}.suggestNearby`, off unless turned on; turning it on needs a complete account, turning it off never does). It is in the data export and goes with account deletion.
+- A name shared by several places resolves to the largest when it has five times the people of the next one more than 50 miles away. Search answers never repeat a label. The place list is loaded just after the server starts listening.
 - New place list `data/places.tsv.gz` from GeoNames (CC BY 4.0, see `data/ATTRIBUTION.txt`), built by `build:places` and copied into the image. No new dependency, index or rules change.
 - Per member per instance: place search 120 a minute, positions 30, nearby 60, the setting 10.
 

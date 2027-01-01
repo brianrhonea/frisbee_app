@@ -21,7 +21,7 @@ import type { AdultVisibility } from "../account/adult_visibility.js";
 import type { Caller } from "../auth.js";
 import { listingView } from "../browse/model.js";
 import { hostFields, isDraftedLeagueTeam, isYouthHost } from "../browse/visibility.js";
-import { ApiError, parseBody } from "../errors.js";
+import { parseBody } from "../errors.js";
 import { trustedProfilePhoto } from "../media/photo_url.js";
 import { milesBetween } from "../places/fold.js";
 import { type Located, type PlaceIndex, places } from "../places/places.js";
@@ -37,8 +37,12 @@ export const nearbyCaps = { listings: 5000, athletes: 5000 };
 const chunkSize = 60;
 /** Most candidates of one row checked for one answer. */
 const checkedMax = 600;
-/** Most communities beyond the distance, when nothing is within it. */
+/** Most communities beyond the distance, when nothing is within it, and how far beyond it looks. */
 export const fartherMax = 10;
+export const fartherMiles = 500;
+
+/** A `place` the list doesn't have: the route answers 400 `unknown_place`, never 404. */
+export class UnknownPlace extends Error {}
 
 const p = {
   listing: (id: string) => `teamDirectory/${id}`,
@@ -49,6 +53,7 @@ const p = {
   block: (uid: string, other: string) => `users/${uid}/blocks/${other}`,
   follow: (uid: string, key: string) => `users/${uid}/follows/${key}`,
   request: (owner: string, uid: string) => `profiles/${owner}/followRequests/${uid}`,
+  joinRequest: (teamId: string, uid: string) => `teams/${teamId}/joinRequests/${uid}`,
 };
 
 const listingFields = ["kind", "city", "location", "requiresApproval"] as const;
@@ -154,10 +159,11 @@ export class NearbyService {
 
   /** [chunk]'s teams or communities as they are now, without those this caller isn't suggested. */
   private async listings(uid: string, from: Located, group: boolean, within: (d: number) => boolean, chunk: Found[]): Promise<NearbyListing[]> {
-    const [listings, teams, follows] = await Promise.all([
+    const [listings, teams, follows, asked] = await Promise.all([
       this.store.getAll(chunk.map((c) => p.listing(c.id))),
       this.store.getAll(chunk.map((c) => p.team(c.id)), teamFields),
       this.store.getAll(chunk.map((c) => p.follow(uid, followKey("team", c.id))), ["type"]),
+      this.store.getAll(chunk.map((c) => p.joinRequest(c.id, uid)), ["createdAt"]),
     ]);
     const owners = [...new Set(teams.flatMap((t) => str(t?.ownerId) ?? []))];
     const blocks = await this.store.getAll(owners.map((o) => p.block(uid, o)), ["mine"]);
@@ -186,7 +192,8 @@ export class NearbyService {
       const view = { ...listingView(listing), id: c.id } as PublicListing;
       // A group that approves who joins never shows where it meets.
       if (listing.requiresApproval === true) delete view.location;
-      out.push({ listing: view, place: place.label, miles: place.id === from.id ? null : Math.max(1, Math.round(distance)), distance });
+      const miles = place.id === from.id ? null : Math.max(1, Math.round(distance));
+      out.push({ listing: view, place: place.label, miles, ...(asked[i] && { requested: true as const }), distance });
     });
     return out.sort((a, b) => a.distance - b.distance || a.listing.id.localeCompare(b.listing.id)).map(({ distance: _distance, ...l }) => l);
   }
@@ -232,7 +239,7 @@ export class NearbyService {
   async nearby(caller: Caller, query: unknown): Promise<NearbyPage> {
     const { place: placeId, miles } = parseBody(nearbyQuerySchema, query);
     const from = this.index().get(placeId);
-    if (!from) throw new ApiError("not_found", "No such place.");
+    if (!from) throw new UnknownPlace();
     const uid = caller.uid;
     const [directory, optedIn] = await Promise.all([
       this.directory.get("all", () => this.loadDirectory()),
@@ -246,7 +253,7 @@ export class NearbyService {
       row(directory.teams, false, within, nearbyMax),
       this.take(ordered(optedIn, from, within), nearbyMax, (chunk) => this.athletes(uid, from, miles, chunk)),
     ]);
-    const farther = communities.length === 0 && teams.length === 0 ? await row(directory.communities, true, (d) => d > miles, fartherMax) : [];
+    const farther = communities.length === 0 && teams.length === 0 ? await row(directory.communities, true, (d) => d > miles && d <= fartherMiles, fartherMax) : [];
     return { place: { id: from.id, label: from.label }, miles: miles as NearbyMiles, communities, teams, athletes, farther };
   }
 }
