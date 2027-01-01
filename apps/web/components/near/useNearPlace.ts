@@ -17,22 +17,10 @@ export const noCityText = "We couldn't find a city near you. Type a city.";
 /** The one question asked by itself, shared: leaving Discover and coming back while it is open doesn't ask twice. */
 let asking: Promise<Located> | null = null;
 
-const simplify = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[.,]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/ (usa|us|united states)$/, "");
-
-/**
- * The city a profile's Location means, or null when that isn't clear (never guessed): a result named
- * exactly that, else the only result.
- */
-export function profilePlace(location: string, places: PlacesPage["places"]): Place | null {
-  const want = simplify(location);
-  const found = places.find((p) => simplify(p.label) === want) ?? (places.length === 1 ? places[0] : undefined);
-  return found ? { id: found.id, label: found.label } : null;
+/** The city a profile's Location means: the search's answer only when there is exactly one (never guessed). */
+export function profilePlace(places: PlacesPage["places"]): Place | null {
+  const only = places.length === 1 ? places[0] : undefined;
+  return only ? { id: only.id, label: only.label } : null;
 }
 
 export async function nearestPlace(user: User, at: { lat: number; lng: number }): Promise<Place | null> {
@@ -57,6 +45,9 @@ export function useNearPlace(user: User, location: string | undefined) {
   const alive = useRef(true);
   const started = useRef(false);
   const latest = useRef(prefs);
+  // Places the server no longer has: never found again by itself, so forgetting one can't loop.
+  const unknown = useRef(new Set<string>());
+  const usable = useCallback((place: Place | null) => (place && !unknown.current.has(place.id) ? place : null), []);
 
   const apply = useCallback(
     (next: NearbyPrefs, keep = true) => {
@@ -82,11 +73,8 @@ export function useNearPlace(user: User, location: string | undefined) {
     [user],
   );
 
-  useEffect(() => {
-    alive.current = true;
-    if (started.current) return () => void (alive.current = false);
-    started.current = true;
-    const saved = loadPrefs(uid);
+  /** Finds the place with nothing decided by the member this time: what is saved, else the device, else the profile. */
+  const begin = useCallback((saved: NearbyPrefs) => {
     const mine = turn.current;
     const stale = () => !alive.current || turn.current !== mine;
     latest.current = saved;
@@ -113,7 +101,8 @@ export function useNearPlace(user: User, location: string | undefined) {
           at = await asking;
         }
         if (stale()) return;
-        const place = at ? await cityAt(at) : undefined;
+        const found = at ? await cityAt(at) : undefined;
+        const place = found === undefined ? undefined : usable(found);
         if (stale()) return;
         const refused = permission === "denied" || (at !== null && !at.ok && at.reason === "denied");
         if (place) apply({ ...latest.current, mode: "current", place, at: Date.now() });
@@ -122,8 +111,16 @@ export function useNearPlace(user: User, location: string | undefined) {
         else setFallback(true);
       })();
     }
+  }, [apply, cityAt, usable]);
+
+  useEffect(() => {
+    alive.current = true;
+    if (!started.current) {
+      started.current = true;
+      begin(loadPrefs(uid));
+    }
     return () => void (alive.current = false);
-  }, [uid, apply, cityAt]);
+  }, [uid, begin]);
 
   // The profile's Location, once it is known.
   useEffect(() => {
@@ -142,13 +139,13 @@ export function useNearPlace(user: User, location: string | undefined) {
       setFallback(false);
     };
     callApi<PlacesPage>(user, `/v1/places?q=${encodeURIComponent(q)}`, { timeoutMs: 20_000 }).then(
-      (r) => done(profilePlace(q, Array.isArray(r?.places) ? r.places : [])),
+      (r) => done(usable(profilePlace(Array.isArray(r?.places) ? r.places : []))),
       (e) => {
         if (e instanceof ApiError && e.status === 404) setMissing(true);
         done(null);
       },
     );
-  }, [fallback, location, user, apply]);
+  }, [fallback, location, user, apply, usable]);
 
   /** A new turn: the member has decided, so nothing on its way by itself applies. */
   const take = useCallback(() => {
@@ -159,6 +156,19 @@ export function useNearPlace(user: User, location: string | undefined) {
     setLocating(false);
     return turn.current;
   }, []);
+
+  /** The server no longer has this place: drop it and start again as if none had been chosen. */
+  const forget = useCallback(
+    (id: string) => {
+      unknown.current.add(id);
+      take();
+      const next = { ...noPrefs, miles: latest.current.miles };
+      savePrefs(uid, next);
+      setFinding(true);
+      begin(next);
+    },
+    [uid, take, begin],
+  );
 
   const clearMessage = useCallback(() => setMessage(""), []);
 
@@ -202,7 +212,7 @@ export function useNearPlace(user: User, location: string | undefined) {
     [apply, cityAt, take],
   );
 
-  return { place: prefs.place, miles: prefs.miles, finding, locating, message, missing, setMissing, choose, setMiles, locateMe, clearMessage };
+  return { place: prefs.place, miles: prefs.miles, finding, locating, message, missing, setMissing, choose, setMiles, locateMe, clearMessage, forget };
 }
 
 export type NearPlace = ReturnType<typeof useNearPlace>;

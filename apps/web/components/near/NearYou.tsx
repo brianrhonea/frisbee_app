@@ -1,7 +1,7 @@
 "use client";
 // "Near you" on Discover (docs/specifications/contracts/near-you.md): communities to join, teams to follow
 // and athletes who chose to be suggested, around a city. Signed-in members only.
-import { type FollowResult, type NearbyMiles, nearbyMiles, type NearbyPage, type Place } from "@stall10/shared";
+import { type FollowResult, type NearbyMiles, nearbyMiles, type NearbyPage, type Place, unknownPlaceCode } from "@stall10/shared";
 import type { User } from "firebase/auth";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -170,7 +170,7 @@ type Loaded = { key: string; page: NearbyPage } | { key: string; error: string }
  */
 export function NearYou({ user, location, active = true }: { user: User; location: string | undefined; active?: boolean }) {
   const near = useNearPlace(user, location);
-  const { place, miles, setMissing } = near;
+  const { place, miles, setMissing, forget } = near;
   const online = useOnline();
   const computer = useMedia("(min-width: 720px)");
   const wide = useMedia("(min-width: 1024px)");
@@ -196,6 +196,7 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
       (e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 404) setMissing(true);
+        else if (e instanceof ApiError && e.code === unknownPlaceCode) forget(place.id);
         else failed(problem(e, "Couldn't load what's near you."));
       },
     );
@@ -204,7 +205,7 @@ export function NearYou({ user, location, active = true }: { user: User; locatio
     };
     // [key] stands for the place and distance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, key, online, retry, setMissing]);
+  }, [user, key, online, retry, setMissing, forget]);
 
   const set = (id: string, next: ActionState) => setState((s) => ({ ...s, [id]: next }));
   async function act(id: string, call: () => Promise<ActionState["done"]>, say: (done: string) => string) {

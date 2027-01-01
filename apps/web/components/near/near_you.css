@@ -89,7 +89,9 @@ dialog.dialog.near-all-dialog { width: min(100% - 32px, 760px); }
   .near { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
   .near-title { font-size: var(--text-body-size); }
   .near-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
-  .near-controls .near-search { flex: 1 1 14rem; }
+  .near-controls .near-search { flex: 1 1 11rem; }
+  .near-controls .near-far { flex: none; max-width: 100%; }
+  .near-controls .near-miles.ui-chips { flex-wrap: nowrap; }
   .near-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   .near-row.near-athletes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

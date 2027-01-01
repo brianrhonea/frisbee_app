@@ -61,7 +61,8 @@ export function ListingCard({ item, actions }: { item: NearbyListing; actions: A
   const { listing: t } = item;
   const kind = t.kind ?? "team";
   const name = t.name || (kind === "team" ? "Team" : "Community");
-  const state = actions.state[t.id] ?? {};
+  // Already asked before this load: "Requested", until something is done here.
+  const state: ActionState = actions.state[t.id] ?? (item.requested ? { done: "Requested" } : {});
   // A team is followed; a community or school is joined, or asked when it approves who joins.
   const join = kind === "team" ? null : joinPathOf(t);
   return (

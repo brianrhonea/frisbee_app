@@ -232,15 +232,65 @@ describe("finding the place", () => {
     expect(loadPrefs("me")).toMatchObject({ mode: "chosen", place: boulder });
   });
 
-  it("the profile rule never guesses", () => {
-    const two = [
-      { ...denver, detail: "" },
-      { id: "x", label: "Denver, PA", detail: "" },
-    ];
-    expect(profilePlace("denver co, USA", two)).toEqual(denver);
-    expect(profilePlace("Denver", two)).toBeNull();
-    expect(profilePlace("80205", [two[0]!])).toEqual(denver);
-    expect(profilePlace("Nowhere", [])).toBeNull();
+  it("takes the profile's Location only when the search has exactly one answer", async () => {
+    const one = { ...denver, detail: "United States" };
+    expect(profilePlace([one])).toEqual(denver);
+    // Even a result named exactly as typed is not taken from among several.
+    expect(profilePlace([one, { id: "x", label: "Denver, PA", detail: "" }])).toBeNull();
+    expect(profilePlace([])).toBeNull();
+    refuse(1);
+    answers.places = () => ({ places: [one, { id: "x", label: "Denver, PA", detail: "" }] });
+    show("Denver, CO");
+    expect(await screen.findByText("Find ultimate near you")).toBeInTheDocument();
+    expect(paths("/v1/me/nearby")).toEqual([]);
+  });
+});
+
+describe("a place the server no longer has", () => {
+  const gone = () => {
+    throw new ApiError("We don't know that place.", 400, "unknown_place");
+  };
+
+  it("is forgotten, and the profile's Location takes over as if none was chosen", async () => {
+    chosen({ place: boulder, miles: 50 });
+    localStorage.setItem("hylite.near.asked", "1");
+    answers.nearby = (path) => (path.includes("p-bou") ? gone() : page());
+    answers.places = () => ({ places: [{ ...denver, detail: "United States" }] });
+    show("Denver, CO");
+    expect(await screen.findByText("Denver, CO", { selector: ".near-bar b" })).toBeInTheDocument();
+    await waitFor(() => row("Teams to follow"));
+    expect(screen.getByText("Within 50 miles")).toBeInTheDocument();
+    expect(loadPrefs("me")).toMatchObject({ place: null, mode: "current", miles: 50 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("gives way to the current location when that is allowed", async () => {
+    chosen({ place: boulder });
+    permission = "granted";
+    answers.nearby = (path) => (path.includes("p-bou") ? gone() : page());
+    show();
+    await waitFor(() => row("Teams to follow"));
+    expect(loadPrefs("me")).toMatchObject({ mode: "current", place: denver });
+  });
+
+  it("does not go round again when the same place comes back", async () => {
+    chosen();
+    permission = "granted";
+    answers.nearby = gone;
+    answers.places = () => ({ places: [{ ...denver, detail: "United States" }] });
+    show("Denver, CO");
+    expect(await screen.findByText("Find ultimate near you")).toBeInTheDocument();
+    expect(paths("/v1/me/nearby")).toHaveLength(1);
+  });
+
+  it("any other 400 is an ordinary error and keeps the place", async () => {
+    chosen();
+    answers.nearby = () => {
+      throw new ApiError("Choose 10, 25, 50 or 100 miles.", 400, "invalid");
+    };
+    show();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose 10, 25, 50 or 100 miles.");
+    expect(loadPrefs("me").place).toEqual(denver);
   });
 });
 
@@ -303,6 +353,18 @@ describe("cards, rows and states", () => {
     // The card stays, and the list isn't read again.
     expect(paths("/v1/me/nearby")).toHaveLength(1);
     expect(screen.getByText(after, { selector: "[role=status]" })).toBeInTheDocument();
+  });
+
+  it("shows Requested on a group already asked, and does nothing when pressed", async () => {
+    answers.nearby = () => page({ communities: [{ ...listing("Mile High", { requiresApproval: true }), requested: true }] });
+    show();
+    const button = await screen.findByRole("button", { name: "Requested: Mile High" });
+    expect(button).toHaveTextContent("Requested");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    const count = calls.length;
+    fireEvent.click(button);
+    expect(calls).toHaveLength(count);
+    expect(screen.queryByRole("button", { name: "Ask to join: Mile High" })).toBeNull();
   });
 
   it("a follow that has to be approved says Requested", async () => {
