@@ -55,8 +55,14 @@ class _Push extends Fake implements PushService {
 
 class _Prefs extends Fake implements SharedPreferencesService {
   final values = <String, String>{};
+  Completer<void>? holdGet;
   @override
-  Future<String?> getString(String key) async => values[key];
+  Future<String?> getString(String key) async {
+    final value = values[key];
+    await holdGet?.future;
+    return value;
+  }
+
   @override
   Future<void> setString(String key, String value) async => values[key] = value;
   @override
@@ -97,6 +103,24 @@ void main() {
     expect(unregisters(), 3);
     await repo.finishUnregister();
     expect(unregisters(), 3);
+    expect(prefs.values, isEmpty);
+  });
+
+  test('asked while the sign-out is still trying: tries again after', () async {
+    final repo = launch();
+    push
+      ..offline = true
+      ..holdUnregister = Completer();
+    unawaited(repo.unregisterDevice('a'));
+    await pumpEventQueue();
+    final finished = repo.finishUnregister();
+    await pumpEventQueue();
+    push.holdUnregister!.completeError(Exception('offline'));
+    push
+      ..offline = false
+      ..holdUnregister = null;
+    await finished;
+    expect(unregisters(), 2);
     expect(prefs.values, isEmpty);
   });
 
@@ -154,9 +178,27 @@ void main() {
     await repo.unregisterDevice('a');
     push.holdRegister!.complete();
     await a;
+    // The sign-out's own, and one for the registration that came after.
+    expect(unregisters(), 2);
     expect(push.calls.last, 'unregister');
     expect(await deviceOf('a'), isFalse);
     expect(prefs.values, isEmpty);
+  });
+
+  test('someone signing in while the note is read keeps the phone', () async {
+    push.offline = true;
+    await launch().unregisterDevice('a');
+    push.offline = false;
+    final repo = launch();
+    prefs.holdGet = Completer();
+    final finished = repo.finishUnregister();
+    await pumpEventQueue();
+    await repo.registerDevice('b');
+    final before = unregisters();
+    prefs.holdGet!.complete();
+    await finished;
+    expect(unregisters(), before);
+    expect(await deviceOf('b'), isTrue);
   });
 
   test('signing out before registering has begun stops it', () async {

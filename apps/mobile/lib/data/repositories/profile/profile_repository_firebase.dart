@@ -70,16 +70,27 @@ class ProfileRepositoryFirebase implements ProfileRepository {
 
   /// The directory fields every write carries, so the doc stays valid
   /// even if this write creates it.
-  Map<String, dynamic> _base(AppUser user, List<String> tags) => {
-    ...UserProfile(
-      uid: user.uid,
-      name: user.publicName,
-      photoUrl: user.photoUrl,
-      username: user.username,
-    ).toMap(),
+  Future<Map<String, dynamic>> _base(AppUser user, List<String> tags) async => {
+    ...(await _listed(user, user.publicName)).toMap(),
     'tags': tags,
     'updatedAt': FieldValue.serverTimestamp(),
   };
+
+  /// [user]'s name and photo as their profile already has them. What this
+  /// phone remembers may be older (changed on the website since), so it is
+  /// used only for a profile that isn't there yet; AuthRepository keeps the
+  /// two in step.
+  Future<UserProfile> _listed(AppUser user, String fallbackName) async {
+    final saved = (await _profiles.doc(user.uid).get()).data();
+    final name = saved?['name'];
+    final known = name is String && name.trim().isNotEmpty;
+    return UserProfile(
+      uid: user.uid,
+      name: known ? name : fallbackName,
+      photoUrl: known ? saved!['photoUrl'] as String? : user.photoUrl,
+      username: user.username,
+    );
+  }
 
   /// The public doc, joined with the private one when the profile is
   /// private. Refused (not an accepted follower) means locked.
@@ -169,7 +180,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
               'updatedAt': FieldValue.serverTimestamp(),
             })
             ..set(main, {
-              ..._base(user, const []),
+              ...await _base(user, const []),
               'private': true,
               for (final f in PlayerProfile.privateFields)
                 if (f != 'tags') f: FieldValue.delete(),
@@ -184,7 +195,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
           ];
           batch
             ..set(main, {
-              ..._base(user, tags),
+              ...await _base(user, tags),
               ...data,
               'private': false,
             }, SetOptions(merge: true))
@@ -237,7 +248,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
           }, SetOptions(merge: true));
         } else {
           await main.set({
-            ..._base(user, tags),
+            ...await _base(user, tags),
             ...fields,
           }, SetOptions(merge: true));
         }
@@ -266,7 +277,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
       final batch = _db.batch()
         ..set(
           _profiles.doc(user.uid),
-          _base(user, const []),
+          await _base(user, const []),
           SetOptions(merge: true),
         )
         ..set(_hidden(user.uid), {
@@ -277,7 +288,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
       return batch.commit();
     }
     return _profiles.doc(user.uid).set({
-      ..._base(user, tags),
+      ...await _base(user, tags),
       ...details.toMap(),
     }, SetOptions(merge: true));
   });
@@ -307,7 +318,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
       final batch = _db.batch()
         ..set(
           _profiles.doc(user.uid),
-          _base(user, const []),
+          await _base(user, const []),
           SetOptions(mergeFields: _baseFields),
         )
         ..set(_hidden(user.uid), {
@@ -318,7 +329,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
       return batch.commit();
     }
     return _profiles.doc(user.uid).set({
-      ..._base(user, tags),
+      ...await _base(user, tags),
       ...fields,
     }, SetOptions(mergeFields: _summaryFields));
   });
@@ -401,14 +412,9 @@ class ProfileRepositoryFirebase implements ProfileRepository {
 
   @override
   Future<Result<void>> setHeader(AppUser user, String? url) => guard(
-    () => _profiles.doc(user.uid).set({
+    () async => _profiles.doc(user.uid).set({
       // The directory fields, so a profile that isn't there yet is valid.
-      ...UserProfile(
-        uid: user.uid,
-        name: user.label,
-        photoUrl: user.photoUrl,
-        username: user.username,
-      ).toMap(),
+      ...(await _listed(user, user.label)).toMap(),
       'headerUrl': url ?? FieldValue.delete(),
       // A photo replaces a chosen design (the rules refuse both).
       if (url != null) 'coverPreset': FieldValue.delete(),
@@ -426,12 +432,7 @@ class ProfileRepositoryFirebase implements ProfileRepository {
           return;
         }
         await _profiles.doc(user.uid).set({
-          ...UserProfile(
-            uid: user.uid,
-            name: user.label,
-            photoUrl: user.photoUrl,
-            username: user.username,
-          ).toMap(),
+          ...(await _listed(user, user.label)).toMap(),
           'coverPreset': id ?? FieldValue.delete(),
           if (id != null) 'headerUrl': FieldValue.delete(),
           'updatedAt': FieldValue.serverTimestamp(),

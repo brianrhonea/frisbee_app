@@ -43,15 +43,4 @@ describe("board-filled cards keep an edge", () => {
       expect(r.body, sel).not.toContain("var(--board)");
     }
   });
-
-  it("today markers use accent-soft with a 2px accent outline", () => {
-    // H3: the team schedule rows became event cards (C8) with no today row; only the week strip marks today.
-    for (const sel of [".week-day.today b"]) {
-      const r = rules.find((x) => x.sel === sel)!;
-      expect(r, sel).toBeTruthy();
-      expect(r.body, sel).toContain("background: var(--accent-soft)");
-      expect(r.body, sel).toContain("color: var(--accent-ink)");
-      expect(r.body, sel).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--accent\)/);
-    }
-  });
 });

@@ -52,9 +52,18 @@ export function fakeIndexedDb() {
 
 export function fakeLocks() {
   const tails = new Map<string, Promise<unknown>>();
+  const held: string[] = [];
   return {
+    query: async () => ({ held: held.map((name) => ({ name })), pending: [] }),
     request(name: string, work: () => Promise<unknown>) {
-      const run = (tails.get(name) ?? Promise.resolve()).then(work);
+      const run = (tails.get(name) ?? Promise.resolve()).then(async () => {
+        held.push(name);
+        try {
+          return await work();
+        } finally {
+          held.splice(held.indexOf(name), 1);
+        }
+      });
       tails.set(name, run.catch(() => undefined));
       return run;
     },

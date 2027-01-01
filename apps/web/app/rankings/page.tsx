@@ -1,5 +1,6 @@
 import { chooseRanking, rankingWantFromQuery } from "@stall10/shared";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Rankings, type VisitorRankings } from "@/components/Rankings";
 import { loadRankings } from "@/lib/rankingsPage";
 
@@ -37,7 +38,10 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
     }
   }
   return (
-    <div className="page page-wide">
+    <div className="page page-wide rankings-page">
+      <p className="back-link">
+        <Link href="/explore">‹ Discover</Link>
+      </p>
       <header className="page-head">
         <h1>Rankings</h1>
         <p>Teams from public tournaments, players from logged stats.</p>
