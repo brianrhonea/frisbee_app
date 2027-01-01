@@ -507,11 +507,10 @@ void main() {
       });
     }
 
-    // A 390 by 160 map: these corners of the route sit in its corners.
+    // A 390 by 160 map: these points of a route sit in its corners.
     const topLeft = RoutePoint(40.002, -105.0084);
     const topRight = RoutePoint(40.002, -105.0);
     const bottomRight = RoutePoint(40.0, -105.0);
-    const bottomLeft = RoutePoint(40.0, -105.0084);
 
     const middle = RoutePoint(40.001, -105.0042);
 

@@ -1,7 +1,6 @@
 // The tiles kept on the device, and that a failed tile is nobody's crash.
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -102,6 +101,14 @@ void main() {
       final read = cache.getTile(url);
       await clearing;
       expect(await read, isNull);
+    });
+
+    test('asking whether tiles can be kept opens nothing', () async {
+      // flutter_map asks this at any moment, a clear included: opening the
+      // cache then would put it in the folder being deleted.
+      expect(cache.isSupported, isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(tiles().existsSync(), isFalse);
     });
 
     test('are held to 100 MB', () async {

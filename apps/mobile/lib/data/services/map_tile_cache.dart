@@ -35,7 +35,9 @@ class MapTileCache implements MapCachingProvider {
       );
 
   @override
-  bool get isSupported => _cache().isSupported;
+  // Without opening the cache: this is asked at any moment, during a clear
+  // too. The app has no web build, the one place there is no disk cache.
+  bool get isSupported => true;
 
   @override
   Future<CachedMapTile?> getTile(String url) async {
