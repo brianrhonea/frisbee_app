@@ -13,7 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
-| 0.0.126 | 2027-01-01 | `feature/near-you` (Near you on Discover) |                     |
+| 0.0.126 | 2027-01-01 | `feature/near-you` (Near you on Discover, workout map, workout form, route privacy) |                     |
 | 0.0.125 | 2026-12-31 | `fix/jump-in-ci` (Teams tab cards, Discover's Jump in buttons) |                     |
 | 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
 | 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
@@ -140,7 +140,7 @@ Plain-language notes for testers are in
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
 
-## 0.0.126 — Near you on Discover
+## 0.0.126 — Near you, workout map and workout form
 
 - Privacy: "Hide your start and finish" now saves only the longest unbroken stretch of the route that stays outside a
   circle around each true end (`domain/models/route_privacy.dart`): 200 m plus a secret offset of up to 75 m from a
@@ -162,8 +162,9 @@ Plain-language notes for testers are in
 - Workout map: full-screen map while recording, a status pill and a floating stats card; route line with casing and
   glow, mile or km markers (live recording only), start dot and finish flag; sharp tiles on dense screens and a
   light or dark colour filter (`ui/groups/widgets/osm_tiles.dart`, `ui/workouts/widgets/route_map_layers.dart`).
-  Route maps in posts and the meeting-place map use the same tiles. Recording, route hiding and permissions are
-  unchanged. The website has the counterpart still to do.
+  Route maps in posts and the meeting-place map use the same tiles. Website: route maps in workout posts (0.99.15).
+- Workout form (`docs/specifications/contracts/workout-form.md`): the type is a drop-down, and "Add exercises" opens an
+  Exercises page with one add box above the keyboard, suggestions and a line per exercise, in both composers. Website: 0.99.15.
 
 ## 0.0.125 — Teams tab cards
 
