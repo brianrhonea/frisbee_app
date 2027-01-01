@@ -43,8 +43,15 @@ for (const size of sizes) {
     await cards.first().waitFor({ timeout: 20_000 }).catch(() => undefined);
     test.skip((await cards.count()) === 0, "the seeded member is on no team");
 
-    // Linked teams inside a community stay plain rows.
-    await expect(page.locator(".team-list.nested .cover-card")).toHaveCount(0);
+    // A community's teams start folded inside its card; its button opens them as 48 px rows.
+    const toggle = page.locator(".team-card-toggle").first();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".team-card-teams a:visible")).toHaveCount(0);
+    await toggle.click();
+    const linked = page.locator(".team-card-teams a:visible").first();
+    await expect(linked).toBeVisible();
+    expect((await linked.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
     for (const theme of ["light", "dark"] as const) {
       await switchTheme(page, theme);

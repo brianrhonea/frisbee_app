@@ -13,6 +13,7 @@ import 'package:frisbee_app/ui/explore/view_models/player_search_viewmodel.dart'
 import 'package:frisbee_app/ui/explore/widgets/explore_screen.dart';
 import 'package:frisbee_app/ui/teams/view_models/team_search_viewmodel.dart';
 import 'package:frisbee_app/ui/teams/view_models/teams_viewmodel.dart';
+import 'package:frisbee_app/ui/teams/widgets/team_card.dart';
 import 'package:frisbee_app/ui/teams/widgets/teams_screen.dart';
 import 'package:frisbee_app/ui/tournaments/view_models/hosted_tournaments_viewmodel.dart';
 import 'package:provider/provider.dart';
@@ -246,24 +247,114 @@ void main() {
       );
     }
 
-    testWidgets('top-level rows are cover cards; nested linked teams are not', (
+    testWidgets('teams and communities are cards with role and details', (
       tester,
     ) async {
-      await pumpInApp(tester, screen(), width: 390, height: 1000);
+      await pumpInApp(tester, screen(), width: 390, height: 1400);
       await tester.pumpAndSettle();
       // One team, one pickup community, one club.
-      expect(find.byType(CoverCard), findsNWidgets(3));
+      expect(find.byType(TeamCard), findsNWidgets(3));
       expect(find.byType(CoverStrip), findsNWidgets(3));
-      // The role pill stays on a card.
-      expect(find.text('Owner'), findsWidgets);
-      // Linked teams stay plain: text rows with no card or strip around.
-      for (final name in ['Front Range Fury', 'Front Range Open']) {
-        expect(find.text(name), findsOneWidget);
+      Finder inCard(String name, String text) => find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(TeamCard)),
+        matching: find.textContaining(text, findRichText: true),
+      );
+      expect(inCard('Northside Flyers', 'Owner'), findsOneWidget);
+      expect(inCard('Northside Flyers', 'Mixed · Club'), findsOneWidget);
+      expect(inCard('Northside Flyers', '1 member'), findsOneWidget);
+      expect(inCard('Denver Pickup', 'Member'), findsOneWidget);
+      expect(inCard('Denver Pickup', '2 members'), findsOneWidget);
+      // No linked teams, nothing to unfold.
+      expect(inCard('Denver Pickup', 'teams'), findsNothing);
+    });
+
+    testWidgets("a community's teams start folded and open inside its card", (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpInApp(tester, screen(), width: 390, height: 1400);
+      await tester.pumpAndSettle();
+      const names = ['Front Range Fury', 'Front Range Open'];
+      for (final name in names) {
+        expect(find.text(name), findsNothing);
+      }
+      expect(
+        tester.getSemantics(find.text('2 teams')),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
+      );
+      await tester.tap(find.text('2 teams'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('2 teams')),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
+      );
+      for (final name in names) {
         expect(
-          find.ancestor(of: find.text(name), matching: find.byType(CoverCard)),
-          findsNothing,
+          find.ancestor(of: find.text(name), matching: find.byType(TeamCard)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .getSize(
+                find
+                    .ancestor(
+                      of: find.text(name),
+                      matching: find.byType(InkWell),
+                    )
+                    .first,
+              )
+              .height,
+          greaterThanOrEqualTo(48),
         );
       }
+      await tester.tap(find.text('2 teams'));
+      await tester.pumpAndSettle();
+      expect(find.text(names.first), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the head opens the community, a row opens its team', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      final club = teams.teams['o1']!;
+      await pumpInApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: TeamCard(
+              team: club,
+              role: TeamRole.owner,
+              teams: club.sortedLinkedTeams,
+              isOn: (id) => id == 'x1',
+              onOpen: opened.add,
+            ),
+          ),
+        ),
+        width: 390,
+        height: 900,
+      );
+      await tester.tap(find.text('Front Range Ultimate'));
+      await tester.tap(find.text('2 teams'));
+      await tester.pumpAndSettle();
+      expect(opened, ['o1']);
+      // Only the team the user is on says so.
+      expect(find.text("You're on it"), findsOneWidget);
+      await tester.tap(find.text('Front Range Open'));
+      expect(opened, ['o1', 'x2']);
+    });
+
+    testWidgets('a tablet puts the cards two across', (tester) async {
+      await pumpInApp(tester, screen(), width: 768, height: 1400);
+      await tester.pumpAndSettle();
+      Rect card(String name) => tester.getRect(
+        find.ancestor(of: find.text(name), matching: find.byType(TeamCard)),
+      );
+      expect(card('Denver Pickup').top, card('Front Range Ultimate').top);
+      expect(
+        card('Denver Pickup').right,
+        lessThan(card('Front Range Ultimate').left),
+      );
     });
 
     testWidgets('a team shows its chosen design, others the default', (
@@ -279,24 +370,6 @@ void main() {
       expect(byId['g1']!.coverPreset, isNull);
     });
 
-    testWidgets('200% text: the cover card subtitle wraps to two lines, '
-        'whole', (tester) async {
-      await pumpInApp(tester, screen(), width: 390, height: 1600, textScale: 2);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      for (final card in tester.widgetList<CoverCard>(find.byType(CoverCard))) {
-        expect(card.subtitleMaxLines, 2);
-      }
-    });
-
-    testWidgets('normal text keeps the one-line subtitle', (tester) async {
-      await pumpInApp(tester, screen(), width: 390, height: 1000);
-      await tester.pumpAndSettle();
-      for (final card in tester.widgetList<CoverCard>(find.byType(CoverCard))) {
-        expect(card.subtitleMaxLines, 1);
-      }
-    });
-
     testWidgets('large text does not overflow', (tester) async {
       await expectNoOverflowWithLargeText(
         tester,
@@ -305,6 +378,57 @@ void main() {
         height: 1000,
       );
     });
+
+    for (final theme in GoldenTheme.values) {
+      testWidgets('opened teams are accessible, ${theme.name}', (tester) async {
+        await pumpInApp(
+          tester,
+          screen(),
+          theme: theme,
+          width: 390,
+          height: 1400,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('2 teams'));
+        await tester.pumpAndSettle();
+        await expectAccessible(tester);
+      });
+    }
+
+    testWidgets('opened teams fit at 200% text', (tester) async {
+      await pumpInApp(tester, screen(), width: 320, height: 2400, textScale: 2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 teams'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Front Range Open'), findsOneWidget);
+    });
+
+    testWidgets(
+      "goldens: a community's teams opened, light and dark",
+      skip: goldenSkip != null,
+      (tester) async {
+        await loadAppFonts(tester);
+        for (final theme in GoldenTheme.values) {
+          // A fresh tree each time: the card starts folded.
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpInApp(
+            tester,
+            screen(),
+            theme: theme,
+            width: 390,
+            height: 1100,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('2 teams'));
+          await tester.pumpAndSettle();
+          await expectLater(
+            find.byType(Scaffold).first,
+            matchesGoldenFile('goldens/teams_tab_opened.${theme.name}.390.png'),
+          );
+        }
+      },
+    );
 
     testWidgets(
       'goldens: Teams tab, light and dark',

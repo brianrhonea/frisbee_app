@@ -23,11 +23,16 @@ class CoverStrip extends StatelessWidget {
     required this.docId,
     this.headerUrl,
     this.coverPreset,
+    this.height,
   });
 
   final String docId;
   final String? headerUrl;
   final String? coverPreset;
+
+  /// A fixed height for a taller cover (the Teams tab's TeamCard); null is
+  /// the thin strip, [heightFor] its width.
+  final double? height;
 
   static const minHeight = 56.0;
   static const maxHeight = 72.0;
@@ -51,7 +56,7 @@ class CoverStrip extends StatelessWidget {
         final dpr = MediaQuery.devicePixelRatioOf(context);
         return ExcludeSemantics(
           child: SizedBox(
-            height: heightFor(width),
+            height: height ?? heightFor(width),
             width: double.infinity,
             child: switch (cover) {
               CoverDesign() => CoverArt(design: cover, thumb: true),
