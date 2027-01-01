@@ -183,7 +183,7 @@ class _OfflineLine extends StatelessWidget {
     child: Semantics(
       liveRegion: true,
       child: Text(
-        nearbyUnreachable,
+        nearbyOffline,
         style: AppText.secondary.copyWith(color: AppColors.of(context).muted),
       ),
     ),

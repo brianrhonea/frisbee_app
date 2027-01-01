@@ -53,7 +53,10 @@ enum LocateOutcome {
   missing,
 }
 
-/// No connection, in the website's words.
+/// Old results shown without a connection (the website's `offlineRetryText`).
+const nearbyOffline = "You're offline. Check your connection and try again.";
+
+/// A request that couldn't connect, in the website's words.
 const nearbyUnreachable =
     "Couldn't reach Hylite. Check your connection and try again.";
 

@@ -928,8 +928,7 @@ void main() {
         clock: () => now,
       );
       addTearDown(vm.dispose);
-      const words =
-          "Couldn't reach Hylite. Check your connection and try again.";
+      const words = "You're offline. Check your connection and try again.";
       await pump(tester, viewModel: vm);
       expect(find.text(words), findsNothing);
 
