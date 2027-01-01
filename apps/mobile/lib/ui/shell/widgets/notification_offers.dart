@@ -89,6 +89,9 @@ class _NotificationOffersState extends State<NotificationOffers> {
 
   Future<void> _askLocation() async {
     _asking = true;
+    // Let the page settle first. A frame is asked for: this can run after
+    // one, with nothing else to draw.
+    WidgetsBinding.instance.scheduleFrame();
     await WidgetsBinding.instance.endOfFrame;
     if (mounted && _mayAskLocation) await vm.askLocation();
     _asking = false;
