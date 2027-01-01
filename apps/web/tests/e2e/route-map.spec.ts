@@ -114,6 +114,15 @@ test("a far-off map asks for nothing until it is near, and keeps its size", asyn
   const { asked } = await open(page, "light");
   await loaded(sample(page, "loop"));
   const far = sample(page, "far");
+  // Still waiting: its space is the field colour, not a hole.
+  const slot = await far.locator(".route-slot").evaluate((el) => {
+    const probe = el.appendChild(document.createElement("i"));
+    probe.style.background = "var(--field)";
+    const colours = [getComputedStyle(el).backgroundColor, getComputedStyle(probe).backgroundColor];
+    probe.remove();
+    return colours;
+  });
+  expect(slot[0]).toBe(slot[1]);
   const before = await far.boundingBox();
   await expect(far.locator(".route-tiles img")).toHaveCount(0);
   const count = asked.length;

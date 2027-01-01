@@ -16,13 +16,14 @@ export const suggestionsMax = 6;
 
 const key = (name: string) => name.trim().toLowerCase();
 
-/** [query] (lower case) is at the start of a word of [name]; a space or a hyphen starts a word. */
-function startsAWord(name: string, query: string): boolean {
+/** Where [typed] starts a word of [name], ignoring case, or -1; a space or a hyphen starts a word. */
+export function wordMatch(name: string, typed: string): number {
   const n = name.toLowerCase();
+  const query = typed.toLowerCase();
   for (let i = 0; i < n.length; i++) {
-    if ((i === 0 || /[\s-]/.test(n[i - 1]!)) && n.startsWith(query, i)) return true;
+    if ((i === 0 || /[\s-]/.test(n[i - 1]!)) && n.startsWith(query, i)) return i;
   }
-  return false;
+  return -1;
 }
 
 /** Up to 6 names for what's typed: the member's own recent ones first, then the common ones; never one in [taken]. */
@@ -33,7 +34,7 @@ export function suggestExercises(typed: string, recent: string[], taken: string[
   const out: string[] = [];
   for (const name of [...recent, ...commonExercises]) {
     if (out.length === suggestionsMax) break;
-    if (seen.has(key(name)) || !startsAWord(name, query)) continue;
+    if (seen.has(key(name)) || wordMatch(name, query) < 0) continue;
     seen.add(key(name));
     out.push(name);
   }

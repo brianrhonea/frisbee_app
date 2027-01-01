@@ -189,6 +189,49 @@ for (const width of widths) {
   }
 }
 
+test("a phone's See all shows only when the cards overflow the row", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await allow(page);
+  await stub(page, { nearby: () => ({ body: { ...full, communities: full.communities.slice(0, 2), teams: [] } }) });
+  await open(page, "/dev/near-you");
+  const more = page.getByRole("button", { name: "See all: Communities to join" });
+  await expect(page.getByRole("button", { name: "Join: Denver Open Pickup" })).toBeVisible();
+  // Two cards side by side fit here; on a narrow phone they don't.
+  await expect(more).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect(more).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(more).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the switch's card when the account can't be read, 320 ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await stub(page);
+    await open(page, "/dev/near-you?unread=1", theme);
+    await switchTheme(page, theme);
+    await expect(page.getByText("Couldn't check whether you're being suggested.")).toBeVisible();
+    for (const name of ["Turn off", "Retry"]) {
+      expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    }
+    await noSideways(page);
+    await clean(page);
+    await page.locator("div.switch-row").locator("..").screenshot({ path: `${shots}/setting-unread-${theme}.png` });
+  });
+}
+
+test("the switch that is off is drawn in the outline colour", async ({ page }) => {
+  await stub(page);
+  for (const theme of ["light", "dark"] as const) {
+    await open(page, "/dev/near-you", theme);
+    await switchTheme(page, theme);
+    const toggle = page.getByRole("switch", { name: /Suggest me to players nearby/ });
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toHaveCSS("background-color", "rgb(113, 113, 122)");
+    await page.locator(".switch-row").locator("..").screenshot({ path: `${shots}/setting-off-${theme}.png` });
+  }
+});
+
 test("a server without it shows no section", async ({ page }) => {
   await allow(page);
   const calls = await stub(page, { nearby: () => ({ status: 404, body: { error: { code: "not_found", message: "Not found" } } }) });

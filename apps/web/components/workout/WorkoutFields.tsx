@@ -4,10 +4,24 @@
 import { type WorkoutActivity, workoutActivities, workoutActivityLabels, workoutExercisesMax } from "@stall10/shared";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { suggestExercises } from "@/lib/exercises";
+import { suggestExercises, wordMatch } from "@/lib/exercises";
 import { blankBox, boxInUse, commitBox, type ExerciseBox, type ExerciseLine, lineDetail, type WorkoutDraft } from "@/lib/workoutDraft";
 
 const digits = (v: string, n: number) => v.replace(/\D/g, "").slice(0, n);
+
+/** A suggestion's name, the typed part in bold (as the app). One span, so the option's flex keeps the spaces. */
+function Suggestion({ name, typed }: { name: string; typed: string }) {
+  const from = wordMatch(name, typed);
+  if (from < 0) return <span>{name}</span>;
+  const to = from + typed.length;
+  return (
+    <span>
+      {name.slice(0, from)}
+      <b>{name.slice(from, to)}</b>
+      {name.slice(to)}
+    </span>
+  );
+}
 
 export function WorkoutFields({
   draft,
@@ -176,7 +190,7 @@ export function WorkoutFields({
         <label>
           Effort
           <select value={draft.effort} onChange={(e) => set({ effort: e.target.value })}>
-            <option value="">–</option>
+            <option value="">Not set</option>
             {Array.from({ length: 10 }, (_, i) => (
               <option key={i + 1} value={String(i + 1)}>
                 {i + 1}/10
@@ -226,11 +240,13 @@ export function WorkoutFields({
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
+                  // The bold part must not split the name when it is read out.
+                  aria-label={name}
                   // Keep the focus in the box while the option is clicked.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(name)}
                 >
-                  {name}
+                  <Suggestion name={name} typed={box.name.trimStart()} />
                 </li>
               ))}
             </ul>

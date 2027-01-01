@@ -60,7 +60,7 @@ export function RecordedBox({
   return (
     <div className="post-box recorded">
       {route !== null && (
-        <div ref={slot} style={{ height: mapHeight }}>
+        <div ref={slot} className="route-slot" style={{ height: mapHeight }}>
           {route && near && <RouteMap points={route.points} label={mapLabel(workout, unit)} />}
         </div>
       )}

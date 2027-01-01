@@ -78,6 +78,30 @@ describe("type and layout", () => {
   });
 });
 
+describe("effort and suggestions", () => {
+  it("no effort reads Not set, as in the app", async () => {
+    await open();
+    const effort = screen.getByRole("combobox", { name: "Effort" });
+    expect(effort).toHaveValue("");
+    expect(within(effort).getAllByRole("option")[0]).toHaveTextContent("Not set");
+  });
+
+  it.each([
+    ["sq", "Back squat", "sq"],
+    ["  SQ", "Back squat", "sq"],
+    ["up", "Step-up", "up"],
+    ["back s", "Back squat", "Back s"],
+  ])("typing %j bolds the typed part of %s", async (typed, name, bold) => {
+    await open();
+    type(nameBox(), typed);
+    const option = screen.getByRole("option", { name });
+    expect(option.querySelector("b")!.textContent).toBe(bold);
+    // One element inside the option, so its flex layout can't drop the spaces.
+    expect(option.children).toHaveLength(1);
+    expect(option.textContent).toBe(name);
+  });
+});
+
 describe("adding, changing, removing", () => {
   it("Add puts it at the end, clears the box, returns to the name and says so", async () => {
     await open();
