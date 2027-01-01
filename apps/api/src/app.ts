@@ -68,6 +68,8 @@ import { TeamPostExtrasService, teamPostExtrasRoutes } from "./hub/team_post_ext
 import { hubRoutes } from "./hub/routes.js";
 import { HubService } from "./hub/service.js";
 import { MemoryRateLimiter } from "./limits/memory.js";
+import { nearbyRoutes } from "./nearby/routes.js";
+import { NearbyService } from "./nearby/service.js";
 import { conversationRoutes } from "./messages/routes.js";
 import { ConversationService } from "./messages/service.js";
 import { FollowService } from "./follows/service.js";
@@ -259,6 +261,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
     if (personal) personalRoutes(app, personal, gate, deps.writeLimits !== false ? writes : undefined);
     if (deps.exports) exportRoutes(app, new ExportService(deps.exports, deps.store, deps.users, personal, deps.now));
     const reads = deps.writeLimits !== false ? writes : undefined;
+    nearbyRoutes(app, new NearbyService(deps.store, queries, adults, deps.now), reads);
     const rosterService = new RosterService(deps.store, deps.browse?.photoBuckets ?? [], adults);
     rosterRoutes(app, rosterService, reads);
     teamHistoryRoutes(app, new TeamHistoryService(deps.store, queries, rosterService, adults), reads);
