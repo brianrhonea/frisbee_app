@@ -83,6 +83,10 @@ class AuthRepositoryFirebase extends AuthRepository {
   /// The uid whose directory profile has been written this session.
   String? _profileWrittenFor;
 
+  /// Whose name and photo were read from the server this launch. Until then
+  /// they're what this phone remembers, which may be out of date.
+  String? _freshFor;
+
   @override
   AppUser? get currentUser => _currentUser;
 
@@ -205,6 +209,7 @@ class AuthRepositoryFirebase extends AuthRepository {
       _ageOk = false;
       _claimsKnown = false;
       _profileWrittenFor = null;
+      _freshFor = null;
     }
     _currentUser = next;
     _isReady = true;
@@ -215,8 +220,26 @@ class AuthRepositoryFirebase extends AuthRepository {
     notifyListeners();
   }
 
-  Future<void> _upsertProfile(AppUser user) async {
+  /// Writes the account's name and photo to its profile. Never what this
+  /// phone only remembers: that would undo a change made somewhere else. If
+  /// the current ones can't be read, a later user change tries again.
+  Future<void> _upsertProfile(AppUser signedIn) async {
     try {
+      final uid = signedIn.uid;
+      if (_freshFor != uid) {
+        await _authService.reloadUser().timeout(const Duration(seconds: 15));
+        if (_currentUser?.uid != uid) return;
+        _freshFor = uid;
+      }
+      final now = _authService.currentUser;
+      if (now == null || now.uid != uid) return;
+      final user = AppUser(
+        uid: uid,
+        email: now.email,
+        displayName: now.displayName,
+        photoUrl: now.photoURL,
+        username: _username ?? signedIn.username,
+      );
       await _firestore.collection('users').doc(user.uid).set({
         'email': user.email,
         'displayName': user.displayName,

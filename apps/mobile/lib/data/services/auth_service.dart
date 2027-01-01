@@ -18,6 +18,13 @@ class AuthService {
 
   User? get currentUser => _auth.currentUser;
 
+  /// The signed-in user as the server has them now: the name and photo may
+  /// have been changed on another device or the website.
+  Future<User?> reloadUser() async {
+    await _auth.currentUser?.reload();
+    return _auth.currentUser;
+  }
+
   Future<void> signInWithEmail(String email, String password) =>
       _auth.signInWithEmailAndPassword(email: email, password: password);
 

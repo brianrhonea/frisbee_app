@@ -114,6 +114,9 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
   /// Seen in their thread while still going out.
   final _echoed = <String>{};
 
+  /// Being sent by [submit] and not saved yet: only if it can't get through.
+  final _direct = <String, OutboxJob>{};
+
   /// Accounts signing out: nothing of theirs starts meanwhile.
   final _held = <String>{};
 
@@ -174,10 +177,15 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
 
   /// Everything of the signed-in user's that hasn't gone out, waiting,
   /// sending or failed: what signing out deletes.
-  List<OutboxJob> get unsent => [
-    for (final j in jobs)
-      if (!_echoed.contains(j.id)) j,
-  ];
+  List<OutboxJob> get unsent {
+    final queued = jobs;
+    return [
+      for (final j in queued)
+        if (!_echoed.contains(j.id)) j,
+      for (final j in _direct.values)
+        if (j.uid == _uid && !queued.any((q) => q.id == j.id)) j,
+    ];
+  }
 
   /// Items the server turned down.
   int get failedCount =>
@@ -371,6 +379,11 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
       for (final j in _delivered.values)
         if (j.uid == uid) j.id,
     };
+    // Not saved yet, and now it won't be; an upload stops before it posts.
+    _dropped.addAll([
+      for (final j in _direct.values)
+        if (j.uid == uid) j.id,
+    ]);
     if (ids.isEmpty) return;
     _dropped.addAll(ids);
     final saving = [for (final id in ids) ?_saving[id]];
@@ -579,6 +592,15 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
     final uid = _uid;
     if (uid.isEmpty) return sendNow();
     final discards = _discards[uid] ?? 0;
+    _direct[id] = OutboxJob(
+      id: id,
+      uid: uid,
+      kind: kind,
+      createdAt: _now(),
+      target: target,
+      label: label,
+      payload: const {},
+    );
     try {
       return await _submit(
         discards: discards,
@@ -592,6 +614,7 @@ class OutboxRepository extends ChangeNotifier implements UploadLedger {
         sendNow: sendNow,
       );
     } finally {
+      _direct.remove(id);
       // Queued, the uploads are on the job; otherwise they're done with.
       _ready.remove(id);
     }

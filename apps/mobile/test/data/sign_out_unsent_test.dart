@@ -344,6 +344,56 @@ void main() {
       );
     }
 
+    test('a post on its first way out counts, and is never saved', () async {
+      final send = Completer<Result<void>>();
+      final result = repo.submit(
+        kind: OutboxKind.userPost,
+        id: 'first',
+        target: 'p',
+        label: 'Post',
+        payload: {'text': 'x'},
+        files: [_file()],
+        sendNow: () => send.future,
+      );
+      await pumpEventQueue();
+      expect(repo.unsent.map((j) => j.id), ['first']);
+      auth.setUser(_other);
+      expect(repo.unsent, isEmpty);
+      auth.setUser(_me);
+      expect(await signOut(), isTrue);
+      // Its photos finish going up: it stops there.
+      await expectLater(
+        repo.markReady(
+          'first',
+          0,
+          const ReadyUpload(
+            id: 'u',
+            name: 'a.jpg',
+            contentType: 'image/jpeg',
+            size: 3,
+          ),
+        ),
+        throwsA(isA<Exception>()),
+      );
+      send.complete(Result.error(Exception('offline')));
+
+      expect(await result, isA<Error<void>>());
+      expect(savedIds(), isEmpty);
+      expect(store.files, isEmpty);
+    });
+
+    test('a post that got through no longer counts', () async {
+      await repo.submit(
+        kind: OutboxKind.userPost,
+        id: 'first',
+        target: 'p',
+        label: 'Post',
+        payload: {'text': 'x'},
+        sendNow: () async => const Result.ok(null),
+      );
+      expect(repo.unsent, isEmpty);
+    });
+
     test('one being queued while it happens is dropped', () async {
       await offline();
       store.holdPut = Completer();

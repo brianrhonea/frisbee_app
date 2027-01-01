@@ -45,6 +45,17 @@ class NotificationRepositoryFirebase implements NotificationRepository {
   String? _fid;
   StreamSubscription<String>? _registrations;
 
+  /// Saved while this phone still has to stop getting the pushes of someone
+  /// who signed out, so a later launch can finish it.
+  static const _unregisterKey = 'pushUnregisterPending';
+
+  /// Whose pushes this phone should get; null once they've signed out.
+  String? _registeredFor;
+
+  /// The unregistering in progress. Only one runs, and a registration waits
+  /// for it, so it can't undo the next person's.
+  Future<void>? _dropping;
+
   DocumentReference<Map<String, dynamic>> _prefs(String uid) => _db
       .collection('users')
       .doc(uid)
@@ -213,14 +224,17 @@ class NotificationRepositoryFirebase implements NotificationRepository {
 
   @override
   Future<Result<PushStatus>> enablePush(String uid) => guard(() async {
+    _registeredFor = uid;
     final status = await _push.requestPermission();
     if (status == PushStatus.enabled) await _register(uid);
     return status;
   });
 
   @override
-  Future<Result<void>> registerDevice(String uid) =>
-      guard(() => _register(uid));
+  Future<Result<void>> registerDevice(String uid) => guard(() {
+    _registeredFor = uid;
+    return _register(uid);
+  });
 
   @override
   Future<bool> shouldOfferPush() async {
@@ -248,6 +262,7 @@ class NotificationRepositoryFirebase implements NotificationRepository {
 
   @override
   Future<void> syncDevice(String uid) async {
+    _registeredFor = uid;
     try {
       // Reminders are worded in the user's local time.
       await _merge(uid, {
@@ -259,10 +274,22 @@ class NotificationRepositoryFirebase implements NotificationRepository {
     }
   }
 
+  /// The caller sets [_registeredFor] before it waits for anything, so a
+  /// sign-out meanwhile isn't missed.
   Future<void> _register(String uid) async {
+    await _dropping;
+    if (_registeredFor != uid) return;
     final fid = await _push.register();
+    // Signed out while Apple or Google was answering.
+    if (_registeredFor == null) return _drop();
+    if (_registeredFor != uid) return;
+    await _attempt(
+      () => _devicePrefs.remove(_unregisterKey),
+      'clearing the note',
+    );
     if (fid != null) await _saveDevice(uid, fid);
     await _registrations?.cancel();
+    if (_registeredFor != uid) return;
     _registrations = _push.registrations.listen(
       (fid) => _saveDevice(uid, fid),
       onError: (Object e) => _log.warning('FCM registration failed', e),
@@ -270,10 +297,12 @@ class NotificationRepositoryFirebase implements NotificationRepository {
   }
 
   Future<void> _saveDevice(String uid, String fid) async {
+    if (_registeredFor != uid) return;
     final previous = _fid;
     _fid = fid;
     if (previous != null && previous != fid) {
       await _devices(uid).doc(previous).delete();
+      if (_registeredFor != uid) return;
     }
     await _devices(uid).doc(fid).set({
       'platform': _push.platform,
@@ -283,6 +312,7 @@ class NotificationRepositoryFirebase implements NotificationRepository {
 
   @override
   Future<void> unregisterDevice(String uid) async {
+    _registeredFor = null;
     await _registrations?.cancel();
     _registrations = null;
     var fid = _fid;
@@ -300,9 +330,37 @@ class NotificationRepositoryFirebase implements NotificationRepository {
     await Future.wait([
       if (fid case final id?)
         _attempt(() => _devices(uid).doc(id).delete(), 'device doc'),
-      _attempt(_push.unregister, 'installation'),
+      _drop(),
     ]);
   }
+
+  @override
+  Future<void> finishUnregister() async {
+    if (!_push.isSupported || _registeredFor != null) return;
+    String? pending;
+    await _attempt(() async {
+      pending = await _devicePrefs.getString(_unregisterKey);
+    }, 'reading the note');
+    if (pending != null && _registeredFor == null) await _drop();
+  }
+
+  /// Stops this phone's pushes. Noted first and until it works, for
+  /// [finishUnregister]. Never throws, and gives up waiting after a while.
+  Future<void> _drop() => _dropping ??= () async {
+    try {
+      await _attempt(
+        () =>
+            _devicePrefs.setString(_unregisterKey, _clock().toIso8601String()),
+        'saving the note',
+      );
+      await _attempt(() async {
+        await _push.unregister().timeout(const Duration(seconds: 15));
+        await _devicePrefs.remove(_unregisterKey);
+      }, 'installation');
+    } finally {
+      _dropping = null;
+    }
+  }();
 
   Future<void> _attempt(Future<void> Function() body, String what) async {
     try {
