@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.126 | 2027-01-01 | `feature/near-you` (Near you on Discover) |                     |
 | 0.0.125 | 2026-12-31 | `fix/jump-in-ci` (Teams tab cards, Discover's Jump in buttons) |                     |
 | 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
 | 0.0.123 | 2026-12-31 | `feature/signout-unsent-app` (sign-out asks before deleting unsent items; account deletion clears them) |                     |
@@ -138,6 +139,17 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.126 — Near you on Discover
+
+- Discover has "Near you" under the search chips: communities to join, teams to follow and athletes to follow around
+  the device's city, a chosen city or ZIP code, or the profile's Location (`docs/specifications/contracts/near-you.md`).
+- The app asks for location permission once, on Home, after the notification offer. It never asks by itself again.
+- Settings > Privacy has "Suggest me to players nearby", off at first (`users/{uid}.suggestNearby`, written by the API).
+- The chosen city, distance and mode are kept on the device per account and cleared at sign-out. The position is
+  rounded to two decimals, sent once to `POST /v1/places/nearest` and not kept.
+- `LocationService` gained a no-prompt permission check and a one-shot coarse reading.
+- Needs the API with the "Near you" endpoints; with an older API the section is hidden.
 
 ## 0.0.125 — Teams tab cards
 

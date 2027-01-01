@@ -41,6 +41,9 @@ import '../ui/posts/view_models/post_detail_viewmodel.dart';
 import '../ui/posts/widgets/post_detail_screen.dart';
 import '../domain/models/ranking.dart';
 import '../ui/explore/view_models/explore_viewmodel.dart';
+import '../ui/explore/view_models/nearby_viewmodel.dart';
+import '../data/repositories/nearby/nearby_repository.dart';
+import '../data/services/location_service.dart';
 import '../ui/explore/view_models/player_search_viewmodel.dart';
 import '../ui/explore/widgets/rankings_screen.dart';
 import '../ui/explore/widgets/explore_screen.dart';
@@ -157,21 +160,40 @@ Widget explorePage(GoRouterState state) => ViewModelHost(
           authRepository: c.read(),
           discoverRepository: c.read<DiscoverRepository?>(),
         ),
-        builder: (_, events) => ExploreScreen(
-          viewModel: vm,
-          players: players,
-          explore: explore,
-          events: events,
-          initialQuery: state.uri.queryParameters['q'] ?? '',
-          initialFilter: ExploreFilter.values
-              .where(
-                (f) =>
-                    f.name == state.uri.queryParameters['only'] ||
-                    (f == ExploreFilter.players &&
-                        state.uri.queryParameters['only'] == 'athletes'),
-              )
-              .firstOrNull,
-        ),
+        builder: (context, events) {
+          Widget screen(NearbyViewModel? nearby) => ExploreScreen(
+            viewModel: vm,
+            players: players,
+            explore: explore,
+            events: events,
+            nearby: nearby,
+            initialQuery: state.uri.queryParameters['q'] ?? '',
+            initialFilter: ExploreFilter.values
+                .where(
+                  (f) =>
+                      f.name == state.uri.queryParameters['only'] ||
+                      (f == ExploreFilter.players &&
+                          state.uri.queryParameters['only'] == 'athletes'),
+                )
+                .firstOrNull,
+          );
+          // "Near you" where its data and the device's location are
+          // provided.
+          final repository = readOptional<NearbyRepository>(context);
+          final location = readOptional<LocationService>(context);
+          if (repository == null || location == null) return screen(null);
+          return ViewModelHost(
+            create: (c) => NearbyViewModel(
+              nearbyRepository: repository,
+              locationService: location,
+              authRepository: c.read(),
+              teamRepository: c.read(),
+              followRepository: c.read(),
+              profileRepository: c.read(),
+            ),
+            builder: (_, nearby) => screen(nearby),
+          );
+        },
       ),
     ),
   ),

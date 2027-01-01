@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/ui/hylite_lockup.dart';
+import 'app_cover.dart';
 
 /// Plays the Hylite intro over the app on every cold start, for everyone.
 ///
@@ -170,7 +171,10 @@ class _HyliteIntroGateState extends State<HyliteIntroGate>
       children: [
         ExcludeSemantics(
           excluding: showing,
-          child: ExcludeFocus(excluding: showing, child: widget.child),
+          child: ExcludeFocus(
+            excluding: showing,
+            child: AppCover(covering: showing, child: widget.child),
+          ),
         ),
         if (!_gone)
           AnimatedOpacity(

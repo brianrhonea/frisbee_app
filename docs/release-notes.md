@@ -10,6 +10,11 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.126
+
+- **Near you:** Discover now suggests communities to join, teams and athletes to follow around your city, or any city or ZIP code you pick. The app asks for your location once; only the city is kept.
+- **Suggest me to players nearby:** a new Privacy setting, off until you turn it on.
+
 ## 0.0.125
 
 - **Teams tab:** bigger cards with the full name, city, member count and your role. A community's teams are inside its card: tap "3 teams" to see them.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/store_links.dart';
+import '../../intro/widgets/app_cover.dart';
 import '../view_models/update_gate_viewmodel.dart';
 import 'update_required_screen.dart';
 
@@ -65,7 +66,10 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
               excluding: blocked,
               child: IgnorePointer(
                 ignoring: blocked,
-                child: Offstage(offstage: blocked, child: widget.child),
+                child: Offstage(
+                  offstage: blocked,
+                  child: AppCover(covering: blocked, child: widget.child),
+                ),
               ),
             ),
           ),
