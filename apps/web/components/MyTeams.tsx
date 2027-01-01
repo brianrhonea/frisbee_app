@@ -65,7 +65,7 @@ export function MyTeams() {
   const mine = new Set(all.map((t) => t.id));
   const communities = all.filter((t) => t.kind && t.kind !== "team").sort(byName);
   const viaCommunity = (t: Doc<MyTeam>) =>
-    t.orgLinked === true && communities.some((c) => c.id === t.orgId && Object.hasOwn(c.linkedTeams ?? {}, t.id));
+    t.orgLinked === true && communities.some((c) => c.id === t.orgId && Object.entries(c.linkedTeams ?? {}).some(([id, l]) => id === t.id && l));
   const teams = all.filter((t) => (t.kind ?? "team") === "team" && !viaCommunity(t)).sort(byName);
   const card = (t: Doc<MyTeam>) => {
     const role = t.members?.[user.uid] ?? "player";
