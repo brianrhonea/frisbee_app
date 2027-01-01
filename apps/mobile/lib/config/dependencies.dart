@@ -290,8 +290,11 @@ List<SingleChildWidget> get firebaseProviders => [
   Provider(create: (_) => RoutePrivacyRepository(SharedPreferencesService())),
   // App-wide so a recording keeps going while the user browses.
   ChangeNotifierProvider(
-    create: (context) =>
-        WorkoutRecorder(location: context.read<LocationService>()),
+    create: (context) => WorkoutRecorder(
+      location: context.read<LocationService>(),
+      // Throws the recording away when the account changes.
+      auth: context.read<AuthRepository>(),
+    ),
   ),
   Provider<GroupTournamentRepository>(
     create: (_) => GroupTournamentRepositoryFirebase(),

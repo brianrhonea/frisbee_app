@@ -16,6 +16,7 @@ Firebase project; App Store builds come from `main` and use production.
 - **Suggest me to players nearby:** a new Privacy setting, off until you turn it on.
 - **Workout map:** the map fills the screen while you record, with your route, mile or kilometre markers and a finish flag. Maps are sharper, with a dark version in dark mode.
 - **Hide your start and finish:** everything within about 650 ft (200 m) of both is now left off the map, also where the route comes back past them. When too little is left, the post has no map. Before, a short route was posted in full.
+- **Signing out while recording:** a recording you haven't shared is thrown away when you sign out, and you're asked first. The next account never sees it.
 
 ## 0.0.125
 

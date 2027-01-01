@@ -34,6 +34,7 @@ class PostComposerViewModel extends ChangeNotifier {
        _picker = filePicker {
     save = Command1<String, UserPostDraft>(_save);
     final uid = _auth.currentUser?.uid;
+    _openedBy = uid;
     if (recorded?.route case final route? when isNew) {
       unawaited(_hide(route, uid, routePrivacy));
     }
@@ -85,6 +86,9 @@ class PostComposerViewModel extends ChangeNotifier {
   final Workout? recorded;
   final UserPostRepository _posts;
   final AuthRepository _auth;
+
+  /// Whose composer this is.
+  late final String? _openedBy;
   final FilePickerService _picker;
   final List<StreamSubscription<Object?>> _subs = [];
   final _downloads = <String, Future<Result<Uint8List>>>{};
@@ -153,6 +157,10 @@ class PostComposerViewModel extends ChangeNotifier {
   Future<Result<String>> _save(UserPostDraft draft) async {
     final me = _auth.currentUser;
     if (me == null) return Result.error(Exception('Not signed in'));
+    // A recording is never posted by another account.
+    if (recorded != null && me.uid != _openedBy) {
+      return Result.error(Exception('This recording was thrown away'));
+    }
     final post = draft.post;
     if (post.workout case final w? when !w.isValid) {
       return Result.error(Exception(w.problem));

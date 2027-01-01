@@ -147,6 +147,9 @@ Plain-language notes for testers are in
   50 m grid cell, so the cut doesn't give the spot away. Under 100 m left, the post has no route (a short one was
   posted whole before). Time, distance, pace, splits and climb on the workout are computed as before; a post without a
   route shows no splits. Posts already shared don't change. The website records no routes.
+- Privacy: a recording stayed on the phone through sign-out and showed to the next account. It is now discarded, and the
+  GPS stopped, whenever the signed-in account changes or signs out. Sign out asks first ("Sign out and delete your
+  recording?"), once for the recording and anything unsent.
 - Discover has "Near you" under the search chips: communities to join, teams to follow and athletes to follow around
   the device's city, a chosen city or ZIP code, or the profile's Location (`docs/specifications/contracts/near-you.md`).
 - The app asks for location permission once, on Home, after the notification offer. It never asks by itself again.
