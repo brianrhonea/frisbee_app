@@ -83,6 +83,10 @@ abstract class NotificationRepository {
   /// Called before sign-out so the next user doesn't get [uid]'s pushes.
   Future<void> unregisterDevice(String uid);
 
+  /// Called while nobody is signed in and there's a connection: finishes an
+  /// [unregisterDevice] that couldn't get through, e.g. signed out offline.
+  Future<void> finishUnregister();
+
   /// Routes of tapped push notifications.
   Stream<String> get openedRoutes;
 }

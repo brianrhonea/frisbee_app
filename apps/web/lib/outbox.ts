@@ -76,6 +76,8 @@ let again = false;
 const queuedListeners = new Set<(job: WebOutboxJob) => void>();
 /** The requests under way, so throwing a queue away can stop its own. */
 const inFlight = new Map<string, { uid: string; abort: AbortController }>();
+/** Being sent by submitOutbox and not saved yet: only if it can't get through. */
+const direct = new Map<string, { uid: string; abort: AbortController }>();
 /** Purge counts, for when localStorage can't hold them. */
 const generations = new Map<string, number>();
 const purgeKey = (member: string) => `stall10.outboxPurged.${member}`;
@@ -238,6 +240,7 @@ export async function purgeOutbox(member: string): Promise<void> {
   }
   // Before anything is awaited, so nothing more of theirs starts.
   forget(member, gen);
+  for (const request of direct.values()) if (request.uid === member) request.abort.abort();
   // Opens the channel if this tab hadn't looked at the queue yet.
   void start();
   channel?.postMessage({ purge: member, gen });
@@ -263,7 +266,9 @@ export async function unsentOutbox(member: string): Promise<{ messages: number; 
   const stored = await within<WebOutboxJob[] | null>(readAll(), null);
   const found = new Map([...(stored ?? jobs), ...unsaved.values()].map((j) => [j.id, j]));
   const mine = [...found.values()].filter((j) => j.uid === member && !removed.has(j.id) && !unusable(j));
-  return { messages: mine.filter(isMessage).length, total: mine.length };
+  // Posts and comments on their first way out.
+  const sending = [...direct].filter(([id, d]) => d.uid === member && !mine.some((j) => j.id === id)).length;
+  return { messages: mine.filter(isMessage).length, total: mine.length + sending };
 }
 
 function start(): Promise<void> {
@@ -340,12 +345,26 @@ export async function submitOutbox(
   user: User,
   req: { kind: OutboxKind; id: string; target: string; label: string; path: string; body: Record<string, unknown>; preview: string; files?: number; replyTo?: WebOutboxJob["replyTo"] },
 ): Promise<"sent" | "queued"> {
+  // Signed out while its photos were going up.
+  if (uid() !== user.uid) throw signedOut();
   // Read before anything is awaited: a sign-out from here on means this isn't kept.
   const gen = generationOf(user.uid);
+  const abort = new AbortController();
+  direct.set(req.id, { uid: user.uid, abort });
+  try {
+    return await submitDirect(user, req, gen, abort.signal);
+  } finally {
+    direct.delete(req.id);
+  }
+}
+
+const signedOut = () => new ApiError("You signed out, so this wasn't saved.", 0, "signed_out");
+
+async function submitDirect(user: User, req: Parameters<typeof submitOutbox>[1], gen: number, signal: AbortSignal): Promise<"sent" | "queued"> {
   await start();
   const body = { ...req.body, id: req.id };
   const queue = async (failure: OutboxFailure) => {
-    if (generationOf(user.uid) !== gen) throw new ApiError("You signed out, so this wasn't saved.", 0, "signed_out");
+    if (generationOf(user.uid) !== gen) throw signedOut();
     await enqueue({
       gen,
       id: req.id,
@@ -369,10 +388,12 @@ export async function submitOutbox(
   };
   if (!isOnline()) return queue("network");
   try {
-    await timeout(callApi(user, req.path, { method: "POST", body }));
+    await timeout(callApi(user, req.path, { method: "POST", body, signal }));
     reportOnline();
     return "sent";
   } catch (e) {
+    // Stopped by signing out: says nothing about the connection.
+    if (signal.aborted) throw signedOut();
     const failure = failureOf(e);
     if (failure === "sent") return "sent";
     if (failure === "permanent") throw e;

@@ -17,6 +17,7 @@ import 'config/app_flavor.dart';
 import 'config/dependencies.dart';
 import 'data/repositories/auth/auth_repository.dart';
 import 'data/repositories/notification/notification_repository.dart';
+import 'data/repositories/notification/unregister_retry.dart';
 import 'data/repositories/theme/theme_repository.dart';
 import 'data/repositories/theme/theme_repository_prefs.dart';
 import 'data/services/api_warm_up.dart';
@@ -165,6 +166,7 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<String>? _opened;
   String? _syncedUid;
+  late final UnregisterRetry _unregisterRetry;
   late final UserCacheGuard _cacheGuard = UserCacheGuard(
     context.read<JsonCache>(),
   );
@@ -177,6 +179,11 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
     super.initState();
     _auth.addListener(_onAuth);
     unawaited(_updateGate.start());
+    _unregisterRetry = UnregisterRetry(
+      auth: _auth,
+      notifications: _notifications,
+      connectivity: context.read(),
+    );
     _meetingAlerts = MeetingAlertsViewModel(
       authRepository: _auth,
       notificationRepository: _notifications,
@@ -217,6 +224,7 @@ class _FrisbeeAppState extends State<FrisbeeApp> {
   void dispose() {
     _auth.removeListener(_onAuth);
     _opened?.cancel();
+    _unregisterRetry.dispose();
     _meetingAlerts.dispose();
     _updateGate.dispose();
     _notices.dispose();

@@ -26,7 +26,12 @@ class _Push extends Fake implements PushService {
   Future<void> unregister() async => unregistered++;
 }
 
-class _Prefs extends Fake implements SharedPreferencesService {}
+class _Prefs extends Fake implements SharedPreferencesService {
+  @override
+  Future<void> setString(String key, String value) async {}
+  @override
+  Future<void> remove(String key) async {}
+}
 
 void main() {
   late FakeFirebaseFirestore db;
