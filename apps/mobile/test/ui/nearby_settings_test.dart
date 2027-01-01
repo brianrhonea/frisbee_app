@@ -142,6 +142,57 @@ void main() {
     await expectGoldens(tester, group(), 'near_you_setting', height: 400);
   });
 
+  const message = "Couldn't check whether you're being suggested.";
+
+  testWidgets('unreadable: says so, with Retry, not a dead switch', (
+    tester,
+  ) async {
+    profile(location: 'Denver, CO');
+    repo
+      ..suggestOn = true
+      ..suggestReadError = Exception('unavailable');
+    await pumpInApp(tester, group());
+    expect(toggle(), findsNothing);
+    expect(find.text(message), findsOneWidget);
+
+    repo.suggestReadError = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(repo.suggestReads, 2);
+    expect(tester.widget<SwitchListTile>(toggle()).value, isTrue);
+    expect(find.text(message), findsNothing);
+  });
+
+  testWidgets('unreadable: it can still be turned off', (tester) async {
+    profile(location: 'Denver, CO');
+    repo.suggestReadError = Exception('unavailable');
+    await pumpInApp(tester, group());
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    expect(repo.suggestWrites, [false]);
+    expect(tester.widget<SwitchListTile>(toggle()).value, isFalse);
+    expect(find.text(message), findsNothing);
+  });
+
+  testWidgets('unreadable: a failed turn off keeps the error and says why', (
+    tester,
+  ) async {
+    repo
+      ..suggestReadError = Exception('unavailable')
+      ..suggestError = Exception('offline');
+    await pumpInApp(tester, group());
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't save. Try again."), findsOneWidget);
+    expect(find.text(message), findsOneWidget);
+  });
+
+  testWidgets('unreadable: fits at text scale 2.0', (tester) async {
+    repo.suggestReadError = Exception('unavailable');
+    await loadAppFonts(tester);
+    await expectNoOverflowWithLargeText(tester, group(), height: 900);
+  });
+
   testWidgets('sits in Privacy, after read receipts', (tester) async {
     profile(location: 'Denver, CO');
     final vm = ProfileViewModel(

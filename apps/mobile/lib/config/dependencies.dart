@@ -353,7 +353,10 @@ List<SingleChildWidget> get firebaseProviders => [
       api: context.read<ApiClient?>(),
       // The same folder as the shared cache, so sign-out clears it, but
       // kept until changed rather than for a week.
-      cache: JsonCache(maxAge: const Duration(days: 3650)),
+      cache: JsonCache(
+        maxAge: const Duration(days: 3650),
+        shareWith: context.read<JsonCache>(),
+      ),
       prefs: SharedPreferencesService(),
     ),
   ),
