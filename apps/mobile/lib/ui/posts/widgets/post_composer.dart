@@ -385,13 +385,16 @@ class _PostComposerState extends State<PostComposer> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                Row(
+                // Wraps where large text leaves no room beside the name.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     Text(
                       'Photos',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
-                    const Spacer(),
                     AddPhotosButton(
                       enabled: !_picking && _imageCount < UserPost.maxImages,
                       canUseCamera: vm.canUseCamera,

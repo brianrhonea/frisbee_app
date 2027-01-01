@@ -1458,14 +1458,7 @@ void main() {
       testWidgets('$where: labels wrap at 200% and the boxes stay level', (
         tester,
       ) async {
-        // The composer's own row of tools is 14 px too wide at this size,
-        // as it was before; anything else still fails.
-        final before = FlutterError.onError!;
-        FlutterError.onError = (d) {
-          if (!'$d'.contains('overflowed by 14 pixels on the right')) before(d);
-        };
         await pumpForm(tester, 2);
-        FlutterError.onError = before;
         for (final label in ['Minutes', 'Distance (optional)']) {
           final text = tester.renderObject<RenderParagraph>(find.text(label));
           expect(text.didExceedMaxLines, isFalse, reason: label);
