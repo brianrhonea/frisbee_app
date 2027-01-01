@@ -56,7 +56,9 @@ class PlayerProfileViewModel extends ChangeNotifier {
     NotificationRepository? notificationRepository,
     FilePickerService? filePicker,
     ModerationRepository? moderationRepository,
+    DateTime Function()? clock,
   }) : _profiles = profileRepository,
+       _clock = clock ?? DateTime.now,
        _picker = filePicker,
        _auth = authRepository,
        _teamRepo = teamRepository,
@@ -122,6 +124,10 @@ class PlayerProfileViewModel extends ChangeNotifier {
 
   /// Whose profile this is.
   final String uid;
+  final DateTime Function() _clock;
+
+  /// This year, for "13 seasons".
+  int get year => _clock().year;
 
   FollowedBy _followedBy = const FollowedBy();
   bool _disposed = false;

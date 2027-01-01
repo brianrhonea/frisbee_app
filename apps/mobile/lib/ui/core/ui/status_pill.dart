@@ -77,6 +77,7 @@ class StatusPill extends StatelessWidget {
     this.dot = false,
     this.solid = false,
     this.maxWidth,
+    this.background,
   });
 
   /// An unread or item count: solid, "99+" above 99. The semantics label
@@ -106,10 +107,14 @@ class StatusPill extends StatelessWidget {
   /// Narrowest cap; the label ends in an ellipsis beyond it.
   final double? maxWidth;
 
+  /// Replaces the tone's fill, where the surface behind is the same colour
+  /// (a neutral pill on a dark card).
+  final Color? background;
+
   @override
   Widget build(BuildContext context) {
     final p = tone.of(AppColors.of(context));
-    final fill = solid ? p.solid : p.soft;
+    final fill = background ?? (solid ? p.solid : p.soft);
     final ink = solid ? p.onSolid : p.ink;
     final lead = icon != null || dot;
     return Container(

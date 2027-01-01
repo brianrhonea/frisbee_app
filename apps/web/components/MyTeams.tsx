@@ -3,11 +3,9 @@ import { JoinWithCode } from "./CreateTeam";
 import Link from "next/link";
 import { useState } from "react";
 import { type Doc } from "@/lib/live";
-import { divisionLabels, listingSubtitle } from "@/lib/site";
 import { useAuth } from "./AuthProvider";
-import { Avatar } from "./Avatar";
-import { CoverCard } from "./ui/CoverCard";
-import { roleLabel, TeamList } from "./ProfileDashboard";
+import { roleLabel } from "./ProfileDashboard";
+import { TeamCard } from "./TeamCard";
 import { useMyTeams } from "./useMyTeams";
 import "./member.css";
 import { ErrorNote } from "@/components/StatusViews";
@@ -27,8 +25,8 @@ interface MyTeam {
   linkedTeams?: Record<string, { name?: string; division?: string }>;
 }
 
-/** Teams a community shows before folding the rest away. */
-const shownTeams = 3;
+/** Roles that help run a team: their pill stands out (the app's TeamRole.canEdit). */
+const runsTeam = new Set(["owner", "coach", "captain"]);
 
 const byName = (a: { name?: string }, b: { name?: string }) => (a.name ?? "").localeCompare(b.name ?? "");
 
@@ -69,7 +67,30 @@ export function MyTeams() {
   const viaCommunity = (t: Doc<MyTeam>) =>
     t.orgLinked === true && communities.some((c) => c.id === t.orgId && Object.hasOwn(c.linkedTeams ?? {}, t.id));
   const teams = all.filter((t) => (t.kind ?? "team") === "team" && !viaCommunity(t)).sort(byName);
-  const role = (t: Doc<MyTeam>) => roleLabel(t.members?.[user.uid] ?? "player", t.kind);
+  const card = (t: Doc<MyTeam>) => {
+    const role = t.members?.[user.uid] ?? "player";
+    return (
+      <li key={t.id}>
+        <TeamCard
+          id={t.id}
+          name={t.name ?? (t.kind && t.kind !== "team" ? "Community" : "Team")}
+          kind={t.kind}
+          division={t.division}
+          level={t.level}
+          city={t.city}
+          members={Object.keys(t.members ?? {}).length}
+          role={roleLabel(role, t.kind)}
+          runs={runsTeam.has(role)}
+          partOf={t.orgLinked ? t.orgName : undefined}
+          cover={{ coverPreset: t.coverPreset, docId: t.id }}
+          teams={Object.entries(t.linkedTeams ?? {})
+            .filter(([, l]) => l)
+            .map(([id, l]) => ({ id, name: l.name ?? "Team", division: l.division, mine: mine.has(id) }))
+            .sort(byName)}
+        />
+      </li>
+    );
+  };
 
   if (all.length === 0) {
     return (
@@ -87,66 +108,18 @@ export function MyTeams() {
     <div className="stack">
       <StartOrJoin />
       {teams.length > 0 && (
-        <TeamList
-          plain
-          title="Your teams"
-          teams={teams.map((t) => ({
-            id: t.id,
-            name: t.name ?? "Team",
-            subtitle: [role(t), listingSubtitle(t), t.orgLinked && t.orgName ? `Part of ${t.orgName}` : ""].filter(Boolean).join(" · "),
-            cover: { coverPreset: t.coverPreset, docId: t.id },
-          }))}
-        />
+        <section className="teams-section">
+          <h2 className="card-title">Your teams</h2>
+          <ul className="team-card-list">{teams.map(card)}</ul>
+        </section>
       )}
       {communities.length > 0 && (
         <section className="teams-section">
           <h2 className="card-title">Communities</h2>
-          <ul className="community-list">
-            {communities.map((c) => (
-              <CommunityRow key={c.id} community={c} role={role(c)} isOn={(id) => mine.has(id)} />
-            ))}
-          </ul>
+          <ul className="team-card-list">{communities.map(card)}</ul>
         </section>
       )}
     </div>
-  );
-}
-
-function CommunityRow({ community: c, role, isOn }: { community: Doc<MyTeam>; role: string; isOn: (id: string) => boolean }) {
-  const teams = Object.entries(c.linkedTeams ?? {})
-    .map(([id, t]) => ({ id, name: t.name ?? "Team", division: t.division }))
-    .sort(byName);
-  const [open, setOpen] = useState(teams.length <= shownTeams);
-  return (
-    <li>
-      <CoverCard
-        href={`/teams/${encodeURIComponent(c.id)}`}
-        leading={<Avatar name={c.name ?? "Community"} size={40} />}
-        title={c.name ?? "Community"}
-        subtitle={[role, listingSubtitle(c), teams.length ? `${teams.length} ${teams.length === 1 ? "team" : "teams"}` : ""].filter(Boolean).join(" · ")}
-        cover={{ coverPreset: c.coverPreset, docId: c.id }}
-      />
-      {open && teams.length > 0 && (
-        <ul className="team-list nested">
-          {teams.map((t) => (
-            <li key={t.id}>
-              <Link href={`/teams/${encodeURIComponent(t.id)}`}>
-                <Avatar name={t.name} size={26} />
-                <span>
-                  <b>{t.name}</b>
-                  <small>{[divisionLabels[t.division ?? ""], isOn(t.id) ? "You're on it" : ""].filter(Boolean).join(" · ")}</small>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {teams.length > shownTeams && (
-        <button type="button" className="link-button small" onClick={() => setOpen(!open)}>
-          {open ? "Hide teams" : `Show ${teams.length} teams`}
-        </button>
-      )}
-    </li>
   );
 }
 

@@ -937,10 +937,11 @@ class TeamListing {
   bool get isPrivateGroup => isCommunity && requiresApproval;
 
   /// "Mixed · Club · Denver", or "Community group · Denver".
-  String get subtitle => [
-    if (isCommunity) kind.label else ...[division.label, level.label],
-    if (city.isNotEmpty) city,
-  ].join(' · ');
+  String get subtitle => [details, if (city.isNotEmpty) city].join(' · ');
+
+  /// [subtitle] without the city: "Mixed · Club", or "Pickup community".
+  String get details =>
+      isCommunity ? kind.label : '${division.label} · ${level.label}';
 
   /// Whether every word of [query] starts a word of the name or city.
   bool matches(String query) => matchesSearch('$name $city', query);

@@ -6,15 +6,13 @@ import '../../../domain/models/team.dart';
 import '../../../routing/routes.dart';
 import '../../../utils/result.dart';
 import '../../core/themes/theme.dart';
-import '../../core/ui/cover_card.dart';
 import '../../core/ui/error_message.dart';
-import '../../core/ui/scoreboard.dart' show SectionHeader;
-import '../../core/ui/status_pill.dart';
 import '../../core/ui/status_views.dart';
 import '../../shell/widgets/app_shell.dart' show ProfileButton;
 import '../view_models/teams_viewmodel.dart';
 import 'join_team_dialog.dart';
 import 'team_initials.dart';
+import 'team_card.dart';
 
 class TeamsScreen extends StatefulWidget {
   const TeamsScreen({super.key, required this.viewModel});
@@ -43,6 +41,9 @@ class _TeamsScreenState extends State<TeamsScreen> {
     vm.declineInvite.removeListener(_onDecline);
     super.dispose();
   }
+
+  /// Communities whose teams are shown; all start folded.
+  final _opened = <String>{};
 
   void _onAccept() {
     final cmd = vm.acceptInvite;
@@ -162,28 +163,40 @@ class _TeamsScreenState extends State<TeamsScreen> {
                 if (invites.isNotEmpty) const SizedBox(height: 8),
                 if (teams.isNotEmpty) ...[
                   _Heading('Your teams', count: teams.length),
-                  _Rows(
+                  _Cards(
                     children: [
                       for (final t in teams)
-                        _TeamRow(team: t, role: vm.roleIn(t)),
+                        TeamCard(
+                          key: ValueKey(t.id),
+                          team: t,
+                          role: vm.roleIn(t),
+                          onOpen: (id) => context.go(Routes.team(id)),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
                 ],
                 if (communities.isNotEmpty) ...[
-                  SectionHeader(
+                  _Heading(
                     'Communities',
                     actionLabel: 'Find more',
                     onAction: () =>
                         context.go(Routes.explore(only: ExploreFilter.groups)),
                   ),
-                  _Rows(
+                  _Cards(
                     children: [
                       for (final c in communities)
-                        _CommunityBlock(
-                          community: c,
+                        TeamCard(
+                          key: ValueKey(c.id),
+                          team: c,
                           role: vm.roleIn(c),
+                          onOpen: (id) => context.go(Routes.team(id)),
+                          teams: c.sortedLinkedTeams,
                           isOn: vm.isOn,
+                          open: _opened.contains(c.id),
+                          onToggle: () => setState(() {
+                            if (!_opened.remove(c.id)) _opened.add(c.id);
+                          }),
                         ),
                     ],
                   ),
@@ -300,12 +313,14 @@ class _TeamsScreenState extends State<TeamsScreen> {
   }
 }
 
-/// A section title with how many rows it has.
+/// A section title, with how many cards it has or an action.
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {required this.count});
+  const _Heading(this.text, {this.count, this.actionLabel, this.onAction});
 
   final String text;
-  final int count;
+  final int? count;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -320,224 +335,39 @@ class _Heading extends StatelessWidget {
               child: Text(text, style: AppText.section.copyWith(color: c.ink)),
             ),
           ),
-          Text('$count', style: AppText.secondary.copyWith(color: c.muted)),
+          if (count case final n?)
+            Text('$n', style: AppText.secondary.copyWith(color: c.muted)),
+          if (actionLabel case final label?)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(foregroundColor: c.accent),
+              child: Text(label),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Top-level cover cards with a gap between them.
-class _Rows extends StatelessWidget {
-  const _Rows({required this.children});
+/// The cards: one across on a phone, two on a tablet.
+class _Cards extends StatelessWidget {
+  const _Cards({required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, w) in children.indexed) ...[
-        if (i > 0) const SizedBox(height: AppSpace.md),
-        w,
-      ],
-    ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = AppSpace.md;
+      final max = constraints.maxWidth;
+      final width = max >= 600 ? (max - gap) / 2 : max;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [for (final w in children) SizedBox(width: width, child: w)],
+      );
+    },
   );
-}
-
-/// The user's role: turf for those who run the team, neutral otherwise.
-class _RolePill extends StatelessWidget {
-  const _RolePill(this.role, this.kind);
-
-  final TeamRole role;
-  final TeamKind kind;
-
-  @override
-  Widget build(BuildContext context) => StatusPill(
-    role.labelFor(kind),
-    tone: role.canEdit ? PillTone.accent : PillTone.neutral,
-  );
-}
-
-/// A top-level team or community as a cover card (COV-5): its cover, then
-/// its initials, name, role and what it is. Linked teams under a community
-/// stay plain rows (no cover data there).
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.id,
-    required this.coverPreset,
-    required this.name,
-    required this.kind,
-    required this.meta,
-    required this.role,
-    required this.onTap,
-  });
-
-  final String id;
-  final String? coverPreset;
-  final String name;
-  final TeamKind kind;
-  final String meta;
-  final TeamRole? role;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return CoverCard(
-      docId: id,
-      coverPreset: coverPreset,
-      leading: TeamInitials(name: name, kind: kind),
-      title: name,
-      subtitle: meta.isEmpty ? null : meta,
-      // One line, cut with an ellipsis (two at 150% text or more): the pill
-      // keeps its width. The
-      // chevron only shows when there is no pill to make room for.
-      subtitleMaxLines: MediaQuery.textScalerOf(context).scale(1) >= 1.5
-          ? 2
-          : 1,
-      trailing: switch (role) {
-        final r? => _RolePill(r, kind),
-        null => Icon(Icons.chevron_right, size: 20, color: c.muted),
-      },
-      onTap: onTap,
-    );
-  }
-}
-
-String _members(int n) => '$n ${n == 1 ? 'member' : 'members'}';
-
-class _TeamRow extends StatelessWidget {
-  const _TeamRow({required this.team, required this.role});
-
-  final Team team;
-  final TeamRole? role;
-
-  @override
-  Widget build(BuildContext context) => _Row(
-    id: team.id,
-    coverPreset: team.coverPreset,
-    name: team.name,
-    kind: team.kind,
-    role: role,
-    meta: [
-      TeamListing.of(team).subtitle,
-      if (team.members.isNotEmpty) _members(team.members.length),
-      if (team.inCommunity && team.orgName.isNotEmpty)
-        'Part of ${team.orgName}',
-    ].where((s) => s.isNotEmpty).join(' · '),
-    onTap: () => context.go(Routes.team(team.id)),
-  );
-}
-
-/// A community with its teams under it: shown when it has [_shownTeams] or
-/// fewer, folded behind "Show teams" when it has more.
-class _CommunityBlock extends StatefulWidget {
-  const _CommunityBlock({
-    required this.community,
-    required this.role,
-    required this.isOn,
-  });
-
-  final Team community;
-  final TeamRole? role;
-
-  /// Whether the user is on the team with this id.
-  final bool Function(String teamId) isOn;
-
-  @override
-  State<_CommunityBlock> createState() => _CommunityBlockState();
-}
-
-const _shownTeams = 3;
-
-class _CommunityBlockState extends State<_CommunityBlock> {
-  late bool _open = widget.community.linkedTeams.length <= _shownTeams;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final c = widget.community;
-    final teams = c.sortedLinkedTeams;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Row(
-          id: c.id,
-          coverPreset: c.coverPreset,
-          name: c.name,
-          kind: c.kind,
-          role: widget.role,
-          meta: [
-            TeamListing.of(c).subtitle,
-            if (teams.isNotEmpty)
-              '${teams.length} team${teams.length == 1 ? '' : 's'}',
-            if (c.members.isNotEmpty) _members(c.members.length),
-          ].where((s) => s.isNotEmpty).join(' · '),
-          onTap: () => context.go(Routes.team(c.id)),
-        ),
-        if (_open)
-          for (final t in teams)
-            InkWell(
-              onTap: () => context.go(Routes.team(t.id)),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(70, 6, 14, 6),
-                child: Row(
-                  children: [
-                    Icon(Icons.shield_outlined, size: 18, color: colors.muted),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: colors.ink,
-                            ),
-                          ),
-                          Text(
-                            t.division.label,
-                            style: TextStyle(fontSize: 12, color: colors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (widget.isOn(t.id))
-                      Text(
-                        "You're on it",
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: colors.accent,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-        if (teams.length > _shownTeams)
-          Padding(
-            padding: const EdgeInsets.only(left: 58, bottom: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => _open = !_open),
-                child: Text(
-                  _open ? 'Hide teams' : 'Show ${teams.length} teams',
-                ),
-              ),
-            ),
-          ),
-        if (_open && teams.isNotEmpty && teams.length <= _shownTeams)
-          const SizedBox(height: 6),
-      ],
-    );
-  }
 }
 
 /// Join with a code, find a team, or start one: the add button's choices
