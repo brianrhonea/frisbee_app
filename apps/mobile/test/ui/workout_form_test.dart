@@ -1347,6 +1347,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('at 200% text with the keyboard up the list is usable', (
+      tester,
+    ) async {
+      await loadAppFonts(tester);
+      phone(tester);
+      final vm = editor([squat, deadlift]);
+      await open(tester, vm, textScale: 2);
+      expect(focused(tester, nameBox), isTrue);
+      // The keyboard comes up once the page is there.
+      keyboard(tester);
+      await tester.pumpAndSettle();
+      expect(focused(tester, nameBox), isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.getRect(nameBox).bottom, lessThanOrEqualTo(340));
+
+      for (final name in ['Back squat', 'Romanian deadlift']) {
+        final line = find.widgetWithText(InkWell, name);
+        await tester.ensureVisible(line);
+        await tester.pumpAndSettle();
+        final view = tester.getRect(
+          find.ancestor(of: line, matching: find.byType(Scrollable)).first,
+        );
+        final r = tester.getRect(line);
+        expect(r.height, lessThanOrEqualTo(view.height), reason: name);
+        expect(r.top, greaterThanOrEqualTo(view.top), reason: name);
+        expect(r.bottom, lessThanOrEqualTo(340), reason: name);
+      }
+      await tester.ensureVisible(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, 'Back squat'));
+      await tester.pumpAndSettle();
+      expect(textOf(tester, nameBox), 'Back squat');
+      expect(focused(tester, nameBox), isTrue);
+
+      // And back again, with nothing lost.
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(focused(tester, nameBox), isTrue);
+      expect(textOf(tester, nameBox), 'Back squat');
+      expect(tester.takeException(), isNull);
+    });
+
     /// The text is really on screen: not in a see-through box.
     bool shown(WidgetTester tester, Finder text) {
       expect(text, findsOneWidget);
