@@ -3,6 +3,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { firebaseAuth } from "@/lib/firebase";
 import { clearDrafts } from "@/lib/drafts";
+import { clearNearby } from "@/lib/nearbyPrefs";
 import { clearMemberCaches } from "@/lib/swrCache";
 import { warmApi } from "@/lib/warmApi";
 
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const auth = firebaseAuth();
     if (!auth) {
       clearMemberCaches(null);
+      clearNearby(null);
       setUser(null);
       return;
     }
@@ -32,6 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (last && last !== next?.uid) clearDrafts(last);
       // Saved answers (lib/swrCache) of anyone but the member now signed in go too.
       clearMemberCaches(next?.uid ?? null);
+      // The chosen place and distance ("Near you") too.
+      clearNearby(next?.uid ?? null);
       last = next?.uid ?? null;
       setUser(next);
     });
