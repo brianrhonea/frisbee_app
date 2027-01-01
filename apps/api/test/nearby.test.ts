@@ -53,7 +53,7 @@ function setup(users: FakeUsers = new Users()) {
   };
   const teamIds = async (place = denver, miles = 25) => (await nearby(place, miles)).teams.map((t) => t.listing.id);
   const athleteIds = async (place = denver, miles = 25) => (await nearby(place, miles)).athletes.map((a) => a.uid);
-  return { app, store, users: users as Users, call, nearby, team, community, athlete, teamIds, athleteIds, pass: (ms: number) => (time += ms) };
+  return { app, store, users: users as Users, call, nearby, team, community, athlete, teamIds, athleteIds, now, pass: (ms: number) => (time += ms) };
 }
 
 let s: ReturnType<typeof setup>;
@@ -318,7 +318,7 @@ describe("suggested athletes", () => {
     ["a private profile", (x) => x.store.put("profiles/pat", { name: "Pat", hometown: "Denver, CO", private: true })],
     ["not a confirmed adult", (x) => void x.users.minors.add("pat")],
     ["suspended", (x) => x.store.put("limits/pat", { suspended: true })],
-    ["muted", (x) => x.store.put("limits/pat", { mutedUntil: new Date(Date.now() + 3_600_000) })],
+    ["muted", (x) => x.store.put("limits/pat", { mutedUntil: new Date(x.now() + 3_600_000) })],
     ["blocked by the caller", (x) => x.store.put("users/me/blocks/pat", { mine: true })],
     ["has blocked the caller", (x) => x.store.put("users/me/blocks/pat", { mine: false })],
     ["already followed", (x) => x.store.put("users/me/follows/user_pat", { type: "user" })],
@@ -330,6 +330,14 @@ describe("suggested athletes", () => {
     s.athlete("sam", "Denver, CO");
     change(s);
     expect(await s.athleteIds()).toEqual(["sam"]);
+  });
+
+  it("suggests someone again once their mute has run out", async () => {
+    s.athlete("pat", "Denver, CO");
+    s.store.put("limits/pat", { mutedUntil: new Date(s.now() + 60_000) });
+    expect(await s.athleteIds()).toEqual([]);
+    s.pass(60_001);
+    expect(await s.athleteIds()).toEqual(["pat"]);
   });
 
   it("never suggests the caller, who needn't be suggested to see others", async () => {

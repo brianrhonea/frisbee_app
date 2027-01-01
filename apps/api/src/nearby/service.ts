@@ -88,7 +88,7 @@ export class NearbyService {
     private readonly store: DocStore,
     private readonly queries: DocQueries,
     private readonly adults: AdultVisibility | undefined,
-    now: () => number = Date.now,
+    private readonly now: () => number = Date.now,
     private readonly index: () => PlaceIndex = places,
     private readonly log: (event: Record<string, unknown>) => void = (e) => console.warn(JSON.stringify(e)),
     private readonly caps: { listings: number; athletes: number } = nearbyCaps,
@@ -205,7 +205,7 @@ export class NearbyService {
       // Fails closed: no claim, no lookup or a failed one all leave the person out.
       this.adults ? this.adults.notConfirmed(ids) : Promise.resolve(new Set(ids)),
     ]);
-    const now = Date.now();
+    const now = this.now();
     const out: NearbyAthlete[] = [];
     ids.forEach((id, i) => {
       const profile = profiles[i];
