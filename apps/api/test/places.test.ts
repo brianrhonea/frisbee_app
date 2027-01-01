@@ -1,6 +1,8 @@
 // The place list behind "Near you": the lookups against a small made-up list (so each rule is pinned), then
 // against the shipped GeoNames file (so the real names people write resolve as the contract says).
-import { statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { placesMax } from "@stall10/shared";
 import { describe, expect, it } from "vitest";
 import { fold, milesBetween } from "../src/places/fold.js";
@@ -185,6 +187,46 @@ describe("loading ahead", () => {
   });
 });
 
+describe("the data file", () => {
+  const file = readFileSync(new URL("../data/places.tsv.gz", import.meta.url));
+
+  it("is the one ATTRIBUTION.txt records", () => {
+    const attribution = readFileSync(new URL("../data/ATTRIBUTION.txt", import.meta.url), "utf8");
+    expect(attribution).toContain(`${createHash("sha256").update(file).digest("hex")}  places.tsv.gz`);
+    for (const input of ["cities5000.txt", "admin1CodesASCII.txt", "countryInfo.txt", "US.txt"]) {
+      expect(attribution).toMatch(new RegExp(`[0-9a-f]{64}  ${input.replace(".", "\\.")}`));
+    }
+  });
+
+  it("holds only well-formed rows", () => {
+    const text = gunzipSync(file, { maxOutputLength: 16 * 1024 * 1024 }).toString("utf8");
+    const name = /^[^\t\n|#]{1,80}$/;
+    const bad = text
+      .slice(0, -1)
+      .split("\n")
+      .filter((line) => {
+        const f = line.split("\t");
+        if (f[0] === "#C") return !(f.length === 4 && /^[A-Z]{2}$/.test(f[1]!) && /^[A-Z]{3}$/.test(f[2]!) && name.test(f[3]!));
+        if (f[0] === "#A") return !(f.length === 3 && /^[A-Z]{2}\.[A-Za-z0-9]{1,8}$/.test(f[1]!) && name.test(f[2]!));
+        const [id, label, aliases, cc, region, lat, lng, population, zips] = f;
+        return !(
+          f.length === 9 &&
+          /^(\d{1,12}|t[0-9a-f]{12})$/.test(id!) &&
+          name.test(label!) &&
+          (aliases === "" || aliases!.split("|").every((a) => name.test(a))) &&
+          /^[A-Z]{2}$/.test(cc!) &&
+          /^[A-Za-z0-9]{0,8}$/.test(region!) &&
+          Math.abs(Number(lat)) <= 90 &&
+          Math.abs(Number(lng)) <= 180 &&
+          /^\d{0,9}$/.test(population!) &&
+          /^(\d{5}( \d{5})*)?$/.test(zips!)
+        );
+      });
+    expect(bad.slice(0, 5)).toEqual([]);
+    expect(/[\u0000-\u0008\u000b-\u001f\u007f]/.test(text)).toBe(false);
+  });
+});
+
 describe("the shipped list", () => {
   const list = places();
   const of = (text: string) => list.resolve(text)?.label ?? null;
@@ -264,6 +306,28 @@ describe("the shipped list", () => {
     const ids = list.search("80").map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(list.search("00000")).toEqual([]);
+  });
+
+  it.each(["s,zz", "a zz", "s,u,u,zz", "sa,u,u,zz", "sa u u zz", "sa,s,s,s", "san a a a", `${"sa ".repeat(19)}zz`, `sa,${"s,".repeat(28)}`])(
+    "answers %s quickly",
+    (q) => {
+      expect(q.length).toBeLessThanOrEqual(60);
+      list.search("warm up");
+      // The best of three, so a busy machine doesn't fail it: a scan of the list is a few milliseconds.
+      const took = Math.min(
+        ...[0, 1, 2].map(() => {
+          const start = performance.now();
+          list.search(q);
+          return performance.now() - start;
+        }),
+      );
+      expect(took).toBeLessThan(75);
+    },
+  );
+
+  it("needs two letters or digits of a name", () => {
+    for (const q of ["s,zz", "s,co", "a zz", "a,united states", "s,u,u,zz"]) expect(list.search(q), q).toEqual([]);
+    expect(list.search("st, mo").length).toBeGreaterThan(0);
   });
 
   it("answers nothing to junk", () => {

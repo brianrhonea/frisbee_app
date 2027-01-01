@@ -7,7 +7,9 @@
 //        https://download.geonames.org/export/dump/countryInfo.txt
 //        https://download.geonames.org/export/zip/US.zip
 //      and unzip both archives (cities5000.txt, US.txt).
-//   2. pnpm --filter @stall10/api build:places <cities5000.txt> <admin1CodesASCII.txt> <countryInfo.txt> <US.txt>
+//   2. pnpm --filter @stall10/api build:places <cities5000.txt> <admin1CodesASCII.txt> <countryInfo.txt> <US.txt> <published, YYYY-MM-DD>
+// It writes data/places.tsv.gz and data/ATTRIBUTION.txt, which records the SHA-256 of what went in and came
+// out (a test checks the output's).
 //
 // The inputs are untrusted: every row is checked, and a row that doesn't pass is dropped and counted.
 //
@@ -20,12 +22,13 @@
 // "t" and a hash of its state and name.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { gzipSync } from "node:zlib";
 import { fold, milesBetween } from "../src/places/fold.js";
 
-const [citiesFile, admin1File, countryFile, zipFile] = process.argv.slice(2);
-if (!citiesFile || !admin1File || !countryFile || !zipFile) {
-  console.error("Usage: build-places <cities5000.txt> <admin1CodesASCII.txt> <countryInfo.txt> <US.txt>");
+const [citiesFile, admin1File, countryFile, zipFile, published] = process.argv.slice(2);
+if (!citiesFile || !admin1File || !countryFile || !zipFile || !/^\d{4}-\d{2}-\d{2}$/.test(published ?? "")) {
+  console.error("Usage: build-places <cities5000.txt> <admin1CodesASCII.txt> <countryInfo.txt> <US.txt> <published, YYYY-MM-DD>");
   process.exit(1);
 }
 
@@ -163,4 +166,22 @@ const packed = gzipSync(text, { level: 9 });
 const out = new URL("../data/places.tsv.gz", import.meta.url);
 mkdirSync(new URL("./", out), { recursive: true });
 writeFileSync(out, packed);
+const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+writeFileSync(
+  new URL("../data/ATTRIBUTION.txt", import.meta.url),
+  `places.tsv.gz is built from GeoNames (https://www.geonames.org) by apps/api/scripts/build-places.ts:
+cities5000, admin1CodesASCII, countryInfo and the US postal code file.
+
+Place data from GeoNames, licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). It has been filtered, merged and shortened.
+
+Built from the files published on ${published}.
+
+SHA-256 of the inputs (unzipped):
+${[citiesFile, admin1File, countryFile, zipFile].map((f) => `${sha256(readFileSync(f))}  ${basename(f)}`).join("\n")}
+
+SHA-256 of the output:
+${sha256(packed)}  places.tsv.gz
+`,
+);
 console.log(JSON.stringify({ places: places.length, zipOnlyTowns: places.filter((p) => p.id.startsWith("t")).length, bytes: packed.length, textBytes: Buffer.byteLength(text), dropped }));

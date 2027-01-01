@@ -9,6 +9,10 @@ import { fold, milesBetween } from "./fold.js";
 
 /** Free text longer than this is never a place. */
 const textMax = 100;
+/** The name in a search needs this many letters or digits: one letter would match thousands of places. */
+const searchNameMin = 2;
+/** The data file unpacks to about 4.5 MB; anything far larger isn't it. */
+const dataMax = 16 * 1024 * 1024;
 /** A city this far from a position isn't "around" it. */
 export const nearestMaxMiles = 60;
 /** A town known only from ZIP codes is used for a position when no city is this close. */
@@ -53,6 +57,9 @@ export class PlaceIndex {
   private readonly names: string[] = [];
   private readonly cc: string[] = [];
   private readonly region: string[] = [];
+  /** "cc.region" of each place, one string for each pair, and the pairs there are. */
+  private readonly code: string[] = [];
+  private readonly codes = new Set<string>();
   private readonly lat: Float32Array;
   private readonly lng: Float32Array;
   private readonly population: Uint32Array;
@@ -66,7 +73,9 @@ export class PlaceIndex {
   private readonly countryNames = new Map<string, string>();
   private readonly usStates = new Map<string, Reading>();
   private readonly regions = new Map<string, Reading[]>();
-  private readonly regionNames = new Map<string, string>();
+  /** Folded, for searches: each country's code and name, and each region's name (a US state's code too). */
+  private readonly countryWords = new Map<string, string[]>();
+  private readonly regionWords = new Map<string, string[]>();
   private readonly countries = new Map<string, Reading>();
 
   /** [text] is the unpacked data file (its format is in scripts/build-places.ts). */
@@ -85,6 +94,7 @@ export class PlaceIndex {
       if (f[0] === "#C") {
         const [, cc, iso3, name] = f as [string, string, string, string];
         this.countryNames.set(cc, name);
+        this.countryWords.set(cc, [fold(cc), fold(name)]);
         for (const k of [fold(cc), fold(iso3), fold(name)]) this.countries.set(k, { cc });
       } else if (f[0] === "#A") {
         regionsRead.push([f[1]!, f[2]!]);
@@ -94,6 +104,9 @@ export class PlaceIndex {
         this.names.push(name);
         this.cc.push(one(cc));
         this.region.push(one(region));
+        const code = one(`${cc}.${region}`);
+        this.code.push(code);
+        this.codes.add(code);
         this.lat[i] = Number(lat);
         this.lng[i] = Number(lng);
         this.population[i] = Number(population);
@@ -118,7 +131,7 @@ export class PlaceIndex {
     };
     for (const [code, name] of regionsRead) {
       const [cc, region] = code.split(".") as [string, string];
-      this.regionNames.set(code, name);
+      this.regionWords.set(code, cc === "US" ? [fold(name), fold(region)] : [fold(name)]);
       if (cc === "US") {
         this.usStates.set(fold(region), { cc, region });
         this.usStates.set(fold(name), { cc, region });
@@ -278,47 +291,70 @@ export class PlaceIndex {
     if (digits) return this.searchZip(digits);
     const [name, ...others] = typed.split(",").map(fold);
     const rest = others.filter(Boolean);
-    if (!name) return [];
+    const enough = (s: string) => [...s.replaceAll(" ", "")].length >= searchNameMin;
+    if (!name || !enough(name)) return [];
     if (rest.length > 0) {
       // "New York, NY" written out is that city alone, not also New York Mills: a profile's Location is looked
       // up here and used only when one place answers.
       const meant = this.resolve(typed);
       if (meant) return [{ id: meant.id, label: meant.label, detail: this.detail(meant.index) }];
-      return this.searchNames(name, rest.slice(0, 3));
+      const within = this.within(rest.slice(0, 3));
+      return within?.size === 0 ? [] : this.scan([{ prefix: name, within }]);
     }
-    let words = name.split(" ");
-    const qualifiers: string[] = [];
-    // "boulder co": when nothing is called that, the last word narrows it.
-    for (let tries = 0; tries < 3; tries++) {
-      const found = this.searchNames(words.join(" "), qualifiers);
-      if (found.length > 0 || words.length < 2) return found;
-      qualifiers.unshift(words[words.length - 1]!);
-      words = words.slice(0, -1);
+    // "boulder co": when nothing is called that, the last word (or two) narrows it.
+    const words = name.split(" ");
+    const readings: Array<{ prefix: string; within?: Set<string> }> = [];
+    for (let take = 0; take < Math.min(3, words.length); take++) {
+      const prefix = words.slice(0, words.length - take).join(" ");
+      const within = this.within(words.slice(words.length - take, words.length));
+      if (enough(prefix) && within?.size !== 0) readings.push({ prefix, within });
     }
-    return [];
+    return this.scan(readings);
   }
 
-  /** Whether [qualifier], perhaps half typed, fits place [i]'s state, region or country. */
-  private fits(i: number, qualifier: string): boolean {
-    const code = `${this.cc[i]}.${this.region[i]}`;
-    const country = this.countryNames.get(this.cc[i]!)!;
-    const words = [this.cc[i]!, country, this.regionNames.get(code) ?? "", this.cc[i] === "US" ? this.region[i]! : ""];
-    if (words.some((w) => w && fold(w).startsWith(qualifier))) return true;
-    const full = this.countries.get(qualifier);
-    return (full !== undefined && this.matches(i, full)) || (this.regions.get(qualifier)?.some((r) => this.matches(i, r)) ?? false);
+  /**
+   * The "cc.region" codes that every one of [qualifiers], perhaps half typed, fits: a country's code or
+   * name, a region's name or a US state's code. Worked out once for a search, never per place; undefined
+   * without qualifiers.
+   */
+  private within(qualifiers: string[]): Set<string> | undefined {
+    let out: Set<string> | undefined;
+    for (const q of qualifiers) {
+      const countries = new Set<string>();
+      for (const [cc, words] of this.countryWords) if (words.some((w) => w.startsWith(q))) countries.add(cc);
+      const full = this.countries.get(q);
+      if (full) countries.add(full.cc);
+      const regions = new Set<string>(this.regions.get(q)?.map((r) => `${r.cc}.${r.region}`));
+      for (const [code, words] of this.regionWords) if (words.some((w) => w.startsWith(q))) regions.add(code);
+      const fits = new Set<string>();
+      for (const code of out ?? this.codes) if (countries.has(code.slice(0, 2)) || regions.has(code)) fits.add(code);
+      out = fits;
+    }
+    return out;
   }
 
-  private searchNames(prefix: string, qualifiers: string[]): PlacesPage["places"] {
+  /**
+   * One pass over the list for every way of reading a search, answering the first that finds anything. The
+   * readings' prefixes each start with the last one's, which is all most places are compared with.
+   */
+  private scan(readings: Array<{ prefix: string; within?: Set<string> }>): PlacesPage["places"] {
+    const shortest = readings[readings.length - 1]?.prefix;
+    if (shortest === undefined) return [];
     // By label, which an answer never repeats: the list is biggest first, so the larger place is the one kept.
-    const found = new Map<string, PlacesPage["places"][number]>();
-    for (let i = 0; i < this.ids.length && found.size < placesMax; i++) {
+    const found = readings.map(() => new Map<string, PlacesPage["places"][number]>());
+    for (let i = 0; i < this.ids.length && found[0]!.size < placesMax; i++) {
       const keys = this.keys[i]!;
-      const hit = typeof keys === "string" ? keys.startsWith(prefix) : keys.some((k) => k.startsWith(prefix));
-      if (!hit || !qualifiers.every((q) => this.fits(i, q))) continue;
-      const label = this.label(i);
-      if (!found.has(label)) found.set(label, { id: this.ids[i]!, label, detail: this.detail(i) });
+      const starts = (prefix: string) => (typeof keys === "string" ? keys.startsWith(prefix) : keys.some((k) => k.startsWith(prefix)));
+      if (!starts(shortest)) continue;
+      for (let n = 0; n < readings.length; n++) {
+        const { prefix, within } = readings[n]!;
+        const list = found[n]!;
+        if (list.size >= placesMax || (within && !within.has(this.code[i]!)) || !starts(prefix)) continue;
+        const label = this.label(i);
+        if (!list.has(label)) list.set(label, { id: this.ids[i]!, label, detail: this.detail(i) });
+      }
     }
-    return [...found.values()];
+    return [...(found.find((list) => list.size > 0)?.values() ?? [])];
   }
 
   private searchZip(digits: string): PlacesPage["places"] {
@@ -351,7 +387,7 @@ let loaded: PlaceIndex | undefined;
 
 /** The shipped list, read and unpacked the first time it is asked for. */
 export function places(): PlaceIndex {
-  return (loaded ??= new PlaceIndex(gunzipSync(readFileSync(dataFile)).toString("utf8")));
+  return (loaded ??= new PlaceIndex(gunzipSync(readFileSync(dataFile), { maxOutputLength: dataMax }).toString("utf8")));
 }
 
 /**

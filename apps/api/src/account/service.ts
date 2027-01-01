@@ -172,6 +172,12 @@ export class AccountService {
     const { on } = parseBody(suggestNearbyRequestSchema, body);
     if (on) requireCompleteAccount(caller);
     await this.store.transact(async (tx) => {
+      // A deleted account's token lasts up to an hour: never make its document again. A complete account
+      // always has one (its terms claim comes from it); a new one without can only be turning this off.
+      if (!(await tx.get(p.user(caller.uid)))) {
+        if (on) throw new ApiError("unauthenticated", "Your session has expired. Sign in again.");
+        return;
+      }
       tx.merge(p.user(caller.uid), { suggestNearby: on });
     });
   }
