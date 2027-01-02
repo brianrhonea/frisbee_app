@@ -4,6 +4,7 @@ import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/feed_item.dart' show SuggestedRef;
 import '../../../domain/models/user_post.dart';
+import '../../../domain/models/workout_route.dart';
 import '../../../utils/result.dart';
 import '../reaction/reaction_backend.dart';
 import '../../../domain/models/follow.dart';
@@ -60,6 +61,12 @@ abstract class UserPostRepository {
   /// Null once deleted. Errors with [PostHiddenException] for a private
   /// profile's post the user may not see.
   Stream<UserPost?> watchPost(String id);
+
+  /// The route kept apart from post [postId]
+  /// (`posts/{id}/private/route`), for a workout with `hasRoute`; null when
+  /// there is none. Errors when the user may not read it (the post's
+  /// audience, or a block) and offline.
+  Future<Result<WorkoutRoute?>> fetchRoute(String postId);
 
   /// Whether this build can read the community feed (it needs the API).
   bool get hasCommunityFeed;

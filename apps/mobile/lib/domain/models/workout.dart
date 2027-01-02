@@ -111,6 +111,7 @@ class Workout {
     this.effort,
     this.exercises = const [],
     this.route,
+    this.hasRoute = false,
   });
 
   /// A workout recorded with GPS: exact time, distance and the route.
@@ -148,6 +149,11 @@ class Workout {
 
   /// The GPS route, for recorded workouts.
   final WorkoutRoute? route;
+
+  /// A posted workout whose route is kept apart, at
+  /// `posts/{id}/private/route`. The server sets it: it is read, and never
+  /// written or sent ([toMap] leaves it out).
+  final bool hasRoute;
 
   Duration get duration =>
       Duration(seconds: durationSeconds ?? durationMinutes * 60);
@@ -220,6 +226,7 @@ class Workout {
     effort: effort == null ? this.effort : effort(),
     exercises: exercises ?? this.exercises,
     route: route == null ? this.route : route(),
+    hasRoute: hasRoute,
   );
 
   factory Workout.fromMap(Map<String, dynamic> map) => Workout(
@@ -242,6 +249,7 @@ class Workout {
       ),
       _ => null,
     },
+    hasRoute: map['hasRoute'] == true,
   );
 
   Map<String, dynamic> toMap() => {

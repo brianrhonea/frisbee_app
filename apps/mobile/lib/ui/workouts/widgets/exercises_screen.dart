@@ -38,6 +38,9 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
   /// Too little room for the box under the list: they scroll as one.
   bool _together = false;
 
+  /// The newest line, to bring into view when all scrolls as one.
+  final _lastLineKey = GlobalKey();
+
   /// The name takes the focus as the page opens, not when its box comes
   /// back after a removal at the limit: that would open the keyboard.
   var _opening = true;
@@ -111,16 +114,30 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     return focus != null;
   }
 
-  void _added(String? name) {
+  /// Says [name] was added and shows its line. Scrolled as one, the box is
+  /// under the lines: after Add ([reveal]) the new line goes to the top, with
+  /// the box following it.
+  void _added(String? name, {bool reveal = false}) {
     if (name == null) return;
     announce(context, '$name added');
-    // Scrolled as one, the end is the box, which has the focus.
-    if (_together) return;
+    // Otherwise the box, which has the focus, stays where it is.
+    if (_together && !reveal) return;
     // The newest line, once it's laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      final end = _scroll.position.maxScrollExtent;
       final time = AppMotion.of(context, AppMotion.base);
+      if (_together) {
+        final line = _lastLineKey.currentContext;
+        if (line != null) {
+          Scrollable.ensureVisible(
+            line,
+            duration: time,
+            curve: AppMotion.easing,
+          );
+        }
+        return;
+      }
+      final end = _scroll.position.maxScrollExtent;
       if (time == Duration.zero) {
         _scroll.jumpTo(end);
       } else {
@@ -131,7 +148,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
 
   void _add() {
     final result = vm.submit();
-    _added(result.added);
+    _added(result.added, reveal: true);
     // Back to the name for the next one, or to the box that needs fixing.
     if (result.ok) {
       _nameFocus.requestFocus();
@@ -196,12 +213,20 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     ),
   );
 
-  /// The list over the box; where large text and the keyboard would leave
-  /// the list next to nothing, one scroll with both.
+  /// Whether the four boxes need two rows at this width and text size.
+  static bool _narrow(BuildContext context, double width) =>
+      width < MediaQuery.textScalerOf(context).scale(16) * 20;
+
+  /// The list over the box; where a short page and the keyboard would leave
+  /// the list under two rows, one scroll with both.
   Widget _body(BuildContext context, BoxConstraints constraints) {
-    // Twelve lines of text: about the box, and one line of the list.
+    // About the box, and two lines of the list under it; a box on
+    // two rows is taller. Only the page and the text size decide, so typing
+    // never switches over.
     _together =
-        constraints.maxHeight < MediaQuery.textScalerOf(context).scale(16) * 12;
+        constraints.maxHeight <
+        MediaQuery.textScalerOf(context).scale(16) * 12 +
+            (_narrow(context, constraints.maxWidth - 24) ? 128 : 64);
     final items = vm.exercises;
     final bottom = KeyedSubtree(key: _bottomKey, child: _bottom(context));
     if (_together) {
@@ -251,6 +276,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
           children: [
             ExerciseList(
               exercises: items,
+              lastKey: _lastLineKey,
               marked: vm.editing,
               onTap: _edit,
               onRemove: (i) => announce(context, '${vm.remove(i)} removed'),
@@ -404,8 +430,6 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
       child: Text(vm.editing == null ? 'Add' : 'Save'),
     );
     const gap = SizedBox(width: 8, height: 8);
-    // Too narrow for the four, at this text size, to say what they are.
-    final narrowerThan = MediaQuery.textScalerOf(context).scale(16) * 20;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,7 +446,8 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
         ),
         gap,
         LayoutBuilder(
-          builder: (context, box) => box.maxWidth < narrowerThan
+          // Too narrow for the four, at this text size, to say what they are.
+          builder: (context, box) => _narrow(context, box.maxWidth)
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

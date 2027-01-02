@@ -13,6 +13,7 @@ Plain-language notes for testers are in
 
 | Version | Date       | Branch                                  | Commits             |
 |---------|------------|-----------------------------------------|---------------------|
+| 0.0.127 | 2027-01-01 | `routes-app` (workout routes stored apart from posts, read side; Exercises list and Near you fixes) |                     |
 | 0.0.126 | 2027-01-01 | `feature/near-you` (Near you on Discover, workout map, workout form, route privacy) |                     |
 | 0.0.125 | 2026-12-31 | `fix/jump-in-ci` (Teams tab cards, Discover's Jump in buttons) |                     |
 | 0.0.124 | 2026-12-31 | `fix/signout-gaps` (signing out offline finishes stopping notifications later; a post still sending is asked about) |                     |
@@ -139,6 +140,19 @@ Plain-language notes for testers are in
 | 0.0.2   | 2026-10-29 | `feature/stats-mockup`                  | `7556460`           |
 | 0.0.1   | 2026-10-28 | `feature/team-calendar-animated-plays`  | `fd59d92`           |
 | 0.0.0   | 2026-10-28 | `development` (MVP baseline)            | `090e7b4`–`04d4109` |
+
+## 0.0.127 — Workout routes read apart from posts
+
+- The app reads a route from either place (`docs/specifications/contracts/workout-routes.md`, sections 5 and 6 step 1).
+  A route inside the post is used as before. A post with `workout.hasRoute` and none inside reads
+  `posts/{id}/private/route` from the server, once per post and member, when its card is first built
+  (`UserPostRepository.fetchRoute`, `PostRoutesViewModel`). Kept in memory only; cleared when the account changes.
+  Refused, offline or missing: the post without map, splits or climb. `hasRoute` is never sent or queued.
+- Nothing changes until the API and rules of the contract's later steps are out. No data, rules or API change here.
+- Exercises page: on short phones with the keyboard up the list and the add box now scroll together instead of the list
+  shrinking to a sliver, and a line just added is scrolled into view.
+- Near you: Retry while results show and the server can't be reached no longer leaves them loading for ever.
+- Website counterpart: 0.99.16 (reads routes from both places). Tests: `test/ui/post_route_test.dart`.
 
 ## 0.0.126 — Near you, workout map and workout form
 
