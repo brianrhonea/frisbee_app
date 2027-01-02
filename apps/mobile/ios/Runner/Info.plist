@@ -107,7 +107,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos and videos for posts and messages, and show your camera in team meetings.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Map your runs, rides and hikes, and time each mile.</string>
+	<string>Hylite uses your location to show teams, communities and players near you, and to map workouts you record.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Keep recording your run or ride while your phone is locked.</string>
 	<key>NSMicrophoneUsageDescription</key>
