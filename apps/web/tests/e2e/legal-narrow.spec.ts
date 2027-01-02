@@ -15,7 +15,7 @@ for (const path of ["/cookies", "/privacy", "/terms"]) {
         all.filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5).map((el) => el.textContent!.slice(0, 40)),
       );
       expect(outside).toEqual([]);
-      await page.screenshot({ path: `review/web/legal/${path.slice(1)}-320-${theme}.png`, fullPage: true, style: "nextjs-portal { display: none !important; }" });
+      await page.screenshot({ path: `review/web/legal/${path.slice(1)}-320-${theme}.png`, fullPage: true, style: "nextjs-portal, .top-bar, .tab-bar { visibility: hidden !important; }" });
       const found = await new AxeBuilder({ page }).include("main").analyze();
       expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
     });

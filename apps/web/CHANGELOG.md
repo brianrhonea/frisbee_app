@@ -13,7 +13,7 @@ only. Routes read are forgotten on sign-out. The app does the same (0.0.127). Te
 `tests/unit/workout/RecordedWorkout.test.tsx`, `tests/unit/workout/routeForget.test.tsx`.
 
 Editing a workout post shows the workout in the editor, read-only, with "A workout can't be changed after it's
-posted.", as the app. Test: `tests/e2e/route-map.spec.ts`.
+posted.", as the app. Test: `tests/e2e/route-map.spec.ts`, `tests/unit/workout/RecordedWorkout.test.tsx`.
 
 The Cookie Policy's table fits a 320 px phone instead of scrolling the page sideways; the words are unchanged. Test:
 `tests/e2e/legal-narrow.spec.ts`.

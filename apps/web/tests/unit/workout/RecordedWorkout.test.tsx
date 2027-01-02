@@ -231,7 +231,7 @@ describe("a recorded workout", () => {
 });
 
 describe("the route stored apart from the post", () => {
-  // Ten points north of the old one, with its own climb, so the two places can be told apart.
+  // The same path with its own climb, so the two places can be told apart.
   const own = () => Promise.resolve({ authorId: "a", path, splitsMi: [], splitsKm: [], elevationGainM: 100 });
 
   it("is read first, and the post isn't read when it's there (no hasRoute needed)", async () => {
