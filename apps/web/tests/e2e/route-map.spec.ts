@@ -153,3 +153,32 @@ test("sharp tiles on a high-density screen", async ({ browser }) => {
   await picture(card, "sharp-375");
   await context.close();
 });
+
+for (const width of [320, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`editing a workout post ${width} ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const seen = watchErrors(page);
+      await open(page, theme);
+      // The composer's list of tournaments to tag.
+      await page.route("http://localhost:8787/v1/me/tag-tournaments", (r) =>
+        r.fulfill({ json: { tournaments: [] }, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } }),
+      );
+      const card = sample(page, "mine");
+      await loaded(card);
+      await card.getByLabel("Post options").click();
+      await card.getByRole("button", { name: "Edit" }).click();
+      const form = card.locator("form.composer");
+      await expect(form.getByText("A workout can't be changed after it's posted.", { exact: true })).toBeVisible();
+      await expect(form.locator(".recorded")).toBeVisible();
+      await expect(form.locator(".workout-fields")).toHaveCount(0);
+      await expect(form.getByRole("textbox")).toHaveCount(1);
+      await loaded(form);
+      await picture(card, `editing-${width}-${theme}`);
+      const found = await new AxeBuilder({ page }).include('[data-sample="mine"]').analyze();
+      expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      expect(seen.errors.filter((e) => !/@firebase\/firestore|net::ERR_FAILED/.test(e))).toEqual([]);
+    });
+  }
+}

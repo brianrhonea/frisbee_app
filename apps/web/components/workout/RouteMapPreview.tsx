@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import type { Point, RouteData } from "@/lib/routeMap";
 import { AuthContext } from "../AuthProvider";
 import { PostCard } from "../PostCard";
-import { keepRoute } from "./useRoute";
+import { keepRoute } from "@/lib/routeCache";
 import "../member.css";
 
 const loop: Point[] = Array.from({ length: 49 }, (_, i) => {
@@ -62,6 +62,10 @@ function Cards() {
       <div data-sample="repost">
         <PostCard post={repost} commentsIn="sheet" />
       </div>
+      {/* The stand-in's own, to see a workout post being edited. */}
+      <div className="dash" data-sample="mine">
+        <PostCard post={{ ...post("mine", samples[0]!.workout), authorId: standIn.uid, authorName: "Sam Rivers" }} commentsIn="sheet" />
+      </div>
       {/* Far enough down that its tiles wait until it is scrolled near. */}
       <div style={{ height: 1600 }} />
       <div className="dash" data-sample="far">
@@ -76,6 +80,7 @@ export function RouteMapPreview() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     for (const s of samples) keepRoute(standIn.uid, s.id, s.route);
+    keepRoute(standIn.uid, "mine", samples[0]!.route);
     setReady(true);
   }, []);
   if (!ready) return null;

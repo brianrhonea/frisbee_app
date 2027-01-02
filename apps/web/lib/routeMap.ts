@@ -21,7 +21,12 @@ export interface RouteData {
 
 /** The route on a post's document, read as untrusted; null when there is nothing to draw. */
 export function routeOf(doc: unknown): RouteData | null {
-  const route = (doc as { workout?: { route?: { path?: unknown; elevationGainM?: unknown } } } | undefined)?.workout?.route;
+  return storedRouteOf((doc as { workout?: { route?: unknown } } | undefined)?.workout?.route);
+}
+
+/** A stored route (the route document, or the one inside a post), read as untrusted. */
+export function storedRouteOf(stored: unknown): RouteData | null {
+  const route = stored as { path?: unknown; elevationGainM?: unknown } | null | undefined;
   if (typeof route?.path !== "string") return null;
   const points = decodeRoutePath(route.path);
   if (!points || points.length < 2) return null;

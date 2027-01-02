@@ -10,7 +10,7 @@ import {
   type TagTournaments,
   teamPostImagesMax,
 } from "@stall10/shared";
-import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { where } from "firebase/firestore";
 import Link from "next/link";
 import { callApi, problem } from "@/lib/client";
@@ -79,6 +79,7 @@ export function Composer({
   onCancel,
   autoFocus = false,
   audiences = [],
+  postedWorkout,
 }: {
   editing?: EditingPost;
   /** A team post was saved, on [teamId]. */
@@ -89,6 +90,8 @@ export function Composer({
   onSaved?: (result: SavePostResult, saved: { body: string; links: string[]; tournament?: { key: string; name: string } | null }) => void;
   onCancel?: () => void;
   autoFocus?: boolean;
+  /** The workout of a post being edited, as the card shows it: read-only, and never sent. */
+  postedWorkout?: ReactNode;
 }) {
   const { user } = useAuth();
   const [postId, setPostId] = useState(() => editing?.id ?? newId());
@@ -402,6 +405,12 @@ export function Composer({
             maxLength={100}
             onChange={(e) => setTitle(e.target.value)}
           />
+        )}
+        {editing && postedWorkout && (
+          <>
+            {postedWorkout}
+            <p className="muted small">A workout can&apos;t be changed after it&apos;s posted.</p>
+          </>
         )}
         <label className="sr-only" htmlFor={`composer-${postId}`}>
           {repost ? "Your note" : team ? `Post to ${team.name}` : "Write a post"}
