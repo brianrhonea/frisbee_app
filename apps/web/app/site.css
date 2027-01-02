@@ -683,6 +683,13 @@ h1, h2, h3 { line-height: 1.1; letter-spacing: -0.03em; margin: 0; }
   border-bottom: 1px solid var(--line);
 }
 .doc-table th { color: var(--muted); font-weight: 700; }
+/* On the narrowest phones the three columns fit: tighter cells. */
+@media (max-width: 420px) {
+  .doc-table { font-size: 14px; }
+  .doc-table th, .doc-table td { padding: 10px var(--space-xs); }
+  .doc-table th:first-child, .doc-table td:first-child { padding-left: 0; }
+  .doc-table th:last-child, .doc-table td:last-child { padding-right: 0; }
+}
 
 /* Narrow screens ------------------------------------------------------- */
 

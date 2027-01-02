@@ -20,6 +20,7 @@ import '../../workouts/widgets/route_widgets.dart';
 import '../../workouts/widgets/workout_fields.dart';
 import '../view_models/post_composer_viewmodel.dart';
 import 'post_widgets.dart';
+import 'post_route.dart';
 import '../../core/ui/app_segmented_button.dart';
 import '../../core/themes/theme.dart';
 
@@ -341,7 +342,7 @@ class _PostComposerState extends State<PostComposer> {
                     onSelectionChanged: (s) => _edit(() => _workout = s.first),
                   ),
                 const SizedBox(height: 12),
-                if (vm.initial?.workout case final posted?)
+                if (vm.initial case final posted? when posted.workout != null)
                   ..._postedWorkout(context, posted)
                 else if (_workout)
                   ..._workoutFields(context),
@@ -489,8 +490,12 @@ class _PostComposerState extends State<PostComposer> {
   }
 
   /// The workout of a post being edited, as the post shows it.
-  List<Widget> _postedWorkout(BuildContext context, Workout workout) => [
-    WorkoutSummary(workout: workout),
+  List<Widget> _postedWorkout(BuildContext context, UserPost post) => [
+    PostRoute(
+      post: post,
+      builder: (_, workout, loading) =>
+          WorkoutSummary(workout: workout, routeLoading: loading),
+    ),
     const SizedBox(height: 8),
     Text(
       "A workout can't be changed after it's posted.",

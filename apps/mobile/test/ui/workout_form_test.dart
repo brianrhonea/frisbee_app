@@ -95,11 +95,11 @@ void phone(WidgetTester tester, {double width = 360, double height = 640}) {
   addTearDown(tester.view.reset);
 }
 
-void keyboard(WidgetTester tester, {double height = 300}) {
+void keyboard(WidgetTester tester, {double height = 300, double top = 24}) {
   tester.view.viewInsets = FakeViewPadding(bottom: height);
-  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 20);
+  tester.view.viewPadding = FakeViewPadding(top: top, bottom: 20);
   // With the keyboard up, the home indicator's space is behind it.
-  tester.view.padding = const FakeViewPadding(top: 24);
+  tester.view.padding = FakeViewPadding(top: top);
 }
 
 void main() {
@@ -1412,6 +1412,65 @@ void main() {
       expect(textOf(tester, nameBox), 'Back squat');
       expect(tester.takeException(), isNull);
     });
+
+    // Short phones with a tall keyboard: the list keeps two rows' height,
+    // and a line just added can be seen.
+    // Top 0: a taller page, where the list was squeezed to a sliver.
+    for (final (width, height, inset, scale, top) in [
+      (320.0, 568.0, 300.0, 1.0, 0.0),
+      (320.0, 568.0, 300.0, 1.15, 0.0),
+      (320.0, 568.0, 300.0, 1.3, 0.0),
+      (320.0, 568.0, 300.0, 1.0, 24.0),
+      (320.0, 568.0, 300.0, 1.15, 24.0),
+      (320.0, 568.0, 300.0, 1.3, 24.0),
+      (360.0, 640.0, 340.0, 1.0, 24.0),
+      (360.0, 640.0, 340.0, 1.1, 24.0),
+      (360.0, 640.0, 340.0, 1.2, 24.0),
+      (360.0, 640.0, 340.0, 1.1, 0.0),
+      (360.0, 640.0, 300.0, 1.0, 24.0),
+      (375.0, 667.0, 336.0, 1.0, 20.0),
+      (390.0, 844.0, 336.0, 1.0, 47.0),
+    ]) {
+      testWidgets('${width.toInt()}x${height.toInt()}, keyboard '
+          '${inset.toInt()}, text ${scale}x, top ${top.toInt()}: two rows of '
+          'list, and the added line is seen', (tester) async {
+        await loadAppFonts(tester);
+        phone(tester, width: width, height: height);
+        final vm = editor([squat, deadlift, squat, deadlift]);
+        await open(tester, vm, textScale: scale);
+        keyboard(tester, height: inset, top: top);
+        await tester.pumpAndSettle();
+
+        Rect view() => tester.getRect(
+          find
+              .ancestor(
+                of: find.widgetWithText(InkWell, 'Back squat').first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(view().height, greaterThanOrEqualTo(2 * 52));
+
+        for (final name in ['Lunge', 'Dip']) {
+          await tester.enterText(nameBox, name);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(addButton);
+          await tester.pumpAndSettle();
+          await tester.tap(addButton);
+          await tester.pumpAndSettle();
+          final line = tester.getRect(find.widgetWithText(InkWell, name));
+          expect(line.top, greaterThanOrEqualTo(view().top - 0.5));
+          expect(line.bottom, lessThanOrEqualTo(view().bottom + 0.5));
+          expect(line.bottom, lessThanOrEqualTo(height - inset));
+          // And the next one can be typed straight away.
+          expect(focused(tester, nameBox), isTrue);
+          final box = tester.getRect(nameBox);
+          expect(box.bottom, lessThanOrEqualTo(height - inset + 0.5));
+          expect(box.top, greaterThanOrEqualTo(top + kToolbarHeight - 0.5));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     /// The text is really on screen: not in a see-through box.
     bool shown(WidgetTester tester, Finder text) {

@@ -350,6 +350,8 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
         tournament: post.tournamentKey ? { key: post.tournamentKey, name: post.tournamentName ?? "" } : null,
       }}
       autoFocus
+      // Only the words and photos are edited: the workout (and its route) stays as it is.
+      postedWorkout={!post.repostOf && post.workout ? <PostWorkout postId={post.id} workout={post.workout} /> : undefined}
       onCancel={() => setEditing(false)}
       onSaved={(r, saved) => {
         // Show the edit at once: its words and links as sent, and the photos kept.
@@ -435,15 +437,7 @@ export function PostCard({ post: initial, standalone = false, commentsIn = "inli
       <>
         <article className={cardClass} {...cardProps}>
           <PostHead post={post} standalone={standalone} menu={menu} />
-          {editor ? (
-            <>
-              {editor}
-              {/* Only the words and photos are edited: the workout (and its route) stays as it is. */}
-              {post.workout && <PostWorkout postId={post.id} workout={post.workout} />}
-            </>
-          ) : (
-            <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />
-          )}
+          {editor || <PostContent post={post} moreHref={standalone ? undefined : postHref(post.id)} />}
           {footer}
         </article>
         {commentsSheet}

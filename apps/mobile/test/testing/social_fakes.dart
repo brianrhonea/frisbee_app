@@ -14,6 +14,7 @@ import 'package:frisbee_app/domain/models/follow_list.dart';
 import 'package:frisbee_app/domain/models/post_comment.dart';
 import 'package:frisbee_app/domain/models/reactions.dart';
 import 'package:frisbee_app/domain/models/user_post.dart';
+import 'package:frisbee_app/domain/models/workout_route.dart';
 import 'package:frisbee_app/utils/result.dart';
 
 import 'reaction_fakes.dart';
@@ -372,6 +373,30 @@ class FakeUserPostRepository implements UserPostRepository {
   }
 
   UserPost? _find(String id) => posts.where((p) => p.id == id).firstOrNull;
+
+  /// The route documents, by post id; a post with none reads as null.
+  final routes = <String, WorkoutRoute>{};
+
+  /// The post ids [fetchRoute] was asked for.
+  final routeReads = <String>[];
+
+  /// Fails [fetchRoute] while set (refused, or offline).
+  Exception? routeError;
+
+  /// Holds [fetchRoute] until completed.
+  Completer<void>? routeGate;
+
+  @override
+  Future<Result<WorkoutRoute?>> fetchRoute(String postId) async {
+    routeReads.add(postId);
+    // What is there, and whether it may be read, are as when asked.
+    final answer = switch (routeError) {
+      final e? => Result<WorkoutRoute?>.error(e),
+      null => Result<WorkoutRoute?>.ok(routes[postId]),
+    };
+    await routeGate?.future;
+    return answer;
+  }
 
   @override
   bool hasCommunityFeed = true;

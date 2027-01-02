@@ -17,8 +17,8 @@ vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [], error: null }), 
 vi.mock("@/lib/firebase", () => ({ firestoreDb: () => ({}), firebaseAuth: () => null }));
 vi.mock("firebase/firestore", async () => ({
   ...(await vi.importActual<typeof import("firebase/firestore")>("firebase/firestore")),
-  doc: (_db: unknown, c: string, id: string) => `${c}/${id}`,
-  getDoc: (path: string) => (reads.push(path), Promise.resolve({ data: () => ({}) })),
+  doc: (_db: unknown, ...path: string[]) => path.join("/"),
+  getDoc: (path: string) => (reads.push(path), Promise.resolve({ exists: () => false, data: () => undefined })),
 }));
 
 import { PostCard } from "@/components/PostCard";
