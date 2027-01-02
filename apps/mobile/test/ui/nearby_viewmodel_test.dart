@@ -402,6 +402,39 @@ void main() {
       expect(vm.status, NearbyStatus.ready);
     });
 
+    test('Retry with results showing and the server still unreachable keeps '
+        'them', () async {
+      final vm = build();
+      await vm.opened();
+      repo.nearbyError = offline;
+      now = now.add(const Duration(hours: 1));
+      await vm.opened();
+      expect(vm.offline, isTrue);
+      // The place is known, and reading it again fails.
+      final statuses = <NearbyStatus>[];
+      vm.addListener(() => statuses.add(vm.status));
+      await vm.retry();
+      expect(vm.status, NearbyStatus.ready);
+      expect(vm.page, isNotNull);
+      expect(vm.offline, isTrue);
+      expect(statuses, isNot(contains(NearbyStatus.loading)));
+    });
+
+    test('Retry with results showing, when the place itself can\'t be found '
+        'again', () async {
+      location.access = LocationAccess.denied;
+      hometown('Denver');
+      repo.resolutions['Denver'] = denver;
+      final vm = build();
+      await vm.opened();
+      expect(vm.status, NearbyStatus.ready);
+      repo.resolveError = offline;
+      await vm.retry();
+      expect(vm.status, NearbyStatus.ready);
+      expect(vm.page, isNotNull);
+      expect(vm.offline, isTrue);
+    });
+
     test('a server error', () async {
       repo.nearbyError = const ApiException('internal', 'Broken.');
       final vm = build();

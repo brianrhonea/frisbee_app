@@ -406,9 +406,10 @@ class NearbyViewModel extends ChangeNotifier {
     await _open();
   }
 
-  /// Tries again after an error or when offline.
+  /// Tries again after an error or when offline. Results that show stay: a
+  /// read that fails leaves them, and never changes the status back.
   Future<void> retry() {
-    _status = NearbyStatus.loading;
+    if (_page == null) _status = NearbyStatus.loading;
     _loadedAt = null;
     _changed();
     return opened();

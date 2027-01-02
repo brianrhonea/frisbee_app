@@ -7,6 +7,7 @@ import '../../../domain/models/app_user.dart';
 import '../../../domain/models/chat.dart';
 import '../../../domain/models/feed_item.dart' show SuggestedRef, suggestedMax;
 import '../../../domain/models/user_post.dart';
+import '../../../domain/models/workout_route.dart';
 import '../../../utils/result.dart';
 import '../../services/api_client.dart';
 import '../../services/attachment_storage.dart';
@@ -366,6 +367,32 @@ class UserPostRepositoryFirebase implements UserPostRepository {
         (Object e) => throw const PostHiddenException(),
         test: (e) => e is FirebaseException && e.code == 'permission-denied',
       );
+
+  /// How long to wait for a route before showing the post without it.
+  static const routeTimeout = Duration(seconds: 10);
+
+  /// From the server only: a copy Firestore kept on the device would skip
+  /// the rules (a block since, or another account on this phone).
+  @override
+  Future<Result<WorkoutRoute?>> fetchRoute(String postId) async {
+    try {
+      final d = await _posts
+          .doc(postId)
+          .collection('private')
+          .doc('route')
+          .get(const GetOptions(source: Source.server))
+          .timeout(routeTimeout);
+      final data = d.data();
+      return Result.ok(
+        data == null ? null : WorkoutRoute.fromMap(plainData(data)),
+      );
+    } on Exception catch (e) {
+      return Result.error(e);
+    } on Object catch (e) {
+      // A document in a shape this build can't read.
+      return Result.error(FormatException('Unreadable route: $e'));
+    }
+  }
 
   @override
   Future<Result<String>> savePost(UserPostDraft draft, AppUser author) async {

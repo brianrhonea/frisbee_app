@@ -10,6 +10,12 @@ Firebase project; App Store builds come from `main` and use production.
 
 ---
 
+## 0.0.127
+
+- **Workout maps:** the app is ready for routes to be stored apart from posts, for privacy. Maps look as before; without a connection, a post whose route is stored apart shows without its map.
+- **Adding exercises on a small phone:** with the keyboard up, the list no longer shrinks to a sliver, and what you just added stays in view.
+- **Near you:** **Retry** without a connection keeps your results instead of loading for ever.
+
 ## 0.0.126
 
 - **Near you:** Discover now suggests communities to join, teams and athletes to follow around your city, or any city or ZIP code you pick. The app asks for your location once; only the city is kept.

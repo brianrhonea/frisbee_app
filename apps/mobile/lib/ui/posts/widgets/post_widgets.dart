@@ -23,6 +23,7 @@ import '../../schedule/widgets/event_style.dart';
 import '../../teams/widgets/team_post_widgets.dart';
 import '../../workouts/widgets/route_widgets.dart';
 import '../view_models/post_actions.dart';
+import 'post_route.dart';
 import 'send_post_sheet.dart';
 import '../../../domain/models/moderation.dart';
 import '../../moderation/widgets/report_sheet.dart';
@@ -396,7 +397,11 @@ class _PostContent extends StatelessWidget {
         ],
         if (workout != null) ...[
           const SizedBox(height: 10),
-          WorkoutSummary(workout: workout),
+          PostRoute(
+            post: post,
+            builder: (_, workout, loading) =>
+                WorkoutSummary(workout: workout, routeLoading: loading),
+          ),
         ],
         if (event != null) ...[
           const SizedBox(height: 10),
@@ -932,9 +937,18 @@ IconData workoutIcon(WorkoutActivity a) => switch (a) {
 /// the activity, its numbers side by side (value over a small label), then
 /// any exercises as a compact list.
 class WorkoutSummary extends StatelessWidget {
-  const WorkoutSummary({super.key, required this.workout});
+  const WorkoutSummary({
+    super.key,
+    required this.workout,
+    this.routeLoading = false,
+  });
 
   final Workout workout;
+
+  /// The route is on its way: the map's space is kept for it.
+  final bool routeLoading;
+
+  static const _mapHeight = 160.0;
 
   static const _paced = {
     WorkoutActivity.run,
@@ -978,7 +992,12 @@ class WorkoutSummary extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (route != null && route.path.length >= 2)
-              SizedBox(height: 160, child: RouteMap(path: route.path)),
+              SizedBox(
+                height: _mapHeight,
+                child: RouteMap(path: route.path),
+              )
+            else if (routeLoading)
+              const SizedBox(key: Key('route-loading'), height: _mapHeight),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Column(

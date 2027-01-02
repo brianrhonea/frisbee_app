@@ -11,6 +11,7 @@ import '../../core/ui/status_views.dart';
 import '../../core/ui/undo_snack_bar.dart';
 import '../view_models/post_detail_viewmodel.dart';
 import 'post_widgets.dart';
+import 'post_route.dart';
 import 'post_composer.dart';
 import 'post_comments_panel.dart';
 
@@ -146,12 +147,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                   ? _commentFocus.requestFocus
                                   : null,
                             ),
-                            if (post.workout case final w? when w.route != null)
-                              Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(AppSpace.lg),
-                                  child: WorkoutSplits(workout: w),
-                                ),
+                            if (post.workout != null)
+                              PostRoute(
+                                post: post,
+                                builder: (_, w, _) => w.route == null
+                                    ? const SizedBox.shrink()
+                                    : Card(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(
+                                            AppSpace.lg,
+                                          ),
+                                          child: WorkoutSplits(workout: w),
+                                        ),
+                                      ),
                               ),
                             if (vm.canComment) ...[
                               const SizedBox(height: 12),

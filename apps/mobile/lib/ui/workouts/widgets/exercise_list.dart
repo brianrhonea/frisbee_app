@@ -28,6 +28,7 @@ class ExerciseList extends StatefulWidget {
     this.marked,
     this.footer,
     this.emptied,
+    this.lastKey,
   });
 
   final List<WorkoutExercise> exercises;
@@ -42,6 +43,9 @@ class ExerciseList extends StatefulWidget {
 
   /// Takes the focus once the last line is removed.
   final FocusNode? emptied;
+
+  /// Put on the newest line, so the page can scroll to it.
+  final GlobalKey? lastKey;
 
   @override
   State<ExerciseList> createState() => _ExerciseListState();
@@ -85,7 +89,11 @@ class _ExerciseListState extends State<ExerciseList> {
       _lines.add(FocusNode(debugLabel: 'exercise line'));
     }
     final rows = [
-      for (final (i, e) in widget.exercises.indexed) _line(context, i, e),
+      for (final (i, e) in widget.exercises.indexed)
+        if (widget.lastKey != null && i == widget.exercises.length - 1)
+          KeyedSubtree(key: widget.lastKey, child: _line(context, i, e))
+        else
+          _line(context, i, e),
       ?widget.footer,
     ];
     return Material(

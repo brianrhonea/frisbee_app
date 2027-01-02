@@ -1,6 +1,8 @@
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import '../ui/posts/view_models/post_routes_viewmodel.dart';
+
 import '../data/repositories/account_gate/account_gate.dart';
 import '../data/repositories/calendar/calendar_repository.dart';
 import '../data/repositories/calendar/calendar_repository_api.dart';
@@ -249,6 +251,14 @@ List<SingleChildWidget> get firebaseProviders => [
       attachments: context.read<AttachmentStorage>(),
       api: context.read<ApiClient?>(),
       outbox: context.read<OutboxRepository>(),
+    ),
+  ),
+  // Workout routes kept apart from their posts, read as cards are shown and
+  // forgotten when the account changes.
+  ChangeNotifierProvider(
+    create: (context) => PostRoutesViewModel(
+      userPostRepository: context.read<UserPostRepository>(),
+      authRepository: context.read<AuthRepository>(),
     ),
   ),
   Provider<PostCommentRepository>(
