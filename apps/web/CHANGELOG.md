@@ -4,6 +4,20 @@ The website's version is `version` in `apps/web/package.json`, shown in
 the site's footer. Bump it with every change to the site and add an entry
 here; `pnpm test` fails without one (`scripts/check-versions.mjs`).
 
+## 0.99.16 — 2027-01-01
+
+Workout routes are being stored apart from their posts (`docs/specifications/contracts/workout-routes.md`, step 1).
+A recorded workout's map is now read from `posts/{id}/private/route` first; when that is missing or refused, the route
+inside the post is used as before. Offline or any other failure shows no map and asks nothing more. Still members
+only. Routes read are forgotten on sign-out. The app does the same (0.0.127). Tests:
+`tests/unit/workout/RecordedWorkout.test.tsx`, `tests/unit/workout/routeForget.test.tsx`.
+
+Editing a workout post shows the workout in the editor, read-only, with "A workout can't be changed after it's
+posted.", as the app. Test: `tests/e2e/route-map.spec.ts`.
+
+The Cookie Policy's table fits a 320 px phone instead of scrolling the page sideways; the words are unchanged. Test:
+`tests/e2e/legal-narrow.spec.ts`.
+
 ## 0.99.15 — 2027-01-01
 
 Near you on Discover (`docs/specifications/contracts/near-you.md`), for signed-in members, under the search card while

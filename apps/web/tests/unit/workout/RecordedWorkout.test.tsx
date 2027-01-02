@@ -1,11 +1,13 @@
 import type { PublicPost } from "@stall10/shared";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Recorded workouts on post cards: the map for members, never for visitors; the route is read, never sent.
 
 let user: { uid: string; displayName?: string } | null | undefined;
 let stored: () => Promise<unknown>;
+/** The route document, posts/{id}/private/route. Missing unless a test says otherwise. */
+let apart: () => Promise<unknown>;
 const reads: string[] = [];
 const patched: Array<{ path: string; body: Record<string, unknown> }> = [];
 
@@ -22,15 +24,21 @@ vi.mock("@/lib/live", () => ({ useLiveQuery: () => ({ data: [], error: null }), 
 vi.mock("@/lib/firebase", () => ({ firestoreDb: () => ({}), firebaseAuth: () => null }));
 vi.mock("firebase/firestore", async () => ({
   ...(await vi.importActual<typeof import("firebase/firestore")>("firebase/firestore")),
-  doc: (_db: unknown, collection: string, id: string) => `${collection}/${id}`,
-  getDoc: (path: string) => (reads.push(path), stored().then((data) => ({ data: () => data }))),
+  doc: (_db: unknown, ...path: string[]) => path.join("/"),
+  getDoc: (path: string) => (reads.push(path), (path.endsWith("/private/route") ? apart : stored)().then((data) => ({ exists: () => data !== undefined, data: () => data }))),
 }));
 
 import { Composer } from "@/components/Composer";
 import { PostCard } from "@/components/PostCard";
+import { forgetRoutes } from "@/lib/routeCache";
 
 const path = "_p~iF~ps|U_ulLnnqC_mqNvxq`@";
 const withRoute = () => Promise.resolve({ workout: { route: { path, elevationGainM: 50 } } });
+const missing = () => Promise.resolve(undefined);
+const failed = (code: string) => () => Promise.reject(Object.assign(new Error(code), { code }));
+const routeDoc = (id: string) => `posts/${id}/private/route`;
+/** Both places, in the order they're asked when the route document has nothing. */
+const both = (id: string) => [routeDoc(id), `posts/${id}`];
 let n = 0;
 const recorded = (over: Partial<PublicPost> = {}): PublicPost => ({
   id: `r${++n}`,
@@ -48,6 +56,7 @@ const stats = () => Array.from(document.querySelectorAll(".recorded-stats div"))
 beforeEach(() => {
   user = { uid: "me", displayName: "Sam" };
   stored = withRoute;
+  apart = missing;
   reads.length = 0;
   patched.length = 0;
 });
@@ -59,7 +68,7 @@ describe("a recorded workout", () => {
     // The tiles come a tick after the box: once it has been measured.
     await waitFor(() => expect(map()?.querySelector("img")).toBeTruthy());
     expect(map()).toHaveAccessibleName("Map of a 3.11 mi run");
-    expect(reads).toEqual([`posts/${post.id}`]);
+    expect(reads).toEqual(both(post.id!));
     expect(stats()).toEqual(["Distance 3.11 mi", "Time 24:18", "Pace 7:49 /mi", "Elev gain 164 ft"]);
     expect(screen.getByText("Run")).toBeInTheDocument();
     expect(screen.getByText(/Strides/)).toBeInTheDocument();
@@ -116,7 +125,7 @@ describe("a recorded workout", () => {
     ["no route", () => Promise.resolve({ workout: {} })],
     ["a broken path", () => Promise.resolve({ workout: { route: { path: "~~~" } } })],
     ["an empty path", () => Promise.resolve({ workout: { route: { path: "" } } })],
-    ["a refused read", () => Promise.reject(new Error("permission-denied"))],
+    ["a refused read", failed("permission-denied")],
   ])("%s: no map and no space kept, and the post is fine", async (_name, read) => {
     stored = read;
     render(<PostCard post={recorded()} />);
@@ -147,26 +156,26 @@ describe("a recorded workout", () => {
     first.unmount();
     render(<PostCard post={post} />);
     bare();
-    expect(reads).toHaveLength(1);
+    expect(reads).toHaveLength(2);
   });
 
   it("a failed read is tried again the next time", async () => {
-    stored = () => Promise.reject(new Error("offline"));
+    apart = failed("unavailable");
     const post = recorded();
     const first = render(<PostCard post={post} />);
     await act(async () => {});
     first.unmount();
-    stored = withRoute;
+    apart = missing;
     render(<PostCard post={post} />);
     await waitFor(() => expect(map()).toBeInTheDocument());
-    expect(reads).toHaveLength(2);
+    expect(reads).toEqual([routeDoc(post.id!), ...both(post.id!)]);
   });
 
   it("a repost maps the original", async () => {
     const original = recorded();
     render(<PostCard post={{ id: "rp", authorId: "b", kind: "repost", likeCount: 0, repostCount: 0, repostOf: { postId: original.id, authorId: "a" }, original }} />);
     await waitFor(() => expect(map()).toBeInTheDocument());
-    expect(reads).toEqual([`posts/${original.id}`]);
+    expect(reads).toEqual(both(original.id!));
   });
 
   it("the tiles and the read wait until the card is near the screen", async () => {
@@ -218,5 +227,159 @@ describe("a recorded workout", () => {
     expect(patched).toHaveLength(1);
     expect(patched[0]!.path).toBe("/v1/posts/p1");
     expect(patched[0]!.body).not.toHaveProperty("workout");
+  });
+});
+
+describe("the route stored apart from the post", () => {
+  // Ten points north of the old one, with its own climb, so the two places can be told apart.
+  const own = () => Promise.resolve({ authorId: "a", path, splitsMi: [], splitsKm: [], elevationGainM: 100 });
+
+  it("is read first, and the post isn't read when it's there (no hasRoute needed)", async () => {
+    apart = own;
+    const post = recorded();
+    expect(post.workout).not.toHaveProperty("hasRoute");
+    render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(stats()).toContain("Elev gain 328 ft");
+    expect(reads).toEqual([routeDoc(post.id!)]);
+  });
+
+  it.each([
+    ["missing", missing],
+    ["refused", failed("permission-denied")],
+  ])("%s: the route inside the post is used as before", async (_name, read) => {
+    apart = read;
+    const post = recorded();
+    render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(stats()).toContain("Elev gain 164 ft");
+    expect(reads).toEqual(both(post.id!));
+  });
+
+  it.each([
+    ["offline", failed("unavailable")],
+    ["another failure", failed("internal")],
+    ["a failure without a code", () => Promise.reject(new Error("boom"))],
+  ])("%s: no map, no second read", async (_name, read) => {
+    apart = read;
+    const post = recorded();
+    render(<PostCard post={post} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+    expect(document.querySelector(".recorded")!.children).toHaveLength(1);
+    expect(reads).toEqual([routeDoc(post.id!)]);
+  });
+
+  it.each([
+    ["a broken path", { path: "~~~" }],
+    ["a path that isn't text", { path: 7 }],
+    ["nothing", null],
+    ["a route nested as a post's is", { workout: { route: { path } } }],
+  ])("a route document holding %s draws nothing, and the post isn't read instead", async (_name, data) => {
+    apart = () => Promise.resolve(data);
+    const post = recorded();
+    render(<PostCard post={post} />);
+    await act(async () => {});
+    expect(map()).toBeNull();
+    expect(reads).toEqual([routeDoc(post.id!)]);
+  });
+
+  it("a climb that isn't a number is left out", async () => {
+    apart = () => Promise.resolve({ path, elevationGainM: "100" });
+    render(<PostCard post={recorded()} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(stats().join()).not.toMatch(/Elev/);
+  });
+
+  it("two cards of one post ask once between them", async () => {
+    apart = own;
+    const post = recorded();
+    render(
+      <>
+        <PostCard post={post} />
+        <PostCard post={post} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getAllByRole("img", { name: /^Map of/ })).toHaveLength(2));
+    expect(reads).toEqual([routeDoc(post.id!)]);
+  });
+
+  it("another member asks again", async () => {
+    apart = own;
+    const post = recorded();
+    const view = render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    user = { uid: "other" };
+    view.rerender(<PostCard post={{ ...post }} />);
+    await waitFor(() => expect(reads).toEqual([routeDoc(post.id!), routeDoc(post.id!)]));
+  });
+
+  it("is forgotten on sign-out", async () => {
+    apart = own;
+    const post = recorded();
+    const first = render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    first.unmount();
+    forgetRoutes();
+    render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(reads).toHaveLength(2);
+  });
+
+  it("an answer that arrives after sign-out isn't kept", async () => {
+    let answer: (v: unknown) => void = () => {};
+    apart = () => new Promise((resolve) => (answer = resolve));
+    const post = recorded();
+    const first = render(<PostCard post={post} />);
+    await act(async () => {});
+    first.unmount();
+    forgetRoutes();
+    await act(async () => answer({ path }));
+    apart = own;
+    render(<PostCard post={post} />);
+    await waitFor(() => expect(map()).toBeInTheDocument());
+    expect(reads).toHaveLength(2);
+  });
+
+  it("a refusal that arrives after sign-out doesn't go on to read the post", async () => {
+    let refuse: (e: unknown) => void = () => {};
+    apart = () => new Promise((_resolve, reject) => (refuse = reject));
+    const post = recorded();
+    const first = render(<PostCard post={post} />);
+    await act(async () => {});
+    first.unmount();
+    forgetRoutes();
+    await act(async () => refuse({ code: "permission-denied" }));
+    expect(reads).toEqual([routeDoc(post.id!)]);
+  });
+});
+
+describe("editing a workout post", () => {
+  const line = "A workout can't be changed after it's posted.";
+
+  it.each([
+    ["recorded", {}],
+    ["typed in", { workout: { activity: "gym", durationMinutes: 45, exercises: [{ name: "Squat", sets: 3 }] } }],
+  ] as Array<[string, Partial<PublicPost>]>)("%s: the workout is shown read-only in the editor, with the app's words, and not sent", async (_name, over) => {
+    render(<PostCard post={recorded({ authorId: "me", body: "old", ...over })} />);
+    await act(async () => {});
+    expect(screen.queryByText(line)).toBeNull();
+    fireEvent.click(screen.getByText("Edit", { selector: "button" }));
+    const form = document.querySelector("form.composer") as HTMLElement;
+    expect(within(form).getByText(line)).toBeInTheDocument();
+    expect(document.querySelectorAll(".post-box")).toHaveLength(1);
+    expect(form.querySelector(".post-box")).not.toBeNull();
+    expect(form.querySelector(".workout-fields")).toBeNull();
+    expect(within(form).getAllByRole("textbox")).toHaveLength(1);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(patched[0]!.body).not.toHaveProperty("workout");
+    expect(screen.queryByText(line)).toBeNull();
+    expect(document.querySelector(".post-box")).not.toBeNull();
+  });
+
+  it("a post with no workout has no such line", async () => {
+    render(<PostCard post={recorded({ authorId: "me", body: "old", kind: "text", workout: undefined })} />);
+    fireEvent.click(screen.getByText("Edit", { selector: "button" }));
+    expect(screen.queryByText(line)).toBeNull();
   });
 });

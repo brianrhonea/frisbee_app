@@ -4,6 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 import { firebaseAuth } from "@/lib/firebase";
 import { clearDrafts } from "@/lib/drafts";
 import { clearNearby } from "@/lib/nearbyPrefs";
+import { forgetRoutes } from "@/lib/routeCache";
 import { clearMemberCaches } from "@/lib/swrCache";
 import { warmApi } from "@/lib/warmApi";
 
@@ -32,7 +33,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // leaves no unsent drafts behind on this browser.
     let last: string | null = null;
     return onAuthStateChanged(auth, (next) => {
-      if (last && last !== next?.uid) clearDrafts(last);
+      if (last && last !== next?.uid) {
+        clearDrafts(last);
+        // Workout routes read for them are forgotten.
+        forgetRoutes();
+      }
       // Saved answers (lib/swrCache) of anyone but the member now signed in go too.
       clearMemberCaches(next?.uid ?? null);
       // The chosen place and distance ("Near you") too.
